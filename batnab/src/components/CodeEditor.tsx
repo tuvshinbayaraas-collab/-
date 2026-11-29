@@ -15,7 +15,7 @@ const noLigatures = {fontVariantLigatures: 'none' as const, tabSize: 4};
  * The code coloured (lib/cppHighlight, .code-hl in index.css), a line a row: indent guides at each 4 columns (blank lines
  * take their block's), the bracket pair `pair` boxed, and the guide of the block it holds (`active`) lit.
  */
-function colour(code: string, pair: [number, number] | null, wrap = false) {
+function colour(code: string, pair: [number, number] | null) {
   const lines = tokenize(code);
   const depth = indents(code);
   const rows = code.split('\n');
@@ -62,18 +62,21 @@ function colour(code: string, pair: [number, number] | null, wrap = false) {
       );
     }
     return (
-      <div key={L} className={wrap ? 'min-h-6' : 'h-6'}>
+      <div key={L} className="h-6">
         {out}
       </div>
     );
   });
 }
 
-/** Code to read (a lesson's example, a student's program): coloured as in the editor; a long line wraps on a phone. */
+/**
+ * Code to read (a lesson's example, a student's program): coloured as in the editor; a long line slides sideways
+ * inside the box (a finger's swipe), the page itself staying where it is.
+ */
 export function CodeView({code, className = ''}: {code: string; className?: string}) {
-  const rows = useMemo(() => colour(code.replace(/\n$/, ''), null, true), [code]);
+  const rows = useMemo(() => colour(code.replace(/\n$/, ''), null), [code]);
   return (
-    <pre tabIndex={0} className={`code-hl overflow-x-auto whitespace-pre-wrap font-mono text-[13px] leading-6 [overflow-wrap:anywhere] sm:whitespace-pre ${className}`} style={noLigatures}>
+    <pre tabIndex={0} className={`code-hl max-w-full overflow-x-auto overscroll-x-contain whitespace-pre font-mono text-[13px] leading-6 ${className}`} style={noLigatures} data-code-view>
       {rows}
     </pre>
   );
