@@ -25,6 +25,7 @@ import {
   within,
   type BankFolder,
   type BankProblem,
+  VARIANTS,
   type ProblemStat,
 } from '../../lib/bank';
 import {agentPage} from '../../lib/pageSplit';
@@ -296,18 +297,19 @@ function Folders({at, folders, problems}: {at: string; folders: BankFolder[]; pr
 const YEARS = Array.from({length: new Date().getFullYear() + 2 - 2006}, (_, i) => String(new Date().getFullYear() + 1 - i));
 
 /**
- * «ЭЕШ-ийн хувилбар»: a year and a variant, and the folder for it made (ЭЕШ › 2025 › A хувилбар) and opened, for its
- * PDF to go in. Students see a folder of years as a table of years and variants.
+ * «ЭЕШ-ийн хувилбар»: a year and a variant, and the folder for it here made («ЭЕШ 2025 · A хувилбар», unless one
+ * named for them is here already) and opened, for its PDF to go in. Students see two or more such folders side by
+ * side as a table of years and variants.
  */
 function ExamMaker({folders, at, onClose}: {folders: BankFolder[]; at: string; onClose: () => void}) {
   const [year, setYear] = useState(YEARS[1]);
-  const [letter, setLetter] = useState('A');
+  const [v, setV] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const make = () => {
     setBusy(true);
     setError('');
-    examFolder(folders, at, year, letter).then(
+    examFolder(folders, at, year, v).then(
       (fid) => {
         onClose();
         go(fid);
@@ -322,7 +324,8 @@ function ExamMaker({folders, at, onClose}: {folders: BankFolder[]; at: string; o
   return (
     <div className="space-y-2 rounded-2xl bg-neutral-900 p-4" data-exam-form>
       <p className="text-sm text-neutral-300">
-        Он, хувилбараа сонгоно. «ЭЕШ › {year} › {letter} хувилбар» хавтас үүснэ (байгаа бол тэр нь нээгдэнэ). Дараа нь PDF-ээ оруулна. Сурагчид он, хувилбарын хүснэгтээр харна.
+        Он, хувилбараа сонгоод PDF-ээ оруулах «ЭЕШ {year} · {VARIANTS[v]} хувилбар» хавтсаа нээнэ (байхгүй бол үүснэ). Нэрэндээ он, хувилбартай хавтсуудыг («ЭШ-2025-Математик-А-хувилбар» гэх мэт) сурагчид
+        хүснэгтээр харна.
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <select aria-label="Он" value={year} onChange={(e) => setYear(e.target.value)} className={select}>
@@ -332,9 +335,9 @@ function ExamMaker({folders, at, onClose}: {folders: BankFolder[]; at: string; o
             </option>
           ))}
         </select>
-        <select aria-label="Хувилбар" value={letter} onChange={(e) => setLetter(e.target.value)} className={select}>
-          {['A', 'B', 'C', 'D', 'E'].map((l) => (
-            <option key={l} value={l}>
+        <select aria-label="Хувилбар" value={v} onChange={(e) => setV(Number(e.target.value))} className={select}>
+          {[...VARIANTS].map((l, i) => (
+            <option key={l} value={i}>
               {l} хувилбар
             </option>
           ))}

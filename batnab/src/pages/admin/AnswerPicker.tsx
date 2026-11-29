@@ -71,6 +71,10 @@ function BoxesKey({answer, onAnswer}: {answer: string; onAnswer: (a: string) => 
   useEffect(() => setText(answer), [answer]);
   const clean = cleanBoxes(text);
   const save = () => clean !== answer && onAnswer(clean);
+  // Letters typed («a=-1, bc=24») that the cells don't come out as (a minus sign has a cell of its own): said.
+  const typed = [...text.matchAll(/([a-z]+)\s*=/gi)].map((m) => m[1].toLowerCase()).join(' ');
+  const layout = clean ? boxLayout(clean) : '';
+  const differs = !!typed && !!layout && typed !== layout;
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <input
@@ -88,6 +92,11 @@ function BoxesKey({answer, onAnswer}: {answer: string; onAnswer: (a: string) => 
         {clean ? cellsText(boxLayout(clean), clean) : 'Тоо бүрийн хооронд зай авна: 2 31 -5 → a=2, bc=31, de=−5'}
         {clean && clean !== answer && <span className="text-amber-300"> · Enter дарж хадгална</span>}
       </span>
+      {differs && (
+        <span className="max-w-xs text-xs text-amber-300" data-boxes-differs>
+          Нүд бүрт нэг цифр эсвэл хасах тэмдэг багтана, тиймээс нүднүүд {layout} болж байна. Номынх өөр бол хариултаа засна уу.
+        </span>
+      )}
     </div>
   );
 }

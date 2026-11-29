@@ -8,10 +8,18 @@ import {serverNow} from './time';
 export const DAILY = 10;
 const STORE = 'batnab.bankDaily';
 
-/** A number from a string, the same each time (to shuffle the same way all day). */
+/**
+ * A number from a string, the same each time (to shuffle the same way all day), well stirred at the end so ids that
+ * differ only in their last letters (problems added in one go) don't come out side by side.
+ */
 const hash = (s: string) => {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  h ^= h >>> 16;
+  h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13;
+  h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
   return h >>> 0;
 };
 

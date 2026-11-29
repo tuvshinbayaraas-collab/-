@@ -195,40 +195,90 @@ export function deleteFolder(folders: BankFolder[], problems: Record<string, Ban
   return update(ref(db), ops);
 }
 
-// ---- ЭЕШ materials: a folder of years («2025»), each a folder of variants («A хувилбар») ----
+// ---- ЭЕШ materials: folders by year and variant («ЭЕШ 2025 · A хувилбар», «ЭШ-2025-Математик-А-хувилбар», or a
+// year's folder «2025» with «A хувилбар» in it) ----
 
-/** «2025», «2025 он»: a year's folder (its year). */
-export const yearOf = (name: string) => /^((?:19|20)\d\d)(\s*он)?$/i.exec(name.trim())?.[1];
-/** «A», «A хувилбар»: a variant's folder (its letter). */
-export const variantOf = (name: string) => /^([A-EА-Д])(\s*хувилбар)?$/i.exec(name.trim())?.[1].toUpperCase();
-/** The folder all ЭЕШ materials go in (at the top). */
-export const EXAM_TOP = 'ЭЕШ';
+/** The variants' letters in their order (А, Б, В… mean the same: the first, the second, the third…). */
+export const VARIANTS = 'ABCDE';
+const CYRILLIC = 'АБВГД';
+/** A name's words: «ЭШ-2025-Математик-А-хувилбар» → ЭШ, 2025, Математик, А, хувилбар. */
+const words = (name: string) => name.trim().split(/[\s\-_.·,/|›]+/).filter(Boolean);
+/** The year in a folder's name («2025», «2025 он», «ЭШ-2025-…»). */
+export const yearOf = (name: string) =>
+  words(name)
+    .map((w) => /^((?:19|20)\d\d)(он)?$/i.exec(w)?.[1])
+    .find(Boolean);
+/** The variant in a folder's name, by its place (0: A or А, 1: B or Б, 2: C or В…): a word of one letter. */
+export function variantOf(name: string) {
+  for (const w of words(name)) {
+    if (w.length !== 1) continue;
+    const u = w.toUpperCase();
+    const i = VARIANTS.includes(u) ? VARIANTS.indexOf(u) : CYRILLIC.indexOf(u);
+    if (i >= 0) return i;
+  }
+  return undefined;
+}
 
-/**
- * A folder whose folders are years with variants in them, as a table: the years (newest first), each with its
- * variants' folders; and every variant letter there is (the columns). Null for any other folder.
- */
-export function examGrid(folders: BankFolder[], at: string) {
-  const kids = folders.filter((f) => f.parent === at);
-  if (!kids.length || !kids.every((k) => yearOf(k.name))) return null;
-  const rows = kids
-    .map((y) => ({year: yearOf(y.name)!, folder: y, variants: folders.filter((v) => v.parent === y.id && variantOf(v.name)).map((v) => ({letter: variantOf(v.name)!, folder: v}))}))
-    .sort((a, b) => b.year.localeCompare(a.year) || a.folder.name.localeCompare(b.folder.name));
-  if (!rows.some((r) => r.variants.length)) return null;
-  const letters = [...new Set(rows.flatMap((r) => r.variants.map((v) => v.letter)))].sort();
-  return {rows, letters};
+export interface ExamRow {
+  year: string;
+  /** The year's own folder, when its variants are folders in it. */
+  folder?: BankFolder;
+  cells: {v: number; folder: BankFolder}[];
 }
 
 /**
- * The folder for one ЭЕШ variant: «ЭЕШ › 2025 › A хувилбар», each made when not there yet (in `at` when that is
- * already a folder of years, or named ЭЕШ; else in «ЭЕШ» at the top). Returns its id.
+ * The folders in `at` that are ЭЕШ variants (their names say the year and the variant, or a year's folder holds
+ * them), as a table: the years (newest first), each with its variants; every variant there is (the columns); and the
+ * other folders. Null when fewer than two variants are there.
  */
-export async function examFolder(folders: BankFolder[], at: string, year: string, letter: string) {
-  const here = folders.find((f) => f.id === at);
-  const isTop = (f: BankFolder) => /^ЭЕШ/i.test(f.name.trim()) || !!examGrid(folders, f.id);
-  const top = here && isTop(here) ? here.id : (folders.find((f) => !f.parent && /^ЭЕШ$/i.test(f.name.trim()))?.id ?? (await addFolder(EXAM_TOP, '')));
-  const y = folders.find((f) => f.parent === top && yearOf(f.name) === year)?.id ?? (await addFolder(year, top));
-  return folders.find((f) => f.parent === y && variantOf(f.name) === letter)?.id ?? (await addFolder(`${letter} хувилбар`, y));
+export function examGrid(folders: BankFolder[], at: string) {
+  const kids = folders.filter((f) => f.parent === at);
+  const rows = new Map<string, ExamRow>();
+  const used = new Set<string>();
+  const put = (year: string, v: number, folder: BankFolder) => {
+    const row = rows.get(year) ?? {year, cells: []};
+    rows.set(year, row);
+    if (row.cells.some((c) => c.v === v)) return false;
+    row.cells.push({v, folder});
+    return true;
+  };
+  for (const k of kids) {
+    const year = yearOf(k.name);
+    if (!year) continue;
+    const v = variantOf(k.name);
+    if (v !== undefined) {
+      if (put(year, v, k)) used.add(k.id);
+      continue;
+    }
+    // A year's folder: the variants in it.
+    let any = false;
+    for (const f of folders.filter((x) => x.parent === k.id)) {
+      const fv = variantOf(f.name);
+      if (fv !== undefined) any = put(year, fv, f) || any;
+    }
+    if (any) {
+      used.add(k.id);
+      rows.get(year)!.folder = k;
+    }
+  }
+  const list = [...rows.values()].filter((r) => r.cells.length).sort((a, b) => b.year.localeCompare(a.year));
+  if (list.reduce((n, r) => n + r.cells.length, 0) < 2) return null;
+  const columns = [...new Set(list.flatMap((r) => r.cells.map((c) => c.v)))].sort((a, b) => a - b);
+  return {rows: list, columns, rest: kids.filter((k) => !used.has(k.id))};
+}
+
+/**
+ * The folder for one ЭЕШ variant in `at`: the one there already (its name saying the year and variant, or in the
+ * year's folder), else a new «ЭЕШ 2025 · A хувилбар». Returns its id.
+ */
+export async function examFolder(folders: BankFolder[], at: string, year: string, v: number) {
+  for (const k of folders.filter((f) => f.parent === at && yearOf(f.name) === year)) {
+    const kv = variantOf(k.name);
+    if (kv === v) return k.id;
+    const inner = kv === undefined && folders.find((f) => f.parent === k.id && variantOf(f.name) === v);
+    if (inner) return inner.id;
+  }
+  return addFolder(`ЭЕШ ${year} · ${VARIANTS[v]} хувилбар`, at);
 }
 
 // ---- how the class did on each problem (bankStats) ----

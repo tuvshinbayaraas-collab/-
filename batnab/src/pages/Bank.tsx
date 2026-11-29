@@ -3,7 +3,7 @@ import {useEffect, useRef, useState} from 'react';
 import {InactiveNote, LockedNote} from '../components/Notices';
 import SolveCard from '../components/SolveCard';
 import Loading from '../components/Loading';
-import {answerBank, bankKey, examGrid, pathTo, useBankAnswers, useFolderProblems, useProblemsOf, usePublishedFolders, useStatsOf, within, type BankAnswer, type BankFolder, type BankProblem} from '../lib/bank';
+import {answerBank, bankKey, examGrid, pathTo, VARIANTS, useBankAnswers, useFolderProblems, useProblemsOf, usePublishedFolders, useStatsOf, within, type BankAnswer, type BankFolder, type BankProblem} from '../lib/bank';
 import {DAILY, dailyPick, recentFolders, weekDays} from '../lib/bankStudy';
 import {Link, navigate, useLocation} from '../lib/router';
 import {useSession} from '../lib/session';
@@ -19,14 +19,20 @@ const label = (folders: BankFolder[], fid: string) =>
     .map((f) => f.name)
     .join(' › ');
 
-/** How many of these answered problems are right (once their right answers are read; null until then). */
+/**
+ * How many of these answered problems are right, once their right answers are read: null until then, and null too when
+ * none of them has a right answer yet (then «0 зөв» would say something it doesn't know).
+ */
 function useRight(ps: BankProblem[], answers: Record<string, BankAnswer>) {
   const done = ps.filter((p) => answers[p.id]);
   const sig = done.map((p) => `${p.folder}/${p.id}`).join(',');
-  const [right, setRight] = useState<{sig: string; n: number} | null>(null);
+  const [right, setRight] = useState<{sig: string; n: number | null} | null>(null);
   useEffect(() => {
     let live = true;
-    void Promise.all(done.map((p) => bankKey(p).then((k) => (k && verdict(answers[p.id].a, k) ? 1 : 0)))).then((r) => live && setRight({sig, n: r.reduce<number>((a, b) => a + b, 0)}));
+    void Promise.all(done.map((p) => bankKey(p).then((k) => (k ? (verdict(answers[p.id].a, k) ? 1 : 0) : null)))).then((r) => {
+      const keyed = r.filter((x) => x !== null);
+      if (live) setRight({sig, n: keyed.length ? keyed.reduce<number>((a, b) => a + b, 0) : null});
+    });
     return () => {
       live = false;
     };
@@ -97,18 +103,15 @@ export default function Bank() {
           {!at && student && <Progress folders={folders} problems={problems} answers={answers} />}
           <BankPath folders={folders} at={at} onGo={go} top="Бодлогын сан" />
           {folder && <h2 className="text-xl font-semibold">{folder.name}</h2>}
-          {grid ? (
-            <ExamTable grid={grid} problems={problems} answers={mine} student={student} />
-          ) : (
-            kids.length > 0 && (
-              <section className="space-y-2" aria-label="Хавтсууд">
-                <div className="grid gap-2 sm:grid-cols-2">
-                  {kids.map((f) => (
-                    <FolderButton key={f.id} f={f} folders={within(folders, f.id).length} onOpen={() => go(f.id)} />
-                  ))}
-                </div>
-              </section>
-            )
+          {grid && <ExamTable grid={grid} problems={problems} answers={mine} student={student} />}
+          {(grid ? grid.rest : kids).length > 0 && (
+            <section className="space-y-2" aria-label="Хавтсууд">
+              <div className="grid gap-2 sm:grid-cols-2">
+                {(grid ? grid.rest : kids).map((f) => (
+                  <FolderButton key={f.id} f={f} folders={within(folders, f.id).length} onOpen={() => go(f.id)} />
+                ))}
+              </div>
+            </section>
           )}
           {folder && <FolderProblems folder={folder} uid={student ? session.user.uid : null} answers={mine} empty={!kids.length} />}
         </>
@@ -165,7 +168,7 @@ function DailyCard({uid, problems, answers}: {uid: string; problems: Record<stri
             {done}/{today.length}
           </span>
           <span className="flex items-center justify-end gap-0.5 text-xs font-medium text-blue-300">
-            {all ? 'Харах' : done ? 'Үргэлжлүүлэх' : 'Бодох'} <ChevronRight size={14} />
+            <span className="sr-only sm:not-sr-only">{all ? 'Харах' : done ? 'Үргэлжлүүлэх' : 'Бодох'}</span> <ChevronRight size={16} />
           </span>
         </span>
       )}
@@ -293,7 +296,7 @@ function RecentFolder({name, fid, problems, answers}: {name: string; fid: string
   );
 }
 
-/** A folder of ЭЕШ years as a table: a year a row, a variant a column, each cell what of it is done. */
+/** ЭЕШ variants as a table: a year a row, a variant a column, each cell what of it is done. */
 function ExamTable({grid, problems, answers, student}: {grid: NonNullable<ReturnType<typeof examGrid>>; problems: Record<string, BankProblem[]> | null; answers: Record<string, BankAnswer>; student: boolean}) {
   return (
     <section aria-label="Он, хувилбар" data-exam-table>
@@ -303,32 +306,38 @@ function ExamTable({grid, problems, answers, student}: {grid: NonNullable<Return
             <th scope="col" className="w-16 text-left text-xs font-semibold text-neutral-400 sm:w-20">
               Он
             </th>
-            {grid.letters.map((l) => (
-              <th key={l} scope="col" className="text-xs font-semibold text-neutral-400">
-                {l}
+            {grid.columns.map((v) => (
+              <th key={v} scope="col" className="text-xs font-semibold text-neutral-400">
+                {VARIANTS[v]}
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
           {grid.rows.map((r) => (
-            <tr key={r.folder.id}>
-              <th scope="row" className="text-left">
-                <button type="button" onClick={() => go(r.folder.id)} className="font-semibold tabular-nums text-neutral-200 hover:text-blue-300">
-                  {r.year}
-                </button>
+            <tr key={r.year}>
+              <th scope="row" className="text-left font-semibold tabular-nums text-neutral-200">
+                {r.folder ? (
+                  <button type="button" onClick={() => go(r.folder!.id)} className="hover:text-blue-300">
+                    {r.year}
+                  </button>
+                ) : (
+                  r.year
+                )}
               </th>
-              {grid.letters.map((l) => {
-                const v = r.variants.find((x) => x.letter === l);
-                if (!v) return <td key={l} className="rounded-xl bg-neutral-900/40" aria-label="Байхгүй" />;
-                const ps = problems?.[v.folder.id];
+              {grid.columns.map((v) => {
+                const c = r.cells.find((x) => x.v === v);
+                const l = VARIANTS[v];
+                if (!c) return <td key={v} className="rounded-xl bg-neutral-900/40" aria-label="Байхгүй" />;
+                const ps = problems?.[c.folder.id];
                 const done = ps ? ps.filter((p) => answers[p.id]).length : 0;
                 const all = !!ps?.length && done === ps.length;
                 return (
-                  <td key={l} className="p-0">
+                  <td key={v} className="p-0">
                     <button
                       type="button"
-                      onClick={() => go(v.folder.id)}
+                      onClick={() => go(c.folder.id)}
+                      title={c.folder.name}
                       aria-label={`${r.year} он, ${l} хувилбар${ps ? (student ? `: ${done}/${ps.length} бодсон` : `: ${ps.length} бодлого`) : ''}`}
                       className={`flex h-14 w-full flex-col items-center justify-center rounded-xl px-1 hover:bg-neutral-700 ${all ? 'bg-green-500/15 ring-1 ring-green-500/50' : done ? 'bg-blue-500/15' : 'bg-neutral-800'}`}
                       data-variant={`${r.year}${l}`}
