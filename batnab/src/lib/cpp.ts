@@ -90,16 +90,27 @@ export async function runCpp(source: string, stdin: string, signal?: AbortSignal
   }
 }
 
+/** An output as judges see it: its words, one space between (the spaces and line ends between don't count). */
+export const words = (s: string) => s.split(/\s+/).filter(Boolean).join(' ');
 /** Two outputs the same, as judges compare them: word by word, whatever the spaces and line ends between. */
-export const sameOutput = (got: string, want: string) => {
-  const a = got.split(/\s+/).filter(Boolean);
-  const b = want.split(/\s+/).filter(Boolean);
-  return a.length === b.length && a.every((w, i) => w === b[i]);
-};
+export const sameOutput = (got: string, want: string) => words(got) === words(want);
+
+/**
+ * A hidden test's right output kept from students: its words' SHA-256 (with the test's own `salt`, so the same answer
+ * isn't the same code in two tests). Their program's output is turned the same way and the two codes compared.
+ */
+export async function outputHash(salt: string, out: string) {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${salt}\n${words(out)}`));
+  return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
 
 export interface JudgeTest {
   in: string;
-  out: string;
+  /** The right output (an example's); a hidden test has only its hash. */
+  out?: string;
+  hash?: string;
+  /** The hash's salt (the problem and test ids). */
+  salt?: string;
   sample?: boolean;
 }
 export type Verdict = 'ok' | 'wrong' | 'compile' | 'runtime' | 'timeout' | 'network';
@@ -118,8 +129,9 @@ export async function judge(source: string, tests: JudgeTest[], limit: number, o
   let passed = 0;
   for (let i = 0; i < tests.length; i++) {
     const r = await runCpp(source, tests[i].in, signal);
-    const verdict: Verdict =
-      r.kind === 'ok' ? (r.ms !== undefined && r.ms > limit ? 'timeout' : sameOutput(r.out, tests[i].out) ? 'ok' : 'wrong') : r.kind;
+    const t = tests[i];
+    const right = r.kind !== 'ok' ? false : t.out !== undefined ? sameOutput(r.out, t.out) : !!t.hash && (await outputHash(t.salt ?? '', r.out)) === t.hash;
+    const verdict: Verdict = r.kind === 'ok' ? (r.ms !== undefined && r.ms > limit ? 'timeout' : right ? 'ok' : 'wrong') : r.kind;
     onTest(i, {verdict, ms: r.ms, got: r.out, err: r.kind === 'runtime' ? stopReason(r.code, r.err) : r.err});
     if (verdict !== 'ok') break;
     passed++;

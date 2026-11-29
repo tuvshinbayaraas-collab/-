@@ -1,4 +1,4 @@
-import {useMemo, useRef, useState, type KeyboardEvent, type ReactNode} from 'react';
+import {useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode} from 'react';
 import {activePair, bracketPairs, indents, tokenize} from '../lib/cppHighlight';
 
 /** The keys a phone's keyboard hides away, put above it (⇥ is four spaces). */
@@ -110,11 +110,26 @@ export default function CodeEditor({value, onChange, onRun, rows = 14, label = '
     if (gutter.current) gutter.current.scrollTop = el.scrollTop;
   };
 
-  /** Text put in place of the selection, as typing would (so Ctrl+Z takes it back). */
+  // On a phone, while writing: the symbols row kept right above the keyboard (the part of the page still seen).
+  const [dock, setDock] = useState<{top: number; left: number; width: number} | null>(null);
+  useEffect(() => {
+    const v = window.visualViewport;
+    if (!focused || readOnly || !v || !matchMedia('(pointer: coarse)').matches || innerWidth >= 640) return setDock(null);
+    const place = () => setDock({top: v.offsetTop + v.height, left: v.offsetLeft, width: v.width});
+    place();
+    v.addEventListener('resize', place);
+    v.addEventListener('scroll', place);
+    return () => {
+      v.removeEventListener('resize', place);
+      v.removeEventListener('scroll', place);
+    };
+  }, [focused, readOnly]);
+
+  /** Text put in place of the selection, as typing would (so Ctrl+Z takes it back); the page not moved. */
   const insert = (text: string, from?: number, to?: number) => {
     const el = ta.current;
     if (!el) return;
-    el.focus();
+    if (document.activeElement !== el) el.focus({preventScroll: true});
     if (from !== undefined) el.setSelectionRange(from, to ?? from);
     if (!document.execCommand?.('insertText', false, text)) {
       el.setRangeText(text, el.selectionStart, el.selectionEnd, 'end');
@@ -220,13 +235,19 @@ export default function CodeEditor({value, onChange, onRun, rows = 14, label = '
         </div>
       </div>
       {!readOnly && (
-        <div className="flex gap-1 overflow-x-auto border-t border-neutral-800 bg-neutral-900/60 p-1.5 sm:hidden" role="toolbar" aria-label="Тэмдэгт оруулах">
+        <div
+          className={`flex gap-1 overflow-x-auto border-t border-neutral-800 p-1.5 sm:hidden ${dock ? 'fixed z-40 bg-neutral-900 shadow-[0_-4px_12px_rgb(0_0_0/0.3)]' : 'bg-neutral-900/60'}`}
+          style={dock ? {top: dock.top - 48, left: dock.left, width: dock.width, height: 48} : undefined}
+          role="toolbar"
+          aria-label="Тэмдэгт оруулах"
+          data-symbols={dock ? 'docked' : 'inline'}
+          // Not taking the focus from the box (the phone's keyboard stays up, the page stays where it is).
+          onMouseDown={(e) => e.preventDefault()}
+        >
           {SYMBOLS.map((s) => (
             <button
               key={s}
               type="button"
-              // Not taking the focus from the box (the phone's keyboard stays up).
-              onMouseDown={(e) => e.preventDefault()}
               onClick={() => insert(s === '⇥' ? INDENT : s)}
               aria-label={s === '⇥' ? 'Догол мөр (4 зай)' : s}
               className="h-9 min-w-9 shrink-0 rounded-lg bg-neutral-800 px-2 font-mono text-base text-neutral-100 active:bg-neutral-600"
@@ -236,6 +257,8 @@ export default function CodeEditor({value, onChange, onRun, rows = 14, label = '
           ))}
         </div>
       )}
+      {/* The row's place kept while it sits above the keyboard (nothing under it moves). */}
+      {dock && <div aria-hidden className="h-[49px] sm:hidden" />}
     </div>
   );
 }

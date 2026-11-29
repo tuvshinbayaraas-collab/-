@@ -2,12 +2,15 @@
 // student's browser, lib/cpp), and the students' sent programs.
 //   codeProblems/{pid} = {title, text (the statement, $math$ allowed), at, published? (true), ms? (time limit, 1000 if
 //                         not set), order? (place in the list)}: students read the published ones
-//   codeTests/{pid}/{tid} = {in, out, sample? (true: shown in the statement), at}: students read a published problem's
-//                           (their browser judges the program with them)
+//   codeTests/{pid}/{tid} = {in, out? (an example's only), sample? (true: an example, shown in the statement), h (the
+//                           right output's salted SHA-256, lib/cpp outputHash), at}: students read a published
+//                           problem's (their browser judges the program with them: a hidden test by its hash only)
+//   codeOuts/{pid}/{tid} = every test's right output: the teacher's only
 //   codeSubs/{uid}/{pid} = {code, at, passed, total, best (most tests ever passed), solved? (true once all passed)}:
 //                          a student's last program for a problem; the teacher reads them all
 import {equalTo, onValue, orderByChild, push, query, ref, serverTimestamp, set, update} from 'firebase/database';
 import {useEffect, useState} from 'react';
+import {outputHash} from './cpp';
 import {db} from './firebase';
 import {useLive, useSignIns} from './live';
 
@@ -24,10 +27,16 @@ export interface CodeProblem {
 export interface CodeTest {
   id: string;
   in: string;
-  out: string;
+  /** The right output: an example's (a hidden test's is in codeOuts, the teacher's). */
+  out?: string;
+  /** The right output's hash (lib/cpp outputHash, salted with saltOf). */
+  hash: string;
   sample: boolean;
   at: number;
 }
+
+/** A test's hash salt: the problem and the test. */
+export const saltOf = (pid: string, tid: string) => `${pid}/${tid}`;
 export interface CodeSub {
   code: string;
   at: number;
@@ -56,7 +65,9 @@ const parseProblems = (v: unknown): CodeProblem[] =>
 
 const parseTests = (v: unknown): CodeTest[] =>
   Object.entries((v ?? {}) as Record<string, Record<string, unknown> | null>)
-    .flatMap(([id, t]) => (t && typeof t.in === 'string' && typeof t.out === 'string' ? [{id, in: t.in, out: t.out, sample: t.sample === true, at: num(t.at)}] : []))
+    .flatMap(([id, t]) =>
+      t && typeof t.in === 'string' ? [{id, in: t.in, ...(typeof t.out === 'string' && t.sample === true ? {out: t.out} : {}), hash: str(t.h), sample: t.sample === true, at: num(t.at)}] : [],
+    )
     // Samples first (as shown in the statement), then as added.
     .sort((a, b) => Number(b.sample) - Number(a.sample) || a.at - b.at || (a.id < b.id ? -1 : 1));
 
@@ -71,6 +82,9 @@ const parseSub = (x: Record<string, unknown> | null | undefined): CodeSub | null
 export const useCodeProblems = (on = true) => useLive(on ? 'codeProblems' : null, parseProblems);
 /** A problem's tests (samples first). */
 export const useCodeTests = (pid: string | null) => useLive(pid ? `codeTests/${pid}` : null, parseTests);
+/** Every test's right output (the teacher's): test id → output. */
+export const useCodeOuts = (pid: string | null) =>
+  useLive(pid ? `codeOuts/${pid}` : null, (v) => Object.fromEntries(Object.entries((v ?? {}) as Record<string, unknown>).filter(([, o]) => typeof o === 'string')) as Record<string, string>);
 /** Every student's programs: student → problem → their last one. */
 export const useAllCodeSubs = (on = true) =>
   useLive(on ? 'codeSubs' : null, (v) =>
@@ -108,23 +122,34 @@ export function moveCodeProblem(list: CodeProblem[], i: number, by: -1 | 1) {
 
 /** A problem with its tests and every student's program for it, in one write. */
 export function deleteCodeProblem(p: CodeProblem, subs: Record<string, Record<string, CodeSub>>) {
-  const ops: Record<string, null> = {[`codeProblems/${p.id}`]: null, [`codeTests/${p.id}`]: null};
+  const ops: Record<string, null> = {[`codeProblems/${p.id}`]: null, [`codeTests/${p.id}`]: null, [`codeOuts/${p.id}`]: null};
   for (const [uid, ps] of Object.entries(subs)) if (ps[p.id]) ops[`codeSubs/${uid}/${p.id}`] = null;
   return update(ref(db), ops);
 }
 
-export async function addCodeTest(pid: string, t: Pick<CodeTest, 'in' | 'out' | 'sample'>) {
+/**
+ * A test as it now is, in one write: what students read (its input; its output only if it's an example; the output's
+ * hash) and its output where only the teacher reads it.
+ */
+async function writeTest(pid: string, tid: string, t: {in: string; out: string; sample: boolean}, at?: number) {
+  const input = t.in.slice(0, MAX_IO);
+  const out = t.out.slice(0, MAX_IO);
+  await update(ref(db), {
+    [`codeTests/${pid}/${tid}`]: {in: input, ...(t.sample ? {out, sample: true} : {}), h: await outputHash(saltOf(pid, tid), out), at: at || serverTimestamp()},
+    [`codeOuts/${pid}/${tid}`]: out,
+  });
+}
+
+/** A test added: an example (shown in the statement) or a hidden one. */
+export async function addCodeTest(pid: string, t: {in: string; out: string; sample: boolean}) {
   const id = push(ref(db, `codeTests/${pid}`)).key!;
-  await set(ref(db, `codeTests/${pid}/${id}`), {in: t.in.slice(0, MAX_IO), out: t.out.slice(0, MAX_IO), sample: t.sample ? true : null, at: serverTimestamp()});
+  await writeTest(pid, id, t);
   return id;
 }
-export const saveCodeTest = (pid: string, t: Pick<CodeTest, 'id'> & Partial<Pick<CodeTest, 'in' | 'out' | 'sample'>>) =>
-  update(ref(db, `codeTests/${pid}/${t.id}`), {
-    ...(t.in !== undefined ? {in: t.in.slice(0, MAX_IO)} : {}),
-    ...(t.out !== undefined ? {out: t.out.slice(0, MAX_IO)} : {}),
-    ...(t.sample !== undefined ? {sample: t.sample ? true : null} : {}),
-  });
-export const deleteCodeTest = (pid: string, tid: string) => set(ref(db, `codeTests/${pid}/${tid}`), null);
+/** A test changed (its input, output, or whether it is an example). */
+export const saveCodeTest = (pid: string, t: CodeTest, outs: Record<string, string>, change: Partial<{in: string; out: string; sample: boolean}>) =>
+  writeTest(pid, t.id, {in: change.in ?? t.in, out: change.out ?? outs[t.id] ?? t.out ?? '', sample: change.sample ?? t.sample}, t.at);
+export const deleteCodeTest = (pid: string, tid: string) => update(ref(db), {[`codeTests/${pid}/${tid}`]: null, [`codeOuts/${pid}/${tid}`]: null});
 
 // ---- the students'
 

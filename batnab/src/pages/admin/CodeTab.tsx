@@ -19,6 +19,7 @@ import {
   saveCodeTest,
   useAllCodeSubs,
   useCodeProblems,
+  useCodeOuts,
   useCodeTests,
   type CodeProblem,
   type CodeSub,
@@ -128,13 +129,14 @@ function ProblemList({problems, subs}: {problems: CodeProblem[]; subs: Record<st
 
 function ProblemEditor({p, subs, data}: {p: CodeProblem; subs: Record<string, Record<string, CodeSub>>; data: AdminData}) {
   const tests = useCodeTests(p.id);
+  const outs = useCodeOuts(p.id);
   const [title, setTitle] = useState(p.title);
   const [text, setText] = useState(p.text);
   const [error, setError] = useState('');
   useEffect(() => setTitle(p.title), [p.title]);
   useEffect(() => setText(p.text), [p.text]);
   const run = (f: Promise<unknown>) => void f.catch((e) => setError((e as Error).message));
-  if (!tests) return <Loading small />;
+  if (!tests || !outs) return <Loading small />;
   const remove = () => {
     const n = Object.values(subs).filter((s) => s[p.id]).length;
     if (!confirm(`«${p.title}» бодлогыг тест${n ? `, ${n} сурагчийн илгээсэн код` : ''}-той нь устгах уу? Буцаах боломжгүй.`)) return;
@@ -191,8 +193,8 @@ function ProblemEditor({p, subs, data}: {p: CodeProblem; subs: Record<string, Re
           ))}
         </div>
       </section>
-      <Tests p={p} tests={tests} onError={setError} />
-      <Solution p={p} tests={tests} onError={setError} />
+      <Tests p={p} tests={tests} outs={outs} onError={setError} />
+      <Solution p={p} tests={tests} outs={outs} onError={setError} />
       <Submissions p={p} subs={subs} data={data} />
       {error && <p className="text-sm text-red-300">Болсонгүй: {error}</p>}
       <button type="button" onClick={remove} className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-neutral-400 hover:bg-neutral-800 hover:text-red-300">
@@ -202,43 +204,72 @@ function ProblemEditor({p, subs, data}: {p: CodeProblem; subs: Record<string, Re
   );
 }
 
-/** The tests: input and the right output each, the first ones shown in the statement as examples. */
-function Tests({p, tests, onError}: {p: CodeProblem; tests: CodeTest[]; onError: (e: string) => void}) {
+/**
+ * The tests: input and the right output each. «Жишээ» ones are shown in the statement; «Далд» (hidden) ones only judge:
+ * students' browsers get their input and a hash of the output, never the output itself.
+ */
+function Tests({p, tests, outs, onError}: {p: CodeProblem; tests: CodeTest[]; outs: Record<string, string>; onError: (e: string) => void}) {
   const run = (f: Promise<unknown>) => void f.catch((e) => onError((e as Error).message));
+  const samples = tests.filter((t) => t.sample).length;
+  const add = (sample: boolean) => run(addCodeTest(p.id, {in: '', out: '', sample}));
+  const button = 'flex flex-1 items-center justify-center gap-2 rounded-2xl border border-dashed border-neutral-700 py-3 text-sm font-semibold text-neutral-300 hover:border-blue-500 hover:text-blue-300';
   return (
     <section className="space-y-2" data-code-tests>
       <h3 className="text-sm font-semibold text-neutral-300">
-        Тест ({tests.length}/{MAX_TESTS})
+        Тест ({tests.length}/{MAX_TESTS}): {samples} жишээ, {tests.length - samples} далд
       </h3>
-      <p className="text-xs text-neutral-500">«Жишээ» гэж тэмдэглэсэн тест нөхцлийн доор харагдана. Бусад нь нууц, сурагчийн кодыг шалгахад л ашиглана. Гаралтыг хоосон зай, мөрийн төгсгөлөөс үл хамааран харьцуулна.</p>
+      <p className="text-xs text-neutral-500">
+        <span className="font-semibold text-sky-300">Жишээ</span> тестийн оролт, гаралт нөхцлийн доор харагдана. <span className="font-semibold text-violet-300">Далд</span> тестийг сурагч харахгүй: кодыг нь
+        шалгахад л ашиглана, хариуг нь сурагчийн хөтөч ч мэдэхгүй. Гаралтыг хоосон зай, мөрийн төгсгөлөөс үл хамааран харьцуулна.
+      </p>
       <ol className="space-y-2">
         {tests.map((t, i) => (
-          <TestRow key={t.id} n={i + 1} t={t} pid={p.id} onError={onError} />
+          <TestRow key={t.id} n={i + 1} t={t} out={outs[t.id] ?? t.out ?? ''} outs={outs} pid={p.id} onError={onError} />
         ))}
       </ol>
       {tests.length < MAX_TESTS && (
-        <button type="button" onClick={() => run(addCodeTest(p.id, {in: '', out: '', sample: !tests.some((t) => t.sample)}))} className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-neutral-700 py-3 text-sm font-semibold text-neutral-300 hover:border-blue-500 hover:text-blue-300" data-add-test>
-          <Plus size={16} /> Тест нэмэх
-        </button>
+        <div className="flex gap-2">
+          <button type="button" onClick={() => add(true)} className={button} data-add-sample>
+            <Plus size={16} /> Жишээ тест
+          </button>
+          <button type="button" onClick={() => add(false)} className={button} data-add-hidden>
+            <Plus size={16} /> Далд тест
+          </button>
+        </div>
       )}
     </section>
   );
 }
 
-function TestRow({n, t, pid, onError}: {n: number; t: CodeTest; pid: string; onError: (e: string) => void}) {
+function TestRow({n, t, out, outs, pid, onError}: {n: number; t: CodeTest; out: string; outs: Record<string, string>; pid: string; onError: (e: string) => void}) {
   const [input, setInput] = useState(t.in);
-  const [output, setOutput] = useState(t.out);
+  const [output, setOutput] = useState(out);
   useEffect(() => setInput(t.in), [t.in]);
-  useEffect(() => setOutput(t.out), [t.out]);
+  useEffect(() => setOutput(out), [out]);
   const run = (f: Promise<unknown>) => void f.catch((e) => onError((e as Error).message));
+  const kinds: [boolean, string][] = [
+    [true, 'Жишээ'],
+    [false, 'Далд'],
+  ];
   return (
-    <li className="space-y-2 rounded-2xl bg-neutral-900 p-3" data-test={t.id}>
-      <div className="flex items-center gap-2">
+    <li className={`space-y-2 rounded-2xl border-l-4 bg-neutral-900 p-3 ${t.sample ? 'border-sky-500' : 'border-violet-500'}`} data-test={t.id} data-test-kind={t.sample ? 'sample' : 'hidden'}>
+      <div className="flex flex-wrap items-center gap-2">
         <span className="font-semibold">Тест {n}</span>
-        <label className="flex items-center gap-1.5 text-sm text-neutral-300">
-          <input type="checkbox" checked={t.sample} onChange={(e) => run(saveCodeTest(pid, {id: t.id, sample: e.target.checked}))} className="h-4 w-4 accent-blue-500" />
-          Жишээ
-        </label>
+        <div className="flex rounded-full bg-neutral-800 p-0.5 text-xs" role="radiogroup" aria-label={`Тест ${n}: жишээ эсвэл далд`}>
+          {kinds.map(([sample, label]) => (
+            <button
+              key={label}
+              type="button"
+              role="radio"
+              aria-checked={t.sample === sample}
+              onClick={() => t.sample !== sample && run(saveCodeTest(pid, t, outs, {sample}))}
+              className={`rounded-full px-2.5 py-1 font-medium ${t.sample === sample ? (sample ? 'bg-sky-600 text-white' : 'bg-violet-600 text-white') : 'text-neutral-400'}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <span className="text-xs text-neutral-500">{t.sample ? 'Сурагч харна' : 'Сурагч харахгүй'}</span>
         <button type="button" onClick={() => run(deleteCodeTest(pid, t.id))} aria-label={`Тест ${n}-ийг устгах`} className="ml-auto rounded-full p-1.5 text-neutral-500 hover:bg-neutral-800 hover:text-red-300">
           <Trash2 size={15} />
         </button>
@@ -246,11 +277,11 @@ function TestRow({n, t, pid, onError}: {n: number; t: CodeTest; pid: string; onE
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="block space-y-1">
           <span className="text-xs text-neutral-400">Оролт</span>
-          <textarea value={input} maxLength={MAX_IO} rows={3} spellCheck={false} onChange={(e) => setInput(e.target.value)} onBlur={() => input !== t.in && run(saveCodeTest(pid, {id: t.id, in: input}))} className={mono} data-test-in />
+          <textarea value={input} maxLength={MAX_IO} rows={3} spellCheck={false} onChange={(e) => setInput(e.target.value)} onBlur={() => input !== t.in && run(saveCodeTest(pid, t, outs, {in: input}))} className={mono} data-test-in />
         </label>
         <label className="block space-y-1">
           <span className="text-xs text-neutral-400">Зөв гаралт</span>
-          <textarea value={output} maxLength={MAX_IO} rows={3} spellCheck={false} onChange={(e) => setOutput(e.target.value)} onBlur={() => output !== t.out && run(saveCodeTest(pid, {id: t.id, out: output}))} className={mono} data-test-out />
+          <textarea value={output} maxLength={MAX_IO} rows={3} spellCheck={false} onChange={(e) => setOutput(e.target.value)} onBlur={() => output !== out && run(saveCodeTest(pid, t, outs, {out: output}))} className={mono} data-test-out />
         </label>
       </div>
     </li>
@@ -261,7 +292,7 @@ function TestRow({n, t, pid, onError}: {n: number; t: CodeTest; pid: string; onE
  * «Шийдлээр гаралт гаргах»: the teacher's own solution run on every test's input, its output put as the right one.
  * The solution stays on this computer (it would show students the answer).
  */
-function Solution({p, tests, onError}: {p: CodeProblem; tests: CodeTest[]; onError: (e: string) => void}) {
+function Solution({p, tests, outs, onError}: {p: CodeProblem; tests: CodeTest[]; outs: Record<string, string>; onError: (e: string) => void}) {
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState(() => {
     try {
@@ -291,7 +322,7 @@ function Solution({p, tests, onError}: {p: CodeProblem; tests: CodeTest[]; onErr
         setBusy(false);
         return;
       }
-      await saveCodeTest(p.id, {id: t.id, out: r.out.replace(/\s+$/, '\n')}).catch((e) => onError((e as Error).message));
+      await saveCodeTest(p.id, t, outs, {out: r.out.replace(/\s+$/, '\n')}).catch((e) => onError((e as Error).message));
       done++;
     }
     setNote(`${done} тестийн гаралтыг бөглөлөө.`);

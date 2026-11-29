@@ -5,7 +5,7 @@ import Loading from '../components/Loading';
 import {InactiveNote, LockedNote} from '../components/Notices';
 import {Rich} from '../components/TopicParts';
 import {LESSONS, lessonOf, type Lesson} from '../code/lessons';
-import {sendCode, useCodeTests, useMyCodeSubs, usePublishedCodeProblems, type CodeProblem, type CodeSub} from '../lib/code';
+import {saltOf, sendCode, useCodeTests, useMyCodeSubs, usePublishedCodeProblems, type CodeProblem, type CodeSub} from '../lib/code';
 import {judge, runCpp, stopReason, TEMPLATE, VERDICT, type RunResult, type TestResult} from '../lib/cpp';
 import {Link, navigate, useLocation} from '../lib/router';
 import {useSession} from '../lib/session';
@@ -383,7 +383,7 @@ function ProblemView({p, uid, sub}: {p: CodeProblem; uid: string | null; sub?: C
     try {
       const passed = await judge(
         code,
-        list,
+        list.map((t) => ({in: t.in, out: t.sample ? t.out : undefined, hash: t.hash, salt: saltOf(p.id, t.id), sample: t.sample})),
         p.ms,
         (i, r) => {
           out[i] = r;
@@ -409,7 +409,7 @@ function ProblemView({p, uid, sub}: {p: CodeProblem; uid: string | null; sub?: C
       <header>
         <h2 className="text-xl font-bold">{p.title}</h2>
         <p className="text-xs text-neutral-400">
-          Хугацаа: {p.ms / 1000} сек · {tests.length} тест
+          Хугацаа: {p.ms / 1000} сек · {tests.length} тест{tests.length > samples.length ? ` (${tests.length - samples.length} нь далд)` : ''}
           {sub && <span className={sub.solved ? 'text-green-300' : 'text-amber-200'}> · {sub.solved ? 'Шийдсэн ✓' : `Хамгийн их ${sub.best}/${sub.total} тест давсан`}</span>}
         </p>
       </header>
@@ -479,7 +479,7 @@ function ProblemView({p, uid, sub}: {p: CodeProblem; uid: string | null; sub?: C
 }
 
 /** One test's result: right or what went wrong (a sample's input, the expected and the program's output shown). */
-function TestLine({i, r, test, show}: {i: number; r: TestResult; test: {in: string; out: string}; show: boolean}) {
+function TestLine({i, r, test, show}: {i: number; r: TestResult; test: {in: string; out?: string}; show: boolean}) {
   const ok = r.verdict === 'ok';
   const errors = r.verdict === 'compile' ? compileErrors(r.err) : [];
   return (
@@ -505,7 +505,7 @@ function TestLine({i, r, test, show}: {i: number; r: TestResult; test: {in: stri
           {(
             [
               ['Оролт', test.in],
-              ['Хүлээсэн', test.out],
+              ['Хүлээсэн', test.out ?? ''],
               ['Таны гаралт', r.got],
             ] as const
           ).map(([label, text]) => (
@@ -516,7 +516,7 @@ function TestLine({i, r, test, show}: {i: number; r: TestResult; test: {in: stri
           ))}
         </div>
       )}
-      {!ok && r.verdict === 'wrong' && !show && <p className="mt-1 text-xs text-neutral-400">Нууц тест: оролтыг нь харуулахгүй. Онцгой тохиолдлуудыг (0, сөрөг тоо, их тоо) бодож үзээрэй.</p>}
+      {!ok && r.verdict === 'wrong' && !show && <p className="mt-1 text-xs text-neutral-400">Далд тест: оролт, хариуг нь харуулахгүй. Онцгой тохиолдлуудыг (0, сөрөг тоо, их тоо) бодож үзээрэй.</p>}
     </li>
   );
 }
