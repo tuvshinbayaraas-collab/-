@@ -1,10 +1,35 @@
-import {Check, Eye, EyeOff, FolderInput, FolderPlus, Images, Library, Pencil, Trash2, X} from 'lucide-react';
+import {CalendarDays, Check, Eye, EyeOff, FolderInput, FolderPlus, Images, Library, Pencil, Trash2, X} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
 import {finishTask, loadPages, pageAdded, type AgentTask} from '../../lib/agents';
-import {addFolder, addProblems, deleteFolder, deleteProblems, MAX_NAME, moveOldKeys, moveProblems, pathTo, renameFolder, setKey, setKind, setPublished, uploadBankImage, useBankFolders, useBankProblems, within, type BankFolder, type BankProblem} from '../../lib/bank';
+import {
+  addFolder,
+  addProblems,
+  classStats,
+  deleteFolder,
+  deleteProblems,
+  examFolder,
+  MAX_NAME,
+  moveOldKeys,
+  moveProblems,
+  pathTo,
+  renameFolder,
+  saveStats,
+  setKey,
+  setKind,
+  setPublished,
+  uploadBankImage,
+  useAllBankAnswers,
+  useBankFolders,
+  useBankProblems,
+  useSavedStats,
+  within,
+  type BankFolder,
+  type BankProblem,
+  type ProblemStat,
+} from '../../lib/bank';
 import {agentPage} from '../../lib/pageSplit';
 import {navigate, useLocation} from '../../lib/router';
-import {problemNos} from '../../lib/topics';
+import {LETTER_LABELS, problemNos, type Letter} from '../../lib/topics';
 import Loading from '../../components/Loading';
 import {AgentSplitButton, AgentSplits, PAGE_FILES} from './AgentSplit';
 import AnswerPicker from './AnswerPicker';
@@ -29,6 +54,18 @@ export default function BankTab() {
   const folders = useBankFolders();
   const problems = useBankProblems();
   const at = useLocation().query.get('folder') ?? '';
+  // How the class did on each problem (inside a folder only: every student's answers are a lot to read for nothing).
+  const answers = useAllBankAnswers(!!at);
+  const saved = useSavedStats(!!at);
+  const all = problems ? Object.values(problems).flat() : null;
+  const stats = all && answers ? classStats(all, answers) : null;
+  // Kept where students can read them (each sees the class's share right once they have answered), where they changed.
+  const statsKey = stats ? JSON.stringify(Object.entries(stats).map(([id, x]) => [id, x.n, x.ok])) + JSON.stringify(all!.map((p) => [p.id, p.folder, !!p.key])) : '';
+  useEffect(() => {
+    if (all && stats && saved) void saveStats(all, stats, saved).catch(() => {});
+    // Once per change in the results (or in where problems are, or which have a right answer).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [statsKey, !!saved]);
   // Right answers still kept in the problems (from before they had their own place, out of students' reach): moved.
   const old = problems ? Object.values(problems).flat().filter((p) => p.oldKey) : [];
   useEffect(() => {
@@ -62,7 +99,7 @@ export default function BankTab() {
       {folder && <FolderHead folder={folder} folders={folders} problems={problems} />}
       {folder && <Publish folder={folder} folders={folders} problems={problems} />}
       <Folders at={at} folders={folders} problems={problems} />
-      {folder && <FolderProblems folder={folder} folders={folders} list={problems[folder.id] ?? []} />}
+      {folder && <FolderProblems folder={folder} folders={folders} list={problems[folder.id] ?? []} stats={stats} />}
     </div>
   );
 }
@@ -130,6 +167,17 @@ function Publish({folder, folders, problems}: {folder: BankFolder; folders: Bank
   const closedAbove = pathTo(folders, folder.id)
     .slice(0, -1)
     .filter((f) => !f.published);
+  const openAbove = () => {
+    setBusy(true);
+    setError('');
+    Promise.all(closedAbove.map((f) => setPublished(f, problems[f.id] ?? [], true))).then(
+      () => setBusy(false),
+      (e) => {
+        setBusy(false);
+        setError((e as Error).message);
+      },
+    );
+  };
   const toggle = () => {
     setBusy(true);
     setError('');
@@ -156,7 +204,10 @@ function Publish({folder, folders, problems}: {folder: BankFolder; folders: Bank
         )}
         {folder.published && closedAbove.length > 0 && (
           <span className="mt-1 block text-amber-200">
-            Дээрх «{closedAbove.map((f) => f.name).join(' › ')}» хавтас нийтлэгдээгүй тул сурагчид энэ хавтас руу орж чадахгүй. Тэр хавтсыг ч нийтэлнэ үү.
+            Дээрх «{closedAbove.map((f) => f.name).join(' › ')}» хавтас нийтлэгдээгүй тул сурагчид энэ хавтас руу орж чадахгүй.{' '}
+            <button type="button" onClick={openAbove} disabled={busy} className="font-semibold text-amber-100 underline disabled:opacity-60" data-open-above>
+              {closedAbove.length > 1 ? 'Тэднийг ч нийтлэх' : 'Түүнийг ч нийтлэх'}
+            </button>
           </span>
         )}
       </p>
@@ -183,6 +234,7 @@ function Publish({folder, folders, problems}: {folder: BankFolder; folders: Bank
 
 function Folders({at, folders, problems}: {at: string; folders: BankFolder[]; problems: Record<string, BankProblem[]>}) {
   const [name, setName] = useState<string | null>(null);
+  const [exam, setExam] = useState(false);
   const [error, setError] = useState('');
   const kids = folders.filter((f) => f.parent === at);
   const create = () => {
@@ -204,7 +256,9 @@ function Folders({at, folders, problems}: {at: string; folders: BankFolder[]; pr
           ))}
         </div>
       )}
-      {name !== null ? (
+      {exam ? (
+        <ExamMaker folders={folders} at={at} onClose={() => setExam(false)} />
+      ) : name !== null ? (
         <div className="flex flex-wrap items-center gap-2">
           <input
             autoFocus
@@ -224,16 +278,112 @@ function Folders({at, folders, problems}: {at: string; folders: BankFolder[]; pr
           </button>
         </div>
       ) : (
-        <button type="button" onClick={() => setName('')} className="flex items-center gap-1.5 rounded-full bg-neutral-800 px-4 py-2 text-sm font-medium hover:bg-neutral-700">
-          <FolderPlus size={15} /> {at ? 'Дотор нь хавтас үүсгэх' : 'Шинэ хавтас'}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setName('')} className="flex items-center gap-1.5 rounded-full bg-neutral-800 px-4 py-2 text-sm font-medium hover:bg-neutral-700">
+            <FolderPlus size={15} /> {at ? 'Дотор нь хавтас үүсгэх' : 'Шинэ хавтас'}
+          </button>
+          <button type="button" onClick={() => setExam(true)} className="flex items-center gap-1.5 rounded-full bg-neutral-800 px-4 py-2 text-sm font-medium hover:bg-neutral-700" data-exam-maker>
+            <CalendarDays size={15} /> ЭЕШ-ийн хувилбар
+          </button>
+        </div>
       )}
       {error && <p className="text-sm text-red-300">{error}</p>}
     </section>
   );
 }
 
-function FolderProblems({folder, folders, list}: {folder: BankFolder; folders: BankFolder[]; list: BankProblem[]}) {
+/** The ЭЕШ years there are to choose from: this one and next back to 2006 (the first). */
+const YEARS = Array.from({length: new Date().getFullYear() + 2 - 2006}, (_, i) => String(new Date().getFullYear() + 1 - i));
+
+/**
+ * «ЭЕШ-ийн хувилбар»: a year and a variant, and the folder for it made (ЭЕШ › 2025 › A хувилбар) and opened, for its
+ * PDF to go in. Students see a folder of years as a table of years and variants.
+ */
+function ExamMaker({folders, at, onClose}: {folders: BankFolder[]; at: string; onClose: () => void}) {
+  const [year, setYear] = useState(YEARS[1]);
+  const [letter, setLetter] = useState('A');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const make = () => {
+    setBusy(true);
+    setError('');
+    examFolder(folders, at, year, letter).then(
+      (fid) => {
+        onClose();
+        go(fid);
+      },
+      (e) => {
+        setBusy(false);
+        setError((e as Error).message);
+      },
+    );
+  };
+  const select = 'rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm';
+  return (
+    <div className="space-y-2 rounded-2xl bg-neutral-900 p-4" data-exam-form>
+      <p className="text-sm text-neutral-300">
+        Он, хувилбараа сонгоно. «ЭЕШ › {year} › {letter} хувилбар» хавтас үүснэ (байгаа бол тэр нь нээгдэнэ). Дараа нь PDF-ээ оруулна. Сурагчид он, хувилбарын хүснэгтээр харна.
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <select aria-label="Он" value={year} onChange={(e) => setYear(e.target.value)} className={select}>
+          {YEARS.map((y) => (
+            <option key={y} value={y}>
+              {y} он
+            </option>
+          ))}
+        </select>
+        <select aria-label="Хувилбар" value={letter} onChange={(e) => setLetter(e.target.value)} className={select}>
+          {['A', 'B', 'C', 'D', 'E'].map((l) => (
+            <option key={l} value={l}>
+              {l} хувилбар
+            </option>
+          ))}
+        </select>
+        <button type="button" onClick={make} disabled={busy} className="flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50">
+          <Check size={15} /> {busy ? 'Үүсгэж байна…' : 'Үүсгээд орох'}
+        </button>
+        <button type="button" onClick={onClose} className="rounded-full px-3 py-2 text-sm text-neutral-400 hover:bg-neutral-800">
+          Болих
+        </button>
+      </div>
+      {error && <p className="text-sm text-red-300">{error}</p>}
+    </div>
+  );
+}
+
+/** How the class did on one problem: how many answered, the share right, and (А–Д) how many picked each letter. */
+function ClassResult({p, s}: {p: BankProblem; s?: ProblemStat}) {
+  if (!s?.n) return <p className="text-xs text-neutral-500">Сурагч бодоогүй байна.</p>;
+  const share = p.key ? Math.round((s.ok / s.n) * 100) : null;
+  const tone = share === null ? 'bg-neutral-500' : share >= 70 ? 'bg-green-500' : share >= 40 ? 'bg-amber-400' : 'bg-red-500';
+  return (
+    <div className="space-y-1" data-class-result={share ?? ''}>
+      <p className="text-xs text-neutral-300">
+        <span className="font-semibold">{s.n} сурагч бодсон</span>
+        {share !== null ? ` · ${share}% нь зөв` : <span className="text-neutral-500"> · зөв хариулт оруулаагүй</span>}
+        {p.kind === 'choice' && (
+          <span className="text-neutral-400">
+            {' · '}
+            {Object.entries(s.picks)
+              .sort(([a], [b]) => a.localeCompare(b))
+              .map(([l, n]) => (
+                <span key={l} className={`mr-1.5 ${l === p.key ? 'font-semibold text-green-300' : ''}`}>
+                  {LETTER_LABELS[l as Letter] ?? l} {n}
+                </span>
+              ))}
+          </span>
+        )}
+      </p>
+      {share !== null && (
+        <span className="block h-1.5 overflow-hidden rounded-full bg-neutral-800" aria-hidden>
+          <span className={`block h-full rounded-full ${tone}`} style={{width: `${Math.max(share, 2)}%`}} />
+        </span>
+      )}
+    </div>
+  );
+}
+
+function FolderProblems({folder, folders, list, stats}: {folder: BankFolder; folders: BankFolder[]; list: BankProblem[]; stats: Record<string, ProblemStat> | null}) {
   const pagesRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[] | null>(null);
   const pageFiles = usePageFiles(setFiles);
@@ -244,6 +394,11 @@ function FolderProblems({folder, folders, list}: {folder: BankFolder; folders: B
   const [shown, setShown] = useState(PART);
   const chosen = list.filter((p) => picked.has(p.id));
   const nos = problemNos(list);
+  // Problems most of the class got wrong (3 answers or more, under 40% right).
+  const hard = list.flatMap((p, i) => {
+    const s = stats?.[p.id];
+    return p.key && s && s.n >= 3 && s.ok / s.n < 0.4 ? [i] : [];
+  });
   const run = (f: () => Promise<unknown>) => void f().catch((e) => setError((e as Error).message));
   const toggle = (id: string) =>
     setPicked((s) => {
@@ -365,6 +520,11 @@ function FolderProblems({folder, folders, list}: {folder: BankFolder; folders: B
         </div>
       )}
       {error && <p className="text-sm text-red-300">{error}</p>}
+      {hard.length > 0 && (
+        <p className="rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-200" data-hard>
+          Ихэнх нь алдсан (40%-иас бага нь зөв): {hard.map((i) => `${nos[i]}`).join(', ')}-р бодлого.
+        </p>
+      )}
       {!list.length ? (
         <p className="rounded-2xl bg-neutral-900 p-6 text-center text-sm text-neutral-400">Энэ хавтсанд бодлого алга.</p>
       ) : (
@@ -376,7 +536,8 @@ function FolderProblems({folder, folders, list}: {folder: BankFolder; folders: B
                 <span className="font-semibold">{nos[i]}.</span>
               </label>
               <BankProblemView p={p} no={nos[i]} />
-              <AnswerPicker p={{id: p.id, text: p.text, kind: p.kind, ...(p.choices ? {choices: p.choices} : {})}} answer={p.key ?? ''} onAnswer={(a) => run(() => setKey(p, a))} onKind={(k) => run(() => setKind(p, k))} />
+              {stats && <ClassResult p={p} s={stats[p.id]} />}
+              <AnswerPicker p={p} answer={p.key ?? ''} onAnswer={(a) => run(() => setKey(p, a))} onKind={(k) => run(() => setKind(p, k))} boxes />
             </li>
           ))}
         </ul>

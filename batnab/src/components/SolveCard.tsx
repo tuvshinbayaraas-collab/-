@@ -1,13 +1,15 @@
 import {CheckCircle2, XCircle} from 'lucide-react';
 import {useEffect, useState} from 'react';
-import {useBankImage} from '../lib/bank';
-import {LETTER_LABELS, lettersOf, verdict, type Letter, type Problem} from '../lib/topics';
+import {boxScore, useBankImage, type BankKind} from '../lib/bank';
+import {LETTER_LABELS, lettersOf, verdict, type Letter} from '../lib/topics';
+import Boxes, {cellsFull, cellsText, emptyCells} from './Boxes';
 import MathText from './MathText';
 import {Rich} from './TopicParts';
 
 /**
- * One problem to solve (the problem bank's, a video's): its picture or text, its choices or a box to write in; once
- * answered, right or wrong. `send` keeps the answer and gives the right one; `readKey` gives it once answered.
+ * One problem to solve (the problem bank's, a video's): its picture or text, its choices, a box to write in, or a
+ * part-2 problem's cells; once answered, right or wrong. `send` keeps the answer and gives the right one; `readKey`
+ * gives it once answered. `stat`: how the others did (shown once answered).
  */
 export default function SolveCard({
   p,
@@ -16,14 +18,20 @@ export default function SolveCard({
   answer,
   send: keep,
   readKey,
+  stat,
+  from,
 }: {
-  p: {id: string; text: string; img?: string; kind: Problem['kind']; choices?: Partial<Record<Letter, string>>};
+  p: {id: string; text: string; img?: string; kind: BankKind; choices?: Partial<Record<Letter, string>>; boxes?: string};
   num: number;
   /** The student (null: the teacher looking, who doesn't answer). */
   uid: string | null;
   answer?: {a: string};
   send: (a: string) => Promise<string | null>;
   readKey: () => Promise<string | null>;
+  /** Of those who answered it: how many, how many right. */
+  stat?: {n: number; ok: number} | null;
+  /** Where it is from (today's problems come from many folders). */
+  from?: string;
 }) {
   const url = useBankImage(p.img);
   const [pick, setPick] = useState('');
@@ -45,12 +53,14 @@ export default function SolveCard({
       : longest <= 14
         ? `grid-cols-2 ${['', 'sm:grid-cols-1', 'sm:grid-cols-2', 'sm:grid-cols-3', 'sm:grid-cols-4', 'sm:grid-cols-5'][n]}`
         : 'grid-cols-1 sm:grid-cols-2';
+  const boxes = p.kind === 'boxes';
+  const ready = boxes ? cellsFull(pick) : !!pick.trim();
   const send = async () => {
-    if (!uid || !pick.trim()) return;
+    if (!uid || !ready) return;
     setBusy(true);
     setError('');
     try {
-      setKey(await keep(p.kind === 'choice' ? pick : pick.trim()));
+      setKey(await keep(p.kind === 'answer' ? pick.trim() : pick));
     } catch (e) {
       setError(`Илгээж чадсангүй: ${(e as Error).message}`);
     }
@@ -58,10 +68,14 @@ export default function SolveCard({
   };
   const mine = answer?.a;
   const ok = mine !== undefined && key !== undefined ? verdict(mine, key) : undefined;
-  const shownKey = key ? (p.kind === 'choice' ? (LETTER_LABELS[key as Letter] ?? key) : key) : null;
+  const shownKey = key ? (p.kind === 'choice' ? (LETTER_LABELS[key as Letter] ?? key) : boxes && p.boxes ? cellsText(p.boxes, key) : key) : null;
+  const part = boxes && mine !== undefined && key ? boxScore(mine, key) : null;
   return (
     <li className={`rounded-2xl bg-neutral-900 p-4 sm:p-5 ${ok === true ? 'ring-1 ring-green-500/40' : ok === false ? 'ring-1 ring-red-500/40' : ''}`} data-bank-card={p.id}>
-      <p className="font-bold">{num}-р бодлого</p>
+      <p className="flex flex-wrap items-baseline gap-x-2 font-bold">
+        {num}-р бодлого
+        {from && <span className="min-w-0 truncate text-xs font-normal text-neutral-400">{from}</span>}
+      </p>
       {p.img &&
         (url ? (
           <img src={url} alt={`${num}-р бодлогын зураг`} className="mt-3 w-full rounded-lg bg-white object-contain" />
@@ -70,7 +84,15 @@ export default function SolveCard({
         ))}
       {p.text && <Rich text={p.text} className="mt-2" />}
       <div className="mt-4">
-        {p.kind === 'choice' ? (
+        {boxes ? (
+          !p.boxes ? (
+            <p className="rounded-xl bg-neutral-800/60 px-3 py-2 text-sm text-neutral-300">{mine !== undefined ? `Таны хариулт: ${mine}` : 'Багш энэ бодлогын нүднүүдийг оруулаагүй байна.'}</p>
+          ) : mine !== undefined ? (
+            <Boxes layout={p.boxes} value={mine} keyed={key} num={num} />
+          ) : (
+            <Boxes layout={p.boxes} value={pick || emptyCells(p.boxes)} onChange={uid ? setPick : undefined} num={num} />
+          )
+        ) : p.kind === 'choice' ? (
           <div className={`grid gap-2 ${cols}`} role="group" aria-label="Хариулт сонгох">
             {letters.map((l) => {
               const text = p.choices?.[l];
@@ -123,11 +145,11 @@ export default function SolveCard({
       </div>
       {mine === undefined ? (
         uid ? (
-          <button type="button" onClick={() => void send()} disabled={busy || !pick.trim()} className="mt-3 rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50">
+          <button type="button" onClick={() => void send()} disabled={busy || !ready || (boxes && !p.boxes)} className="mt-3 rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50">
             {busy ? 'Шалгаж байна…' : 'Шалгах'}
           </button>
         ) : (
-          <p className="mt-3 text-xs text-neutral-500">Сурагч энд хариултаа сонгоод «Шалгах» дарна.</p>
+          <p className="mt-3 text-xs text-neutral-500">{boxes ? 'Сурагч нүд бүрт цифр эсвэл «−» бичээд «Шалгах» дарна.' : 'Сурагч энд хариултаа сонгоод «Шалгах» дарна.'}</p>
         )
       ) : key === undefined ? (
         <p className="mt-3 text-sm text-neutral-400">Шалгаж байна…</p>
@@ -138,7 +160,12 @@ export default function SolveCard({
       ) : (
         <p className={`mt-3 flex items-center gap-1.5 text-sm font-semibold ${ok ? 'text-green-300' : 'text-red-300'}`} role="status">
           {ok ? <CheckCircle2 size={17} /> : <XCircle size={17} />}
-          {ok ? 'Зөв!' : `Буруу. Зөв хариулт: ${shownKey}`}
+          {ok ? 'Зөв!' : part ? `${part.right}/${part.total} хариулт зөв. Зөв нь: ${shownKey}` : `Буруу. Зөв хариулт: ${shownKey}`}
+        </p>
+      )}
+      {mine !== undefined && key !== undefined && stat && stat.n >= 3 && (
+        <p className="mt-1 text-xs text-neutral-400" data-solve-stat>
+          Бодсон {stat.n} сурагчийн {Math.round((stat.ok / stat.n) * 100)}% нь зөв бодсон.
         </p>
       )}
       {error && (

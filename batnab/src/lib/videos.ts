@@ -4,16 +4,16 @@
 // to check it was understood. Students mark the ones they have watched; the teacher sees who has.
 //   videoFolders/{fid} = {name, at, published? (true: open to students)}
 //   videos/{fid}/{vid} = {title, url, note?, at, marks? [{t (seconds), label}], problems? {pid: {text, img?, kind,
-//                         choices?, no?}}}: students read a published folder's
+//                         choices?, boxes?, no?}}}: students read a published folder's (kind and boxes as the bank's)
 //   videoKeys/{fid}/{vid}/{pid} = a problem's right answer: a student reads it once they have answered it
 //   videoAnswers/{uid}/{pid} = {a, at, fid, vid}: a student's answer, once
 //   videoWatched/{uid}/{vid} = when they marked it watched (taken back by removing it)
 import {equalTo, get, onValue, orderByChild, push, query, ref, remove, serverTimestamp, set, update} from 'firebase/database';
 import {useEffect, useState} from 'react';
-import type {BankProblem} from './bank';
+import type {BankKind, BankProblem} from './bank';
 import {db} from './firebase';
 import {useLive} from './live';
-import {LETTER_CODES, type Letter, type Problem} from './topics';
+import {LETTER_CODES, type Letter} from './topics';
 
 export interface VideoFolder {
   id: string;
@@ -30,8 +30,9 @@ export interface VideoProblem {
   id: string;
   text: string;
   img?: string;
-  kind: Problem['kind'];
+  kind: BankKind;
   choices?: Partial<Record<Letter, string>>;
+  boxes?: string;
   no?: number;
 }
 export interface Video {
@@ -71,7 +72,9 @@ function parseVideo(folder: string, id: string, v: unknown): Video | null {
       if (!p || typeof p.text !== 'string') return [];
       const c = (p.choices ?? {}) as Record<string, unknown>;
       const choices = Object.fromEntries(LETTER_CODES.filter((k) => typeof c[k] === 'string').map((k) => [k, c[k] as string]));
-      return [{id: pid, text: p.text, img: str(p.img) || undefined, kind: p.kind === 'answer' ? ('answer' as const) : ('choice' as const), ...(Object.keys(choices).length ? {choices} : {}), no: num(p.no) || undefined}];
+      const kind: BankKind = p.kind === 'answer' || p.kind === 'boxes' ? p.kind : 'choice';
+      const boxes = kind === 'boxes' && typeof p.boxes === 'string' && /^[a-z]+( [a-z]+)*$/.test(p.boxes) ? p.boxes : undefined;
+      return [{id: pid, text: p.text, img: str(p.img) || undefined, kind, ...(Object.keys(choices).length ? {choices} : {}), ...(boxes ? {boxes} : {}), no: num(p.no) || undefined}];
     });
   return {id, folder, title: x.title, url: x.url, note: str(x.note), at: num(x.at), marks, problems};
 }
@@ -168,7 +171,7 @@ export function linkProblems(v: Video, ps: BankProblem[]) {
   for (const p of ps.slice(0, Math.max(0, MAX_PROBLEMS - v.problems.length))) {
     const id = push(ref(db, `videos/${v.folder}/${v.id}/problems`)).key!;
     const choices = p.choices && Object.values(p.choices).some(Boolean) ? p.choices : null;
-    ops[`videos/${v.folder}/${v.id}/problems/${id}`] = {text: p.text, img: p.img ?? null, kind: p.kind, choices, no: p.no ?? null};
+    ops[`videos/${v.folder}/${v.id}/problems/${id}`] = {text: p.text, img: p.img ?? null, kind: p.kind, choices, boxes: p.boxes ?? null, no: p.no ?? null};
     if (p.key) ops[`videoKeys/${v.folder}/${v.id}/${id}`] = p.key;
   }
   return update(ref(db), ops);

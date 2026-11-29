@@ -1,5 +1,6 @@
 import {ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Eye, EyeOff, Folder, FolderPlus, Info, Link2, Pencil, PlayCircle, Plus, Trash2, Video as VideoIcon, X} from 'lucide-react';
 import {useState} from 'react';
+import {cellsText} from '../../components/Boxes';
 import Loading from '../../components/Loading';
 import {Rich} from '../../components/TopicParts';
 import VideoEmbed, {canSeek, videoSource} from '../../components/VideoEmbed';
@@ -439,7 +440,7 @@ function VideoAdmin({
 
 function LinkedProblem({no, p, answer, onRemove}: {no: number; p: Video['problems'][number]; answer?: string; onRemove: () => void}) {
   const url = useBankImage(p.img);
-  const shown = answer ? (p.kind === 'choice' ? (LETTER_LABELS[answer as keyof typeof LETTER_LABELS] ?? answer) : answer) : null;
+  const shown = answer ? (p.kind === 'choice' ? (LETTER_LABELS[answer as keyof typeof LETTER_LABELS] ?? answer) : p.kind === 'boxes' && p.boxes ? cellsText(p.boxes, answer) : answer) : null;
   return (
     <li className="space-y-1 rounded-xl bg-neutral-800/60 p-2 text-sm" data-video-problem={p.id}>
       <div className="flex items-center gap-2">

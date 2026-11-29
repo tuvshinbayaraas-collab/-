@@ -1,9 +1,28 @@
 import {Check} from 'lucide-react';
-import {LETTER_LABELS, lettersOf, normalize, type Problem} from '../../lib/topics';
+import {useEffect, useState} from 'react';
+import {cellsText} from '../../components/Boxes';
+import {boxLayout, cleanBoxes, type BankKind} from '../../lib/bank';
+import {LETTER_LABELS, lettersOf, normalize, type Letter} from '../../lib/topics';
 import {field} from './MathField';
 
-/** The right answer: the А–Д letters (a second tap clears it) or the written answer; and which of the two it is. */
-export default function AnswerPicker({p, answer, onAnswer, onKind}: {p: Problem; answer: string; onAnswer: (a: string) => void; onKind: (k: Problem['kind']) => void}) {
+/**
+ * The right answer: the А–Д letters (a second tap clears it), the written answer, or (the bank's, `boxes`) a part-2
+ * problem's digits; and which of these it is.
+ */
+export default function AnswerPicker<K extends BankKind>({
+  p,
+  answer,
+  onAnswer,
+  onKind,
+  boxes,
+}: {
+  p: {id?: string; text?: string; kind: K; choices?: Partial<Record<Letter, string>>};
+  answer: string;
+  onAnswer: (a: string) => void;
+  onKind: (k: K) => void;
+  /** Offer part-2 cells (a, b, c…) as a third kind. */
+  boxes?: boolean;
+}) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       {p.kind === 'choice' ? (
@@ -21,6 +40,8 @@ export default function AnswerPicker({p, answer, onAnswer, onKind}: {p: Problem;
             </button>
           ))}
         </div>
+      ) : p.kind === 'boxes' ? (
+        <BoxesKey answer={answer} onAnswer={onAnswer} />
       ) : (
         <input value={answer} maxLength={40} onChange={(e) => onAnswer(normalize(e.target.value))} placeholder="Зөв хариулт: 12, -3.5, 2/3" aria-label="Зөв хариулт" className={`${field} w-48 py-2 text-sm`} />
       )}
@@ -29,13 +50,44 @@ export default function AnswerPicker({p, answer, onAnswer, onKind}: {p: Problem;
           [
             ['choice', 'А–Д сонголт'],
             ['answer', 'Хариулт бичих'],
+            ...(boxes ? ([['boxes', 'a, b, c нүд']] as const) : []),
           ] as const
         ).map(([k, label]) => (
-          <button key={k} type="button" role="radio" aria-checked={p.kind === k} onClick={() => onKind(k)} className={`rounded-full px-2.5 py-1 font-medium ${p.kind === k ? 'bg-neutral-600 text-neutral-50' : 'text-neutral-400'}`}>
+          <button key={k} type="button" role="radio" aria-checked={p.kind === k} onClick={() => onKind(k as K)} className={`rounded-full px-2.5 py-1 font-medium ${p.kind === k ? 'bg-neutral-600 text-neutral-50' : 'text-neutral-400'}`}>
             {label}
           </button>
         ))}
       </div>
+    </div>
+  );
+}
+
+/**
+ * A part-2 problem's right answer, typed as its numbers with a space between («2 31 -5»: a=2, bc=31, de=−5), and
+ * saved when the box is left or Enter is pressed (spaces are part of it, so not saved at each key).
+ */
+function BoxesKey({answer, onAnswer}: {answer: string; onAnswer: (a: string) => void}) {
+  const [text, setText] = useState(answer);
+  useEffect(() => setText(answer), [answer]);
+  const clean = cleanBoxes(text);
+  const save = () => clean !== answer && onAnswer(clean);
+  return (
+    <div className="flex min-w-0 flex-col gap-1">
+      <input
+        value={text}
+        maxLength={60}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={save}
+        onKeyDown={(e) => e.key === 'Enter' && save()}
+        placeholder="Жишээ: 2 31 -5"
+        aria-label="Зөв хариулт: тоонуудыг зайгаар тусгаарлана"
+        className={`${field} w-48 py-2 text-sm`}
+        data-boxes-key
+      />
+      <span className="text-xs text-neutral-400" data-boxes-preview>
+        {clean ? cellsText(boxLayout(clean), clean) : 'Тоо бүрийн хооронд зай авна: 2 31 -5 → a=2, bc=31, de=−5'}
+        {clean && clean !== answer && <span className="text-amber-300"> · Enter дарж хадгална</span>}
+      </span>
     </div>
   );
 }

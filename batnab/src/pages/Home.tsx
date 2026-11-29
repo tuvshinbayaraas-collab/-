@@ -1,10 +1,12 @@
-import {BookOpen, Check, ChevronRight, FlaskConical, GraduationCap, Library, Lock, LogIn, PlayCircle, School, Timer, Trophy} from 'lucide-react';
+import {BookOpen, Check, ChevronRight, FlaskConical, GraduationCap, Library, Lock, LogIn, PlayCircle, School, Target, Timer, Trophy} from 'lucide-react';
 import AppNudge from '../components/AppNudge';
+import ExamCountdown from '../components/ExamCountdown';
 import {LogoMark} from '../components/Logo';
 import {InactiveNote, loginHref} from '../components/Notices';
 import Today, {Shortcuts} from '../components/Today';
 import {inProgress} from '../lib/attempt';
-import {usePublishedFolders} from '../lib/bank';
+import {useBankAnswers, usePublishedFolders} from '../lib/bank';
+import {DAILY, keptDaily} from '../lib/bankStudy';
 import {usePublishedVideoFolders} from '../lib/videos';
 import {useClasses} from '../lib/classes';
 import {examState, useExamAnswer, useExams, type Exam} from '../lib/exams';
@@ -108,6 +110,7 @@ export default function Home() {
             )}
             {!session.admin && <span>{week.length ? `Энэ долоо хоногт ${week.length} тест өгсөн` : 'Энэ долоо хоногийн эхний тестээ өгөөрэй'}</span>}
           </p>
+          <ExamCountdown className="relative mt-3" />
         </section>
       ) : (
         <Hero trial={trial ? {id: trial.id} : undefined} guest={session.ready && !session.user} admin={session.admin} />
@@ -149,7 +152,7 @@ export default function Home() {
           {student && (
             <div className="mt-6">
               <TopicsSection classId={session.profile?.class} uid={session.user!.uid} />
-              <BankSection />
+              <BankSection uid={session.admin ? null : session.user!.uid} />
               <VideoSection />
             </div>
           )}
@@ -341,10 +344,14 @@ function TopicsSection({classId, uid}: {classId?: string; uid: string}) {
 }
 
 /** The problem bank's folders the teacher has published (shown only when there are some), each opening in «Бодлогын сан». */
-function BankSection() {
+function BankSection({uid}: {uid: string | null}) {
   const folders = usePublishedFolders();
+  const answers = useBankAnswers(uid);
   const top = (folders ?? []).filter((f) => !f.parent);
   if (!top.length) return null;
+  // Today's ten as last worked out on this phone (in the bank): how many are done, without reading the bank here.
+  const kept = uid ? keptDaily(uid) : null;
+  const done = kept && answers ? kept.filter((id) => answers[id]).length : 0;
   return (
     <section className="mt-6" data-home-bank>
       <div className="mb-2 flex items-center justify-between">
@@ -355,6 +362,18 @@ function BankSection() {
           </Link>
         )}
       </div>
+      {uid && (
+        <Link href="/bank?daily=1" className="mb-3 flex items-center gap-3 rounded-2xl bg-blue-500/10 p-4 hover:bg-blue-500/15 sm:gap-4" data-home-daily={kept ? `${done}/${kept.length}` : ''}>
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-500/20 text-blue-300">
+            <Target size={20} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <p className="text-lg font-semibold leading-snug">Өнөөдрийн {DAILY} бодлого</p>
+            <p className="text-sm text-neutral-400">{kept?.length ? (done === kept.length ? 'Өнөөдрийнхөө бодлогыг бодож дууслаа' : `${done}/${kept.length} бодсон`) : 'Сангаас өдөр бүр шинэ бодлого'}</p>
+          </div>
+          <ChevronRight size={16} className="shrink-0 text-blue-400" />
+        </Link>
+      )}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {top.slice(0, 4).map((f) => {
           const inner = folders!.filter((x) => x.parent === f.id).length;

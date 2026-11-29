@@ -1,4 +1,5 @@
 import {ChevronRight, Eye, Folder, Home} from 'lucide-react';
+import {cellsText} from '../../components/Boxes';
 import {Rich} from '../../components/TopicParts';
 import {pathTo, useBankImage, type BankFolder, type BankProblem} from '../../lib/bank';
 import {LETTER_CODES, LETTER_LABELS} from '../../lib/topics';
@@ -6,7 +7,7 @@ import {LETTER_CODES, LETTER_LABELS} from '../../lib/topics';
 /** A bank problem as a card shows it: its number, picture or text, choices, and right answer. */
 export function BankProblemView({p, no, compact}: {p: BankProblem; no: number; compact?: boolean}) {
   const url = useBankImage(p.img);
-  const key = p.key ? (p.kind === 'choice' ? (LETTER_LABELS[p.key as keyof typeof LETTER_LABELS] ?? p.key) : p.key) : null;
+  const key = p.key ? (p.kind === 'choice' ? (LETTER_LABELS[p.key as keyof typeof LETTER_LABELS] ?? p.key) : p.kind === 'boxes' && p.boxes ? cellsText(p.boxes, p.key) : p.key) : null;
   return (
     <div className="min-w-0 space-y-2">
       {p.img &&

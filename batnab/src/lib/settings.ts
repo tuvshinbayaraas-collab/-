@@ -1,5 +1,5 @@
 // Site settings the teacher controls (settings/…, readable by everyone).
-import {onValue, ref, set} from 'firebase/database';
+import {onValue, ref, set, update} from 'firebase/database';
 import {useSyncExternalStore} from 'react';
 import {db} from './firebase';
 
@@ -23,9 +23,12 @@ export interface Settings {
   leadHelp: boolean;
   /** Whether the math games (src/games) are open to students. */
   games: boolean;
+  /** An exam to count the days to on students' pages («ЭЕШ хүртэл 186 өдөр»): its name and day ('' for none). */
+  examName: string;
+  examDate: string;
 }
 
-const DEFAULTS: Settings = {trial: '1A', retakes: true, leaderboard: true, photos: true, shuffleChoices: true, studentPolls: true, leadRemind: true, leadNotes: true, leadReports: true, leadHelp: true, games: true};
+const DEFAULTS: Settings = {trial: '1A', retakes: true, leaderboard: true, photos: true, shuffleChoices: true, studentPolls: true, leadRemind: true, leadNotes: true, leadReports: true, leadHelp: true, games: true, examName: 'ЭЕШ', examDate: ''};
 
 let current: Settings | null = null;
 const listeners = new Set<() => void>();
@@ -50,6 +53,8 @@ function start() {
         leadReports: v.leadReports !== false,
         leadHelp: v.leadHelp !== false,
         games: v.games !== false,
+        examName: typeof v.examName === 'string' && v.examName.trim() ? v.examName : DEFAULTS.examName,
+        examDate: typeof v.examDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.examDate) ? v.examDate : '',
       };
       listeners.forEach((l) => l());
     },
@@ -88,3 +93,6 @@ export function settingsReady(ms = 4000): Promise<Settings> {
 }
 
 export const saveSetting = <K extends keyof Settings>(name: K, value: Settings[K]) => set(ref(db, `settings/${name}`), value);
+
+/** The exam counted down to on students' pages: its name and day, or none (an empty day). */
+export const saveExam = (name: string, date: string) => update(ref(db, 'settings'), {examName: name.trim().slice(0, 40) || null, examDate: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : null});

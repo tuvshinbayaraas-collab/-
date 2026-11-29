@@ -1,7 +1,8 @@
 import {Download} from 'lucide-react';
 import {useState} from 'react';
 import Switch, {SavedNote, useSavedNote} from '../../components/Switch';
-import {useSettings, saveSetting, type Settings} from '../../lib/settings';
+import {useSettings, saveExam, saveSetting, type Settings} from '../../lib/settings';
+import ExamCountdown from '../../components/ExamCountdown';
 import {TESTS} from '../../tests';
 import {untilReset} from '../../lib/week';
 import BackupSection from './Backup';
@@ -47,6 +48,8 @@ export default function SettingsTab({data}: {data: AdminData}) {
           ))}
         </select>
       </section>
+
+      <ExamDay settings={settings} onSaved={flash} onError={setError} />
 
       <section className="divide-y divide-neutral-800 overflow-hidden rounded-2xl bg-neutral-900">
         {row(
@@ -107,5 +110,31 @@ export default function SettingsTab({data}: {data: AdminData}) {
         </ul>
       </section>
     </div>
+  );
+}
+
+/** «Шалгалт хүртэл»: the exam students see the days left to (on their home page and in the problem bank). */
+function ExamDay({settings, onSaved, onError}: {settings: Settings; onSaved: () => void; onError: (e: string) => void}) {
+  const [name, setName] = useState(settings.examName);
+  const save = (n: string, date: string) => {
+    onError('');
+    saveExam(n, date).then(onSaved, (e) => onError((e as Error).message));
+  };
+  const field = 'rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 outline-none focus:border-blue-500';
+  return (
+    <section className="rounded-2xl bg-neutral-900 p-5" data-exam-day>
+      <h2 className="font-semibold">Шалгалт хүртэл хэдэн өдөр</h2>
+      <p className="mt-1 text-sm text-neutral-400">Өдрийг нь оруулбал сурагчдын нүүр хуудас, бодлогын санд «ЭЕШ хүртэл 186 өдөр» гэж гарна. Шалгалт өнгөрөхөд өөрөө алга болно.</p>
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        <input aria-label="Шалгалтын нэр" value={name} maxLength={40} onChange={(e) => setName(e.target.value)} onBlur={() => name.trim() !== settings.examName && save(name, settings.examDate)} className={`${field} w-40`} />
+        <input type="date" aria-label="Шалгалтын өдөр" value={settings.examDate} onChange={(e) => save(name, e.target.value)} className={field} />
+        {settings.examDate && (
+          <button type="button" onClick={() => save(name, '')} className="rounded-full px-3 py-2 text-sm text-neutral-400 hover:bg-neutral-800">
+            Арилгах
+          </button>
+        )}
+      </div>
+      <ExamCountdown className="mt-3" />
+    </section>
   );
 }
