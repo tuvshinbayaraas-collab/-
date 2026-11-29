@@ -15,7 +15,7 @@
 //   bankImages/{iid} = a picture (data URL), as topicImages holds them
 import {equalTo, get, onValue, orderByChild, push, query, ref, serverTimestamp, set, update} from 'firebase/database';
 import {useEffect, useState} from 'react';
-import {db} from './firebase';
+import {auth, db} from './firebase';
 import {useLive, useSignIns} from './live';
 import {compress, LETTER_CODES, normalize, verdict, type Letter, type Problem} from './topics';
 
@@ -56,18 +56,23 @@ export const MAX_NAME = 80;
 
 const isLayout = (v: unknown): v is string => typeof v === 'string' && /^[a-z]+( [a-z]+)*$/.test(v) && v.length <= 60;
 
+/** The most cells a part-2 problem has: a to z. */
+export const MAX_CELLS = 26;
+
 /**
  * A part-2 right answer as the teacher types it: digits and minus signs, a space between the numbers («2 31 -5»: a=2,
- * bc=31, de=−5); «a=2, bc=31» and «−» read as well. At most 40 characters (what the database keeps).
+ * bc=31, de=−5); «a=2, bc=31» and «−» read as well. At most 26 cells (a–z) and 40 characters (what the database keeps).
  */
 export function cleanBoxes(s: string) {
+  let cells = 0;
   const out = s
     .replace(/[a-z]+\s*=/gi, ' ')
     .replace(/[−–—]/g, '-')
     .replace(/[^0-9\- ]/g, ' ')
     .replace(/\s+/g, ' ')
-    .trim();
-  return out.slice(0, 40).trim();
+    .trim()
+    .replace(/[0-9-]/g, (c) => (++cells <= MAX_CELLS ? c : ''));
+  return out.slice(0, 40).replace(/\s+/g, ' ').trim();
 }
 
 /** The cells of a part-2 right answer: «2 31 -5» → «a bc de». */
@@ -492,13 +497,14 @@ export async function answerBank(uid: string, p: BankProblem, a: string) {
 }
 
 const keyReads = new Map<string, Promise<string | null>>();
-/** A problem's right answer, once the student has answered it (null: none given); read once per visit. */
+/** A problem's right answer, once the student has answered it (null: none given); read once per visit and person. */
 export function bankKey(p: Pick<BankProblem, 'folder' | 'id'>) {
-  const at = `${p.folder}/${p.id}`;
+  const path = `${p.folder}/${p.id}`;
+  const at = `${auth.currentUser?.uid ?? ''}|${path}`;
   if (!keyReads.has(at))
     keyReads.set(
       at,
-      get(ref(db, `bankKeys/${at}`)).then(
+      get(ref(db, `bankKeys/${path}`)).then(
         (s) => (typeof s.val() === 'string' ? (s.val() as string) : null),
         () => {
           keyReads.delete(at);

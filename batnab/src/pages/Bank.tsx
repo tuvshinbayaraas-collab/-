@@ -1,6 +1,5 @@
 import {ChevronLeft, ChevronRight, Flame, Library, Target, TrendingUp} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
-import ExamCountdown from '../components/ExamCountdown';
 import {InactiveNote, LockedNote} from '../components/Notices';
 import SolveCard from '../components/SolveCard';
 import Loading from '../components/Loading';
@@ -75,7 +74,6 @@ export default function Bank() {
           </p>
         </div>
       </header>
-      {!at && !daily && <ExamCountdown />}
       {!folders ? (
         <Loading small />
       ) : daily ? (
@@ -119,11 +117,27 @@ export default function Bank() {
   );
 }
 
+/**
+ * All of today's ten done (wherever they were solved: here or in their folders): the day counts for the daily streak,
+ * once, if nothing else counted it yet.
+ */
+function useCountDay(uid: string, today: BankProblem[] | null, all: boolean) {
+  const stats = useStats(uid);
+  const counted = useRef(false);
+  useEffect(() => {
+    if (all && today && stats && !doneToday(stats) && !counted.current) {
+      counted.current = true;
+      void practised(stats, today.length).catch(() => {});
+    }
+  }, [all, stats, today]);
+}
+
 /** Today's ten: how many are done, and the way in. */
 function DailyCard({uid, problems, answers}: {uid: string; problems: Record<string, BankProblem[]> | null; answers: Record<string, BankAnswer> | null}) {
   const today = problems && answers ? dailyPick(uid, Object.values(problems).flat(), answers) : null;
   const done = today && answers ? today.filter((p) => answers[p.id]).length : 0;
   const all = !!today?.length && done === today.length;
+  useCountDay(uid, today, all);
   return (
     <Link
       href="/bank?daily=1"
@@ -161,20 +175,13 @@ function DailyCard({uid, problems, answers}: {uid: string; problems: Record<stri
 
 /** /bank?daily=1: today's ten, each with the folder it is from; done, the day counts for the streak. */
 function Daily({uid, folders, problems, answers}: {uid: string; folders: BankFolder[]; problems: Record<string, BankProblem[]> | null; answers: Record<string, BankAnswer> | null}) {
-  const stats = useStats(uid);
   const today = problems && answers ? dailyPick(uid, Object.values(problems).flat(), answers) : null;
+  const none = !!problems && !Object.values(problems).some((ps) => ps.length);
   const done = today && answers ? today.filter((p) => answers[p.id]) : [];
   const right = useRight(done, answers ?? {});
   const all = !!today?.length && done.length === today.length;
   const classes = useStatsOf(today ? today.map((p) => p.folder) : null);
-  // All of today's ten done: the day counts for the daily streak (once, if nothing else counted it yet).
-  const counted = useRef(false);
-  useEffect(() => {
-    if (all && stats && !doneToday(stats) && !counted.current) {
-      counted.current = true;
-      void practised(stats, today!.length).catch(() => {});
-    }
-  }, [all, stats, today]);
+  useCountDay(uid, today, all);
   if (!today || !answers) return <Loading small />;
   return (
     <section className="space-y-3" aria-label={`Өнөөдрийн ${DAILY} бодлого`} data-daily>
@@ -187,7 +194,9 @@ function Daily({uid, folders, problems, answers}: {uid: string; folders: BankFol
         </h2>
         <p className="mt-1 text-sm text-neutral-300" data-daily-progress>
           {!today.length
-            ? 'Бүх бодлогыг бодсон байна. Багш шинэ бодлого нэмэхийг хүлээгээрэй.'
+            ? none
+              ? 'Багш одоогоор бодлого нийтлээгүй байна.'
+              : 'Бүх бодлогыг бодсон байна. Багш шинэ бодлого нэмэхийг хүлээгээрэй.'
             : `${done.length}/${today.length} бодсон${right !== null && done.length ? ` · ${right} зөв` : ''}`}
         </p>
         {!!today.length && (

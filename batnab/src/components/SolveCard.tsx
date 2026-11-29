@@ -35,6 +35,13 @@ export default function SolveCard({
 }) {
   const url = useBankImage(p.img);
   const [pick, setPick] = useState('');
+  // A pick made for another kind of answer (the teacher changed it meanwhile) is let go.
+  const shape = `${p.kind}|${p.boxes ?? ''}`;
+  const [pickFor, setPickFor] = useState(shape);
+  if (pickFor !== shape) {
+    setPickFor(shape);
+    setPick('');
+  }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   // The right answer: undefined until known, null when the teacher hasn't given one.
@@ -90,7 +97,7 @@ export default function SolveCard({
           ) : mine !== undefined ? (
             <Boxes layout={p.boxes} value={mine} keyed={key} num={num} />
           ) : (
-            <Boxes layout={p.boxes} value={pick || emptyCells(p.boxes)} onChange={uid ? setPick : undefined} num={num} />
+            <Boxes key={p.boxes} layout={p.boxes} value={pick || emptyCells(p.boxes)} onChange={uid ? setPick : undefined} num={num} />
           )
         ) : p.kind === 'choice' ? (
           <div className={`grid gap-2 ${cols}`} role="group" aria-label="Хариулт сонгох">

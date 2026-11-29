@@ -1,12 +1,13 @@
 import {BookOpen, Check, ChevronRight, FlaskConical, GraduationCap, Library, Lock, LogIn, PlayCircle, School, Target, Timer, Trophy} from 'lucide-react';
+import {useEffect} from 'react';
 import AppNudge from '../components/AppNudge';
-import ExamCountdown from '../components/ExamCountdown';
 import {LogoMark} from '../components/Logo';
 import {InactiveNote, loginHref} from '../components/Notices';
 import Today, {Shortcuts} from '../components/Today';
 import {inProgress} from '../lib/attempt';
 import {useBankAnswers, usePublishedFolders} from '../lib/bank';
 import {DAILY, keptDaily} from '../lib/bankStudy';
+import {doneToday, practised, useStats} from '../lib/stats';
 import {usePublishedVideoFolders} from '../lib/videos';
 import {useClasses} from '../lib/classes';
 import {examState, useExamAnswer, useExams, type Exam} from '../lib/exams';
@@ -110,7 +111,6 @@ export default function Home() {
             )}
             {!session.admin && <span>{week.length ? `Энэ долоо хоногт ${week.length} тест өгсөн` : 'Энэ долоо хоногийн эхний тестээ өгөөрэй'}</span>}
           </p>
-          <ExamCountdown className="relative mt-3" />
         </section>
       ) : (
         <Hero trial={trial ? {id: trial.id} : undefined} guest={session.ready && !session.user} admin={session.admin} />
@@ -348,10 +348,18 @@ function BankSection({uid}: {uid: string | null}) {
   const folders = usePublishedFolders();
   const answers = useBankAnswers(uid);
   const top = (folders ?? []).filter((f) => !f.parent);
-  if (!top.length) return null;
   // Today's ten as last worked out on this phone (in the bank): how many are done, without reading the bank here.
   const kept = uid ? keptDaily(uid) : null;
   const done = kept && answers ? kept.filter((id) => answers[id]).length : 0;
+  // Today's ten finished in their folders: the day counted here too (as in the bank), once.
+  const stats = useStats(uid ?? undefined);
+  const finished = !!kept?.length && done === kept.length;
+  useEffect(() => {
+    if (finished && stats && !doneToday(stats)) void practised(stats, kept!.length).catch(() => {});
+    // Once it is finished (and the streak read).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finished, !!stats]);
+  if (!top.length) return null;
   return (
     <section className="mt-6" data-home-bank>
       <div className="mb-2 flex items-center justify-between">
