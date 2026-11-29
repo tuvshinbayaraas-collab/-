@@ -1664,6 +1664,95 @@
         }
       }
     },
+    "codeProblems": {
+      ".read": "auth != null && (root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true && query.orderByChild === 'published' && query.equalTo === true))",
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$pid": {
+        ".validate": "$pid.matches(/^[A-Za-z0-9_-]{1,40}$/) && newData.hasChildren(['title', 'text', 'at'])",
+        "title": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 120"
+        },
+        "text": {
+          ".validate": "newData.isString() && newData.val().length <= 8000"
+        },
+        "at": {
+          ".validate": "newData.isNumber()"
+        },
+        "published": {
+          ".validate": "newData.val() === true"
+        },
+        "ms": {
+          ".validate": "newData.val() === 1000 || newData.val() === 2000 || newData.val() === 3000 || newData.val() === 5000"
+        },
+        "order": {
+          ".validate": "newData.isNumber()"
+        },
+        "$other": {
+          ".validate": false
+        }
+      },
+      ".indexOn": [
+        "published"
+      ]
+    },
+    "codeTests": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$pid": {
+        ".read": "auth != null && root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true && root.child('codeProblems').child($pid).child('published').val() === true",
+        ".validate": "$pid.matches(/^[A-Za-z0-9_-]{1,40}$/)",
+        "$tid": {
+          ".validate": "$tid.matches(/^[A-Za-z0-9_-]{1,40}$/) && newData.hasChildren(['in', 'out', 'at'])",
+          "in": {
+            ".validate": "newData.isString() && newData.val().length <= 10000"
+          },
+          "out": {
+            ".validate": "newData.isString() && newData.val().length <= 10000"
+          },
+          "sample": {
+            ".validate": "newData.val() === true"
+          },
+          "at": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "codeSubs": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$pid": {
+          ".write": "auth != null && auth.uid === $uid && root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true && root.child('codeProblems').child($pid).child('published').val() === true && newData.exists()",
+          ".validate": "$pid.matches(/^[A-Za-z0-9_-]{1,40}$/) && newData.hasChildren(['code', 'at', 'passed', 'total', 'best']) && newData.child('passed').val() <= newData.child('total').val() && newData.child('best').val() >= newData.child('passed').val() && (!data.exists() || newData.child('best').val() >= data.child('best').val()) && (data.child('solved').val() !== true || newData.child('solved').val() === true)",
+          "code": {
+            ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 20000"
+          },
+          "at": {
+            ".validate": "newData.val() === now || (root.child('admins').child(auth.uid).val() === true && newData.isNumber())"
+          },
+          "passed": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 30"
+          },
+          "total": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 30"
+          },
+          "best": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 30"
+          },
+          "solved": {
+            ".validate": "newData.val() === true && (data.val() === true || newData.parent().child('passed').val() === newData.parent().child('total').val())"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
     "agentTasks": {
       ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
       ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",

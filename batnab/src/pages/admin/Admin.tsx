@@ -1,4 +1,4 @@
-import {BarChart3, BookOpen, Bot, CalendarClock, ClipboardList, KeyRound, Library, MessageCircleQuestion, PlayCircle, Printer, Settings2, Users} from 'lucide-react';
+import {BarChart3, BookOpen, Bot, CalendarClock, ClipboardList, Code2, KeyRound, Library, MessageCircleQuestion, PlayCircle, Printer, Settings2, Users} from 'lucide-react';
 import {useEffect, useMemo, useRef} from 'react';
 import {CenterNote, LockedNote} from '../../components/Notices';
 import {Link, useLocation} from '../../lib/router';
@@ -11,6 +11,7 @@ import {useAdminData} from './data';
 import AgentTab from './AgentTab';
 import BankTab from './BankTab';
 import VideoTab from './VideoTab';
+import CodeTab from './CodeTab';
 import Exams from './Exams';
 import Keys from './Keys';
 import Overview from './Overview';
@@ -31,6 +32,7 @@ const TABS = [
   {id: 'topics', label: 'Сэдэв', icon: BookOpen},
   {id: 'bank', label: 'Бодлого', icon: Library},
   {id: 'video', label: 'Видео', icon: PlayCircle},
+  {id: 'code', label: 'C++', icon: Code2},
   {id: 'tasks', label: 'Даалгавар', icon: ClipboardList},
   {id: 'questions', label: 'Асуулт', icon: MessageCircleQuestion},
   {id: 'keys', label: 'Түлхүүр', icon: KeyRound},
@@ -121,6 +123,8 @@ export default function Admin({student, topic, report}: {student?: string; topic
           <BankTab />
         ) : tab === 'video' ? (
           <VideoTab />
+        ) : tab === 'code' ? (
+          <CodeTab data={data} />
         ) : tab === 'agent' ? (
           <AgentTab />
         ) : tab === 'settings' ? (
