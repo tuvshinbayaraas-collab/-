@@ -346,3 +346,58 @@
     padding: 0 !important;
   }
 }
+
+/* C++ coloured as VSCodium's dark look (components/CodeEditor, lib/cppHighlight); the light look its own. */
+.code-hl {
+  --tok-pp: #c678dd;
+  --tok-hdr: #e5c07b;
+  --tok-kw: #c678dd;
+  --tok-type: #3fd6a4;
+  --tok-std: #98c379;
+  --tok-fn: #61afef;
+  --tok-id: #9cdcfe;
+  --tok-num: #d19aff;
+  --tok-str: #e5a26b;
+  --tok-com: #7f9f7a;
+  --tok-op: #d4d4d8;
+  --tok-br: #e5e7eb;
+  --tok-guide: rgb(255 255 255 / 0.09);
+  --tok-guide-on: rgb(229 192 123 / 0.55);
+  --tok-match: #3fd6a4;
+  --tok-line: rgb(63 214 164 / 0.11);
+  color: var(--tok-op);
+}
+:root[data-theme='light'] .code-hl {
+  --tok-pp: #a626a4;
+  --tok-hdr: #a36a00;
+  --tok-kw: #a626a4;
+  --tok-type: #0b7f6b;
+  --tok-std: #3d7a1f;
+  --tok-fn: #2563c9;
+  --tok-id: #1f4e79;
+  --tok-num: #8a3fd1;
+  --tok-str: #b4500b;
+  --tok-com: #5c7a55;
+  --tok-op: #3f3f46;
+  --tok-br: #18181b;
+  --tok-guide: rgb(0 0 0 / 0.1);
+  --tok-guide-on: rgb(163 106 0 / 0.6);
+  --tok-match: #0b7f6b;
+  --tok-line: rgb(11 127 107 / 0.09);
+}
+.code-hl .t-pp { color: var(--tok-pp); }
+.code-hl .t-hdr { color: var(--tok-hdr); text-decoration: underline; text-underline-offset: 3px; }
+.code-hl .t-kw { color: var(--tok-kw); }
+.code-hl .t-type { color: var(--tok-type); }
+.code-hl .t-std { color: var(--tok-std); }
+.code-hl .t-fn { color: var(--tok-fn); }
+.code-hl .t-id { color: var(--tok-id); }
+.code-hl .t-num { color: var(--tok-num); }
+.code-hl .t-str { color: var(--tok-str); }
+.code-hl .t-com { color: var(--tok-com); font-style: italic; }
+.code-hl .t-br { color: var(--tok-br); }
+/* A bracket and its partner: boxed (an outline takes no room, so the letters stay over the box's text). */
+.code-hl .t-match { outline: 1px solid var(--tok-match); outline-offset: -1px; border-radius: 2px; }
+/* The indent guides: a line at the start of each indent (a shadow takes no room either). */
+.code-hl .t-guide { box-shadow: inset 1px 0 0 var(--tok-guide); }
+.code-hl .t-guide-on { box-shadow: inset 1px 0 0 var(--tok-guide-on); }

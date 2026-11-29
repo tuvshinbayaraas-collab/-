@@ -1,6 +1,6 @@
 import {BookOpen, Check, ChevronLeft, ChevronRight, CircleCheck, CircleX, Code2, ListChecks, Loader2, Play, RotateCcw, Send, Terminal} from 'lucide-react';
 import {useEffect, useRef, useState, type ReactNode} from 'react';
-import CodeEditor from '../components/CodeEditor';
+import CodeEditor, {CodeView} from '../components/CodeEditor';
 import Loading from '../components/Loading';
 import {InactiveNote, LockedNote} from '../components/Notices';
 import {Rich} from '../components/TopicParts';
@@ -246,7 +246,7 @@ function LessonView({lesson}: {lesson: Lesson}) {
           </p>
         ) : part.code ? (
           <div key={k} className="overflow-hidden rounded-xl border border-neutral-800 bg-black/50">
-            <pre tabIndex={0} className="overflow-x-auto p-3 font-mono text-[13px] leading-6 text-neutral-100">{part.code}</pre>
+            <CodeView code={part.code} className="p-3" />
             {part.input && (
               <p className="border-t border-neutral-800 px-3 py-1.5 font-mono text-xs text-neutral-400">
                 Оролт: <span className="text-neutral-200">{part.input.replace(/\n/g, ' ⏎ ')}</span>

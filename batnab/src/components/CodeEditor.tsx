@@ -1,19 +1,114 @@
-import {useRef, type KeyboardEvent} from 'react';
+import {useMemo, useRef, useState, type KeyboardEvent, type ReactNode} from 'react';
+import {activePair, bracketPairs, indents, tokenize} from '../lib/cppHighlight';
 
 /** The keys a phone's keyboard hides away, put above it (⇥ is four spaces). */
 const SYMBOLS = ['⇥', '{', '}', '(', ')', '[', ']', ';', '<', '>', '=', '"', "'", '+', '-', '*', '/', '%', '&', '|', '!', '#', ':', ',', '.'];
 const INDENT = '    ';
+/** One line's height (px): leading-6. */
+const LINE = 24;
+/** The box's padding above the first line (px): py-2. */
+const TOP = 8;
+// The same letters in the box and in the colours under it: no joined-up signs (→ for ->) in either.
+const noLigatures = {fontVariantLigatures: 'none' as const, tabSize: 4};
 
 /**
- * A box to write C++ in: line numbers, Tab indents (Shift+Tab takes it back; Esc then Tab leaves the box), a new line
- * keeps the line's indent (one more after «{»), «}» on an empty line steps back. On a phone a row of the symbols its
- * keyboard hides. `onRun`: Ctrl+Enter.
+ * The code coloured (lib/cppHighlight, .code-hl in index.css), a line a row: indent guides at each 4 columns (blank lines
+ * take their block's), the bracket pair `pair` boxed, and the guide of the block it holds (`active`) lit.
+ */
+function colour(code: string, pair: [number, number] | null) {
+  const lines = tokenize(code);
+  const depth = indents(code);
+  const rows = code.split('\n');
+  const lineOf = (at: number) => code.slice(0, at).split('\n').length - 1;
+  // The lit guide: the column of the line the block opens on, on the lines inside it.
+  const lit = pair && code[pair[0]] === '{' ? {col: depth[lineOf(pair[0])], from: lineOf(pair[0]) + 1, to: lineOf(pair[1]) - 1} : null;
+  return lines.map((toks, L) => {
+    const raw = rows[L];
+    const lead = /^[ \t]*/.exec(raw)![0];
+    const out: ReactNode[] = [];
+    // The indent, a piece per 4 columns, each with its guide (blank lines padded to their block's depth).
+    let col = 0;
+    let piece = '';
+    const chars = [...lead];
+    while (col < depth[L]) {
+      const c = chars.shift() ?? ' ';
+      piece += c;
+      col += c === '\t' ? 4 - (col % 4) : 1;
+      if (col % 4 === 0) {
+        const at = col - 4;
+        out.push(
+          <span key={`g${at}`} className={lit && at === lit.col && L >= lit.from && L <= lit.to ? 't-guide-on' : 't-guide'}>
+            {piece}
+          </span>,
+        );
+        piece = '';
+      }
+    }
+    out.push(piece + chars.join(''));
+    let skip = lead.length;
+    for (const t of toks) {
+      let text = t.text;
+      if (skip) {
+        const cut = Math.min(skip, text.length);
+        text = text.slice(cut);
+        skip -= cut;
+        if (!text) continue;
+      }
+      const match = pair && (t.at === pair[0] || t.at === pair[1]);
+      out.push(
+        <span key={t.at} className={`t-${t.kind}${match ? ' t-match' : ''}`}>
+          {text}
+        </span>,
+      );
+    }
+    return (
+      <div key={L} className="h-6">
+        {out}
+      </div>
+    );
+  });
+}
+
+/** Code to read (a lesson's example, a student's program): coloured as in the editor. */
+export function CodeView({code, className = ''}: {code: string; className?: string}) {
+  const rows = useMemo(() => colour(code.replace(/\n$/, ''), null), [code]);
+  return (
+    <pre tabIndex={0} className={`code-hl overflow-x-auto font-mono text-[13px] leading-6 ${className}`} style={noLigatures}>
+      {rows}
+    </pre>
+  );
+}
+
+/**
+ * A box to write C++ in, coloured as VSCodium does (the letters typed are see-through, the colours lie under them):
+ * line numbers, the caret's line marked, the bracket pair by the caret (or the braces of the block it is in) boxed with
+ * its indent guide lit. Tab indents (Shift+Tab takes it back; Esc then Tab leaves the box), a new line keeps the line's
+ * indent (one more after «{»), «}» on an empty line steps back. On a phone a row of the symbols its keyboard hides.
+ * `onRun`: Ctrl+Enter.
  */
 export default function CodeEditor({value, onChange, onRun, rows = 14, label = 'C++ код', readOnly}: {value: string; onChange: (v: string) => void; onRun?: () => void; rows?: number; label?: string; readOnly?: boolean}) {
   const ta = useRef<HTMLTextAreaElement>(null);
   const gutter = useRef<HTMLDivElement>(null);
+  const layer = useRef<HTMLPreElement>(null);
+  const band = useRef<HTMLDivElement>(null);
   const escaped = useRef(false);
+  const [caret, setCaret] = useState(0);
+  const [focused, setFocused] = useState(false);
   const count = value.split('\n').length;
+  const pairs = useMemo(() => bracketPairs(tokenize(value)), [value]);
+  const pair = focused ? activePair(value, pairs, caret) : null;
+  const coloured = useMemo(() => colour(value, pair), [value, pair?.[0], pair?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
+  const line = value.slice(0, caret).split('\n').length - 1;
+  const height = `${rows * 1.5 + 1}rem`;
+
+  const follow = () => {
+    const el = ta.current;
+    if (!el) return;
+    setCaret(el.selectionStart === el.selectionEnd ? el.selectionStart : -1);
+    if (layer.current) layer.current.style.transform = `translate(${-el.scrollLeft}px, ${-el.scrollTop}px)`;
+    if (band.current) band.current.style.transform = `translateY(${-el.scrollTop}px)`;
+    if (gutter.current) gutter.current.scrollTop = el.scrollTop;
+  };
 
   /** Text put in place of the selection, as typing would (so Ctrl+Z takes it back). */
   const insert = (text: string, from?: number, to?: number) => {
@@ -25,6 +120,7 @@ export default function CodeEditor({value, onChange, onRun, rows = 14, label = '
       el.setRangeText(text, el.selectionStart, el.selectionEnd, 'end');
       onChange(el.value);
     }
+    follow();
   };
 
   const keys = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -43,8 +139,7 @@ export default function CodeEditor({value, onChange, onRun, rows = 14, label = '
       } else if (a !== b && v.slice(a, b).includes('\n')) {
         // Several lines chosen: each one indented.
         const end = v.indexOf('\n', b - 1) === -1 ? v.length : v.indexOf('\n', b - 1);
-        const block = v.slice(lineStart, end);
-        insert(block.replace(/^/gm, INDENT), lineStart, end);
+        insert(v.slice(lineStart, end).replace(/^/gm, INDENT), lineStart, end);
       } else insert(INDENT);
       return;
     }
@@ -58,15 +153,14 @@ export default function CodeEditor({value, onChange, onRun, rows = 14, label = '
       e.preventDefault();
       const lineStart = v.lastIndexOf('\n', a - 1) + 1;
       const indent = v.slice(lineStart).match(/^[ \t]*/)![0];
-      const before = v.slice(lineStart, a).trimEnd();
-      const opens = before.endsWith('{');
+      const opens = v.slice(lineStart, a).trimEnd().endsWith('{');
       const closesNext = v.slice(b).match(/^[ \t]*\}/);
-      if (opens && closesNext) insert(`\n${indent}${INDENT}\n${indent}`, a, b + (closesNext[0].length - 1));
-      else insert(`\n${indent}${opens ? INDENT : ''}`, a, b);
       if (opens && closesNext) {
+        insert(`\n${indent}${INDENT}\n${indent}`, a, b + (closesNext[0].length - 1));
         const at = a + 1 + indent.length + INDENT.length;
         el.setSelectionRange(at, at);
-      }
+        follow();
+      } else insert(`\n${indent}${opens ? INDENT : ''}`, a, b);
       return;
     }
     if (e.key === '}' && a === b) {
@@ -82,29 +176,48 @@ export default function CodeEditor({value, onChange, onRun, rows = 14, label = '
   return (
     <div className="overflow-hidden rounded-xl border border-neutral-700 bg-neutral-950 focus-within:border-blue-500" data-code-editor>
       <div className="flex">
-        <div ref={gutter} aria-hidden className="select-none overflow-hidden border-r border-neutral-800 bg-neutral-900/60 py-2 pl-2 pr-2 text-right font-mono text-[13px] leading-6 text-neutral-500" style={{height: `${rows * 1.5 + 1}rem`}}>
+        <div ref={gutter} aria-hidden className="select-none overflow-hidden border-r border-neutral-800 bg-neutral-900/60 py-2 pl-2 pr-2 text-right font-mono text-[13px] leading-6 text-neutral-500" style={{height}}>
           {Array.from({length: count}, (_, i) => (
-            <div key={i}>{i + 1}</div>
+            <div key={i} className={focused && i === line ? 'text-neutral-200' : undefined}>
+              {i + 1}
+            </div>
           ))}
         </div>
-        <textarea
-          ref={ta}
-          value={value}
-          readOnly={readOnly}
-          onChange={(e) => onChange(e.target.value)}
-          onKeyDown={keys}
-          onScroll={(e) => {
-            if (gutter.current) gutter.current.scrollTop = e.currentTarget.scrollTop;
-          }}
-          aria-label={label}
-          spellCheck={false}
-          autoCapitalize="off"
-          autoComplete="off"
-          autoCorrect="off"
-          wrap="off"
-          className="min-w-0 flex-1 resize-none bg-transparent px-3 py-2 font-mono text-[13px] leading-6 text-neutral-100 outline-none"
-          style={{height: `${rows * 1.5 + 1}rem`, tabSize: 4}}
-        />
+        <div className="relative min-w-0 flex-1 overflow-hidden" style={{height}}>
+          {focused && caret >= 0 && (
+            <div ref={band} aria-hidden className="pointer-events-none absolute inset-x-0 h-6" style={{top: TOP + line * LINE, background: 'var(--tok-line)'}} data-caret-line={line} />
+          )}
+          <pre ref={layer} aria-hidden className="code-hl pointer-events-none absolute left-0 top-0 m-0 min-w-full px-3 py-2 font-mono text-[13px] leading-6" style={noLigatures} data-code-colours>
+            {coloured}
+          </pre>
+          <textarea
+            ref={ta}
+            value={value}
+            readOnly={readOnly}
+            onChange={(e) => {
+              onChange(e.target.value);
+              requestAnimationFrame(follow);
+            }}
+            onKeyDown={keys}
+            onKeyUp={follow}
+            onSelect={follow}
+            onClick={follow}
+            onScroll={follow}
+            onFocus={() => {
+              setFocused(true);
+              requestAnimationFrame(follow);
+            }}
+            onBlur={() => setFocused(false)}
+            aria-label={label}
+            spellCheck={false}
+            autoCapitalize="off"
+            autoComplete="off"
+            autoCorrect="off"
+            wrap="off"
+            className="relative block h-full w-full resize-none bg-transparent px-3 py-2 font-mono text-[13px] leading-6 text-transparent caret-neutral-100 outline-none selection:bg-blue-500/30"
+            style={{...noLigatures, WebkitTextFillColor: 'transparent'}}
+          />
+        </div>
       </div>
       {!readOnly && (
         <div className="flex gap-1 overflow-x-auto border-t border-neutral-800 bg-neutral-900/60 p-1.5 sm:hidden" role="toolbar" aria-label="Тэмдэгт оруулах">

@@ -1,6 +1,6 @@
 import {ArrowDown, ArrowUp, Check, ChevronLeft, Code2, Eye, EyeOff, Loader2, Plus, Trash2, Wand2} from 'lucide-react';
 import {useEffect, useState} from 'react';
-import CodeEditor from '../../components/CodeEditor';
+import CodeEditor, {CodeView} from '../../components/CodeEditor';
 import Loading from '../../components/Loading';
 import {Rich} from '../../components/TopicParts';
 import {
@@ -347,7 +347,7 @@ function Submissions({p, subs, data}: {p: CodeProblem; subs: Record<string, Reco
               {shown === r.uid && (
                 <>
                   <p className="mt-1 text-xs text-neutral-400">Сүүлд илгээсэн код ({r.s.passed}/{r.s.total} тест давсан):</p>
-                  <pre tabIndex={0} className="mt-1 max-h-80 overflow-auto rounded-lg bg-black/50 p-3 font-mono text-xs">{r.s.code}</pre>
+                  <CodeView code={r.s.code} className="mt-1 max-h-80 overflow-auto rounded-lg bg-black/50 p-3" />
                 </>
               )}
             </li>
