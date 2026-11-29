@@ -84,9 +84,9 @@ export default function Code() {
             key={id}
             href={`/code?tab=${id}`}
             aria-current={tab === id ? 'page' : undefined}
-            className={`flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 py-2 text-sm font-medium sm:px-3 ${tab === id ? 'bg-neutral-700 text-neutral-50' : 'text-neutral-400 hover:text-neutral-200'}`}
+            className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 py-2 text-sm font-medium sm:px-3 ${tab === id ? 'bg-neutral-700 text-neutral-50' : 'text-neutral-400 hover:text-neutral-200'}`}
           >
-            <span className="hidden sm:inline">{icon}</span> {label}
+            <span className="hidden sm:inline">{icon}</span> <span className="truncate">{label}</span>
           </Link>
         ))}
       </nav>
@@ -191,10 +191,55 @@ function useFull() {
   return {full, enter, exit};
 }
 
+/**
+ * Where the phone's keyboard leaves room, while `on`: the full-screen view ends right above it (so the editor's last
+ * line and its symbols row stay in sight). Asked of the browser where it can say (VirtualKeyboard, Android's Chrome:
+ * in its own full screen the page isn't made shorter for the keyboard), else read off the part of the page still seen.
+ */
+function useRoom(on: boolean) {
+  const [room, setRoom] = useState<{top: number; bottom: number; height?: number}>({top: 0, bottom: 0});
+  useEffect(() => {
+    if (!on) return;
+    const vk = (navigator as Navigator & {virtualKeyboard?: EventTarget & {overlaysContent: boolean; boundingRect: DOMRect}}).virtualKeyboard;
+    if (vk) {
+      const was = vk.overlaysContent;
+      vk.overlaysContent = true;
+      const place = () => setRoom({top: 0, bottom: Math.max(0, vk.boundingRect?.height ?? 0)});
+      place();
+      vk.addEventListener('geometrychange', place);
+      return () => {
+        vk.removeEventListener('geometrychange', place);
+        vk.overlaysContent = was;
+        setRoom({top: 0, bottom: 0});
+      };
+    }
+    const v = window.visualViewport;
+    if (!v) return;
+    const place = () => setRoom({top: v.offsetTop, bottom: 0, height: v.height});
+    place();
+    v.addEventListener('resize', place);
+    v.addEventListener('scroll', place);
+    return () => {
+      v.removeEventListener('resize', place);
+      v.removeEventListener('scroll', place);
+      setRoom({top: 0, bottom: 0});
+    };
+  }, [on]);
+  return room;
+}
+
 /** The full-screen view's frame: a bar (leave, title, the buttons), the editor, and a panel (beside it on a computer, below it on a phone, opened and closed). */
 function FullShell({title, onExit, actions, editor, panel, panelTitle, open, setOpen}: {title: string; onExit: () => void; actions: ReactNode; editor: ReactNode; panel: ReactNode; panelTitle: string; open: boolean; setOpen: (o: boolean) => void}) {
+  const room = useRoom(true);
   return (
-    <div className="fixed inset-0 z-[60] flex flex-col bg-page" role="dialog" aria-modal="true" aria-label={title} data-code-full>
+    <div
+      className="fixed inset-x-0 z-[60] flex flex-col bg-page"
+      style={room.height !== undefined ? {top: room.top, height: room.height} : {top: 0, bottom: room.bottom}}
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+      data-code-full
+    >
       <div className="flex h-12 shrink-0 items-center gap-1.5 border-b border-neutral-800 px-2">
         <button type="button" onClick={onExit} aria-label="Бүтэн дэлгэцээс гарах" className="flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-sm text-neutral-300 hover:bg-neutral-800" data-full-exit>
           <Minimize2 size={16} /> <span className="hidden sm:inline">Гарах</span>
@@ -359,14 +404,14 @@ function Lessons({id}: {id: string | null}) {
   const lesson = lessonOf(id);
   if (!lesson)
     return (
-      <ol className="grid gap-2 sm:grid-cols-2" data-lessons>
+      <ol className="grid grid-cols-1 gap-2 sm:grid-cols-2" data-lessons>
         {LESSONS.map((l, i) => (
-          <li key={l.id}>
+          <li key={l.id} className="min-w-0">
             <Link href={`/code?tab=learn&l=${l.id}`} className="flex items-center gap-3 rounded-2xl bg-neutral-900 p-4 hover:bg-neutral-800" data-lesson={l.id}>
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 font-bold text-sky-300">{i + 1}</span>
               <span className="min-w-0 flex-1">
                 <span className="block font-semibold">{l.title}</span>
-                <span className="block truncate text-sm text-neutral-400">{l.brief}</span>
+                <span className="line-clamp-2 block text-sm text-neutral-400 [overflow-wrap:anywhere]">{l.brief}</span>
               </span>
               <ChevronRight size={16} className="shrink-0 text-neutral-500" />
             </Link>

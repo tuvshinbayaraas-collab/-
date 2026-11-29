@@ -165,7 +165,8 @@ export default function CodeEditor({
   useEffect(() => {
     const v = window.visualViewport;
     // Any touch screen, upright or turned on its side (a phone turned for the full-screen view is wide): not by width.
-    if (!focused || readOnly || !v || !matchMedia('(pointer: coarse)').matches) return setDock(null);
+    // In the full-screen view (`fill`) the row needn't move: the view itself ends right above the keyboard.
+    if (!focused || readOnly || fill || !v || !matchMedia('(pointer: coarse)').matches) return setDock(null);
     const place = () => setDock({top: v.offsetTop + v.height, left: v.offsetLeft, width: v.width});
     place();
     v.addEventListener('resize', place);
@@ -174,7 +175,7 @@ export default function CodeEditor({
       v.removeEventListener('resize', place);
       v.removeEventListener('scroll', place);
     };
-  }, [focused, readOnly]);
+  }, [focused, readOnly, fill]);
 
   /** Text put in place of the selection, as typing would (so Ctrl+Z takes it back); the page not moved. */
   const insert = (text: string, from?: number, to?: number) => {
