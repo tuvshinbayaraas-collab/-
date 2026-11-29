@@ -66,7 +66,8 @@ const parseProblems = (v: unknown): CodeProblem[] =>
 const parseTests = (v: unknown): CodeTest[] =>
   Object.entries((v ?? {}) as Record<string, Record<string, unknown> | null>)
     .flatMap(([id, t]) =>
-      t && typeof t.in === 'string' ? [{id, in: t.in, ...(typeof t.out === 'string' && t.sample === true ? {out: t.out} : {}), hash: str(t.h), sample: t.sample === true, at: num(t.at)}] : [],
+      // An output here: an example's (or, made before hidden tests had hashes, any test's: used till it gets one).
+      t && typeof t.in === 'string' ? [{id, in: t.in, ...(typeof t.out === 'string' ? {out: t.out} : {}), hash: str(t.h), sample: t.sample === true, at: num(t.at)}] : [],
     )
     // Samples first (as shown in the statement), then as added.
     .sort((a, b) => Number(b.sample) - Number(a.sample) || a.at - b.at || (a.id < b.id ? -1 : 1));

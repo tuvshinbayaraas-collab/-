@@ -136,6 +136,13 @@ function ProblemEditor({p, subs, data}: {p: CodeProblem; subs: Record<string, Re
   useEffect(() => setTitle(p.title), [p.title]);
   useEffect(() => setText(p.text), [p.text]);
   const run = (f: Promise<unknown>) => void f.catch((e) => setError((e as Error).message));
+  // Tests made before hidden tests had hashes: given theirs (and their output kept for the teacher) once seen here.
+  const old = tests && outs ? tests.filter((t) => !t.hash) : [];
+  useEffect(() => {
+    if (tests && outs) for (const t of old) void saveCodeTest(p.id, t, outs, {}).catch(() => {});
+    // Once per change in how many are left.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [old.length, !!outs]);
   if (!tests || !outs) return <Loading small />;
   const remove = () => {
     const n = Object.values(subs).filter((s) => s[p.id]).length;

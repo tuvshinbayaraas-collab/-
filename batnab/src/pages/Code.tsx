@@ -383,7 +383,7 @@ function ProblemView({p, uid, sub}: {p: CodeProblem; uid: string | null; sub?: C
     try {
       const passed = await judge(
         code,
-        list.map((t) => ({in: t.in, out: t.sample ? t.out : undefined, hash: t.hash, salt: saltOf(p.id, t.id), sample: t.sample})),
+        list.map((t) => ({in: t.in, out: t.sample || !t.hash ? t.out : undefined, hash: t.hash, salt: saltOf(p.id, t.id), sample: t.sample})),
         p.ms,
         (i, r) => {
           out[i] = r;
