@@ -1,7 +1,7 @@
 import {useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode} from 'react';
 import {activePair, bracketPairs, indents, tokenize} from '../lib/cppHighlight';
 
-/** The keys a phone's keyboard hides away, put above it (⇥ is four spaces). */
+/** The keys a phone's keyboard hides away, put above it (⇥ is four spaces): on touch screens (not with a mouse). */
 const SYMBOLS = ['⇥', '{', '}', '(', ')', '[', ']', ';', '<', '>', '=', '"', "'", '+', '-', '*', '/', '%', '&', '|', '!', '#', ':', ',', '.'];
 const INDENT = '    ';
 /** One line's height (px): leading-6. */
@@ -164,7 +164,8 @@ export default function CodeEditor({
   const [dock, setDock] = useState<{top: number; left: number; width: number} | null>(null);
   useEffect(() => {
     const v = window.visualViewport;
-    if (!focused || readOnly || !v || !matchMedia('(pointer: coarse)').matches || innerWidth >= 640) return setDock(null);
+    // Any touch screen, upright or turned on its side (a phone turned for the full-screen view is wide): not by width.
+    if (!focused || readOnly || !v || !matchMedia('(pointer: coarse)').matches) return setDock(null);
     const place = () => setDock({top: v.offsetTop + v.height, left: v.offsetLeft, width: v.width});
     place();
     v.addEventListener('resize', place);
@@ -293,7 +294,7 @@ export default function CodeEditor({
       </div>
       {!readOnly && (
         <div
-          className={`flex gap-1 overflow-x-auto border-t border-neutral-800 p-1.5 sm:hidden ${dock ? 'fixed z-[70] bg-neutral-900 shadow-[0_-4px_12px_rgb(0_0_0/0.3)]' : 'bg-neutral-900/60'}`}
+          className={`flex shrink-0 gap-1 overflow-x-auto border-t border-neutral-800 p-1.5 [@media(pointer:fine)]:hidden ${dock ? 'fixed z-[70] bg-neutral-900 shadow-[0_-4px_12px_rgb(0_0_0/0.3)]' : 'bg-neutral-900/60'}`}
           style={dock ? {top: dock.top - 48, left: dock.left, width: dock.width, height: 48} : undefined}
           role="toolbar"
           aria-label="Тэмдэгт оруулах"
@@ -315,7 +316,7 @@ export default function CodeEditor({
         </div>
       )}
       {/* The row's place kept while it sits above the keyboard (nothing under it moves). */}
-      {dock && <div aria-hidden className="h-[49px] sm:hidden" />}
+      {dock && <div aria-hidden className="h-[49px] shrink-0 [@media(pointer:fine)]:hidden" />}
     </div>
   );
 }
