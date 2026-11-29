@@ -15,7 +15,7 @@ const noLigatures = {fontVariantLigatures: 'none' as const, tabSize: 4};
  * The code coloured (lib/cppHighlight, .code-hl in index.css), a line a row: indent guides at each 4 columns (blank lines
  * take their block's), the bracket pair `pair` boxed, and the guide of the block it holds (`active`) lit.
  */
-function colour(code: string, pair: [number, number] | null) {
+function colour(code: string, pair: [number, number] | null, wrap = false) {
   const lines = tokenize(code);
   const depth = indents(code);
   const rows = code.split('\n');
@@ -62,18 +62,18 @@ function colour(code: string, pair: [number, number] | null) {
       );
     }
     return (
-      <div key={L} className="h-6">
+      <div key={L} className={wrap ? 'min-h-6' : 'h-6'}>
         {out}
       </div>
     );
   });
 }
 
-/** Code to read (a lesson's example, a student's program): coloured as in the editor. */
+/** Code to read (a lesson's example, a student's program): coloured as in the editor; a long line wraps on a phone. */
 export function CodeView({code, className = ''}: {code: string; className?: string}) {
-  const rows = useMemo(() => colour(code.replace(/\n$/, ''), null), [code]);
+  const rows = useMemo(() => colour(code.replace(/\n$/, ''), null, true), [code]);
   return (
-    <pre tabIndex={0} className={`code-hl overflow-x-auto font-mono text-[13px] leading-6 ${className}`} style={noLigatures}>
+    <pre tabIndex={0} className={`code-hl overflow-x-auto whitespace-pre-wrap font-mono text-[13px] leading-6 [overflow-wrap:anywhere] sm:whitespace-pre ${className}`} style={noLigatures}>
       {rows}
     </pre>
   );
@@ -86,11 +86,35 @@ export function CodeView({code, className = ''}: {code: string; className?: stri
  * indent (one more after «{»), «}» on an empty line steps back. On a phone a row of the symbols its keyboard hides.
  * `onRun`: Ctrl+Enter.
  */
-export default function CodeEditor({value, onChange, onRun, rows = 14, label = 'C++ код', readOnly}: {value: string; onChange: (v: string) => void; onRun?: () => void; rows?: number; label?: string; readOnly?: boolean}) {
+export default function CodeEditor({
+  value,
+  onChange,
+  onRun,
+  rows = 14,
+  label = 'C++ код',
+  readOnly,
+  fill,
+  marks = [],
+  goto,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  onRun?: () => void;
+  rows?: number;
+  label?: string;
+  readOnly?: boolean;
+  /** As tall as its place (the full-screen view), not `rows` lines. */
+  fill?: boolean;
+  /** Lines with an error (from 1): marked red. */
+  marks?: number[];
+  /** A line to go to (from 1; `n` changes each time it is asked). */
+  goto?: {line: number; n: number};
+}) {
   const ta = useRef<HTMLTextAreaElement>(null);
   const gutter = useRef<HTMLDivElement>(null);
   const layer = useRef<HTMLPreElement>(null);
   const band = useRef<HTMLDivElement>(null);
+  const marksLayer = useRef<HTMLDivElement>(null);
   const escaped = useRef(false);
   const [caret, setCaret] = useState(0);
   const [focused, setFocused] = useState(false);
@@ -99,7 +123,29 @@ export default function CodeEditor({value, onChange, onRun, rows = 14, label = '
   const pair = focused ? activePair(value, pairs, caret) : null;
   const coloured = useMemo(() => colour(value, pair), [value, pair?.[0], pair?.[1]]); // eslint-disable-line react-hooks/exhaustive-deps
   const line = value.slice(0, caret).split('\n').length - 1;
-  const height = `${rows * 1.5 + 1}rem`;
+  const height = fill ? '100%' : `${rows * 1.5 + 1}rem`;
+  const box = useRef<HTMLDivElement>(null);
+
+  // The error marks placed for where the box is scrolled to, as they come.
+  useEffect(() => {
+    const el = ta.current;
+    if (el && marksLayer.current) marksLayer.current.style.transform = `translateY(${-el.scrollTop}px)`;
+  }, [marks.join()]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Asked to go to a line (an error's): the caret at its start, the line in sight.
+  useEffect(() => {
+    const el = ta.current;
+    if (!goto || !el) return;
+    const lines = el.value.split('\n');
+    const L = Math.min(Math.max(goto.line, 1), lines.length) - 1;
+    const at = lines.slice(0, L).reduce((n, l) => n + l.length + 1, 0) + (/^\s*/.exec(lines[L])?.[0].length ?? 0);
+    el.focus({preventScroll: true});
+    el.setSelectionRange(at, at);
+    el.scrollTop = Math.max(0, L * LINE - el.clientHeight / 3);
+    box.current?.scrollIntoView({block: 'center'});
+    follow();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [goto?.n]);
 
   const follow = () => {
     const el = ta.current;
@@ -107,6 +153,7 @@ export default function CodeEditor({value, onChange, onRun, rows = 14, label = '
     setCaret(el.selectionStart === el.selectionEnd ? el.selectionStart : -1);
     if (layer.current) layer.current.style.transform = `translate(${-el.scrollLeft}px, ${-el.scrollTop}px)`;
     if (band.current) band.current.style.transform = `translateY(${-el.scrollTop}px)`;
+    if (marksLayer.current) marksLayer.current.style.transform = `translateY(${-el.scrollTop}px)`;
     if (gutter.current) gutter.current.scrollTop = el.scrollTop;
   };
 
@@ -189,16 +236,23 @@ export default function CodeEditor({value, onChange, onRun, rows = 14, label = '
   };
 
   return (
-    <div className="overflow-hidden rounded-xl border border-neutral-700 bg-neutral-950 focus-within:border-blue-500" data-code-editor>
-      <div className="flex">
+    <div ref={box} className={`overflow-hidden rounded-xl border border-neutral-700 bg-neutral-950 focus-within:border-blue-500 ${fill ? 'flex h-full flex-col' : ''}`} data-code-editor>
+      <div className={`flex ${fill ? 'min-h-0 flex-1' : ''}`}>
         <div ref={gutter} aria-hidden className="select-none overflow-hidden border-r border-neutral-800 bg-neutral-900/60 py-2 pl-2 pr-2 text-right font-mono text-[13px] leading-6 text-neutral-500" style={{height}}>
           {Array.from({length: count}, (_, i) => (
-            <div key={i} className={focused && i === line ? 'text-neutral-200' : undefined}>
+            <div key={i} className={marks.includes(i + 1) ? 'font-bold text-red-400' : focused && i === line ? 'text-neutral-200' : undefined}>
               {i + 1}
             </div>
           ))}
         </div>
         <div className="relative min-w-0 flex-1 overflow-hidden" style={{height}}>
+          {marks.length > 0 && (
+            <div ref={marksLayer} aria-hidden className="pointer-events-none absolute inset-x-0 top-0">
+              {marks.map((m) => (
+                <div key={m} className="absolute inset-x-0 h-6 bg-red-500/15" style={{top: TOP + (m - 1) * LINE}} data-error-line={m} />
+              ))}
+            </div>
+          )}
           {focused && caret >= 0 && (
             <div ref={band} aria-hidden className="pointer-events-none absolute inset-x-0 h-6" style={{top: TOP + line * LINE, background: 'var(--tok-line)'}} data-caret-line={line} />
           )}
@@ -236,7 +290,7 @@ export default function CodeEditor({value, onChange, onRun, rows = 14, label = '
       </div>
       {!readOnly && (
         <div
-          className={`flex gap-1 overflow-x-auto border-t border-neutral-800 p-1.5 sm:hidden ${dock ? 'fixed z-40 bg-neutral-900 shadow-[0_-4px_12px_rgb(0_0_0/0.3)]' : 'bg-neutral-900/60'}`}
+          className={`flex gap-1 overflow-x-auto border-t border-neutral-800 p-1.5 sm:hidden ${dock ? 'fixed z-[70] bg-neutral-900 shadow-[0_-4px_12px_rgb(0_0_0/0.3)]' : 'bg-neutral-900/60'}`}
           style={dock ? {top: dock.top - 48, left: dock.left, width: dock.width, height: 48} : undefined}
           role="toolbar"
           aria-label="Тэмдэгт оруулах"
