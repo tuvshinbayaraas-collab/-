@@ -1,4 +1,4 @@
-import {BookOpen, BookOpenCheck, ChevronDown, CircleHelp, Code2, Download, Flame, Gamepad2, GraduationCap, Library, ListChecks, LogIn, LogOut, MessageCircleQuestion, Moon, NotebookPen, PlayCircle, Settings, Sun, Trophy, UserRound, Users, Zap} from 'lucide-react';
+import {BookOpen, BookOpenCheck, ChevronDown, CircleHelp, Code2, Download, Flame, Gamepad2, GraduationCap, Languages, Library, ListChecks, LogIn, LogOut, MessageCircleQuestion, Moon, NotebookPen, PlayCircle, Settings, Sun, Trophy, UserRound, Users, Zap} from 'lucide-react';
 import {lazy, Suspense, useLayoutEffect, useRef, useState, type ReactNode} from 'react';
 import {useLearnIndex} from '../lib/learn';
 import {Link, useLocation} from '../lib/router';
@@ -143,6 +143,7 @@ export default function Header() {
           ['/bank', 'Бодлогын сан'],
           ['/videos', 'Видео'],
           ['/code', 'C++'],
+          ['/english', 'Англи хэл'],
           ...(learn ? ([['/learn', 'Сурах']] as [string, string][]) : []),
           ['/daily', 'Өдрийн дасгал'],
           ['/results', 'Миний дүн'],
@@ -195,6 +196,7 @@ export default function Header() {
                           {item('/bank', <Library size={20} />, 'Бодлогын сан')}
                           {item('/videos', <PlayCircle size={20} />, 'Видео хичээл')}
                           {item('/code', <Code2 size={20} />, 'C++')}
+                          {item('/english', <Languages size={20} />, 'Англи хэл')}
                           {learn && item('/learn', <BookOpenCheck size={20} />, 'Сурах')}
                           {item('/live', <Zap size={20} />, 'Шууд тэмцээн')}
                           {!admin && item('/daily', <Flame size={20} />, 'Өдрийн дасгал')}
