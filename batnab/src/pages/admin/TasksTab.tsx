@@ -158,8 +158,8 @@ function Assignments({data, picked}: {data: AdminData; picked: string}) {
         {kind === 'topic' && !published.length ? (
           <p className="text-sm text-neutral-400">Нээлттэй сэдэв алга. Эхлээд «Сэдэв» хэсэгт сэдвээ сурагчдад нээгээрэй.</p>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="block min-w-0">
               <span className="text-sm text-neutral-300">{kind === 'topic' ? 'Сэдэв' : 'Тест'}</span>
               <select value={chosen} onChange={(e) => setTarget(e.target.value)} className={`${field} mt-1`}>
                 {options.map(([id, title]) => (
@@ -169,7 +169,7 @@ function Assignments({data, picked}: {data: AdminData; picked: string}) {
                 ))}
               </select>
             </label>
-            <label className="block">
+            <label className="block min-w-0">
               <span className="text-sm text-neutral-300">Хугацаа (хүртэл)</span>
               <input type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} className={`${field} mt-1 [color-scheme:dark]`} />
             </label>
