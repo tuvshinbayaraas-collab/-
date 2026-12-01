@@ -2,12 +2,16 @@
 //   englishMine/{uid}/{sid} = {title, at, words/{wid}: {en, mn, ex?, at}}: a user's own note (they read and write it,
 //                             the teacher reads it)
 //   englishSets/{sid} = the same, the teacher's, with published? (true) and order: students read the published ones
-//   englishLearn/{uid}/{sid}/{wid} = {b, d, r, w}: how well the user knows a word (lib/englishQuiz Seen)
-//   englishDays/{uid}/{day} = how many answers that day (lib/englishQuiz today()): the streak
-import {equalTo, increment, limitToLast, onValue, orderByChild, orderByKey, push, query, ref, serverTimestamp, set, update} from 'firebase/database';
+//   englishLearn/{uid}/{sid}/{wid} = {i, e, d, r, w, f}: how well the user knows a word (lib/englishQuiz Seen)
+//   englishDays/{uid}/{day} = {n, ok, s?, k?}: that day's answers, right ones, and at its end the words started and
+//                             learned (lib/englishQuiz DayLog, today()): the streak, the year's map, the growth chart
+//   englishStats/{uid} = {name, cls?, words, started, learned, mastered, answers, right, day, streak, best, at,
+//                         goal?, fresh?}: the user's totals (for the teacher's table) and their daily aims
+// A note of one's own may be `archived` (true): off the list, its words still gone over when due.
+import {equalTo, increment, onValue, orderByChild, push, query, ref, serverTimestamp, set, update} from 'firebase/database';
 import {useEffect, useState} from 'react';
 import {db} from './firebase';
-import {MAX_EN, MAX_EX, MAX_MN, MAX_TITLE, type Parsed, type Seen, type Word} from './englishQuiz';
+import {FRESH, GOALS, levelOf, MAX_EN, MAX_EX, MAX_MN, MAX_TITLE, type DayLog, type Parsed, type Seen, type Word} from './englishQuiz';
 import {useLive, useSignIns} from './live';
 
 export interface WordSet {
@@ -18,6 +22,8 @@ export interface WordSet {
   /** A user's own note (else the teacher's, for the class). */
   mine: boolean;
   published: boolean;
+  /** One's own note put away: not listed, still gone over. */
+  archived: boolean;
   order: number;
 }
 /** Where a note is kept: a user's own, or the teacher's for the class. */
@@ -36,7 +42,7 @@ const parseWords = (v: unknown): Word[] =>
 const parseSets = (mine: boolean) => (v: unknown): WordSet[] =>
   Object.entries((v ?? {}) as Record<string, Record<string, unknown> | null>)
     .flatMap(([id, s]) =>
-      s && typeof s.title === 'string' ? [{id, title: s.title, at: num(s.at), words: parseWords(s.words), mine, published: s.published === true, order: num(s.order) || num(s.at)}] : [],
+      s && typeof s.title === 'string' ? [{id, title: s.title, at: num(s.at), words: parseWords(s.words), mine, published: s.published === true, archived: s.archived === true, order: num(s.order) || num(s.at)}] : [],
     )
     .sort((a, b) => (mine ? b.at - a.at : a.order - b.order) || (a.id < b.id ? -1 : 1));
 
@@ -66,24 +72,101 @@ export const useLearn = (uid: string | null | undefined) =>
     const out: Record<string, Record<string, Seen>> = {};
     for (const [sid, ws] of Object.entries((v ?? {}) as Record<string, Record<string, Record<string, unknown>> | null>))
       for (const [wid, s] of Object.entries(ws ?? {}))
-        if (s && typeof s.b === 'number' && typeof s.d === 'number') (out[sid] ??= {})[wid] = {b: s.b, d: s.d, r: num(s.r), w: num(s.w)};
+        if (s && typeof s.i === 'number' && typeof s.d === 'number') (out[sid] ??= {})[wid] = {i: s.i, e: num(s.e) || 250, d: s.d, r: num(s.r), w: num(s.w), f: num(s.f) || s.d};
     return out;
   });
 
-/** Answers each day, the last 60 days with any: day → count. */
-export function useDays(uid: string | null | undefined) {
-  const key = `${useSignIns()}|${uid}`;
-  const [state, setState] = useState<{key: string; days: Record<number, number>} | null>(null);
-  useEffect(() => {
-    if (!uid) return;
-    return onValue(
-      query(ref(db, `englishDays/${uid}`), orderByKey(), limitToLast(60)),
-      (s) => setState({key, days: Object.fromEntries(Object.entries((s.val() ?? {}) as Record<string, unknown>).map(([d, n]) => [Number(d), num(n)]))}),
-      () => setState({key, days: {}}),
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
-  return uid && state?.key === key ? state.days : null;
+/** Every day with an answer: day → its log (a few dozen bytes a day: years of them are small). */
+export const useDays = (uid: string | null | undefined) =>
+  useLive(uid ? `englishDays/${uid}` : null, (v) => {
+    const out: Record<number, DayLog> = {};
+    for (const [d, x] of Object.entries((v ?? {}) as Record<string, Record<string, unknown> | null>))
+      if (x && typeof x === 'object') out[Number(d)] = {n: num(x.n), ok: num(x.ok), ...(typeof x.s === 'number' ? {s: x.s} : {}), ...(typeof x.k === 'number' ? {k: x.k} : {})};
+    return out;
+  });
+
+export interface Stats {
+  name: string;
+  cls?: string;
+  /** Words in the notes. */
+  words: number;
+  started: number;
+  learned: number;
+  mastered: number;
+  answers: number;
+  right: number;
+  /** The last day with an answer. */
+  day: number;
+  streak: number;
+  best: number;
+  at: number;
+  goal: number;
+  fresh: number;
+}
+const parseStats = (v: unknown): Stats | null => {
+  const x = v as Record<string, unknown> | null;
+  if (!x || typeof x !== 'object') return null;
+  return {
+    name: str(x.name),
+    ...(typeof x.cls === 'string' ? {cls: x.cls} : {}),
+    words: num(x.words),
+    started: num(x.started),
+    learned: num(x.learned),
+    mastered: num(x.mastered),
+    answers: num(x.answers),
+    right: num(x.right),
+    day: num(x.day),
+    streak: num(x.streak),
+    best: num(x.best),
+    at: num(x.at),
+    goal: GOALS.includes(num(x.goal)) ? num(x.goal) : GOALS[0],
+    fresh: FRESH.includes(num(x.fresh)) ? num(x.fresh) : FRESH[0],
+  };
+};
+/** The user's own totals and daily aims: null while loading; `stats` null when none are saved yet. */
+export const useStats = (uid: string | null | undefined) => useLive(uid ? `englishStats/${uid}` : null, (v) => ({stats: parseStats(v)}));
+/** Every student's totals (the teacher's): uid → totals. */
+export const useAllStats = (on: boolean) =>
+  useLive(on ? 'englishStats' : null, (v) =>
+    Object.fromEntries(Object.entries((v ?? {}) as Record<string, unknown>).flatMap(([uid, x]) => (parseStats(x) ? [[uid, parseStats(x)!]] : []))) as Record<string, Stats>,
+  );
+
+/** The totals as they now are (the aims left as they are), and today's started and learned, in one write. */
+export function saveStats(uid: string, t: Omit<Stats, 'at' | 'goal' | 'fresh'>, day: number, logToday: boolean) {
+  const ops: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(t)) ops[`englishStats/${uid}/${k}`] = v;
+  ops[`englishStats/${uid}/at`] = serverTimestamp();
+  if (logToday) {
+    ops[`englishDays/${uid}/${day}/s`] = t.started;
+    ops[`englishDays/${uid}/${day}/k`] = t.learned;
+  }
+  return update(ref(db), ops);
+}
+/** The daily aims: answers to give and new words to start (the name with them: a first save makes the record). */
+export const saveAims = (uid: string, name: string, goal: number, fresh: number) => update(ref(db, `englishStats/${uid}`), {name: name.slice(0, 80), goal, fresh});
+
+/** The totals from everything: words in the notes, how well they're known, every day's answers. */
+export function totalsOf(words: {set: string; id: string}[], learn: Record<string, Record<string, Seen>>, days: Record<number, DayLog>) {
+  let started = 0;
+  let learned = 0;
+  let mastered = 0;
+  for (const w of words) {
+    const s = learn[w.set]?.[w.id];
+    if (!s) continue;
+    started++;
+    const l = levelOf(s);
+    if (l === 'learned' || l === 'mastered') learned++;
+    if (l === 'mastered') mastered++;
+  }
+  let answers = 0;
+  let right = 0;
+  let last = 0;
+  for (const [d, x] of Object.entries(days)) {
+    answers += x.n;
+    right += x.ok;
+    if (x.n > 0) last = Math.max(last, Number(d));
+  }
+  return {words: words.length, started, learned, mastered, answers, right, day: last};
 }
 
 const clean = (w: Parsed) => ({en: w.en.trim().slice(0, MAX_EN), mn: w.mn.trim().slice(0, MAX_MN), ...(w.ex?.trim() ? {ex: w.ex.trim().slice(0, MAX_EX)} : {})});
@@ -95,6 +178,8 @@ export async function addSet(o: Owner, title: string, order = 0) {
 }
 export const renameSet = (o: Owner, sid: string, title: string) => set(ref(db, `${base(o)}/${sid}/title`), title.trim().slice(0, MAX_TITLE) || 'Нэргүй тэмдэглэл');
 export const publishSet = (sid: string, on: boolean) => set(ref(db, `englishSets/${sid}/published`), on ? true : null);
+/** One's own note put away (or back): its words are still gone over. */
+export const archiveSet = (uid: string, sid: string, on: boolean) => set(ref(db, `englishMine/${uid}/${sid}/archived`), on ? true : null);
 /** A note gone, with (for one's own) how well its words were known. */
 export const deleteSet = (o: Owner, sid: string) => update(ref(db), {[`${base(o)}/${sid}`]: null, ...(o.mine ? {[`englishLearn/${o.uid}/${sid}`]: null} : {})});
 
@@ -112,6 +197,30 @@ export const saveWord = (o: Owner, sid: string, w: Word, c: Parsed) => set(ref(d
 export const deleteWord = (o: Owner, sid: string, wid: string) =>
   update(ref(db), {[`${base(o)}/${sid}/words/${wid}`]: null, ...(o.mine ? {[`englishLearn/${o.uid}/${sid}/${wid}`]: null} : {})});
 
-/** An answer: how well the word is now known, and one more answer today. */
-export const record = (uid: string, sid: string, wid: string, s: Seen, day: number) =>
-  update(ref(db), {[`englishLearn/${uid}/${sid}/${wid}`]: s, [`englishDays/${uid}/${day}`]: increment(1)});
+/** An answer: how well the word is now known, and one more answer today (a right one, or not). */
+export const record = (uid: string, sid: string, wid: string, s: Seen, day: number, right: boolean) =>
+  update(ref(db), {[`englishLearn/${uid}/${sid}/${wid}`]: s, [`englishDays/${uid}/${day}/n`]: increment(1), [`englishDays/${uid}/${day}/ok`]: increment(right ? 1 : 0)});
+
+/** A file saved on the device. */
+export function download(name: string, text: string, type: string) {
+  const url = URL.createObjectURL(new Blob([text], {type}));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+/** A note as a list that «Олноор нэмэх» reads back: «word - meaning | example». */
+export const noteText = (s: WordSet) => s.words.map((w) => `${w.en} - ${w.mn}${w.ex ? ` | ${w.ex}` : ''}`).join('\n') + '\n';
+const cell = (v: string | number) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+/** Every word with how well it's known, for a spreadsheet (Excel opens it with the Mongolian letters right). */
+export function wordsCsv(sets: WordSet[], learn: Record<string, Record<string, Seen>>, dateOf: (d: number) => string) {
+  const LABEL = {new: 'Шинэ', learning: 'Сурч байна', learned: 'Сурсан', mastered: 'Цээжилсэн'};
+  const rows: (string | number)[][] = [['Тэмдэглэл', 'English', 'Монгол', 'Жишээ', 'Түвшин', 'Дараагийн давталт', 'Зөв', 'Алдсан']];
+  for (const s of sets)
+    for (const w of s.words) {
+      const x = learn[s.id]?.[w.id];
+      rows.push([s.title, w.en, w.mn, w.ex ?? '', LABEL[levelOf(x)], x ? dateOf(x.d) : '', x?.r ?? 0, x?.w ?? 0]);
+    }
+  return '\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n');
+}

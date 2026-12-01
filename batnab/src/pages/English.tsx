@@ -1,17 +1,49 @@
-import {ArrowLeft, Check, ChevronRight, Eye, EyeOff, Flame, Languages, Layers, ListPlus, Pencil, Plus, RotateCcw, Shuffle, Trash2, Volume2, X} from 'lucide-react';
-import {useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode} from 'react';
+import {Archive, ArchiveRestore, ArrowLeft, BarChart3, Check, ChevronRight, Download, Eye, EyeOff, Flame, Languages, Layers, ListPlus, Pencil, Plus, RotateCcw, Search, Settings2, Shuffle, Trash2, Volume2, X} from 'lucide-react';
+import {useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode} from 'react';
 import Loading from '../components/Loading';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import Sheet from '../components/Sheet';
 import Switch from '../components/Switch';
-import {addSet, addWords, deleteSet, deleteWord, ownerOf, publishSet, record, renameSet, saveWord, useClassSets, useDays, useLearn, useMySets, type WordSet} from '../lib/english';
+import {useClasses} from '../lib/classes';
+import {
+  addSet,
+  addWords,
+  archiveSet,
+  deleteSet,
+  deleteWord,
+  download,
+  noteText,
+  ownerOf,
+  publishSet,
+  record,
+  renameSet,
+  saveAims,
+  saveStats,
+  saveWord,
+  totalsOf,
+  useAllStats,
+  useClassSets,
+  useDays,
+  useLearn,
+  useMySets,
+  useStats,
+  wordsCsv,
+  type Stats,
+  type WordSet,
+} from '../lib/english';
 import {
   after,
+  bestStreak,
   checkTyped,
-  DAY_GOAL,
+  dateOf,
+  FRESH,
+  forecast,
+  GOALS,
+  gradeOf,
+  growth,
+  hardWords,
   isDue,
   kindsOf,
-  LEARNED,
   levelOf,
   makeQuestion,
   MAX_EN,
@@ -19,10 +51,14 @@ import {
   MAX_MN,
   MAX_TITLE,
   MAX_WORDS,
+  MILESTONES,
   parseList,
+  pickToday,
   pickWords,
   streak,
   today,
+  type DayLog,
+  type Grade,
   type Mode,
   type PoolWord,
   type Question,
@@ -35,13 +71,19 @@ import {sfx} from '../lib/sfx';
 import {canSpeak, speak, useEnglishVoice} from '../lib/speech';
 
 type Learn = Record<string, Record<string, Seen>>;
+type Days = Record<number, DayLog>;
 const seenOf = (learn: Learn, w: {set: string; id: string}) => learn[w.set]?.[w.id];
 const poolOf = (sets: WordSet[]): PoolWord[] => sets.flatMap((s) => s.words.map((w) => ({...w, set: s.id})));
 const setHref = (sid: string) => `/english?s=${encodeURIComponent(sid)}`;
+/** Today's session takes at most this many due words at a time («Үргэлжлүүлэх» for more). */
+const TODAY_CAP = 50;
+/** New words already started today (they count against the day's new words). */
+const startedToday = (learn: Learn, day: number) => Object.values(learn).reduce((a, ws) => a + Object.values(ws).filter((s) => s.f === day).length, 0);
 
 /**
  * /english «Англи хэл»: notes of English words with their Mongolian meaning (one's own, and the teacher's for the
- * class), gone over in a quiz that asks them at random (the ones due first: spaced repetition) or with cards.
+ * class), gone over with spaced repetition for as long as one keeps learning: today's session (the words due and a
+ * few new ones a day), quizzes at random, cards, and the progress over the years.
  */
 export default function English() {
   const session = useSession();
@@ -53,29 +95,50 @@ export default function English() {
   const cls = useClassSets(admin, ok);
   const learn = useLearn(uid);
   const days = useDays(uid);
+  const own = useStats(uid);
   if (!session.ready) return <Loading />;
   if (!session.user) return <LockedNote text="Англи үгээ тэмдэглэж, quiz хийхийн тулд нэвтэрнэ үү." />;
   if (!admin && (!session.profile || session.profile.disabled)) return <InactiveNote blocked={!!session.profile?.disabled} />;
-  if ((!admin && !mine) || !cls || !learn || !days || !uid) return <Loading />;
+  if ((!admin && !mine) || !cls || !learn || !days || !own || !uid) return <Loading />;
   const sets = [...(mine ?? []), ...cls];
+  const name = admin ? 'Багш' : session.profile?.name || session.profile?.username || '';
+  const aims = {goal: own.stats?.goal ?? GOALS[0], fresh: own.stats?.fresh ?? FRESH[0]};
+  const keep = !admin && <KeepStats uid={uid} name={name} cls={session.profile?.class} sets={sets} learn={learn} days={days} stored={own.stats} />;
   const play = q.get('play');
   const sid = q.get('s');
-  if (play === 'quiz' || play === 'cards') {
+  if (play === 'quiz' || play === 'cards' || play === 'today') {
     const ids = (q.get('sets') ?? '').split(',').filter(Boolean);
     const chosen = ids.length ? sets.filter((s) => ids.includes(s.id)) : sets;
     const back = ids.length === 1 ? setHref(ids[0]) : '/english';
     const n = Number(q.get('n')) || 0;
     const mode = (['mix', 'pick', 'type', 'listen'] as const).find((m) => m === q.get('m')) ?? 'mix';
+    const pool = poolOf(chosen);
+    const day = today();
+    const active = poolOf(sets.filter((s) => !s.archived));
+    const next =
+      play === 'today'
+        ? (l: Learn) => pickToday(poolOf(sets), (w) => seenOf(l, w), today(), aims.fresh - startedToday(l, today()), TODAY_CAP, Math.random, active)
+        : q.get('hard') === '1'
+          ? (l: Learn) => hardWords(pool, (w) => seenOf(l, w)).slice(0, n || undefined)
+          : (l: Learn) => pickWords(pool, (w) => seenOf(l, w), n || pool.length, today(), Math.random, q.get('due') === '1');
     return (
       <div className="mx-auto max-w-xl py-2 sm:py-4" data-english-play={play}>
-        {play === 'quiz' ? (
-          <Quiz key={q.toString()} uid={uid} sets={chosen} all={sets} learn={learn} n={n} mode={mode} dueOnly={q.get('due') === '1'} back={back} />
+        {keep}
+        {play === 'cards' ? (
+          <Cards key={q.toString()} uid={uid} words={pickWords(pool, (w) => seenOf(learn, w), pool.length, day)} learn={learn} back={back} />
         ) : (
-          <Cards key={q.toString()} uid={uid} sets={chosen} learn={learn} back={back} />
+          <Quiz key={q.toString()} uid={uid} everyWord={poolOf(sets)} learn={learn} mode={mode} back={back} next={next} today={play === 'today'} />
         )}
       </div>
     );
   }
+  if (q.get('v') === 'progress')
+    return (
+      <>
+        {keep}
+        <Progress sets={sets} learn={learn} days={days} />
+      </>
+    );
   if (sid) {
     const s = sets.find((x) => x.id === sid);
     if (!s)
@@ -86,9 +149,39 @@ export default function English() {
           </Link>
         </CenterNote>
       );
-    return <SetView uid={uid} admin={admin} set={s} sets={sets} learn={learn} />;
+    return (
+      <>
+        {keep}
+        <SetView uid={uid} admin={admin} set={s} sets={sets} learn={learn} />
+      </>
+    );
   }
-  return <Home uid={uid} admin={admin} mine={mine ?? []} cls={cls} learn={learn} days={days} />;
+  return (
+    <>
+      {keep}
+      <Home uid={uid} admin={admin} name={name} mine={mine ?? []} cls={cls} learn={learn} days={days} aims={aims} />
+    </>
+  );
+}
+
+/**
+ * Keeps the user's totals (for the teacher's table) and today's started / learned counts (for the growth chart) as
+ * they are now: written a moment after they change, not when they're already so.
+ */
+function KeepStats({uid, name, cls, sets, learn, days, stored}: {uid: string; name: string; cls?: string; sets: WordSet[]; learn: Learn; days: Days; stored: Stats | null}) {
+  const day = today();
+  const t = {name: name.slice(0, 80), ...(cls ? {cls: cls.slice(0, 40)} : {}), ...totalsOf(poolOf(sets), learn, days), streak: streak(days, day), best: bestStreak(days)};
+  const logToday = (days[day]?.n ?? 0) > 0 && (days[day].s !== t.started || days[day].k !== t.learned);
+  const same = !!stored && !logToday && (Object.keys(t) as (keyof typeof t)[]).every((k) => stored[k] === t[k]);
+  const key = JSON.stringify([t, logToday]);
+  useEffect(() => {
+    if (same) return;
+    const timer = setTimeout(() => saveStats(uid, t, day, logToday).catch(() => {}), 1500);
+    return () => clearTimeout(timer);
+    // `key` holds everything written.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, same]);
+  return null;
 }
 
 /** The word said aloud (where the device can speak). */
@@ -109,29 +202,38 @@ function Say({text, size = 18, className = ''}: {text: string; size?: number; cl
   );
 }
 
-/** How many of a note's words are learned, due, new. */
+/** How many of a note's words are learned (a few weeks apart or more), due, new. */
 function countsOf(s: WordSet, learn: Learn, day: number) {
   let learned = 0;
   let due = 0;
   let fresh = 0;
   for (const w of s.words) {
     const x = learn[s.id]?.[w.id];
-    if (!x) fresh++;
-    else if (x.b >= LEARNED) learned++;
+    const l = levelOf(x);
+    if (l === 'new') fresh++;
+    else if (l === 'learned' || l === 'mastered') learned++;
     if (isDue(x, day)) due++;
   }
   return {learned, due, fresh};
 }
 
-function Home({uid, admin, mine, cls, learn, days}: {uid: string; admin: boolean; mine: WordSet[]; cls: WordSet[]; learn: Learn; days: Record<number, number>}) {
+function Home({uid, admin, name, mine, cls, learn, days, aims}: {uid: string; admin: boolean; name: string; mine: WordSet[]; cls: WordSet[]; learn: Learn; days: Days; aims: {goal: number; fresh: number}}) {
   const day = today();
   const all = [...mine, ...cls];
-  const words = all.reduce((a, s) => a + s.words.length, 0);
-  const due = all.reduce((a, s) => a + countsOf(s, learn, day).due, 0);
-  const learned = all.reduce((a, s) => a + countsOf(s, learn, day).learned, 0);
-  const done = days[day] ?? 0;
+  const pool = poolOf(all);
+  const active = poolOf(all.filter((s) => !s.archived));
+  const seen = (w: PoolWord) => seenOf(learn, w);
+  const due = pool.filter((w) => isDue(seen(w), day)).length;
+  const freshLeft = Math.max(0, aims.fresh - startedToday(learn, day));
+  const newNow = Math.min(freshLeft, active.filter((w) => !seen(w)).length);
+  const todayN = Math.min(due, TODAY_CAP) + newNow;
+  const learned = pool.filter((w) => ['learned', 'mastered'].includes(levelOf(seen(w)))).length;
+  const hard = hardWords(pool, seen).length;
+  const done = days[day]?.n ?? 0;
   const run = streak(days, day);
+  const tomorrow = forecast(pool.flatMap((w) => (seen(w) ? [seen(w)!] : [])), day, 2)[1];
   const [setup, setSetup] = useState(false);
+  const [aimsOpen, setAimsOpen] = useState(false);
   return (
     <div className="mx-auto max-w-3xl space-y-6 py-4 sm:py-6" data-english>
       <header className="flex items-center gap-3">
@@ -141,51 +243,75 @@ function Home({uid, admin, mine, cls, learn, days}: {uid: string; admin: boolean
         <div className="min-w-0">
           <h1 className="text-2xl font-bold">Англи хэл</h1>
           <p className="text-sm text-neutral-400">
-            {admin ? 'Ангид үгийн жагсаалт бэлдээд нийтэлнэ. Сурагчид өөрсдөө ч тэмдэглэл хөтөлнө.' : 'Үгээ тэмдэглэлд бичээд, quiz, картаар цээжил. Мартах дөхсөн үгийг сайт өөрөө давтуулна.'}
+            {admin ? 'Ангид үгийн жагсаалт бэлдээд нийтэлнэ. Сурагчид өөрсдөө ч тэмдэглэл хөтөлнө.' : 'Үгээ тэмдэглэлд бичээд, өдөр бүр бага багаар давт. Мартах дөхсөн үгийг сайт өөрөө давтуулна.'}
           </p>
         </div>
       </header>
 
-      {words > 0 && (
+      {pool.length > 0 && (
         <section className="rounded-2xl bg-neutral-900 p-4" aria-label="Өнөөдөр" data-today>
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
-            <span>
-              Давтах: <b className="text-lg text-neutral-50" data-due>{due}</b> үг
-            </span>
-            <span>
-              Сурсан: <b className="text-lg text-emerald-300">{learned}</b> / {words}
-            </span>
-            {run > 0 && (
-              <span className="flex items-center gap-1 text-amber-300" data-streak={run}>
-                <Flame size={16} /> {run} өдөр дараалан
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
+              <span>
+                Давтах: <b className="text-lg text-neutral-50" data-due>{due}</b>
               </span>
-            )}
+              <span>
+                Шинэ: <b className="text-lg text-neutral-50" data-new-now>{newNow}</b>
+              </span>
+              <span>
+                Сурсан: <b className="text-lg text-emerald-300">{learned}</b> / {pool.length}
+              </span>
+              {run > 0 && (
+                <span className="flex items-center gap-1 text-amber-300" data-streak={run}>
+                  <Flame size={16} /> {run} өдөр дараалан
+                </span>
+              )}
+            </div>
+            <button type="button" onClick={() => setAimsOpen(true)} aria-label="Өдрийн зорилго тохируулах" className="-mr-1 -mt-1 shrink-0 rounded-full p-2 text-neutral-400 hover:bg-neutral-800" data-aims-open>
+              <Settings2 size={18} />
+            </button>
           </div>
           <div className="mt-3">
             <div className="flex justify-between text-xs text-neutral-400">
               <span>Өнөөдрийн зорилго</span>
               <span data-today-count>
-                {Math.min(done, DAY_GOAL)} / {DAY_GOAL} хариулт{done >= DAY_GOAL ? ' ✓' : ''}
+                {Math.min(done, aims.goal)} / {aims.goal} хариулт{done >= aims.goal ? ' ✓' : ''}
               </span>
             </div>
-            <div className="mt-1 h-2 overflow-hidden rounded-full bg-neutral-800" role="progressbar" aria-label="Өнөөдрийн зорилго" aria-valuemin={0} aria-valuemax={DAY_GOAL} aria-valuenow={Math.min(done, DAY_GOAL)}>
-              <div className={`h-full rounded-full ${done >= DAY_GOAL ? 'bg-emerald-400' : 'bg-sky-400'}`} style={{width: `${Math.min(100, (done / DAY_GOAL) * 100)}%`}} />
+            <div className="mt-1 h-2 overflow-hidden rounded-full bg-neutral-800" role="progressbar" aria-label="Өнөөдрийн зорилго" aria-valuemin={0} aria-valuemax={aims.goal} aria-valuenow={Math.min(done, aims.goal)}>
+              <div className={`h-full rounded-full ${done >= aims.goal ? 'bg-emerald-400' : 'bg-sky-400'}`} style={{width: `${Math.min(100, (done / aims.goal) * 100)}%`}} />
             </div>
           </div>
           <div className="mt-4 flex flex-wrap gap-2">
-            {due > 0 && (
-              <Link href="/english?play=quiz&due=1&n=30" className="flex items-center gap-2 rounded-full bg-sky-500 px-4 py-2 text-sm font-semibold text-black hover:bg-sky-400" data-review>
-                <RotateCcw size={16} /> Давтах ({Math.min(due, 30)})
+            {todayN > 0 ? (
+              <Link href="/english?play=today" className="flex items-center gap-2 rounded-full bg-sky-500 px-4 py-2 text-sm font-semibold text-black hover:bg-sky-400" data-review>
+                <RotateCcw size={16} /> Өнөөдрийн давталт ({todayN})
               </Link>
+            ) : (
+              <p className="flex items-center gap-1.5 self-center text-sm text-emerald-300" data-today-done>
+                <Check size={16} /> Өнөөдрийнхөө давталтыг хийсэн.{tomorrow > 0 && <span className="text-neutral-400"> Маргааш {tomorrow} үг.</span>}
+              </p>
             )}
-            <button type="button" onClick={() => setSetup(true)} className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold ${due > 0 ? 'bg-neutral-800 hover:bg-neutral-700' : 'bg-sky-500 text-black hover:bg-sky-400'}`} data-quiz-open>
+            <button type="button" onClick={() => setSetup(true)} className="flex items-center gap-2 rounded-full bg-neutral-800 px-4 py-2 text-sm font-semibold hover:bg-neutral-700" data-quiz-open>
               <Shuffle size={16} /> Quiz
             </button>
+            <Link href="/english?v=progress" className="flex items-center gap-2 rounded-full bg-neutral-800 px-4 py-2 text-sm font-semibold hover:bg-neutral-700" data-progress-open>
+              <BarChart3 size={16} /> Ахиц
+            </Link>
           </div>
+          {hard > 0 && (
+            <Link href="/english?play=quiz&hard=1&n=20" className="mt-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm text-amber-300 hover:bg-amber-500/10" data-hard>
+              Хэцүү үгс ({hard}): тусад нь давтах <ChevronRight size={14} />
+            </Link>
+          )}
         </section>
       )}
 
-      {!admin && <SetList title="Миний тэмдэглэл" sets={mine} learn={learn} day={day} add={(t) => addSet({mine: true, uid}, t)} empty="Тэмдэглэл алга. Эхнийхээ нэрийг бичээд үүсгэ (жишээ нь «Unit 1», «Хоол»)." />}
+      {pool.length > 0 && <WordSearch sets={all} learn={learn} />}
+
+      {!admin && (
+        <SetList title="Миний тэмдэглэл" sets={mine.filter((s) => !s.archived)} learn={learn} day={day} add={(t) => addSet({mine: true, uid}, t)} empty="Тэмдэглэл алга. Эхнийхээ нэрийг бичээд үүсгэ (жишээ нь «Unit 1», «Хоол»)." />
+      )}
       {(admin || cls.length > 0) && (
         <SetList
           title={admin ? 'Ангийн үгс' : 'Багшийн үгс'}
@@ -197,8 +323,144 @@ function Home({uid, admin, mine, cls, learn, days}: {uid: string; admin: boolean
           empty="Жагсаалт алга. Нэр өгөөд үүсгэ, үгээ нэмээд нийтэл."
         />
       )}
-      {setup && <QuizSetup sets={[...mine, ...cls]} picked={[]} onClose={() => setSetup(false)} />}
+      {mine.some((s) => s.archived) && (
+        <details className="group" data-archive>
+          <summary className="flex cursor-pointer list-none items-center gap-2 text-sm text-neutral-400 hover:text-neutral-200">
+            <Archive size={16} /> Архив ({mine.filter((s) => s.archived).length}) <ChevronRight size={14} className="transition-transform group-open:rotate-90" />
+          </summary>
+          <p className="mb-2 mt-1 text-xs text-neutral-500">Архивласан тэмдэглэлийн үгс давтах өдрөө ирэхэд давталтад орсоор байна, харин шинэ үг гарахгүй.</p>
+          <SetList title="Архивласан" sets={mine.filter((s) => s.archived)} learn={learn} day={day} empty="" />
+        </details>
+      )}
+      {pool.length > 0 && (
+        <button type="button" onClick={() => download(`batnab-english-${dateOf(day)}.csv`, wordsCsv(all, learn, dateOf), 'text/csv;charset=utf-8')} className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm text-neutral-400 hover:bg-neutral-800" data-export>
+          <Download size={15} /> Бүх үгээ татаж авах (Excel)
+        </button>
+      )}
+      {admin && <TeacherTable uid={uid} />}
+      {setup && <QuizSetup sets={all} picked={[]} onClose={() => setSetup(false)} />}
+      {aimsOpen && <AimsSheet uid={uid} name={name} aims={aims} onClose={() => setAimsOpen(false)} />}
     </div>
+  );
+}
+
+/** Any word in any note, by its English or its meaning. */
+function WordSearch({sets, learn}: {sets: WordSet[]; learn: Learn}) {
+  const [text, setText] = useState('');
+  const t = text.trim().toLowerCase();
+  const found = t ? sets.flatMap((s) => s.words.filter((w) => w.en.toLowerCase().includes(t) || w.mn.toLowerCase().includes(t)).map((w) => ({w, s}))) : [];
+  return (
+    <section aria-label="Үг хайх" className="space-y-2">
+      <label className="flex items-center gap-2 rounded-xl bg-neutral-900 px-3 py-2 ring-1 ring-neutral-800 focus-within:ring-sky-500">
+        <Search size={16} className="shrink-0 text-neutral-500" />
+        <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Үг хайх (англи эсвэл монгол)" aria-label="Үг хайх" className="min-w-0 flex-1 bg-transparent outline-none" data-search />
+        {text && (
+          <button type="button" onClick={() => setText('')} aria-label="Хайлтыг арилгах" className="rounded-full p-0.5 text-neutral-500 hover:text-neutral-200">
+            <X size={16} />
+          </button>
+        )}
+      </label>
+      {t && (
+        <ul className="divide-y divide-neutral-800 overflow-hidden rounded-2xl bg-neutral-900" data-found>
+          {found.slice(0, 30).map(({w, s}) => (
+            <li key={s.id + w.id}>
+              <Link href={setHref(s.id)} className="flex items-center gap-3 px-4 py-2.5 hover:bg-neutral-800">
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                  <b lang="en">{w.en}</b> — {w.mn}
+                  <span className="block text-xs text-neutral-500">{s.title}</span>
+                </span>
+                <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${LEVEL[levelOf(learn[s.id]?.[w.id])].cls}`}>{LEVEL[levelOf(learn[s.id]?.[w.id])].label}</span>
+              </Link>
+            </li>
+          ))}
+          {!found.length && <li className="px-4 py-3 text-sm text-neutral-400">Олдсонгүй.</li>}
+          {found.length > 30 && <li className="px-4 py-2 text-xs text-neutral-500">Эхний 30 нь (нийт {found.length}).</li>}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** How many answers a day to aim for, and how many new words to start a day. */
+function AimsSheet({uid, name, aims, onClose}: {uid: string; name: string; aims: {goal: number; fresh: number}; onClose: () => void}) {
+  const [goal, setGoal] = useState(aims.goal);
+  const [fresh, setFresh] = useState(aims.fresh);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const save = async () => {
+    setBusy(true);
+    setErr('');
+    try {
+      await saveAims(uid, name, goal, fresh);
+      onClose();
+    } catch {
+      setErr('Хадгалж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Sheet title="Өдрийн зорилго" sub="Өдөр бүр бага багаар тогтмол давтах нь нэг дор олон үг цээжлэхээс илүү удаан санагдана." onClose={onClose}>
+      <div className="space-y-4" data-aims>
+        <Chips label="Өдөрт хэдэн хариулт" items={[...GOALS].sort((a, b) => a - b).map((g) => [g, String(g)] as [number, string])} value={goal} onChange={setGoal} />
+        <Chips label="Өдөрт хэдэн шинэ үг эхлэх" items={[...FRESH].sort((a, b) => a - b).map((g) => [g, String(g)] as [number, string])} value={fresh} onChange={setFresh} />
+        <p className="text-xs text-neutral-500">Шинэ үг олон авбал хэдэн өдрийн дараа давтах үг их болно. Эхлээд 10 орчмоор эхлээрэй.</p>
+        {err && <p className="text-sm text-red-400">{err}</p>}
+        <button type="button" disabled={busy} onClick={save} className="w-full rounded-full bg-sky-500 py-2.5 font-semibold text-black hover:bg-sky-400 disabled:opacity-40" data-aims-save>
+          Хадгалах
+        </button>
+      </div>
+    </Sheet>
+  );
+}
+
+/** The teacher's look at every student's English: words, learned, the streak, when they last practised. */
+function TeacherTable({uid}: {uid: string}) {
+  const all = useAllStats(true);
+  const classes = useClasses();
+  const day = today();
+  if (!all) return null;
+  const rows = Object.entries(all)
+    .filter(([u]) => u !== uid)
+    .map(([u, s]) => ({uid: u, ...s}))
+    .sort((a, b) => b.day - a.day || b.learned - a.learned);
+  if (!rows.length) return null;
+  const week = rows.filter((r) => r.day > day - 7).length;
+  const cname = (id?: string) => classes?.find((c) => c.id === id)?.name ?? '';
+  const ago = (d: number) => (!d ? '—' : d >= day ? 'Өнөөдөр' : d === day - 1 ? 'Өчигдөр' : `${day - d} өдрийн өмнө`);
+  return (
+    <section className="space-y-2" aria-label="Сурагчдын ахиц" data-teacher-table>
+      <h2 className="text-lg font-semibold">Сурагчдын ахиц</h2>
+      <p className="text-sm text-neutral-400">
+        Сүүлийн 7 хоногт {week} / {rows.length} сурагч давтсан.
+      </p>
+      <div className="overflow-x-auto overscroll-x-contain rounded-2xl bg-neutral-900" tabIndex={0} role="region" aria-label="Сурагчдын ахицын хүснэгт">
+        <table className="w-full min-w-[34rem] text-left text-sm">
+          <thead className="text-xs text-neutral-400">
+            <tr>
+              <th className="px-3 py-2 font-medium">Сурагч</th>
+              <th className="px-3 py-2 font-medium">Анги</th>
+              <th className="px-3 py-2 text-right font-medium">Үг</th>
+              <th className="px-3 py-2 text-right font-medium">Сурсан</th>
+              <th className="px-3 py-2 text-right font-medium">Цуваа</th>
+              <th className="px-3 py-2 font-medium">Сүүлд</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-neutral-800">
+            {rows.map((r) => (
+              <tr key={r.uid}>
+                <td className="px-3 py-2">{r.name || '—'}</td>
+                <td className="px-3 py-2 text-neutral-400">{cname(r.cls)}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{r.words}</td>
+                <td className="px-3 py-2 text-right tabular-nums text-emerald-300">{r.learned}</td>
+                <td className="px-3 py-2 text-right tabular-nums">{r.day >= day - 1 ? r.streak : 0}</td>
+                <td className={`px-3 py-2 ${r.day >= day - 1 ? 'text-neutral-200' : 'text-neutral-500'}`}>{ago(r.day)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }
 
@@ -280,6 +542,7 @@ const LEVEL = {
   new: {label: 'Шинэ', cls: 'bg-neutral-800 text-neutral-400'},
   learning: {label: 'Сурч байна', cls: 'bg-amber-500/15 text-amber-300'},
   learned: {label: 'Сурсан', cls: 'bg-emerald-500/15 text-emerald-300'},
+  mastered: {label: 'Цээжилсэн', cls: 'bg-violet-500/15 text-violet-300'},
 };
 
 function SetView({uid, admin, set: s, sets, learn}: {uid: string; admin: boolean; set: WordSet; sets: WordSet[]; learn: Learn}) {
@@ -294,13 +557,16 @@ function SetView({uid, admin, set: s, sets, learn}: {uid: string; admin: boolean
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [hide, setHide] = useState<'' | 'en' | 'mn'>('');
+  /** A change saved: true once it is, false (and said) when it can't be. */
   const act = async (f: () => Promise<unknown>) => {
     setBusy(true);
     setErr('');
     try {
       await f();
+      return true;
     } catch {
       setErr('Хадгалж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.');
+      return false;
     } finally {
       setBusy(false);
     }
@@ -337,6 +603,7 @@ function SetView({uid, admin, set: s, sets, learn}: {uid: string; admin: boolean
         <p className="text-sm text-neutral-400">
           {s.words.length} үг · {c.learned} сурсан{c.due > 0 && ` · ${c.due} давтах`}
           {!s.mine && !admin && ' · багшийн жагсаалт'}
+          {s.archived && ' · архивд'}
         </p>
       </header>
 
@@ -364,7 +631,7 @@ function SetView({uid, admin, set: s, sets, learn}: {uid: string; admin: boolean
 
       {edit && (
         <section className="space-y-2 rounded-2xl bg-neutral-900 p-4" aria-label="Үг нэмэх">
-          <AddWord set={s} onAdd={(w) => act(() => addWords(owner, s.id, [w]))} busy={busy} />
+          <AddWord set={s} onAdd={(w) => act(() => addWords(owner, s.id, [w]))} />
           <button type="button" onClick={() => setBulk(true)} className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm text-sky-300 hover:bg-sky-500/10" data-bulk-open>
             <ListPlus size={16} /> Олноор нэмэх (жагсаалт хуулж тавих)
           </button>
@@ -395,17 +662,29 @@ function SetView({uid, admin, set: s, sets, learn}: {uid: string; admin: boolean
         <p className="text-sm text-neutral-400">{edit ? 'Үг алга. Дээрээс нэмээрэй.' : 'Энэ жагсаалтад үг алга.'}</p>
       )}
 
-      {edit && (
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => confirm(`«${s.title}»-г ${s.words.length} үгтэй нь устгах уу?`) && act(() => deleteSet(owner, s.id)).then(() => navigate('/english'))}
-          className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-neutral-500 hover:bg-neutral-800 hover:text-red-400"
-          data-delete-set
-        >
-          <Trash2 size={15} /> {s.mine ? 'Тэмдэглэлийг устгах' : 'Жагсаалтыг устгах'}
-        </button>
-      )}
+      <div className="flex flex-wrap gap-1">
+        {s.words.length > 0 && (
+          <button type="button" onClick={() => download(`${s.title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'words'}.txt`, noteText(s), 'text/plain;charset=utf-8')} className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-neutral-400 hover:bg-neutral-800" data-export-note>
+            <Download size={15} /> Татаж авах (.txt)
+          </button>
+        )}
+        {s.mine && (
+          <button type="button" disabled={busy} onClick={() => act(() => archiveSet(uid, s.id, !s.archived))} className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-neutral-400 hover:bg-neutral-800" data-archive-set>
+            {s.archived ? <ArchiveRestore size={15} /> : <Archive size={15} />} {s.archived ? 'Архиваас гаргах' : 'Архивлах'}
+          </button>
+        )}
+        {edit && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => confirm(`«${s.title}»-г ${s.words.length} үгтэй нь устгах уу?${s.mine ? ' Эдгээр үгийн давталт ч устна. Хадгалах бол «Архивлах».' : ''}`) && act(() => deleteSet(owner, s.id)).then(() => navigate('/english'))}
+            className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-neutral-500 hover:bg-neutral-800 hover:text-red-400"
+            data-delete-set
+          >
+            <Trash2 size={15} /> {s.mine ? 'Тэмдэглэлийг устгах' : 'Жагсаалтыг устгах'}
+          </button>
+        )}
+      </div>
       {bulk && <BulkAdd set={s} onClose={() => setBulk(false)} onAdd={(ws) => addWords(owner, s.id, ws)} />}
       {setup && <QuizSetup sets={sets} picked={[s.id]} onClose={() => setSetup(false)} />}
     </div>
@@ -414,7 +693,7 @@ function SetView({uid, admin, set: s, sets, learn}: {uid: string; admin: boolean
 
 const field = 'w-full min-w-0 rounded-xl bg-neutral-950 px-3 py-2 outline-none ring-1 ring-neutral-800 focus:ring-sky-500';
 
-function AddWord({set: s, onAdd, busy}: {set: WordSet; onAdd: (w: {en: string; mn: string; ex?: string}) => Promise<void>; busy: boolean}) {
+function AddWord({set: s, onAdd}: {set: WordSet; onAdd: (w: {en: string; mn: string; ex?: string}) => Promise<boolean>}) {
   const [en, setEn] = useState('');
   const [mn, setMn] = useState('');
   const [ex, setEx] = useState('');
@@ -423,16 +702,22 @@ function AddWord({set: s, onAdd, busy}: {set: WordSet; onAdd: (w: {en: string; m
   const first = useRef<HTMLInputElement>(null);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!en.trim() || !mn.trim() || busy) return;
+    if (!en.trim() || !mn.trim()) return;
     if (!/[A-Za-z]/.test(en)) return setNote('Англи үгийг латин үсгээр бичнэ.');
     if (s.words.some((w) => w.en.trim().toLowerCase() === en.trim().toLowerCase())) return setNote(`«${en.trim()}» энэ тэмдэглэлд аль хэдийн байна.`);
     if (s.words.length >= MAX_WORDS) return setNote(`Нэг тэмдэглэлд ${MAX_WORDS} хүртэл үг. Шинэ тэмдэглэл үүсгээрэй.`);
     setNote('');
-    await onAdd({en, mn, ...(withEx && ex.trim() ? {ex} : {})});
+    // Ready for the next word at once (offline the save waits for the connection); put back if it can't be saved.
+    const w = {en, mn, ...(withEx && ex.trim() ? {ex} : {})};
     setEn('');
     setMn('');
     setEx('');
     first.current?.focus();
+    if (!(await onAdd(w))) {
+      setEn(w.en);
+      setMn(w.mn);
+      setEx(w.ex ?? '');
+    }
   };
   return (
     <form onSubmit={submit} className="space-y-2" data-add-word>
@@ -442,7 +727,7 @@ function AddWord({set: s, onAdd, busy}: {set: WordSet; onAdd: (w: {en: string; m
       </div>
       {withEx && <input value={ex} onChange={(e) => setEx(e.target.value)} maxLength={MAX_EX} placeholder="Жишээ өгүүлбэр (I eat an apple.)" aria-label="Жишээ өгүүлбэр" lang="en" className={field} data-ex />}
       <div className="flex flex-wrap items-center gap-2">
-        <button type="submit" disabled={!en.trim() || !mn.trim() || busy} className="flex items-center gap-1.5 rounded-xl bg-sky-500 px-4 py-2 text-sm font-semibold text-black hover:bg-sky-400 disabled:opacity-40" data-add>
+        <button type="submit" disabled={!en.trim() || !mn.trim()} className="flex items-center gap-1.5 rounded-xl bg-sky-500 px-4 py-2 text-sm font-semibold text-black hover:bg-sky-400 disabled:opacity-40" data-add>
           <Plus size={16} /> Нэмэх
         </button>
         {!withEx && (
@@ -456,7 +741,7 @@ function AddWord({set: s, onAdd, busy}: {set: WordSet; onAdd: (w: {en: string; m
   );
 }
 
-function WordRow({w, seen, hide, edit, onSave, onDelete}: {w: Word; seen: Seen | undefined; hide: '' | 'en' | 'mn'; edit: boolean; onSave: (c: {en: string; mn: string; ex?: string}) => Promise<void>; onDelete: () => void}) {
+function WordRow({w, seen, hide, edit, onSave, onDelete}: {w: Word; seen: Seen | undefined; hide: '' | 'en' | 'mn'; edit: boolean; onSave: (c: {en: string; mn: string; ex?: string}) => Promise<unknown>; onDelete: () => void}) {
   const [editing, setEditing] = useState(false);
   const [en, setEn] = useState(w.en);
   const [mn, setMn] = useState(w.mn);
@@ -676,15 +961,16 @@ const PROMPT: Record<Question['kind'], string> = {
   cloze: 'Хоосон зайд тохирох үгийг сонго',
 };
 
-/** A quiz: words asked at random (due ones first), each answer saved to how well the word is known. */
-function Quiz({uid, sets, all, learn, n, mode, dueOnly, back}: {uid: string; sets: WordSet[]; all: WordSet[]; learn: Learn; n: number; mode: Mode; dueOnly: boolean; back: string}) {
+/**
+ * A quiz: the words `next` gives (today's work, at random from notes, the hard ones), each answer saved to how well
+ * the word is known. At the end the missed ones can be asked again, and `next` gives more.
+ */
+function Quiz({uid, everyWord, learn, mode, back, next, today: isToday}: {uid: string; everyWord: PoolWord[]; learn: Learn; mode: Mode; back: string; next: (l: Learn) => PoolWord[]; today: boolean}) {
   const hear = useEnglishVoice();
   const day = useMemo(() => today(), []);
-  const pool = useMemo(() => poolOf(sets), [sets]);
   // Wrong choices come from every note, so a note of a few words still has four to choose from.
-  const everyWord = useMemo(() => poolOf(all), [all]);
-  const build = (words: PoolWord[]) => words.map((w) => makeQuestion(w, everyWord, seenOf(learn, w), kindsOf(mode, hear)));
-  const [qs, setQs] = useState<Question[]>(() => build(pickWords(pool, (w) => seenOf(learn, w), n || pool.length, day, Math.random, dueOnly)));
+  const build = (words: PoolWord[], l: Learn) => words.map((w) => makeQuestion(w, everyWord, seenOf(l, w), kindsOf(mode, hear)));
+  const [qs, setQs] = useState<Question[]>(() => build(next(learn), learn));
   const [i, setI] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
@@ -705,12 +991,18 @@ function Quiz({uid, sets, all, learn, n, mode, dueOnly, back}: {uid: string; set
     if (result && result !== 'right') nextBtn.current?.focus();
   }, [result]);
 
-  const next = () => {
+  const go = () => {
     clearTimeout(timer.current);
     setI((x) => x + 1);
     setPicked(null);
     setTyped('');
     setResult(null);
+  };
+  const restart = (words: PoolWord[]) => {
+    setQs(build(words, learn));
+    setMissed([]);
+    setRight(0);
+    setI(0);
   };
   const answer = (verdict: 'right' | 'near' | 'wrong') => {
     if (!q || result) return;
@@ -719,12 +1011,13 @@ function Quiz({uid, sets, all, learn, n, mode, dueOnly, back}: {uid: string; set
     if (ok) {
       setRight((r) => r + 1);
       sfx.right();
-      timer.current = window.setTimeout(next, 900);
+      timer.current = window.setTimeout(go, 900);
     } else {
       setMissed((m) => [...m, q]);
       sfx.wrong();
     }
-    record(uid, q.word.set, q.word.id, after(seenOf(learn, q.word), ok, day), day).catch(() => setSaveErr(true));
+    const s = seenOf(learn, q.word);
+    record(uid, q.word.set, q.word.id, after(s, gradeOf(q.kind, verdict, s), day), day, ok).catch(() => setSaveErr(true));
   };
   const choose = (o: string) => {
     if (result) return;
@@ -738,25 +1031,17 @@ function Quiz({uid, sets, all, learn, n, mode, dueOnly, back}: {uid: string; set
       if (!q || (e.target as HTMLElement)?.tagName === 'INPUT') return;
       if (result && e.key === 'Enter') {
         e.preventDefault();
-        next();
+        go();
       } else if (!result && q.options.length && /^[1-9]$/.test(e.key) && q.options[Number(e.key) - 1]) choose(q.options[Number(e.key) - 1]);
     };
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
   });
 
-  if (!pool.length)
-    return (
-      <CenterNote title="Үг алга">
-        <Link href={back} className="text-blue-400 hover:underline">
-          Буцах
-        </Link>
-      </CenterNote>
-    );
   if (!qs.length)
     return (
-      <CenterNote title="Өнөөдөр давтах үг алга" icon={<Check size={36} />}>
-        <p>Бүгдийг нь цагт нь давтсан байна. Шинэ quiz хийж болно.</p>
+      <CenterNote title={isToday ? 'Өнөөдрийн давталт дууссан' : 'Асуух үг алга'} icon={<Check size={36} />}>
+        <p>{isToday ? 'Давтах ёстой үгээ бүгдийг давтлаа. Маргааш дахин ороорой.' : 'Сонгосон тэмдэглэлд одоогоор асуух үг алга.'}</p>
         <Link href={back} className="mt-3 inline-block text-blue-400 hover:underline">
           Буцах
         </Link>
@@ -764,6 +1049,7 @@ function Quiz({uid, sets, all, learn, n, mode, dueOnly, back}: {uid: string; set
     );
   if (!q) {
     const pct = Math.round((right / qs.length) * 100);
+    const more = next(learn);
     return (
       <div className="space-y-5 text-center" data-quiz-end>
         <p className="text-5xl font-bold tabular-nums" data-score>
@@ -784,32 +1070,15 @@ function Quiz({uid, sets, all, learn, n, mode, dueOnly, back}: {uid: string; set
         )}
         <div className="flex flex-wrap justify-center gap-2">
           {missed.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                setQs(build(missed.map((m) => m.word)));
-                setMissed([]);
-                setRight(0);
-                setI(0);
-              }}
-              className="flex items-center gap-2 rounded-full bg-sky-500 px-4 py-2 font-semibold text-black hover:bg-sky-400"
-              data-again-missed
-            >
+            <button type="button" onClick={() => restart(missed.map((m) => m.word))} className="flex items-center gap-2 rounded-full bg-sky-500 px-4 py-2 font-semibold text-black hover:bg-sky-400" data-again-missed>
               <RotateCcw size={16} /> Алдсанаа дахин ({missed.length})
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => {
-              setQs(build(pickWords(pool, (w) => seenOf(learn, w), n || pool.length, day)));
-              setMissed([]);
-              setRight(0);
-              setI(0);
-            }}
-            className="flex items-center gap-2 rounded-full bg-neutral-800 px-4 py-2 font-semibold hover:bg-neutral-700"
-          >
-            <Shuffle size={16} /> Шинэ quiz
-          </button>
+          {more.length > 0 && (
+            <button type="button" onClick={() => restart(more)} className="flex items-center gap-2 rounded-full bg-neutral-800 px-4 py-2 font-semibold hover:bg-neutral-700" data-more>
+              <Shuffle size={16} /> {isToday ? `Үргэлжлүүлэх (${more.length})` : 'Шинэ quiz'}
+            </button>
+          )}
           <Link href={back} className="rounded-full px-4 py-2 font-semibold text-neutral-300 hover:bg-neutral-800">
             Дуусгах
           </Link>
@@ -824,7 +1093,10 @@ function Quiz({uid, sets, all, learn, n, mode, dueOnly, back}: {uid: string; set
   return (
     <div data-quiz data-kind={q.kind}>
       <PlayBar back={back} at={i} of={qs.length} />
-      <p className="text-sm text-neutral-400">{PROMPT[q.kind]}</p>
+      <p className="text-sm text-neutral-400">
+        {PROMPT[q.kind]}
+        {!seenOf(learn, w) && <span className="ml-2 rounded-full bg-sky-500/15 px-2 py-0.5 text-[11px] text-sky-300">шинэ үг</span>}
+      </p>
       <div className="mt-2 flex min-h-28 flex-col items-center justify-center gap-2 rounded-3xl bg-neutral-900 p-5 text-center" data-prompt>
         {q.kind === 'listen' ? (
           <button type="button" onClick={() => speak(w.en)} onDoubleClick={() => speak(w.en, true)} className="flex flex-col items-center gap-1 rounded-2xl px-6 py-3 text-sky-300 hover:bg-sky-500/10" aria-label="Дахин сонсох">
@@ -853,7 +1125,7 @@ function Quiz({uid, sets, all, learn, n, mode, dueOnly, back}: {uid: string; set
           className="mt-4 flex gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            if (result) next();
+            if (result) go();
             else if (typed.trim()) answer(checkTyped(typed, w.en));
           }}
         >
@@ -917,7 +1189,7 @@ function Quiz({uid, sets, all, learn, n, mode, dueOnly, back}: {uid: string; set
             </p>
           )}
           {result !== 'right' && (
-            <button ref={nextBtn} type="button" onClick={next} className="mt-3 w-full rounded-full bg-sky-500 py-2.5 font-semibold text-black hover:bg-sky-400" data-next>
+            <button ref={nextBtn} type="button" onClick={go} className="mt-3 w-full rounded-full bg-sky-500 py-2.5 font-semibold text-black hover:bg-sky-400" data-next>
               Дараах
             </button>
           )}
@@ -929,11 +1201,10 @@ function Quiz({uid, sets, all, learn, n, mode, dueOnly, back}: {uid: string; set
 
 const SIDE = 'batnab.english.mnFirst';
 
-/** Cards: the word on one side, its meaning on the other; «Мэднэ» / «Мэдэхгүй» saved like a quiz answer. */
-function Cards({uid, sets, learn, back}: {uid: string; sets: WordSet[]; learn: Learn; back: string}) {
+/** Cards: the word on one side, its meaning on the other; «Мэдэхгүй» / «Мэднэ» / «Амархан» saved like a quiz answer. */
+function Cards({uid, words, learn, back}: {uid: string; words: PoolWord[]; learn: Learn; back: string}) {
   const day = useMemo(() => today(), []);
-  const pool = useMemo(() => poolOf(sets), [sets]);
-  const [deck, setDeck] = useState<PoolWord[]>(() => pickWords(pool, (w) => seenOf(learn, w), pool.length, day));
+  const [deck, setDeck] = useState<PoolWord[]>(words);
   const [i, setI] = useState(0);
   const [flipped, setFlipped] = useState(false);
   const [known, setKnown] = useState(0);
@@ -947,17 +1218,18 @@ function Cards({uid, sets, learn, back}: {uid: string; sets: WordSet[]; learn: L
   });
   const [saveErr, setSaveErr] = useState(false);
   const w = deck[i];
-  const mark = (ok: boolean) => {
+  const mark = (grade: Grade) => {
     if (!w) return;
+    const ok = grade !== 'again';
     if (ok) {
       setKnown((k) => k + 1);
       sfx.right();
     } else setMissed((m) => [...m, w]);
-    record(uid, w.set, w.id, after(seenOf(learn, w), ok, day), day).catch(() => setSaveErr(true));
+    record(uid, w.set, w.id, after(seenOf(learn, w), grade, day), day, ok).catch(() => setSaveErr(true));
     setFlipped(false);
     setI((x) => x + 1);
   };
-  if (!pool.length)
+  if (!deck.length)
     return (
       <CenterNote title="Үг алга">
         <Link href={back} className="text-blue-400 hover:underline">
@@ -1050,12 +1322,15 @@ function Cards({uid, sets, learn, back}: {uid: string; sets: WordSet[]; learn: L
         <Say text={w.en} size={22} />
       </div>
       {flipped ? (
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <button type="button" onClick={() => mark(false)} className="rounded-2xl bg-red-500/15 py-3 font-semibold text-red-200 hover:bg-red-500/25" data-card-no>
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          <button type="button" onClick={() => mark('again')} className="rounded-2xl bg-red-500/15 py-3 font-semibold text-red-200 hover:bg-red-500/25" data-card-no>
             Мэдэхгүй
           </button>
-          <button type="button" onClick={() => mark(true)} className="rounded-2xl bg-emerald-500/15 py-3 font-semibold text-emerald-200 hover:bg-emerald-500/25" data-card-yes>
+          <button type="button" onClick={() => mark('good')} className="rounded-2xl bg-emerald-500/15 py-3 font-semibold text-emerald-200 hover:bg-emerald-500/25" data-card-yes>
             Мэднэ
+          </button>
+          <button type="button" onClick={() => mark('easy')} className="rounded-2xl bg-sky-500/15 py-3 font-semibold text-sky-200 hover:bg-sky-500/25" data-card-easy>
+            Амархан
           </button>
         </div>
       ) : (
@@ -1063,6 +1338,307 @@ function Cards({uid, sets, learn, back}: {uid: string; sets: WordSet[]; learn: L
           Эргүүлэх
         </button>
       )}
+    </div>
+  );
+}
+
+/** The progress over the years: totals, the next milestone, the year's map of practice, words over time. */
+function Progress({sets, learn, days}: {sets: WordSet[]; learn: Learn; days: Days}) {
+  const day = today();
+  const pool = poolOf(sets);
+  const all = pool.flatMap((w) => (seenOf(learn, w) ? [seenOf(learn, w)!] : []));
+  const t = totalsOf(pool, learn, days);
+  const run = streak(days, day);
+  const best = bestStreak(days);
+  const practised = Object.values(days).filter((x) => x.n > 0).length;
+  const acc = t.answers ? Math.round((t.right / t.answers) * 100) : 0;
+  const fc = forecast(all, day, 7);
+  const g = growth(days, day);
+  const next = MILESTONES.find((m) => m.n > t.learned);
+  const from = [...MILESTONES].reverse().find((m) => m.n <= t.learned)?.n ?? 0;
+  const tiles: [string, string | number, string?][] = [
+    ['Нийт үг', t.words],
+    ['Эхэлсэн', t.started],
+    ['Сурсан', t.learned, '3+ долоо хоногийн зайтай санадаг'],
+    ['Цээжилсэн', t.mastered, '6+ сарын зайтай санадаг'],
+    ['Хариулт', t.answers],
+    ['Зөв', `${acc}%`],
+    ['Цуваа', run, `хамгийн урт нь ${best} өдөр`],
+    ['Давтсан өдөр', practised],
+  ];
+  return (
+    <div className="mx-auto max-w-3xl space-y-6 py-4 sm:py-6" data-progress>
+      <Link href="/english" className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-sm text-blue-400 hover:bg-neutral-800">
+        <ArrowLeft size={15} /> Англи хэл
+      </Link>
+      <h1 className="text-2xl font-bold">Ахиц</h1>
+      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4" data-tiles>
+        {tiles.map(([label, v, sub]) => (
+          <li key={label} className="min-w-0 rounded-2xl bg-neutral-900 p-3">
+            <p className="text-xs text-neutral-400">{label}</p>
+            <p className="text-2xl font-bold tabular-nums">{v}</p>
+            {sub && <p className="text-[11px] leading-tight text-neutral-500">{sub}</p>}
+          </li>
+        ))}
+      </ul>
+
+      <section className="space-y-3 rounded-2xl bg-neutral-900 p-4" aria-label="Шатлал" data-milestones>
+        <h2 className="font-semibold">Шатлал</h2>
+        {next ? (
+          <>
+            <p className="text-sm text-neutral-300">
+              Дараагийн шат: <b>{next.n}</b> сурсан үг{next.level && <span className="text-neutral-400"> (ойролцоогоор {next.level} түвшин)</span>} · {next.n - t.learned} үг дутуу
+            </p>
+            <div className="h-2 overflow-hidden rounded-full bg-neutral-800" role="progressbar" aria-label="Дараагийн шат хүртэл" aria-valuemin={from} aria-valuemax={next.n} aria-valuenow={t.learned}>
+              <div className="h-full rounded-full bg-emerald-400" style={{width: `${((t.learned - from) / (next.n - from)) * 100}%`}} />
+            </div>
+          </>
+        ) : (
+          <p className="text-sm text-emerald-300">Бүх шатыг давсан. Гайхалтай!</p>
+        )}
+        <ol className="flex flex-wrap gap-1.5">
+          {MILESTONES.map((m) => (
+            <li key={m.n} className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-xs ${t.learned >= m.n ? 'bg-emerald-500/15 text-emerald-300' : 'bg-neutral-800 text-neutral-400'}`}>
+              {t.learned >= m.n && <Check size={12} />} {m.n}
+              {m.level && <span>· {m.level}</span>}
+            </li>
+          ))}
+        </ol>
+        <p className="text-[11px] text-neutral-500">Түвшин нь мэддэг үгийн тоогоор хийсэн ойролцоо тооцоо.</p>
+      </section>
+
+      <section className="space-y-2" aria-label="Жилийн давталт">
+        <h2 className="font-semibold">Жилийн давталт</h2>
+        <YearMap days={days} day={day} />
+      </section>
+
+      <section className="space-y-2" aria-label="Үгийн тооны өсөлт">
+        <h2 className="font-semibold">Үгийн тооны өсөлт</h2>
+        {g.points.length >= 2 ? <GrowthChart points={g.points} unit={g.unit} /> : <p className="text-sm text-neutral-400">Хэдэн өдөр давтсаны дараа энд өсөлт чинь харагдана.</p>}
+      </section>
+
+      <p className="text-sm text-neutral-400" data-forecast>
+        Маргааш <b className="text-neutral-200">{fc[1]}</b> үг, ирэх 7 хоногт нийт <b className="text-neutral-200">{fc.reduce((a, b) => a + b, 0)}</b> үг давтана.
+      </p>
+    </div>
+  );
+}
+
+/** How many answers on a day, in 5 steps (none, 1–9, 10–19, 20–39, 40+). */
+const stepOf = (n: number) => (n <= 0 ? 0 : n < 10 ? 1 : n < 20 ? 2 : n < 40 ? 3 : 4);
+const MONTHS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
+
+/** The last year, a square a day (a column a week, Monday on top), darker for more answers; a tap tells the day. */
+function YearMap({days, day}: {days: Days; day: number}) {
+  const C = 11;
+  const G = 3;
+  const top = 14;
+  const left = 2;
+  const start = day - ((day + 3) % 7) - 52 * 7;
+  const weeks = 53;
+  const box = useRef<HTMLDivElement>(null);
+  const [tip, setTip] = useState<{x: number; y: number; text: string} | null>(null);
+  useLayoutEffect(() => {
+    if (box.current) box.current.scrollLeft = box.current.scrollWidth;
+  }, []);
+  let total = 0;
+  let on = 0;
+  const cells: ReactNode[] = [];
+  const labels: ReactNode[] = [];
+  let lastMonth = -1;
+  for (let wk = 0; wk < weeks; wk++) {
+    const m = new Date((start + wk * 7) * 86400000).getUTCMonth();
+    if (m !== lastMonth && wk < weeks - 2) {
+      labels.push(
+        <text key={`m${wk}`} x={left + wk * (C + G)} y={10} className="fill-neutral-500" fontSize={9}>
+          {MONTHS[m]}-р сар
+        </text>,
+      );
+      lastMonth = m;
+    }
+    for (let r = 0; r < 7; r++) {
+      const d = start + wk * 7 + r;
+      if (d > day) continue;
+      const n = days[d]?.n ?? 0;
+      total += n;
+      if (n > 0) on++;
+      const x = left + wk * (C + G);
+      const y = top + r * (C + G);
+      const text = `${dateOf(d)}: ${n ? `${n} хариулт` : 'давтаагүй'}`;
+      cells.push(
+        <rect
+          key={d}
+          x={x}
+          y={y}
+          width={C}
+          height={C}
+          rx={2}
+          fill={`var(--heat-${stepOf(n)})`}
+          onPointerEnter={() => setTip({x: x + C / 2, y, text})}
+          onPointerLeave={() => setTip(null)}
+          onClick={() => setTip({x: x + C / 2, y, text})}
+          data-day={d}
+          data-n={n}
+        />,
+      );
+    }
+  }
+  const width = left + weeks * (C + G);
+  const height = top + 7 * (C + G);
+  return (
+    <div className="en-viz rounded-2xl bg-neutral-900 p-3">
+      <p className="mb-2 text-sm text-neutral-400" data-year-sum>
+        Сүүлийн жилд <b className="text-neutral-200">{on}</b> өдөр давтаж, <b className="text-neutral-200">{total}</b> хариулт өгсөн.
+      </p>
+      <div ref={box} className="overflow-x-auto overscroll-x-contain pb-1" tabIndex={0} role="region" aria-label="Жилийн давталтын зураглал">
+        <div className="relative" style={{width}}>
+          <svg width={width} height={height} role="img" aria-label={`Сүүлийн жилд ${on} өдөр, ${total} хариулт`} data-year-map>
+            {labels}
+            {cells}
+          </svg>
+          {tip && (
+            <span className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-lg bg-neutral-700 px-2 py-1 text-xs text-neutral-50 shadow-lg" style={{left: Math.min(Math.max(tip.x, 80), width - 80), top: tip.y - 4}} role="status">
+              {tip.text}
+            </span>
+          )}
+        </div>
+      </div>
+      <div className="mt-2 flex items-center justify-end gap-1 text-[11px] text-neutral-500" aria-hidden>
+        Бага
+        {[0, 1, 2, 3, 4].map((k) => (
+          <span key={k} className="inline-block h-[11px] w-[11px] rounded-[2px]" style={{background: `var(--heat-${k})`}} />
+        ))}
+        Их
+      </div>
+    </div>
+  );
+}
+
+const niceMax = (m: number) => {
+  const p = 10 ** Math.floor(Math.log10(Math.max(1, m)));
+  for (const k of [1, 2, 2.5, 5, 10]) if (k * p >= m) return k * p;
+  return 10 * p;
+};
+
+/** Words started and learned over time: two lines on one scale, named at their ends, a crosshair telling the values. */
+function GrowthChart({points, unit}: {points: [number, number, number][]; unit: 'day' | 'week' | 'month'}) {
+  const wrap = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(320);
+  const [at, setAt] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const el = wrap.current;
+    if (!el) return;
+    const size = () => setW(el.clientWidth);
+    size();
+    const ro = new ResizeObserver(size);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const H = 200;
+  const L = 34;
+  const R = 100;
+  const T = 10;
+  const B = 22;
+  const max = niceMax(Math.max(5, ...points.flatMap((p) => [p[1], p[2]])));
+  const x = (i: number) => L + (i * (w - L - R)) / (points.length - 1);
+  const y = (v: number) => T + (1 - v / max) * (H - T - B);
+  const label = (d: number) => (unit === 'month' ? dateOf(d).slice(0, 7) : dateOf(d).slice(5).replace('-', '.'));
+  const path = (k: 1 | 2) => points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p[k]).toFixed(1)}`).join('');
+  const last = points[points.length - 1];
+  // The names at the lines' ends, kept apart when the lines end close together.
+  let y1 = y(last[1]);
+  let y2 = y(last[2]);
+  if (Math.abs(y1 - y2) < 14) {
+    const mid = (y1 + y2) / 2;
+    [y1, y2] = y1 <= y2 ? [mid - 7, mid + 7] : [mid + 7, mid - 7];
+  }
+  const pick = (clientX: number) => {
+    const r = wrap.current?.getBoundingClientRect();
+    if (!r) return;
+    const i = Math.round(((clientX - r.left - L) / (w - L - R)) * (points.length - 1));
+    setAt(Math.max(0, Math.min(points.length - 1, i)));
+  };
+  const series: [1 | 2, string, string][] = [
+    [1, 'Эхэлсэн', 'var(--viz-1)'],
+    [2, 'Сурсан', 'var(--viz-2)'],
+  ];
+  const p = at !== null ? points[at] : null;
+  return (
+    <div className="en-viz rounded-2xl bg-neutral-900 p-3" data-growth>
+      <div className="mb-2 flex flex-wrap gap-4 text-xs text-neutral-300" aria-hidden>
+        {series.map(([, name, color]) => (
+          <span key={name} className="flex items-center gap-1.5">
+            <span className="inline-block h-0.5 w-4 rounded-full" style={{background: color}} /> {name}
+          </span>
+        ))}
+      </div>
+      <div ref={wrap} className="relative touch-pan-y" onPointerMove={(e) => pick(e.clientX)} onPointerDown={(e) => pick(e.clientX)} onPointerLeave={() => setAt(null)}>
+        <svg width={w} height={H} role="img" aria-label={`Одоо ${last[1]} үг эхэлсэн, ${last[2]} үг сурсан`}>
+          {[0, max / 2, max].map((v) => (
+            <g key={v}>
+              <line x1={L} x2={w - R} y1={y(v)} y2={y(v)} stroke="var(--viz-grid)" strokeWidth={1} />
+              <text x={L - 6} y={y(v) + 3} textAnchor="end" fontSize={10} className="fill-neutral-500">
+                {v}
+              </text>
+            </g>
+          ))}
+          <text x={L} y={H - 6} fontSize={10} className="fill-neutral-500">
+            {label(points[0][0])}
+          </text>
+          <text x={w - R} y={H - 6} textAnchor="end" fontSize={10} className="fill-neutral-500">
+            {label(last[0])}
+          </text>
+          {series.map(([k, , color]) => (
+            <path key={k} d={path(k)} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          ))}
+          {series.map(([k, name, color]) => (
+            <g key={name}>
+              <circle cx={x(points.length - 1)} cy={y(last[k])} r={4} fill={color} stroke="var(--color-neutral-900)" strokeWidth={2} />
+              <text x={x(points.length - 1) + 8} y={(k === 1 ? y1 : y2) + 4} fontSize={11} className="fill-neutral-300">
+                {name} {last[k]}
+              </text>
+            </g>
+          ))}
+          {p && at !== null && (
+            <g>
+              <line x1={x(at)} x2={x(at)} y1={T} y2={H - B} stroke="currentColor" className="text-neutral-500" strokeWidth={1} />
+              {series.map(([k, name, color]) => (
+                <circle key={name} cx={x(at)} cy={y(p[k])} r={4} fill={color} stroke="var(--color-neutral-900)" strokeWidth={2} />
+              ))}
+            </g>
+          )}
+        </svg>
+        {p && at !== null && (
+          <div className="pointer-events-none absolute top-0 z-10 rounded-lg bg-neutral-700 px-2 py-1 text-xs text-neutral-50 shadow-lg" style={{left: Math.min(Math.max(x(at) - 50, 0), w - 110)}} role="status">
+            <p className="font-medium">{unit === 'month' ? dateOf(p[0]).slice(0, 7) : dateOf(p[0])}</p>
+            <p>Эхэлсэн: {p[1]}</p>
+            <p>Сурсан: {p[2]}</p>
+          </div>
+        )}
+      </div>
+      <details className="mt-2 text-sm">
+        <summary className="cursor-pointer text-neutral-400 hover:text-neutral-200">Хүснэгтээр харах</summary>
+        <div className="mt-2 max-h-56 overflow-y-auto" tabIndex={0} role="region" aria-label="Үгийн тооны өсөлтийн хүснэгт">
+          <table className="w-full text-left">
+            <thead className="text-xs text-neutral-400">
+              <tr>
+                <th className="py-1 font-medium">{unit === 'month' ? 'Сар' : unit === 'week' ? '7 хоног' : 'Өдөр'}</th>
+                <th className="py-1 text-right font-medium">Эхэлсэн</th>
+                <th className="py-1 text-right font-medium">Сурсан</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[...points].reverse().map((q) => (
+                <tr key={q[0]} className="border-t border-neutral-800">
+                  <td className="py-1">{unit === 'month' ? dateOf(q[0]).slice(0, 7) : dateOf(q[0])}</td>
+                  <td className="py-1 text-right tabular-nums">{q[1]}</td>
+                  <td className="py-1 text-right tabular-nums">{q[2]}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
     </div>
   );
 }

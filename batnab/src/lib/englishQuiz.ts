@@ -1,5 +1,6 @@
 // The English words' learning, without the database (lib/english keeps them): a pasted list read into words, a typed
-// answer checked, how well a word is known (boxes: spaced repetition) and a quiz's questions picked at random.
+// answer checked, how well a word is known (spaced repetition, for years of use), the progress over time and a quiz's
+// questions picked at random.
 
 export interface Word {
   id: string;
@@ -15,56 +16,192 @@ export interface PoolWord extends Word {
   set: string;
 }
 /**
- * How well a word is known: its box (1–5: one step up each time it's known when due, back to 1 when missed), the day
- * it's due again (`today()`), times right and wrong.
+ * How well a word is known (spaced repetition, as Anki does it): the days until it's asked again (`i`, 0 while being
+ * learned), how easily it comes (`e`: the interval is multiplied by e/100 each time it's known, 130–300), the day
+ * it's due (`today()`), times right and wrong, the day it was first asked (`f`).
  */
 export interface Seen {
-  b: number;
+  i: number;
+  e: number;
   d: number;
   r: number;
   w: number;
+  f: number;
 }
-
 export const MAX_EN = 100;
 export const MAX_MN = 200;
 export const MAX_EX = 300;
 export const MAX_TITLE = 80;
 export const MAX_WORDS = 500;
+/** Answers a day to aim for, and new words a day, as the learner may choose (the first is the default). */
+export const GOALS = [20, 10, 30, 50];
+export const FRESH = [10, 5, 15, 20, 30];
 
-/** Days a word waits after reaching each box. */
-export const INTERVAL = [0, 1, 2, 4, 8, 16];
-/** From this box a word counts as learned (known when due 4 times running, over a week or more). */
-export const LEARNED = 4;
-/** Answers a day the «today» bar asks for. */
-export const DAY_GOAL = 20;
+/** How an answer went: missed; known with effort (or only recognised); known; known at once. */
+export type Grade = 'again' | 'hard' | 'good' | 'easy';
+
+/** From this many days apart a word counts as learned, and from this many as mastered. */
+export const MATURE = 21;
+export const MASTER = 180;
+/** No word waits longer than ten years. */
+export const MAX_INTERVAL = 3650;
+export const EASE = 250;
+const MIN_EASE = 130;
+const MAX_EASE = 300;
+const clampEase = (e: number) => Math.min(MAX_EASE, Math.max(MIN_EASE, Math.round(e)));
 
 /** Today as a day number, by the device's clock and time zone. */
 export const today = (now = Date.now()) => Math.floor((now - new Date(now).getTimezoneOffset() * 60000) / 86400000);
+/** A day number as a date ("2026-12-01"). */
+export const dateOf = (day: number) => new Date(day * 86400000).toISOString().slice(0, 10);
 
-/** How well a word is known after an answer on `day`. Known before it's due: left where it is (only counted). */
-export function after(s: Seen | undefined, right: boolean, day: number): Seen {
-  const r = (s?.r ?? 0) + (right ? 1 : 0);
-  const w = (s?.w ?? 0) + (right ? 0 : 1);
-  if (!right) return {b: 1, d: day, r, w};
-  if (s && s.d > day) return {b: s.b, d: s.d, r, w};
-  const b = Math.min(5, (s?.b ?? 0) + 1);
-  return {b, d: day + INTERVAL[b], r, w};
+/**
+ * How well a word is known after an answer on `day`. Missed: learned again from the start (asked again today), and
+ * it comes a little harder from then on. Known before it's due: only counted. Known when due: asked again after
+ * 1 day, then 3, then the interval times its ease (8, 20, 50, 125 days… for a word that keeps coming easily),
+ * less when it took effort, more when it came at once; a little spread so words learned together don't all come
+ * back on one day.
+ */
+export function after(s: Seen | undefined, grade: Grade, day: number, rng: () => number = Math.random): Seen {
+  const f = s?.f ?? day;
+  const r = (s?.r ?? 0) + (grade === 'again' ? 0 : 1);
+  const w = (s?.w ?? 0) + (grade === 'again' ? 1 : 0);
+  const e0 = s?.e ?? EASE;
+  if (grade === 'again') return {i: 0, e: clampEase(e0 - 20), d: day, r, w, f};
+  if (s && s.d > day) return {...s, r, w, f};
+  const e = clampEase(e0 + (grade === 'hard' ? -15 : grade === 'easy' ? 15 : 0));
+  const i0 = s?.i ?? 0;
+  let i: number;
+  if (i0 === 0) i = grade === 'easy' ? 3 : 1;
+  else if (i0 < 3) i = grade === 'hard' ? 2 : grade === 'easy' ? 6 : 3;
+  else {
+    const grow = grade === 'hard' ? 1.2 : (e / 100) * (grade === 'easy' ? 1.3 : 1);
+    i = Math.max(i0 + 1, Math.round(i0 * grow * (0.95 + rng() * 0.1)));
+  }
+  i = Math.min(MAX_INTERVAL, i);
+  return {i, e, d: day + i, r, w, f};
 }
 
-export type Level = 'new' | 'learning' | 'learned';
-export const levelOf = (s: Seen | undefined): Level => (!s ? 'new' : s.b >= LEARNED ? 'learned' : 'learning');
+export type Level = 'new' | 'learning' | 'learned' | 'mastered';
+export const levelOf = (s: Seen | undefined): Level => (!s ? 'new' : s.i >= MASTER ? 'mastered' : s.i >= MATURE ? 'learned' : 'learning');
 /** Seen before and due again by `day` (a missed one is due at once). */
 export const isDue = (s: Seen | undefined, day: number) => !!s && s.d <= day;
 
+/**
+ * A quiz answer as a grade: a word recalled (typed, the English picked, a gap filled) is known; one only recognised
+ * (its meaning picked, or heard) is known while it's young, but a word a week or more apart has to be recalled to
+ * move on far. One letter off when typed: known with effort.
+ */
+export function gradeOf(kind: Kind, verdict: 'right' | 'near' | 'wrong', s: Seen | undefined): Grade {
+  if (verdict === 'wrong') return 'again';
+  if (verdict === 'near') return 'hard';
+  const recognised = kind === 'en-mn' || kind === 'listen';
+  return recognised && (s?.i ?? 0) >= 7 ? 'hard' : 'good';
+}
+
+/** A day's answers (`n`, `ok` right) and, at its end, how many words were started (`s`) and learned (`k`). */
+export interface DayLog {
+  n: number;
+  ok: number;
+  s?: number;
+  k?: number;
+}
+
 /** Days running, up to today, with an answer (yesterday's still counts while today has none yet). */
-export function streak(days: Record<number, number>, day: number) {
-  let d = days[day] ? day : day - 1;
+export function streak(days: Record<number, DayLog>, day: number) {
+  let d = days[day]?.n ? day : day - 1;
   let n = 0;
-  while (days[d] > 0) {
+  while (days[d]?.n) {
     n++;
     d--;
   }
   return n;
+}
+/** The longest run of days with an answer, ever. */
+export function bestStreak(days: Record<number, DayLog>) {
+  const ds = Object.keys(days)
+    .map(Number)
+    .filter((d) => days[d].n > 0)
+    .sort((a, b) => a - b);
+  let best = 0;
+  let run = 0;
+  ds.forEach((d, k) => {
+    run = k && ds[k - 1] === d - 1 ? run + 1 : 1;
+    best = Math.max(best, run);
+  });
+  return best;
+}
+
+/** Words to learn by, with roughly the level (CEFR) that many known words go with. */
+export const MILESTONES: {n: number; level?: string}[] = [{n: 50}, {n: 100}, {n: 250}, {n: 500, level: 'A1'}, {n: 1000, level: 'A2'}, {n: 2000, level: 'B1'}, {n: 4000, level: 'B2'}, {n: 8000, level: 'C1'}];
+
+/** Words missed often: at least twice, a third of the time or more (the most missed first). */
+export const hardWords = <T extends {set: string; id: string}>(pool: T[], seen: (w: T) => Seen | undefined) =>
+  pool
+    .filter((w) => {
+      const s = seen(w);
+      return !!s && s.w >= 2 && s.w * 3 >= s.r + s.w;
+    })
+    .sort((a, b) => seen(b)!.w - seen(a)!.w);
+
+/**
+ * Today's work: the words due (the longest overdue first, up to `cap`), then new ones (as they were added, from
+ * `freshPool`: notes put away give none) up to `fresh`.
+ */
+export function pickToday(pool: PoolWord[], seen: (w: PoolWord) => Seen | undefined, day: number, fresh: number, cap = 50, rng: () => number = Math.random, freshPool = pool) {
+  const due = pool
+    .filter((w) => isDue(seen(w), day))
+    .map((w) => ({w, k: seen(w)!.d + rng() * 0.5}))
+    .sort((a, b) => a.k - b.k)
+    .slice(0, cap)
+    .map((x) => x.w);
+  const unseen = freshPool.filter((w) => !seen(w)).slice(0, Math.max(0, fresh));
+  return [...due, ...unseen];
+}
+
+/** How many words come due on each of the next `n` days (today's including any overdue). */
+export function forecast(all: Seen[], day: number, n = 7) {
+  const out = Array.from({length: n}, () => 0);
+  for (const s of all) {
+    const k = Math.max(0, s.d - day);
+    if (k < n) out[k]++;
+  }
+  return out;
+}
+
+/**
+ * Growth over time for a chart: the words started and learned at the end of each day, week or month (by how long
+ * it's been), carried over days without a record. Points: [first day of the stretch, started, learned].
+ */
+export function growth(days: Record<number, DayLog>, day: number): {unit: 'day' | 'week' | 'month'; points: [number, number, number][]} {
+  const ds = Object.keys(days)
+    .map(Number)
+    .filter((d) => days[d].s !== undefined || days[d].k !== undefined)
+    .sort((a, b) => a - b);
+  if (!ds.length) return {unit: 'day', points: []};
+  const span = day - ds[0];
+  const unit = span <= 62 ? 'day' : span <= 730 ? 'week' : 'month';
+  const startOf = (d: number) => {
+    if (unit === 'day') return d;
+    if (unit === 'week') return d - ((d + 3) % 7); // Monday (day 0 was a Thursday)
+    const t = new Date(d * 86400000);
+    return Math.floor(Date.UTC(t.getUTCFullYear(), t.getUTCMonth(), 1) / 86400000);
+  };
+  const points: [number, number, number][] = [];
+  let s = 0;
+  let k = 0;
+  let at = 0;
+  for (let b = startOf(ds[0]); b <= day; ) {
+    const next = unit === 'day' ? b + 1 : unit === 'week' ? b + 7 : startOf(b + 32);
+    while (at < ds.length && ds[at] < next) {
+      s = days[ds[at]].s ?? s;
+      k = days[ds[at]].k ?? k;
+      at++;
+    }
+    points.push([b, s, k]);
+    b = next;
+  }
+  return {unit, points};
 }
 
 // ---- a list pasted in
@@ -229,7 +366,7 @@ function choices(word: PoolWord, pool: PoolWord[], side: 'en' | 'mn', rng: () =>
  * always can.
  */
 export function makeQuestion(word: PoolWord, pool: PoolWord[], s: Seen | undefined, kinds: Kind[], rng: () => number = Math.random): Question {
-  const early = !s || s.b <= 1;
+  const early = !s || s.i < 3;
   const prefer: Kind[] = early ? ['en-mn', 'listen', 'mn-en', 'cloze', 'type'] : ['type', 'mn-en', 'cloze', 'listen', 'en-mn'];
   // The first two of those the quiz allows are as likely as each other; the rest are fallbacks.
   const allowed = prefer.filter((k) => kinds.includes(k));

@@ -401,3 +401,27 @@
 /* The indent guides: a line at the start of each indent (a shadow takes no room either). */
 .code-hl .t-guide { box-shadow: inset 1px 0 0 var(--tok-guide); }
 .code-hl .t-guide-on { box-shadow: inset 1px 0 0 var(--tok-guide-on); }
+
+/* «Англи хэл» progress charts (pages/English.tsx): the two series (words started, learned) and the year map's steps
+   (one blue, light to dark by how many answers that day), each look with its own steps (checked for colour-blind
+   reading against its card). */
+.en-viz {
+  --viz-1: #338ced;
+  --viz-2: #e76624;
+  --viz-grid: #2a2a2a;
+  --heat-0: #262626;
+  --heat-1: #1757ac;
+  --heat-2: #257de0;
+  --heat-3: #519ced;
+  --heat-4: #9dc8f7;
+}
+:root[data-theme='light'] .en-viz {
+  --viz-1: #257de0;
+  --viz-2: #f47230;
+  --viz-grid: #e5e5e5;
+  --heat-0: #ebebeb;
+  --heat-1: #b6d5f8;
+  --heat-2: #6aabf1;
+  --heat-3: #2370cd;
+  --heat-4: #0f4a96;
+}
