@@ -159,7 +159,18 @@ export default function Header() {
                         {item('/admin/report', <ListChecks size={20} />, 'Тайлан')}
                       </div>
                     )}
-                    {profile && !profile.disabled && (
+                    {/* A student's places are in the bars (the top one on a computer, the bottom one on a phone): their own pages here. */}
+                    {profile && !profile.disabled && !admin && (
+                      <div className="border-b border-neutral-700 py-1" data-menu-mine>
+                        <Link href="/profile" onClick={() => setMenuOpen(false)} className={row}>
+                          <UserRound size={20} /> Профайл
+                        </Link>
+                        <Link href="/settings" onClick={() => setMenuOpen(false)} className={row}>
+                          <Settings size={20} /> Тохиргоо
+                        </Link>
+                      </div>
+                    )}
+                    {profile && !profile.disabled && admin && (
                       <div className="border-b border-neutral-700 px-2 py-1" data-menu-groups>
                         {groups.map((g) => (
                           <section key={g.label} aria-label={g.label} className="py-1">

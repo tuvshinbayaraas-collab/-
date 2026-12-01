@@ -14,31 +14,40 @@ export default function SectionBar({path}: {path: string}) {
   const box = useRef<HTMLElement>(null);
   const section = sections.find((s) => s.places.length > 1 && s.places.some((p) => p.href === path));
   const shown = !!section && !admin && !!profile && !profile.disabled;
-  // The marked one in the middle on a narrow screen (once the bar is there: the account may come a moment later).
+  // The marked one brought into sight on a narrow screen (only as far as needed: the first ones stay where they are).
   useLayoutEffect(() => {
     const nav = box.current;
     const on = nav?.querySelector<HTMLElement>('[aria-current="page"]');
     if (!nav || !on) return;
     const n = nav.getBoundingClientRect();
     const a = on.getBoundingClientRect();
-    nav.scrollLeft += a.left - n.left - (n.width - a.width) / 2;
+    if (a.right > n.right - 24) nav.scrollLeft += a.right - n.right + 40;
+    else if (a.left < n.left) nav.scrollLeft -= n.left - a.left + 16;
   }, [path, shown]);
   if (!shown) return null;
   return (
-    <nav ref={box} aria-label={section.label} className="relative mx-auto -mt-1 mb-3 flex max-w-6xl gap-1 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:none]" data-section-bar={section.id}>
-      <span className="flex shrink-0 items-center gap-1.5 pr-1 text-sm font-semibold text-neutral-300">
-        <section.icon size={16} className="text-neutral-500" /> {section.label}
+    <div className="mx-auto -mt-1 mb-3 flex max-w-6xl items-center gap-2" data-section-bar={section.id}>
+      {/* The section's name stays put; its places scroll beside it, fading out at the edge while there are more. */}
+      <span className="flex shrink-0 items-center gap-1.5 text-sm font-semibold text-neutral-300">
+        <section.icon size={16} className="text-neutral-500" /> <span className="hidden min-[400px]:inline">{section.label}</span>
       </span>
-      {section.places.map((p) => (
-        <Link
-          key={p.href}
-          href={p.href}
-          aria-current={p.href === path ? 'page' : undefined}
-          className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm ${p.href === path ? 'bg-blue-500/15 font-medium text-blue-200' : 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100'}`}
-        >
-          {p.short ?? p.label}
-        </Link>
-      ))}
-    </nav>
+      <nav
+        ref={box}
+        aria-label={section.label}
+        className="relative flex min-w-0 flex-1 gap-1 overflow-x-auto overscroll-x-contain pb-1 [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] [scrollbar-width:none]"
+      >
+        {section.places.map((p) => (
+          <Link
+            key={p.href}
+            href={p.href}
+            aria-current={p.href === path ? 'page' : undefined}
+            className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm ${p.href === path ? 'bg-blue-500/15 font-medium text-blue-200' : 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100'}`}
+          >
+            {p.short ?? p.label}
+          </Link>
+        ))}
+        <span className="w-6 shrink-0" aria-hidden />
+      </nav>
+    </div>
   );
 }

@@ -5,6 +5,7 @@ import {InstallHelpHost} from './components/GetApp';
 import GuideHost from './components/Guide';
 import Header from './components/Header';
 import SectionBar from './components/SectionBar';
+import BottomBar from './components/BottomBar';
 import {LogoMark} from './components/Logo';
 import {CenterNote} from './components/Notices';
 import Home from './pages/Home';
@@ -158,6 +159,7 @@ export default function App() {
           </div>
         </footer>
       )}
+      <BottomBar />
       <WorkSync />
       <GuideHost />
       <InstallHelpHost />

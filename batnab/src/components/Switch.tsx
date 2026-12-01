@@ -45,7 +45,7 @@ export function useSavedNote() {
 
 export function SavedNote({show}: {show: boolean}) {
   return (
-    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[max(1.5rem,env(safe-area-inset-bottom))] z-40 flex justify-center">
+    <div aria-live="polite" className="pointer-events-none fixed inset-x-0 bottom-[calc(var(--bottom-bar,0px)+max(1.5rem,env(safe-area-inset-bottom)))] z-40 flex justify-center">
       {show && (
         <span className="flex animate-[saved-in_.18s_ease-out] items-center gap-1.5 rounded-full bg-neutral-800 px-4 py-2 text-sm font-medium text-neutral-100 shadow-lg ring-1 ring-white/10 motion-reduce:animate-none">
           <Check size={16} className="text-green-400" /> Хадгалагдлаа
