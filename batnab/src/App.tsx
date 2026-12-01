@@ -4,6 +4,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import {InstallHelpHost} from './components/GetApp';
 import GuideHost from './components/Guide';
 import Header from './components/Header';
+import SectionBar from './components/SectionBar';
 import {LogoMark} from './components/Logo';
 import {CenterNote} from './components/Notices';
 import Home from './pages/Home';
@@ -137,6 +138,7 @@ export default function App() {
       <OfflineBar />
       <UpdateBar path={path} />
       <main className="flex-1 px-4 pb-6 pt-4 sm:px-6 sm:pb-10">
+        <SectionBar path={path} />
         <ErrorBoundary resetKey={path}>
           <Suspense fallback={<Loading />}>{page}</Suspense>
         </ErrorBoundary>

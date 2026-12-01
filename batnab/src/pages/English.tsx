@@ -12,6 +12,10 @@ import {
   deleteSet,
   deleteWord,
   download,
+  dropGone,
+  fixCount,
+  loadPool,
+  pruneKept,
   noteText,
   ownerOf,
   publishSet,
@@ -20,12 +24,14 @@ import {
   saveAims,
   saveStats,
   saveWord,
+  seenIn,
   totalsOf,
   useAllStats,
   useClassSets,
   useDays,
   useLearn,
   useMySets,
+  useSetWords,
   useStats,
   wordsCsv,
   type Stats,
@@ -76,7 +82,10 @@ type Learn = Record<string, Record<string, Seen>>;
 const dayNow = () => today(serverNow());
 type Days = Record<number, DayLog>;
 const seenOf = (learn: Learn, w: {set: string; id: string}) => learn[w.set]?.[w.id];
-const poolOf = (sets: WordSet[]): PoolWord[] => sets.flatMap((s) => s.words.map((w) => ({...w, set: s.id})));
+/** The notes' words not yet asked, from how many each has and how many are known (no words needed). */
+const unseenIn = (sets: WordSet[], learn: Learn) => sets.reduce((a, s) => a + Math.max(0, s.n - Object.keys(learn[s.id] ?? {}).length), 0);
+/** The words missed often, as records (no words needed). */
+const isHard = (x: Seen) => x.w >= 2 && x.w * 3 >= x.r + x.w;
 const setHref = (sid: string) => `/english?s=${encodeURIComponent(sid)}`;
 /** Today's session takes at most this many due words at a time («Үргэлжлүүлэх» for more). */
 const TODAY_CAP = 50;
@@ -111,27 +120,11 @@ export default function English() {
   const sid = q.get('s');
   if (play === 'quiz' || play === 'cards' || play === 'today') {
     const ids = (q.get('sets') ?? '').split(',').filter(Boolean);
-    const chosen = ids.length ? sets.filter((s) => ids.includes(s.id)) : sets;
     const back = ids.length === 1 ? setHref(ids[0]) : '/english';
-    const n = Number(q.get('n')) || 0;
-    const mode = (['mix', 'pick', 'type', 'listen'] as const).find((m) => m === q.get('m')) ?? 'mix';
-    const pool = poolOf(chosen);
-    const day = dayNow();
-    const active = poolOf(sets.filter((s) => !s.archived));
-    const next =
-      play === 'today'
-        ? (l: Learn) => pickToday(poolOf(sets), (w) => seenOf(l, w), dayNow(), aims.fresh - startedToday(l, dayNow()), TODAY_CAP, Math.random, active)
-        : q.get('hard') === '1'
-          ? (l: Learn) => hardWords(pool, (w) => seenOf(l, w)).slice(0, n || undefined)
-          : (l: Learn) => pickWords(pool, (w) => seenOf(l, w), n || pool.length, dayNow(), Math.random, q.get('due') === '1');
     return (
       <div className="mx-auto max-w-xl py-2 sm:py-4" data-english-play={play}>
         {keep}
-        {play === 'cards' ? (
-          <Cards key={q.toString()} uid={uid} words={pickWords(pool, (w) => seenOf(learn, w), pool.length, day)} learn={learn} back={back} />
-        ) : (
-          <Quiz key={q.toString()} uid={uid} everyWord={poolOf(sets)} learn={learn} mode={mode} back={back} next={next} today={play === 'today'} />
-        )}
+        <Play key={q.toString()} uid={uid} q={q} sets={sets} learn={learn} aims={aims} back={back} />
       </div>
     );
   }
@@ -168,12 +161,84 @@ export default function English() {
 }
 
 /**
+ * A quiz or cards: the words needed come down first (only the notes they're in, and those kept on the device whose
+ * words haven't changed don't come down at all), then the play. Which notes: today's work — those with words due and
+ * the first ones with new words; the hard words — those with them; else the notes chosen.
+ */
+function Play({uid, q, sets, learn, aims, back}: {uid: string; q: URLSearchParams; sets: WordSet[]; learn: Learn; aims: {goal: number; fresh: number}; back: string}) {
+  const play = q.get('play');
+  const ids = (q.get('sets') ?? '').split(',').filter(Boolean);
+  const n = Number(q.get('n')) || 0;
+  const mode = (['mix', 'pick', 'type', 'listen'] as const).find((m) => m === q.get('m')) ?? 'mix';
+  const hard = q.get('hard') === '1';
+  const [loaded, setLoaded] = useState<{words: PoolWord[]; others: PoolWord[]} | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    let on = true;
+    const day = dayNow();
+    let need: WordSet[];
+    if (play === 'today') {
+      const due = sets.filter((s) => Object.values(learn[s.id] ?? {}).some((x) => isDue(x, day)));
+      let left = Math.max(0, aims.fresh - startedToday(learn, day));
+      const fresh: WordSet[] = [];
+      for (const s of sets.filter((x) => !x.archived)) {
+        if (left <= 0) break;
+        const u = Math.max(0, s.n - Object.keys(learn[s.id] ?? {}).length);
+        if (u > 0) {
+          fresh.push(s);
+          left -= u;
+        }
+      }
+      need = sets.filter((s) => due.includes(s) || fresh.includes(s));
+    } else if (hard) need = sets.filter((s) => Object.values(learn[s.id] ?? {}).some(isHard));
+    else need = ids.length ? sets.filter((s) => ids.includes(s.id)) : sets;
+    (async () => {
+      const words = await loadPool(uid, need);
+      // A few words only: another note's give the wrong choices, so there are still four to choose from.
+      const rest = sets.filter((s) => !need.includes(s) && s.n > 0);
+      const others = words.length < 8 && rest.length ? await loadPool(uid, rest.slice(0, 1)) : [];
+      if (!on) return;
+      setLoaded({words, others});
+      dropGone(uid, need, words, learn).catch(() => {});
+    })().catch(() => on && setFailed(true));
+    return () => {
+      on = false;
+    };
+    // Read once, as the play starts (what's answered meanwhile doesn't load anything again).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  if (failed)
+    return (
+      <CenterNote title="Үгсийг ачаалж чадсангүй">
+        <p>Интернэтээ шалгаад дахин оролдоно уу.</p>
+        <Link href={back} className="mt-3 inline-block text-blue-400 hover:underline">
+          Буцах
+        </Link>
+      </CenterNote>
+    );
+  if (!loaded) return <Loading what="Үгсийг ачаалж байна…" />;
+  const pool = loaded.words;
+  const active = pool.filter((w) => !sets.find((s) => s.id === w.set)?.archived);
+  const next =
+    play === 'today'
+      ? (l: Learn) => pickToday(pool, (w) => seenOf(l, w), dayNow(), aims.fresh - startedToday(l, dayNow()), TODAY_CAP, Math.random, active)
+      : hard
+        ? (l: Learn) => hardWords(pool, (w) => seenOf(l, w)).slice(0, n || undefined)
+        : (l: Learn) => pickWords(pool, (w) => seenOf(l, w), n || pool.length, dayNow(), Math.random, q.get('due') === '1');
+  return play === 'cards' ? (
+    <Cards uid={uid} words={pickWords(pool, (w) => seenOf(learn, w), pool.length, dayNow())} learn={learn} back={back} />
+  ) : (
+    <Quiz uid={uid} everyWord={[...pool, ...loaded.others]} learn={learn} mode={mode} back={back} next={next} today={play === 'today'} />
+  );
+}
+
+/**
  * Keeps the user's totals (for the teacher's table) and today's started / learned counts (for the growth chart) as
  * they are now: written a moment after they change, not when they're already so.
  */
 function KeepStats({uid, name, cls, sets, learn, days, stored}: {uid: string; name: string; cls?: string; sets: WordSet[]; learn: Learn; days: Days; stored: Stats | null}) {
   const day = dayNow();
-  const t = {name: name.slice(0, 80), ...(cls ? {cls: cls.slice(0, 40)} : {}), ...totalsOf(poolOf(sets), learn, days), streak: streak(days, day), best: bestStreak(days)};
+  const t = {name: name.slice(0, 80), ...(cls ? {cls: cls.slice(0, 40)} : {}), ...totalsOf(sets, learn, days), streak: streak(days, day), best: bestStreak(days)};
   const logToday = (days[day]?.n ?? 0) > 0 && (days[day].s !== t.started || days[day].k !== t.learned);
   // Nothing known at all while some was before: most likely a read that failed, not the truth; not written over.
   const doubtful = !Object.keys(learn).length && (stored?.started ?? 0) > 0;
@@ -211,34 +276,38 @@ function Say({text, size = 18, className = ''}: {text: string; size?: number; cl
 function countsOf(s: WordSet, learn: Learn, day: number) {
   let learned = 0;
   let due = 0;
-  let fresh = 0;
-  for (const w of s.words) {
-    const x = learn[s.id]?.[w.id];
+  const known = Object.values(learn[s.id] ?? {});
+  for (const x of known) {
     const l = levelOf(x);
-    if (l === 'new') fresh++;
-    else if (l === 'learned' || l === 'mastered') learned++;
+    if (l === 'learned' || l === 'mastered') learned++;
     if (isDue(x, day)) due++;
   }
-  return {learned, due, fresh};
+  return {learned, due, fresh: Math.max(0, s.n - known.length)};
 }
 
 function Home({uid, admin, name, mine, cls, learn, days, aims}: {uid: string; admin: boolean; name: string; mine: WordSet[]; cls: WordSet[]; learn: Learn; days: Days; aims: {goal: number; fresh: number}}) {
   const day = dayNow();
   const all = [...mine, ...cls];
-  const pool = poolOf(all);
-  const active = poolOf(all.filter((s) => !s.archived));
-  const seen = (w: PoolWord) => seenOf(learn, w);
-  const due = pool.filter((w) => isDue(seen(w), day)).length;
+  const known = seenIn(all, learn);
+  const words = all.reduce((a, s) => a + s.n, 0);
+  const due = known.filter((x) => isDue(x, day)).length;
   const freshLeft = Math.max(0, aims.fresh - startedToday(learn, day));
-  const newNow = Math.min(freshLeft, active.filter((w) => !seen(w)).length);
+  const newNow = Math.min(freshLeft, unseenIn(all.filter((s) => !s.archived), learn));
   const todayN = Math.min(due, TODAY_CAP) + newNow;
-  const learned = pool.filter((w) => ['learned', 'mastered'].includes(levelOf(seen(w)))).length;
-  const hard = hardWords(pool, seen).length;
+  const learned = known.filter((x) => ['learned', 'mastered'].includes(levelOf(x))).length;
+  const hard = known.filter(isHard).length;
   const done = days[day]?.n ?? 0;
   const run = streak(days, day);
-  const tomorrow = forecast(pool.flatMap((w) => (seen(w) ? [seen(w)!] : [])), day, 2)[1];
+  const tomorrow = forecast(known, day, 2)[1];
   const [setup, setSetup] = useState(false);
   const [aimsOpen, setAimsOpen] = useState(false);
+  // Words kept on the device for notes since deleted let go.
+  const ids = all.map((s) => s.id).join();
+  useEffect(() => {
+    pruneKept(uid, all).catch(() => {});
+    // `ids` stands for the notes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ids]);
   return (
     <div className="mx-auto max-w-3xl space-y-6 py-4 sm:py-6" data-english>
       <header className="flex items-center gap-3">
@@ -253,7 +322,7 @@ function Home({uid, admin, name, mine, cls, learn, days, aims}: {uid: string; ad
         </div>
       </header>
 
-      {pool.length > 0 && (
+      {words > 0 && (
         <section className="rounded-2xl bg-neutral-900 p-4" aria-label="Өнөөдөр" data-today>
           <div className="flex items-start justify-between gap-2">
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
@@ -264,7 +333,7 @@ function Home({uid, admin, name, mine, cls, learn, days, aims}: {uid: string; ad
                 Шинэ: <b className="text-lg text-neutral-50" data-new-now>{newNow}</b>
               </span>
               <span>
-                Сурсан: <b className="text-lg text-emerald-300">{learned}</b> / {pool.length}
+                Сурсан: <b className="text-lg text-emerald-300">{learned}</b> / {words}
               </span>
               {run > 0 && (
                 <span className="flex items-center gap-1 text-amber-300" data-streak={run}>
@@ -312,7 +381,7 @@ function Home({uid, admin, name, mine, cls, learn, days, aims}: {uid: string; ad
         </section>
       )}
 
-      {pool.length > 0 && <WordSearch sets={all} learn={learn} />}
+      {words > 0 && <WordSearch uid={uid} sets={all} learn={learn} />}
 
       {!admin && (
         <SetList title="Миний тэмдэглэл" sets={mine.filter((s) => !s.archived)} learn={learn} day={day} add={(t) => addSet({mine: true, uid}, t)} empty="Тэмдэглэл алга. Эхнийхээ нэрийг бичээд үүсгэ (жишээ нь «Unit 1», «Хоол»)." />
@@ -337,11 +406,7 @@ function Home({uid, admin, name, mine, cls, learn, days, aims}: {uid: string; ad
           <SetList title="Архивласан" sets={mine.filter((s) => s.archived)} learn={learn} day={day} empty="" />
         </details>
       )}
-      {pool.length > 0 && (
-        <button type="button" onClick={() => download(`batnab-english-${dateOf(day)}.csv`, wordsCsv(all, learn, dateOf), 'text/csv;charset=utf-8')} className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm text-neutral-400 hover:bg-neutral-800" data-export>
-          <Download size={15} /> Бүх үгээ татаж авах (Excel)
-        </button>
-      )}
+      {words > 0 && <ExportAll uid={uid} sets={all} learn={learn} />}
       {admin && <TeacherTable uid={uid} />}
       {setup && <QuizSetup sets={all} picked={[]} onClose={() => setSetup(false)} />}
       {aimsOpen && <AimsSheet uid={uid} name={name} aims={aims} onClose={() => setAimsOpen(false)} />}
@@ -349,11 +414,57 @@ function Home({uid, admin, name, mine, cls, learn, days, aims}: {uid: string; ad
   );
 }
 
-/** Any word in any note, by its English or its meaning. */
-function WordSearch({sets, learn}: {sets: WordSet[]; learn: Learn}) {
+/** Every word to a spreadsheet file: the words come down (or from the device) when asked for. */
+function ExportAll({uid, sets, learn}: {uid: string; sets: WordSet[]; learn: Learn}) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(false);
+  const go = async () => {
+    setBusy(true);
+    setErr(false);
+    try {
+      const words = await loadPool(uid, sets);
+      download(`batnab-english-${dateOf(dayNow())}.csv`, wordsCsv(sets, words, learn, dateOf), 'text/csv;charset=utf-8');
+    } catch {
+      setErr(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div>
+      <button type="button" disabled={busy} onClick={go} className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm text-neutral-400 hover:bg-neutral-800 disabled:opacity-60" data-export>
+        <Download size={15} /> {busy ? 'Бэлдэж байна…' : 'Бүх үгээ татаж авах (Excel)'}
+      </button>
+      {err && <p className="px-2.5 text-sm text-red-400">Татаж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.</p>}
+    </div>
+  );
+}
+
+/** Any word in any note, by its English or its meaning (the words come down once the search starts). */
+function WordSearch({uid, sets, learn}: {uid: string; sets: WordSet[]; learn: Learn}) {
   const [text, setText] = useState('');
+  const [words, setWords] = useState<PoolWord[] | null>(null);
+  const [err, setErr] = useState(false);
+  const asked = useRef(false);
   const t = text.trim().toLowerCase();
-  const found = t ? sets.flatMap((s) => s.words.filter((w) => w.en.toLowerCase().includes(t) || w.mn.toLowerCase().includes(t)).map((w) => ({w, s}))) : [];
+  // The notes' versions: the words read again when any of them changes.
+  const versions = sets.map((s) => s.v + s.n).join();
+  useEffect(() => {
+    if (!t && !asked.current) return;
+    asked.current = true;
+    let on = true;
+    loadPool(uid, sets).then(
+      (ws) => on && setWords(ws),
+      () => on && setErr(true),
+    );
+    return () => {
+      on = false;
+    };
+    // `versions` stands for the notes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!t, versions]);
+  const title = new Map(sets.map((s) => [s.id, s.title]));
+  const found = t && words ? words.filter((w) => w.en.toLowerCase().includes(t) || w.mn.toLowerCase().includes(t)) : [];
   return (
     <section aria-label="Үг хайх" className="space-y-2">
       <label className="flex items-center gap-2 rounded-xl bg-neutral-900 px-3 py-2 ring-1 ring-neutral-800 focus-within:ring-sky-500">
@@ -367,18 +478,20 @@ function WordSearch({sets, learn}: {sets: WordSet[]; learn: Learn}) {
       </label>
       {t && (
         <ul className="divide-y divide-neutral-800 overflow-hidden rounded-2xl bg-neutral-900" data-found>
-          {found.slice(0, 30).map(({w, s}) => (
-            <li key={s.id + w.id}>
-              <Link href={setHref(s.id)} className="flex items-center gap-3 px-4 py-2.5 hover:bg-neutral-800">
-                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+          {!words && !err && <li className="px-4 py-3 text-sm text-neutral-400">Хайж байна…</li>}
+          {err && <li className="px-4 py-3 text-sm text-red-400">Хайж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.</li>}
+          {found.slice(0, 30).map((w) => (
+            <li key={w.set + w.id}>
+              <Link href={setHref(w.set)} className="flex items-center gap-3 px-4 py-2.5 hover:bg-neutral-800">
+                <span className="min-w-0 flex-1 break-words">
                   <b lang="en">{w.en}</b> — {w.mn}
-                  <span className="block text-xs text-neutral-500">{s.title}</span>
+                  <span className="block text-xs text-neutral-500">{title.get(w.set)}</span>
                 </span>
-                <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${LEVEL[levelOf(learn[s.id]?.[w.id])].cls}`}>{LEVEL[levelOf(learn[s.id]?.[w.id])].label}</span>
+                <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${LEVEL[levelOf(learn[w.set]?.[w.id])].cls}`}>{LEVEL[levelOf(learn[w.set]?.[w.id])].label}</span>
               </Link>
             </li>
           ))}
-          {!found.length && <li className="px-4 py-3 text-sm text-neutral-400">Олдсонгүй.</li>}
+          {words && !found.length && <li className="px-4 py-3 text-sm text-neutral-400">Олдсонгүй.</li>}
           {found.length > 30 && <li className="px-4 py-2 text-xs text-neutral-500">Эхний 30 нь (нийт {found.length}).</li>}
         </ul>
       )}
@@ -494,12 +607,12 @@ function SetList({title, sets, learn, day, admin, add, empty}: {title: string; s
                       {admin && !s.published && <span className="shrink-0 rounded-full bg-neutral-800 px-2 py-0.5 text-[11px] text-neutral-400">Нийтлээгүй</span>}
                     </span>
                     <span className="mt-0.5 block text-sm text-neutral-400">
-                      {s.words.length} үг{s.words.length > 0 && ` · ${c.learned} сурсан`}
+                      {s.n} үг{s.n > 0 && ` · ${c.learned} сурсан`}
                       {c.due > 0 && <span className="text-sky-300"> · {c.due} давтах</span>}
                     </span>
-                    {s.words.length > 0 && (
+                    {s.n > 0 && (
                       <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-neutral-800" aria-hidden>
-                        <span className="block h-full rounded-full bg-emerald-400" style={{width: `${(c.learned / s.words.length) * 100}%`}} />
+                        <span className="block h-full rounded-full bg-emerald-400" style={{width: `${Math.min(100, (c.learned / s.n) * 100)}%`}} />
                       </span>
                     )}
                   </span>
@@ -543,6 +656,13 @@ const LEVEL = {
 function SetView({uid, admin, set: s, sets, learn}: {uid: string; admin: boolean; set: WordSet; sets: WordSet[]; learn: Learn}) {
   const owner = ownerOf(s, uid);
   const edit = s.mine || admin;
+  const loaded = useSetWords(owner, s.id);
+  const list = loaded ?? [];
+  // The count in the head set right by the words themselves (two devices adding at the same time, say).
+  useEffect(() => {
+    if (loaded && edit && loaded.length !== s.n) fixCount(owner, s.id, loaded.length).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loaded?.length, s.n]);
   const day = dayNow();
   const c = countsOf(s, learn, day);
   const [renaming, setRenaming] = useState(false);
@@ -596,13 +716,13 @@ function SetView({uid, admin, set: s, sets, learn}: {uid: string; admin: boolean
           </div>
         )}
         <p className="text-sm text-neutral-400">
-          {s.words.length} үг · {c.learned} сурсан{c.due > 0 && ` · ${c.due} давтах`}
+          {loaded ? loaded.length : s.n} үг · {c.learned} сурсан{c.due > 0 && ` · ${c.due} давтах`}
           {!s.mine && !admin && ' · багшийн жагсаалт'}
           {s.archived && ' · архивд'}
         </p>
       </header>
 
-      {s.words.length > 0 && (
+      {s.n > 0 && (
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => setSetup(true)} className="flex items-center gap-2 rounded-full bg-sky-500 px-4 py-2 text-sm font-semibold text-black hover:bg-sky-400" data-quiz-open>
             <Shuffle size={16} /> Quiz
@@ -626,7 +746,7 @@ function SetView({uid, admin, set: s, sets, learn}: {uid: string; admin: boolean
 
       {edit && (
         <section className="space-y-2 rounded-2xl bg-neutral-900 p-4" aria-label="Үг нэмэх">
-          <AddWord set={s} onAdd={(w) => act(() => addWords(owner, s.id, [w]))} />
+          <AddWord words={list} onAdd={(w) => act(() => addWords(owner, s.id, [w]))} />
           <button type="button" onClick={() => setBulk(true)} className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm text-sky-300 hover:bg-sky-500/10" data-bulk-open>
             <ListPlus size={16} /> Олноор нэмэх
           </button>
@@ -634,7 +754,9 @@ function SetView({uid, admin, set: s, sets, learn}: {uid: string; admin: boolean
       )}
       {err && <p className="text-sm text-red-400">{err}</p>}
 
-      {s.words.length > 0 ? (
+      {!loaded ? (
+        <Loading what="Үгсийг ачаалж байна…" small />
+      ) : list.length > 0 ? (
         <section className="space-y-2" aria-label="Үгс">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-lg font-semibold">Үгс</h2>
@@ -648,7 +770,7 @@ function SetView({uid, admin, set: s, sets, learn}: {uid: string; admin: boolean
             </div>
           </div>
           <ul className="divide-y divide-neutral-800 overflow-hidden rounded-2xl bg-neutral-900" data-words>
-            {[...s.words].reverse().map((w) => (
+            {[...list].reverse().map((w) => (
               <WordRow key={w.id} w={w} seen={learn[s.id]?.[w.id]} hide={hide} edit={edit} onSave={(c) => act(() => saveWord(owner, s.id, w, c))} onDelete={() => confirm(`«${w.en}» үгийг устгах уу?`) && act(() => deleteWord(owner, s.id, w.id))} />
             ))}
           </ul>
@@ -658,8 +780,8 @@ function SetView({uid, admin, set: s, sets, learn}: {uid: string; admin: boolean
       )}
 
       <div className="flex flex-wrap gap-1">
-        {s.words.length > 0 && (
-          <button type="button" onClick={() => download(`${s.title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'words'}.txt`, noteText(s), 'text/plain;charset=utf-8')} className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-neutral-400 hover:bg-neutral-800" data-export-note>
+        {list.length > 0 && (
+          <button type="button" onClick={() => download(`${s.title.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'words'}.txt`, noteText(list), 'text/plain;charset=utf-8')} className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-neutral-400 hover:bg-neutral-800" data-export-note>
             <Download size={15} /> Татаж авах (.txt)
           </button>
         )}
@@ -672,7 +794,7 @@ function SetView({uid, admin, set: s, sets, learn}: {uid: string; admin: boolean
           <button
             type="button"
             onClick={() => {
-              if (!confirm(`«${s.title}»-г ${s.words.length} үгтэй нь устгах уу?${s.mine ? ' Эдгээр үгийн давталт ч устна. Хадгалах бол «Архивлах».' : ''}`)) return;
+              if (!confirm(`«${s.title}»-г ${list.length} үгтэй нь устгах уу?${s.mine ? ' Эдгээр үгийн давталт ч устна. Хадгалах бол «Архивлах».' : ''}`)) return;
               act(() => deleteSet(owner, s.id));
               navigate('/english');
             }}
@@ -683,7 +805,7 @@ function SetView({uid, admin, set: s, sets, learn}: {uid: string; admin: boolean
           </button>
         )}
       </div>
-      {bulk && <BulkAdd set={s} onClose={() => setBulk(false)} onAdd={(ws) => act(() => addWords(owner, s.id, ws))} />}
+      {bulk && <BulkAdd words={list} onClose={() => setBulk(false)} onAdd={(ws) => act(() => addWords(owner, s.id, ws))} />}
       {setup && <QuizSetup sets={sets} picked={[s.id]} onClose={() => setSetup(false)} />}
     </div>
   );
@@ -691,7 +813,7 @@ function SetView({uid, admin, set: s, sets, learn}: {uid: string; admin: boolean
 
 const field = 'w-full min-w-0 rounded-xl bg-neutral-950 px-3 py-2 outline-none ring-1 ring-neutral-800 focus:ring-sky-500';
 
-function AddWord({set: s, onAdd}: {set: WordSet; onAdd: (w: {en: string; mn: string; ex?: string}) => Promise<boolean>}) {
+function AddWord({words, onAdd}: {words: Word[]; onAdd: (w: {en: string; mn: string; ex?: string}) => Promise<boolean>}) {
   const [en, setEn] = useState('');
   const [mn, setMn] = useState('');
   const [ex, setEx] = useState('');
@@ -702,8 +824,8 @@ function AddWord({set: s, onAdd}: {set: WordSet; onAdd: (w: {en: string; mn: str
     e.preventDefault();
     if (!en.trim() || !mn.trim()) return;
     if (!/[A-Za-z]/.test(en)) return setNote('Англи үгийг латин үсгээр бичнэ.');
-    if (s.words.some((w) => w.en.trim().toLowerCase() === en.trim().toLowerCase())) return setNote(`«${en.trim()}» энэ тэмдэглэлд аль хэдийн байна.`);
-    if (s.words.length >= MAX_WORDS) return setNote(`Нэг тэмдэглэлд ${MAX_WORDS} хүртэл үг. Шинэ тэмдэглэл үүсгээрэй.`);
+    if (words.some((w) => w.en.trim().toLowerCase() === en.trim().toLowerCase())) return setNote(`«${en.trim()}» энэ тэмдэглэлд аль хэдийн байна.`);
+    if (words.length >= MAX_WORDS) return setNote(`Нэг тэмдэглэлд ${MAX_WORDS} хүртэл үг. Шинэ тэмдэглэл үүсгээрэй.`);
     setNote('');
     // Ready for the next word at once (offline the save waits for the connection); put back if it can't be saved.
     const w = {en, mn, ...(withEx && ex.trim() ? {ex} : {})};
@@ -805,12 +927,12 @@ function WordRow({w, seen, hide, edit, onSave, onDelete}: {w: Word; seen: Seen |
   );
 }
 
-function BulkAdd({set: s, onClose, onAdd}: {set: WordSet; onClose: () => void; onAdd: (ws: {en: string; mn: string; ex?: string}[]) => Promise<boolean>}) {
+function BulkAdd({words: inNote, onClose, onAdd}: {words: Word[]; onClose: () => void; onAdd: (ws: {en: string; mn: string; ex?: string}[]) => Promise<boolean>}) {
   const [text, setText] = useState('');
   const {words, bad} = useMemo(() => parseList(text), [text]);
-  const have = new Set(s.words.map((w) => w.en.trim().toLowerCase()));
+  const have = new Set(inNote.map((w) => w.en.trim().toLowerCase()));
   const fresh = words.filter((w, i) => !have.has(w.en.toLowerCase()) && words.findIndex((x) => x.en.toLowerCase() === w.en.toLowerCase()) === i);
-  const room = Math.max(0, MAX_WORDS - s.words.length);
+  const room = Math.max(0, MAX_WORDS - inNote.length);
   const add = fresh.slice(0, room);
   // The words show in the note at once (offline too); a save that fails is said there.
   const go = () => {
@@ -886,12 +1008,12 @@ function Chips<T extends string | number>({label, items, value, onChange}: {labe
 
 /** Which notes, how many questions, what kind: then the quiz. */
 function QuizSetup({sets, picked, onClose}: {sets: WordSet[]; picked: string[]; onClose: () => void}) {
-  const usable = sets.filter((s) => s.words.length > 0);
+  const usable = sets.filter((s) => s.n > 0);
   const [chosen, setChosen] = useState<string[]>(picked.length ? picked : usable.map((s) => s.id));
   const [n, setN] = useState(10);
   const [mode, setMode] = useState<Mode>('mix');
   const hear = useEnglishVoice();
-  const words = usable.filter((s) => chosen.includes(s.id)).reduce((a, s) => a + s.words.length, 0);
+  const words = usable.filter((s) => chosen.includes(s.id)).reduce((a, s) => a + s.n, 0);
   const toggle = (id: string) => setChosen((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]));
   const start = () => {
     const all = chosen.length === usable.length;
@@ -908,7 +1030,7 @@ function QuizSetup({sets, picked, onClose}: {sets: WordSet[]; picked: string[]; 
                 <label className="flex cursor-pointer items-center gap-2 rounded-xl px-2 py-1.5 hover:bg-neutral-800">
                   <input type="checkbox" checked={chosen.includes(s.id)} onChange={() => toggle(s.id)} className="h-4 w-4 accent-sky-500" />
                   <span className="min-w-0 flex-1 truncate">{s.title}</span>
-                  <span className="shrink-0 text-sm text-neutral-500">{s.words.length} үг</span>
+                  <span className="shrink-0 text-sm text-neutral-500">{s.n} үг</span>
                 </label>
               </li>
             ))}
@@ -1334,9 +1456,8 @@ function Cards({uid, words, learn, back}: {uid: string; words: PoolWord[]; learn
 /** The progress over the years: totals, the next milestone, the year's map of practice, words over time. */
 function Progress({sets, learn, days}: {sets: WordSet[]; learn: Learn; days: Days}) {
   const day = dayNow();
-  const pool = poolOf(sets);
-  const all = pool.flatMap((w) => (seenOf(learn, w) ? [seenOf(learn, w)!] : []));
-  const t = totalsOf(pool, learn, days);
+  const all = seenIn(sets, learn);
+  const t = totalsOf(sets, learn, days);
   const run = streak(days, day);
   const best = bestStreak(days);
   const practised = Object.values(days).filter((x) => x.n > 0).length;

@@ -37,6 +37,23 @@ export const MAX_WORDS = 500;
 export const GOALS = [20, 10, 30, 50];
 export const FRESH = [10, 5, 15, 20, 30];
 
+/** How well a word is known, packed small for the database: "i,e,d,r,w,f" (a big word bank comes down fast). */
+export const packSeen = (s: Seen) => `${s.i},${s.e},${s.d},${s.r},${s.w},${s.f}`;
+/** Unpacked (an object as it was once kept is read too); null when it isn't one. */
+export function unpackSeen(v: unknown): Seen | null {
+  if (typeof v === 'string') {
+    const p = v.split(',').map(Number);
+    if (p.length !== 6 || p.some((x) => !Number.isFinite(x))) return null;
+    return {i: p[0], e: p[1], d: p[2], r: p[3], w: p[4], f: p[5]};
+  }
+  const o = v as Record<string, unknown> | null;
+  if (o && typeof o === 'object' && typeof o.i === 'number' && typeof o.d === 'number') {
+    const n = (x: unknown, or: number) => (typeof x === 'number' ? x : or);
+    return {i: o.i, e: n(o.e, EASE), d: o.d, r: n(o.r, 0), w: n(o.w, 0), f: n(o.f, o.d)};
+  }
+  return null;
+}
+
 /** How an answer went: missed; known with effort (or only recognised); known; known at once. */
 export type Grade = 'again' | 'hard' | 'good' | 'easy';
 

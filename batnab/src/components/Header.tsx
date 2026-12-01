@@ -1,9 +1,8 @@
-import {BookOpen, BookOpenCheck, ChevronDown, CircleHelp, Code2, Download, Flame, Gamepad2, GraduationCap, Languages, Library, ListChecks, LogIn, LogOut, MessageCircleQuestion, Moon, NotebookPen, PlayCircle, Settings, Sun, Trophy, UserRound, Users, Zap} from 'lucide-react';
-import {lazy, Suspense, useLayoutEffect, useRef, useState, type ReactNode} from 'react';
-import {useLearnIndex} from '../lib/learn';
+import {ChevronDown, CircleHelp, Download, GraduationCap, ListChecks, LogIn, LogOut, Moon, Settings, Sun, UserRound} from 'lucide-react';
+import {Fragment, lazy, Suspense, useState, type ReactNode} from 'react';
 import {Link, useLocation} from '../lib/router';
 import {logOut, shownName, useSession} from '../lib/session';
-import {useSettings} from '../lib/settings';
+import {isAt, useSections, type Place} from '../lib/sections';
 import {useWide} from '../lib/wide';
 import {lightSupported, useTheme} from '../lib/theme';
 import Avatar from './Avatar';
@@ -16,84 +15,55 @@ import Logo from './Logo';
 const Bell = lazy(() => import('./Bell'));
 
 const navItem = 'whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium transition-colors';
+const look = (on: boolean) => `${navItem} ${on ? 'bg-blue-500/15 text-blue-200' : 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100'}`;
 
-/**
- * The main places beside the logo, each on one line: as many as fit, the rest under «Бусад» (a narrower window, or
- * more places turned on: «Сурах», Leaderboard, games).
- */
-function NavBar({items, here}: {items: [string, string][]; here: (href: string) => boolean}) {
-  const box = useRef<HTMLElement>(null);
-  const sizes = useRef<HTMLDivElement>(null);
-  const [fit, setFit] = useState(items.length);
+/** A place in the top bar: a page, or a section opening its pages under it. */
+type NavEntry = {href: string; label: string} | {label: string; places: Place[]};
+
+/** A section's pages under its name in the top bar. */
+function NavSection({label, places, path}: {label: string; places: Place[]; path: string}) {
   const [open, setOpen] = useState(false);
-  const key = items.map(([h]) => h).join();
-  useLayoutEffect(() => {
-    const nav = box.current;
-    const all = sizes.current;
-    if (!nav || !all) return;
-    const count = () => {
-      const room = nav.clientWidth;
-      // The places as they would be, and «Бусад» (last).
-      const ws = [...all.children].map((c) => (c as HTMLElement).offsetWidth);
-      const more = ws.pop() ?? 0;
-      const gap = 4;
-      if (ws.reduce((a, w) => a + w, 0) + gap * (ws.length - 1) <= room) return setFit(ws.length);
-      let used = more;
-      let n = 0;
-      while (n < ws.length && used + gap + ws[n] <= room) used += gap + ws[n++];
-      setFit(n);
-    };
-    count();
-    const watch = new ResizeObserver(count);
-    watch.observe(nav);
-    return () => watch.disconnect();
-  }, [key]);
-  const shown = items.slice(0, fit);
-  const rest = items.slice(fit);
-  const look = (on: boolean) => `${navItem} ${on ? 'bg-blue-500/15 text-blue-200' : 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100'}`;
+  const on = places.some((p) => isAt(path, p.href));
   return (
-    <nav ref={box} aria-label="Үндсэн цэс" className="relative mr-auto flex min-w-0 flex-1 items-center gap-1">
-      {/* Measured, not seen: how wide each place is. */}
-      <div ref={sizes} aria-hidden className="pointer-events-none invisible absolute left-0 top-0 flex h-0 w-0 gap-1 overflow-hidden">
-        {items.map(([href, label]) => (
-          <span key={href} className={navItem}>
-            {label}
-          </span>
-        ))}
-        <span className={`${navItem} flex items-center gap-1`}>
-          Бусад <ChevronDown size={14} />
-        </span>
-      </div>
-      {shown.map(([href, label]) => (
-        <Link key={href} href={href} aria-current={here(href) ? 'page' : undefined} className={look(here(href))}>
-          {label}
-        </Link>
-      ))}
-      {rest.length > 0 && (
-        <div className="relative">
-          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" className={`${look(rest.some(([h]) => here(h)))} flex items-center gap-1`}>
-            Бусад <ChevronDown size={14} className={open ? 'rotate-180' : ''} />
-          </button>
-          {open && (
-            <>
-              <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-              <div role="menu" className="absolute left-0 top-10 z-50 min-w-44 rounded-xl bg-neutral-800 py-2 shadow-xl" onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>
-                {rest.map(([href, label]) => (
-                  <Link
-                    key={href}
-                    href={href}
-                    role="menuitem"
-                    aria-current={here(href) ? 'page' : undefined}
-                    onClick={() => setOpen(false)}
-                    className={`block whitespace-nowrap px-4 py-2 text-sm ${here(href) ? 'text-blue-200' : 'text-neutral-200 hover:bg-neutral-700'}`}
-                  >
-                    {label}
-                  </Link>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
+    <div className="relative" onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" className={`${look(on)} flex items-center gap-1`} data-nav-section={label}>
+        {label} <ChevronDown size={14} className={open ? 'rotate-180' : ''} />
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          <div role="menu" className="absolute left-0 top-10 z-50 min-w-52 rounded-xl bg-neutral-800 py-2 shadow-xl">
+            {places.map((p) => (
+              <Link
+                key={p.href}
+                href={p.href}
+                role="menuitem"
+                aria-current={isAt(path, p.href) ? 'page' : undefined}
+                onClick={() => setOpen(false)}
+                className={`flex items-center gap-3 whitespace-nowrap px-4 py-2 text-sm ${isAt(path, p.href) ? 'text-blue-200' : 'text-neutral-200 hover:bg-neutral-700'}`}
+              >
+                <p.icon size={17} className="shrink-0 text-neutral-400" /> {p.label}
+              </Link>
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** The main places beside the logo (on a computer): pages, and sections that open their pages. */
+function NavBar({entries, path, here}: {entries: NavEntry[]; path: string; here: (href: string) => boolean}) {
+  return (
+    <nav aria-label="Үндсэн цэс" className="relative mr-auto flex min-w-0 flex-1 items-center gap-1">
+      {entries.map((e) =>
+        'places' in e ? (
+          <NavSection key={e.label} label={e.label} places={e.places} path={path} />
+        ) : (
+          <Link key={e.href} href={e.href} aria-current={here(e.href) ? 'page' : undefined} className={look(here(e.href))}>
+            {e.label}
+          </Link>
+        ),
       )}
     </nav>
   );
@@ -105,10 +75,7 @@ export default function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
   const app = useGetApp();
   const guideRole = useGuideRole();
-  const settings = useSettings();
-  // «Сурах» once a test has its solutions.
-  const learnIndex = useLearnIndex();
-  const learn = !!learnIndex && Object.keys(learnIndex).length > 0;
+  const sections = useSections();
   const name = shownName(profile);
   // What's on the page now ("Төхөөрөмжийн" included): the menu offers the other one.
   const {light, setTheme} = useTheme();
@@ -126,31 +93,30 @@ export default function Header() {
     </Link>
   );
   const row = 'flex w-full items-center gap-3 px-4 py-2 text-sm hover:bg-neutral-700';
+  // The phone's menu in groups: mathematics; the other lessons; games and the class; one's own. (The teacher's own
+  // work is on the dashboard: a student's own lists are left out for them.)
+  const of = (id: string) => sections.find((x) => x.id === id)?.places ?? [];
+  const mineOnly = new Set(['/results', '/daily', '/mistakes', '/questions']);
+  const groups = [
+    {label: 'Математик', places: of('math')},
+    {label: 'Бусад хичээл', places: [...of('english'), ...of('code')]},
+    {label: 'Тоглоом, анги', places: [...of('games'), ...of('class')]},
+    {label: 'Би', places: [{href: '/profile', label: 'Профайл', icon: UserRound}, {href: '/settings', label: 'Тохиргоо', icon: Settings}]},
+  ]
+    .map((g) => ({...g, places: admin ? g.places.filter((p) => !mineOnly.has(p.href)) : g.places}))
+    .filter((g) => g.places.length);
 
   // On a computer, the main places as links beside the logo (on a phone they're in the menu under the avatar).
   const wide = useWide();
   const active = profile && !profile.disabled;
-  const nav: [string, string][] = admin
+  const nav: NavEntry[] = admin
     ? [
-        ['/admin', 'Багшийн самбар'],
-        ['/live', 'Шууд тэмцээн'],
-        ['/admin/report', 'Тайлан'],
+        {href: '/admin', label: 'Багшийн самбар'},
+        {href: '/live', label: 'Шууд тэмцээн'},
+        {href: '/admin/report', label: 'Тайлан'},
       ]
     : active
-      ? [
-          ['/', 'Нүүр'],
-          ['/topics', 'Сэдвүүд'],
-          ['/bank', 'Бодлогын сан'],
-          ['/videos', 'Видео'],
-          ['/code', 'C++'],
-          ['/english', 'Англи хэл'],
-          ...(learn ? ([['/learn', 'Сурах']] as [string, string][]) : []),
-          ['/daily', 'Өдрийн дасгал'],
-          ['/results', 'Миний дүн'],
-          ...(settings?.leaderboard ? ([['/leaderboard', 'Leaderboard']] as [string, string][]) : []),
-          ...(settings?.games !== false ? ([['/games', 'Тоглоом']] as [string, string][]) : []),
-          ['/people', 'Сурагчид'],
-        ]
+      ? sections.map((sec) => (sec.places.length === 1 ? {href: sec.places[0].href, label: sec.label} : {label: sec.label, places: sec.places}))
       : [];
   const here = (href: string) =>
     href === '/' ? path === '/' : path === href || (href !== '/admin' && path.startsWith(href + '/')) || (href === '/admin' && path.startsWith('/admin') && !path.startsWith('/admin/report'));
@@ -159,7 +125,7 @@ export default function Header() {
     <header className="sticky top-0 z-30 border-b border-neutral-800/80 bg-page px-4 sm:px-6">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4">
         <Logo />
-        {user && wide && nav.length > 0 && <NavBar items={nav} here={here} />}
+        {user && wide && nav.length > 0 && <NavBar entries={nav} path={path} here={here} />}
         {user ? (
           <div className="flex items-center gap-2">
             {admin && !wide && path !== '/admin' && (
@@ -187,29 +153,26 @@ export default function Header() {
                         <p className="truncate text-sm text-neutral-400">{profile ? `@${profile.username}` : ''}</p>
                       </div>
                     </div>
-                    <div className="grid grid-cols-3 gap-0.5 border-b border-neutral-700 px-2 py-2">
-                      {admin && item('/admin', <GraduationCap size={20} />, 'Багшийн самбар')}
-                      {profile && !profile.disabled && (
-                        <>
-                          {!admin && item('/results', <ListChecks size={20} />, 'Миний дүнгүүд')}
-                          {item('/topics', <BookOpen size={20} />, 'Сэдвүүд')}
-                          {item('/bank', <Library size={20} />, 'Бодлогын сан')}
-                          {item('/videos', <PlayCircle size={20} />, 'Видео хичээл')}
-                          {item('/code', <Code2 size={20} />, 'C++')}
-                          {item('/english', <Languages size={20} />, 'Англи хэл')}
-                          {learn && item('/learn', <BookOpenCheck size={20} />, 'Сурах')}
-                          {item('/live', <Zap size={20} />, 'Шууд тэмцээн')}
-                          {!admin && item('/daily', <Flame size={20} />, 'Өдрийн дасгал')}
-                          {!admin && item('/mistakes', <NotebookPen size={20} />, 'Алдааны дэвтэр')}
-                          {!admin && item('/questions', <MessageCircleQuestion size={20} />, 'Асуултууд')}
-                          {settings?.leaderboard && item('/leaderboard', <Trophy size={20} />, 'Leaderboard')}
-                          {(admin || settings?.games !== false) && item('/games', <Gamepad2 size={20} />, 'Тоглоом')}
-                          {item('/people', <Users size={20} />, 'Сурагчид')}
-                          {item('/profile', <UserRound size={20} />, 'Профайл')}
-                          {item('/settings', <Settings size={20} />, 'Тохиргоо')}
-                        </>
-                      )}
-                    </div>
+                    {admin && (
+                      <div className="grid grid-cols-3 gap-0.5 border-b border-neutral-700 px-2 py-2">
+                        {item('/admin', <GraduationCap size={20} />, 'Багшийн самбар')}
+                        {item('/admin/report', <ListChecks size={20} />, 'Тайлан')}
+                      </div>
+                    )}
+                    {profile && !profile.disabled && (
+                      <div className="border-b border-neutral-700 px-2 py-1" data-menu-groups>
+                        {groups.map((g) => (
+                          <section key={g.label} aria-label={g.label} className="py-1">
+                            <h3 className="px-2 pb-0.5 pt-1 text-[11px] font-semibold uppercase tracking-wide text-neutral-500">{g.label}</h3>
+                            <div className="grid grid-cols-3 gap-0.5">
+                              {g.places.map((p) => (
+                                <Fragment key={p.href}>{item(p.href, <p.icon size={20} />, p.label)}</Fragment>
+                              ))}
+                            </div>
+                          </section>
+                        ))}
+                      </div>
+                    )}
                     {guideRole && (
                       <button
                         onClick={() => {
