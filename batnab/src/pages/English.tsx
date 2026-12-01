@@ -68,9 +68,12 @@ import {
 import {Link, navigate, useLocation} from '../lib/router';
 import {useSession} from '../lib/session';
 import {sfx} from '../lib/sfx';
+import {serverNow} from '../lib/time';
 import {canSpeak, speak, useEnglishVoice} from '../lib/speech';
 
 type Learn = Record<string, Record<string, Seen>>;
+/** Today by the server's clock (in the device's time zone): a phone set to the wrong date doesn't upset the schedule. */
+const dayNow = () => today(serverNow());
 type Days = Record<number, DayLog>;
 const seenOf = (learn: Learn, w: {set: string; id: string}) => learn[w.set]?.[w.id];
 const poolOf = (sets: WordSet[]): PoolWord[] => sets.flatMap((s) => s.words.map((w) => ({...w, set: s.id})));
@@ -113,14 +116,14 @@ export default function English() {
     const n = Number(q.get('n')) || 0;
     const mode = (['mix', 'pick', 'type', 'listen'] as const).find((m) => m === q.get('m')) ?? 'mix';
     const pool = poolOf(chosen);
-    const day = today();
+    const day = dayNow();
     const active = poolOf(sets.filter((s) => !s.archived));
     const next =
       play === 'today'
-        ? (l: Learn) => pickToday(poolOf(sets), (w) => seenOf(l, w), today(), aims.fresh - startedToday(l, today()), TODAY_CAP, Math.random, active)
+        ? (l: Learn) => pickToday(poolOf(sets), (w) => seenOf(l, w), dayNow(), aims.fresh - startedToday(l, dayNow()), TODAY_CAP, Math.random, active)
         : q.get('hard') === '1'
           ? (l: Learn) => hardWords(pool, (w) => seenOf(l, w)).slice(0, n || undefined)
-          : (l: Learn) => pickWords(pool, (w) => seenOf(l, w), n || pool.length, today(), Math.random, q.get('due') === '1');
+          : (l: Learn) => pickWords(pool, (w) => seenOf(l, w), n || pool.length, dayNow(), Math.random, q.get('due') === '1');
     return (
       <div className="mx-auto max-w-xl py-2 sm:py-4" data-english-play={play}>
         {keep}
@@ -169,10 +172,12 @@ export default function English() {
  * they are now: written a moment after they change, not when they're already so.
  */
 function KeepStats({uid, name, cls, sets, learn, days, stored}: {uid: string; name: string; cls?: string; sets: WordSet[]; learn: Learn; days: Days; stored: Stats | null}) {
-  const day = today();
+  const day = dayNow();
   const t = {name: name.slice(0, 80), ...(cls ? {cls: cls.slice(0, 40)} : {}), ...totalsOf(poolOf(sets), learn, days), streak: streak(days, day), best: bestStreak(days)};
   const logToday = (days[day]?.n ?? 0) > 0 && (days[day].s !== t.started || days[day].k !== t.learned);
-  const same = !!stored && !logToday && (Object.keys(t) as (keyof typeof t)[]).every((k) => stored[k] === t[k]);
+  // Nothing known at all while some was before: most likely a read that failed, not the truth; not written over.
+  const doubtful = !Object.keys(learn).length && (stored?.started ?? 0) > 0;
+  const same = doubtful || (!!stored && !logToday && stored.cls === t.cls && (Object.keys(t) as (keyof typeof t)[]).every((k) => stored[k] === t[k]));
   const key = JSON.stringify([t, logToday]);
   useEffect(() => {
     if (same) return;
@@ -218,7 +223,7 @@ function countsOf(s: WordSet, learn: Learn, day: number) {
 }
 
 function Home({uid, admin, name, mine, cls, learn, days, aims}: {uid: string; admin: boolean; name: string; mine: WordSet[]; cls: WordSet[]; learn: Learn; days: Days; aims: {goal: number; fresh: number}}) {
-  const day = today();
+  const day = dayNow();
   const all = [...mine, ...cls];
   const pool = poolOf(all);
   const active = poolOf(all.filter((s) => !s.archived));
@@ -385,19 +390,9 @@ function WordSearch({sets, learn}: {sets: WordSet[]; learn: Learn}) {
 function AimsSheet({uid, name, aims, onClose}: {uid: string; name: string; aims: {goal: number; fresh: number}; onClose: () => void}) {
   const [goal, setGoal] = useState(aims.goal);
   const [fresh, setFresh] = useState(aims.fresh);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  const save = async () => {
-    setBusy(true);
-    setErr('');
-    try {
-      await saveAims(uid, name, goal, fresh);
-      onClose();
-    } catch {
-      setErr('Хадгалж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.');
-    } finally {
-      setBusy(false);
-    }
+  const save = () => {
+    saveAims(uid, name, goal, fresh).catch(() => {});
+    onClose();
   };
   return (
     <Sheet title="Өдрийн зорилго" sub="Өдөр бүр бага багаар тогтмол давтах нь нэг дор олон үг цээжлэхээс илүү удаан санагдана." onClose={onClose}>
@@ -405,8 +400,7 @@ function AimsSheet({uid, name, aims, onClose}: {uid: string; name: string; aims:
         <Chips label="Өдөрт хэдэн хариулт" items={[...GOALS].sort((a, b) => a - b).map((g) => [g, String(g)] as [number, string])} value={goal} onChange={setGoal} />
         <Chips label="Өдөрт хэдэн шинэ үг эхлэх" items={[...FRESH].sort((a, b) => a - b).map((g) => [g, String(g)] as [number, string])} value={fresh} onChange={setFresh} />
         <p className="text-xs text-neutral-500">Шинэ үг олон авбал хэдэн өдрийн дараа давтах үг их болно. Эхлээд 10 орчмоор эхлээрэй.</p>
-        {err && <p className="text-sm text-red-400">{err}</p>}
-        <button type="button" disabled={busy} onClick={save} className="w-full rounded-full bg-sky-500 py-2.5 font-semibold text-black hover:bg-sky-400 disabled:opacity-40" data-aims-save>
+        <button type="button" onClick={save} className="w-full rounded-full bg-sky-500 py-2.5 font-semibold text-black hover:bg-sky-400" data-aims-save>
           Хадгалах
         </button>
       </div>
@@ -418,7 +412,7 @@ function AimsSheet({uid, name, aims, onClose}: {uid: string; name: string; aims:
 function TeacherTable({uid}: {uid: string}) {
   const all = useAllStats(true);
   const classes = useClasses();
-  const day = today();
+  const day = dayNow();
   if (!all) return null;
   const rows = Object.entries(all)
     .filter(([u]) => u !== uid)
@@ -464,7 +458,7 @@ function TeacherTable({uid}: {uid: string}) {
   );
 }
 
-function SetList({title, sets, learn, day, admin, add, empty}: {title: string; sets: WordSet[]; learn: Learn; day: number; admin?: boolean; add?: (title: string) => Promise<string>; empty: string}) {
+function SetList({title, sets, learn, day, admin, add, empty}: {title: string; sets: WordSet[]; learn: Learn; day: number; admin?: boolean; add?: (title: string) => {id: string; saved: Promise<void>}; empty: string}) {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
@@ -474,7 +468,8 @@ function SetList({title, sets, learn, day, admin, add, empty}: {title: string; s
     setBusy(true);
     setErr('');
     try {
-      const id = await add(name);
+      const {id, saved} = add(name);
+      saved.catch(() => setErr('Үүсгэж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.'));
       setName('');
       navigate(setHref(id));
     } catch {
@@ -548,28 +543,27 @@ const LEVEL = {
 function SetView({uid, admin, set: s, sets, learn}: {uid: string; admin: boolean; set: WordSet; sets: WordSet[]; learn: Learn}) {
   const owner = ownerOf(s, uid);
   const edit = s.mine || admin;
-  const day = today();
+  const day = dayNow();
   const c = countsOf(s, learn, day);
   const [renaming, setRenaming] = useState(false);
   const [title, setTitle] = useState(s.title);
   const [bulk, setBulk] = useState(false);
   const [setup, setSetup] = useState(false);
-  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [hide, setHide] = useState<'' | 'en' | 'mn'>('');
-  /** A change saved: true once it is, false (and said) when it can't be. */
-  const act = async (f: () => Promise<unknown>) => {
-    setBusy(true);
+  /**
+   * A change made: it shows at once (offline too: the database keeps it and sends it when back online), true once
+   * saved, false (and said) when it can't be.
+   */
+  const act = (f: () => Promise<unknown>) => {
     setErr('');
-    try {
-      await f();
-      return true;
-    } catch {
-      setErr('Хадгалж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.');
-      return false;
-    } finally {
-      setBusy(false);
-    }
+    return f().then(
+      () => true,
+      () => {
+        setErr('Хадгалж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.');
+        return false;
+      },
+    );
   };
   return (
     <div className="mx-auto max-w-3xl space-y-5 py-4 sm:py-6" data-set-view={s.id}>
@@ -581,12 +575,13 @@ function SetView({uid, admin, set: s, sets, learn}: {uid: string; admin: boolean
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              act(() => renameSet(owner, s.id, title)).then(() => setRenaming(false));
+              act(() => renameSet(owner, s.id, title));
+              setRenaming(false);
             }}
             className="flex gap-2"
           >
             <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={MAX_TITLE} aria-label="Нэр" autoFocus className="min-w-0 flex-1 rounded-xl bg-neutral-900 px-3 py-2 text-lg font-semibold outline-none ring-1 ring-neutral-700 focus:ring-sky-500" />
-            <button type="submit" disabled={busy} className="rounded-xl bg-sky-500 px-3 text-sm font-semibold text-black">
+            <button type="submit" className="rounded-xl bg-sky-500 px-3 text-sm font-semibold text-black">
               Хадгалах
             </button>
           </form>
@@ -620,7 +615,7 @@ function SetView({uid, admin, set: s, sets, learn}: {uid: string; admin: boolean
 
       {admin && !s.mine && (
         <div className="overflow-hidden rounded-2xl bg-neutral-900">
-          <Switch on={s.published} busy={busy} onChange={(on) => act(() => publishSet(s.id, on))} className="px-4 py-3">
+          <Switch on={s.published} onChange={(on) => act(() => publishSet(s.id, on))} className="px-4 py-3">
             <span className="min-w-0 flex-1">
               <span className="block font-medium">Сурагчдад нийтлэх</span>
               <span className="block text-sm text-neutral-400">{s.published ? 'Сурагчид харж, quiz хийнэ.' : 'Одоогоор зөвхөн та харна.'}</span>
@@ -633,7 +628,7 @@ function SetView({uid, admin, set: s, sets, learn}: {uid: string; admin: boolean
         <section className="space-y-2 rounded-2xl bg-neutral-900 p-4" aria-label="Үг нэмэх">
           <AddWord set={s} onAdd={(w) => act(() => addWords(owner, s.id, [w]))} />
           <button type="button" onClick={() => setBulk(true)} className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm text-sky-300 hover:bg-sky-500/10" data-bulk-open>
-            <ListPlus size={16} /> Олноор нэмэх (жагсаалт хуулж тавих)
+            <ListPlus size={16} /> Олноор нэмэх
           </button>
         </section>
       )}
@@ -669,15 +664,18 @@ function SetView({uid, admin, set: s, sets, learn}: {uid: string; admin: boolean
           </button>
         )}
         {s.mine && (
-          <button type="button" disabled={busy} onClick={() => act(() => archiveSet(uid, s.id, !s.archived))} className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-neutral-400 hover:bg-neutral-800" data-archive-set>
+          <button type="button" onClick={() => act(() => archiveSet(uid, s.id, !s.archived))} className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-neutral-400 hover:bg-neutral-800" data-archive-set>
             {s.archived ? <ArchiveRestore size={15} /> : <Archive size={15} />} {s.archived ? 'Архиваас гаргах' : 'Архивлах'}
           </button>
         )}
         {edit && (
           <button
             type="button"
-            disabled={busy}
-            onClick={() => confirm(`«${s.title}»-г ${s.words.length} үгтэй нь устгах уу?${s.mine ? ' Эдгээр үгийн давталт ч устна. Хадгалах бол «Архивлах».' : ''}`) && act(() => deleteSet(owner, s.id)).then(() => navigate('/english'))}
+            onClick={() => {
+              if (!confirm(`«${s.title}»-г ${s.words.length} үгтэй нь устгах уу?${s.mine ? ' Эдгээр үгийн давталт ч устна. Хадгалах бол «Архивлах».' : ''}`)) return;
+              act(() => deleteSet(owner, s.id));
+              navigate('/english');
+            }}
             className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-neutral-500 hover:bg-neutral-800 hover:text-red-400"
             data-delete-set
           >
@@ -685,7 +683,7 @@ function SetView({uid, admin, set: s, sets, learn}: {uid: string; admin: boolean
           </button>
         )}
       </div>
-      {bulk && <BulkAdd set={s} onClose={() => setBulk(false)} onAdd={(ws) => addWords(owner, s.id, ws)} />}
+      {bulk && <BulkAdd set={s} onClose={() => setBulk(false)} onAdd={(ws) => act(() => addWords(owner, s.id, ws))} />}
       {setup && <QuizSetup sets={sets} picked={[s.id]} onClose={() => setSetup(false)} />}
     </div>
   );
@@ -781,17 +779,18 @@ function WordRow({w, seen, hide, edit, onSave, onDelete}: {w: Word; seen: Seen |
     <li className="flex items-start gap-2 p-3" data-word={w.en}>
       <Say text={w.en} className="mt-0.5" />
       <button type="button" disabled={!hide} onClick={() => setShown((v) => !v)} className="min-w-0 flex-1 text-left disabled:cursor-text">
-        <span className={`block font-semibold [overflow-wrap:anywhere] ${covered('en') ? 'rounded bg-neutral-700 text-transparent' : ''}`} lang="en">
+        <span className={`block font-semibold break-words ${covered('en') ? 'rounded bg-neutral-700 text-transparent' : ''}`} lang="en">
           {w.en}
         </span>
-        <span className={`block text-neutral-300 [overflow-wrap:anywhere] ${covered('mn') ? 'rounded bg-neutral-700 text-transparent' : ''}`}>{w.mn}</span>
+        <span className={`block text-neutral-300 break-words ${covered('mn') ? 'rounded bg-neutral-700 text-transparent' : ''}`}>{w.mn}</span>
         {w.ex && !covered('en') && (
-          <span className="mt-0.5 block text-sm italic text-neutral-500 [overflow-wrap:anywhere]" lang="en">
+          <span className="mt-0.5 block text-sm italic text-neutral-500 break-words" lang="en">
             {w.ex}
           </span>
         )}
+        {/* Under the word, not beside it: a narrow phone keeps the whole width for the word. */}
+        <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] ${level.cls}`}>{level.label}</span>
       </button>
-      <span className={`mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-[11px] ${level.cls}`}>{level.label}</span>
       {edit && (
         <span className="flex shrink-0">
           <button type="button" onClick={() => (setEn(w.en), setMn(w.mn), setEx(w.ex ?? ''), setEditing(true))} aria-label={`«${w.en}» засах`} className="rounded-full p-1.5 text-neutral-500 hover:bg-neutral-800 hover:text-neutral-200">
@@ -806,26 +805,17 @@ function WordRow({w, seen, hide, edit, onSave, onDelete}: {w: Word; seen: Seen |
   );
 }
 
-function BulkAdd({set: s, onClose, onAdd}: {set: WordSet; onClose: () => void; onAdd: (ws: {en: string; mn: string; ex?: string}[]) => Promise<void>}) {
+function BulkAdd({set: s, onClose, onAdd}: {set: WordSet; onClose: () => void; onAdd: (ws: {en: string; mn: string; ex?: string}[]) => Promise<boolean>}) {
   const [text, setText] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
   const {words, bad} = useMemo(() => parseList(text), [text]);
   const have = new Set(s.words.map((w) => w.en.trim().toLowerCase()));
   const fresh = words.filter((w, i) => !have.has(w.en.toLowerCase()) && words.findIndex((x) => x.en.toLowerCase() === w.en.toLowerCase()) === i);
   const room = Math.max(0, MAX_WORDS - s.words.length);
   const add = fresh.slice(0, room);
-  const go = async () => {
-    setBusy(true);
-    setErr('');
-    try {
-      await onAdd(add);
-      onClose();
-    } catch {
-      setErr('Нэмж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.');
-    } finally {
-      setBusy(false);
-    }
+  // The words show in the note at once (offline too); a save that fails is said there.
+  const go = () => {
+    onAdd(add);
+    onClose();
   };
   return (
     <Sheet title="Олноор нэмэх" sub="Мөр бүрт нэг үг: англи үг, зураас, монгол утга. Жишээ өгүүлбэрийг «|»-ийн ард." onClose={onClose}>
@@ -864,8 +854,7 @@ function BulkAdd({set: s, onClose, onAdd}: {set: WordSet; onClose: () => void; o
           )}
         </div>
       )}
-      {err && <p className="mt-2 text-sm text-red-400">{err}</p>}
-      <button type="button" disabled={!add.length || busy} onClick={go} className="mt-4 w-full rounded-full bg-sky-500 py-2.5 font-semibold text-black hover:bg-sky-400 disabled:opacity-40" data-bulk-add>
+      <button type="button" disabled={!add.length} onClick={go} className="mt-4 w-full rounded-full bg-sky-500 py-2.5 font-semibold text-black hover:bg-sky-400 disabled:opacity-40" data-bulk-add>
         {add.length ? `${add.length} үг нэмэх` : 'Нэмэх'}
       </button>
     </Sheet>
@@ -882,7 +871,7 @@ const COUNTS = [10, 20, 30, 0];
 
 function Chips<T extends string | number>({label, items, value, onChange}: {label: string; items: [T, string][]; value: T; onChange: (v: T) => void}) {
   return (
-    <fieldset>
+    <fieldset className="min-w-0">
       <legend className="mb-1.5 text-sm text-neutral-400">{label}</legend>
       <div className="flex flex-wrap gap-1.5">
         {items.map(([v, l]) => (
@@ -911,7 +900,7 @@ function QuizSetup({sets, picked, onClose}: {sets: WordSet[]; picked: string[]; 
   return (
     <Sheet title="Quiz" sub="Сонгосон тэмдэглэлүүдээс санамсаргүй асууна. Давтах ёстой үг түрүүлж гарна." onClose={onClose}>
       <div className="space-y-4" data-quiz-setup>
-        <fieldset>
+        <fieldset className="min-w-0">
           <legend className="mb-1.5 text-sm text-neutral-400">Тэмдэглэл</legend>
           <ul className="max-h-48 space-y-1 overflow-y-auto">
             {usable.map((s) => (
@@ -967,7 +956,7 @@ const PROMPT: Record<Question['kind'], string> = {
  */
 function Quiz({uid, everyWord, learn, mode, back, next, today: isToday}: {uid: string; everyWord: PoolWord[]; learn: Learn; mode: Mode; back: string; next: (l: Learn) => PoolWord[]; today: boolean}) {
   const hear = useEnglishVoice();
-  const day = useMemo(() => today(), []);
+  const day = useMemo(() => dayNow(), []);
   // Wrong choices come from every note, so a note of a few words still has four to choose from.
   const build = (words: PoolWord[], l: Learn) => words.map((w) => makeQuestion(w, everyWord, seenOf(l, w), kindsOf(mode, hear)));
   const [qs, setQs] = useState<Question[]>(() => build(next(learn), learn));
@@ -1203,7 +1192,7 @@ const SIDE = 'batnab.english.mnFirst';
 
 /** Cards: the word on one side, its meaning on the other; «Мэдэхгүй» / «Мэднэ» / «Амархан» saved like a quiz answer. */
 function Cards({uid, words, learn, back}: {uid: string; words: PoolWord[]; learn: Learn; back: string}) {
-  const day = useMemo(() => today(), []);
+  const day = useMemo(() => dayNow(), []);
   const [deck, setDeck] = useState<PoolWord[]>(words);
   const [i, setI] = useState(0);
   const [flipped, setFlipped] = useState(false);
@@ -1344,7 +1333,7 @@ function Cards({uid, words, learn, back}: {uid: string; words: PoolWord[]; learn
 
 /** The progress over the years: totals, the next milestone, the year's map of practice, words over time. */
 function Progress({sets, learn, days}: {sets: WordSet[]; learn: Learn; days: Days}) {
-  const day = today();
+  const day = dayNow();
   const pool = poolOf(sets);
   const all = pool.flatMap((w) => (seenOf(learn, w) ? [seenOf(learn, w)!] : []));
   const t = totalsOf(pool, learn, days);
@@ -1542,7 +1531,7 @@ function GrowthChart({points, unit}: {points: [number, number, number][]; unit: 
   const max = niceMax(Math.max(5, ...points.flatMap((p) => [p[1], p[2]])));
   const x = (i: number) => L + (i * (w - L - R)) / (points.length - 1);
   const y = (v: number) => T + (1 - v / max) * (H - T - B);
-  const label = (d: number) => (unit === 'month' ? dateOf(d).slice(0, 7) : dateOf(d).slice(5).replace('-', '.'));
+  const label = (d: number) => (unit === 'day' ? dateOf(d).slice(5).replace('-', '.') : dateOf(d).slice(0, 7).replace('-', '.'));
   const path = (k: 1 | 2) => points.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p[k]).toFixed(1)}`).join('');
   const last = points[points.length - 1];
   // The names at the lines' ends, kept apart when the lines end close together.

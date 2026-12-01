@@ -135,6 +135,8 @@ export const useAllStats = (on: boolean) =>
 export function saveStats(uid: string, t: Omit<Stats, 'at' | 'goal' | 'fresh'>, day: number, logToday: boolean) {
   const ops: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(t)) ops[`englishStats/${uid}/${k}`] = v;
+  // Out of every class now: no class shown for them.
+  if (!t.cls) ops[`englishStats/${uid}/cls`] = null;
   ops[`englishStats/${uid}/at`] = serverTimestamp();
   if (logToday) {
     ops[`englishDays/${uid}/${day}/s`] = t.started;
@@ -171,10 +173,11 @@ export function totalsOf(words: {set: string; id: string}[], learn: Record<strin
 
 const clean = (w: Parsed) => ({en: w.en.trim().slice(0, MAX_EN), mn: w.mn.trim().slice(0, MAX_MN), ...(w.ex?.trim() ? {ex: w.ex.trim().slice(0, MAX_EX)} : {})});
 
-export async function addSet(o: Owner, title: string, order = 0) {
+/** A note made: its id at once (it shows here at once, offline too), `saved` once the server has it. */
+export function addSet(o: Owner, title: string, order = 0) {
   const id = push(ref(db, base(o))).key!;
-  await set(ref(db, `${base(o)}/${id}`), {title: title.trim().slice(0, MAX_TITLE) || 'Нэргүй тэмдэглэл', at: serverTimestamp(), ...(o.mine ? {} : {order: order || Date.now()})});
-  return id;
+  const saved = set(ref(db, `${base(o)}/${id}`), {title: title.trim().slice(0, MAX_TITLE) || 'Нэргүй тэмдэглэл', at: serverTimestamp(), ...(o.mine ? {} : {order: order || Date.now()})});
+  return {id, saved};
 }
 export const renameSet = (o: Owner, sid: string, title: string) => set(ref(db, `${base(o)}/${sid}/title`), title.trim().slice(0, MAX_TITLE) || 'Нэргүй тэмдэглэл');
 export const publishSet = (sid: string, on: boolean) => set(ref(db, `englishSets/${sid}/published`), on ? true : null);
@@ -212,7 +215,11 @@ export function download(name: string, text: string, type: string) {
 }
 /** A note as a list that «Олноор нэмэх» reads back: «word - meaning | example». */
 export const noteText = (s: WordSet) => s.words.map((w) => `${w.en} - ${w.mn}${w.ex ? ` | ${w.ex}` : ''}`).join('\n') + '\n';
-const cell = (v: string | number) => (/[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+const cell = (v: string | number) => {
+  // A cell that would start like a formula is kept as text (a spreadsheet would run «=…»).
+  const t = /^[=+@\t\r]|^-[\d(]/.test(String(v)) ? `'${v}` : String(v);
+  return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t;
+};
 /** Every word with how well it's known, for a spreadsheet (Excel opens it with the Mongolian letters right). */
 export function wordsCsv(sets: WordSet[], learn: Record<string, Record<string, Seen>>, dateOf: (d: number) => string) {
   const LABEL = {new: 'Шинэ', learning: 'Сурч байна', learned: 'Сурсан', mastered: 'Цээжилсэн'};
