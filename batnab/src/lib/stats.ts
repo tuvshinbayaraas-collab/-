@@ -72,6 +72,11 @@ export interface BadgeFacts {
   medals: number;
   asked: boolean;
   weeks: number;
+  /** English words learned («Сурсан»: 21+ days apart, lib/english totals). */
+  words: number;
+  /** English season medals, and whether one is a gold. */
+  wordMedals: number;
+  wordGold: boolean;
 }
 
 /** Every badge there is (lib/people publishes the ids a student earned, for their public profile). */
@@ -85,10 +90,18 @@ export const BADGES: Omit<Badge, 'earned'>[] = [
   {id: 'streak7', icon: '⚡', name: '7 өдөр', hint: '7 өдөр дараалан өдрийн дасгал хийх'},
   {id: 'streak30', icon: '🌟', name: '30 өдөр', hint: '30 өдөр дараалан өдрийн дасгал хийх'},
   {id: 'fixer', icon: '🛠️', name: 'Алдаагаа засагч', hint: 'Алдааны дэвтрээс 10 бодлого сурах'},
-  {id: 'medal', icon: '🏅', name: 'Медальт', hint: 'Тест эсвэл тоглоомоос медаль авах'},
+  {id: 'medal', icon: '🏅', name: 'Медальт', hint: 'Тест, тоглоом эсвэл англи хэлнээс медаль авах'},
   {id: 'curious', icon: '💬', name: 'Сониуч', hint: 'Багшаас анхны асуултаа асуух'},
   {id: 'regular', icon: '📅', name: 'Тогтмол', hint: '4 өөр долоо хоногт тест өгөх'},
+  {id: 'words50', icon: '🔤', name: 'Үгийн анчин', hint: '50 англи үг сурах'},
+  {id: 'words250', icon: '📗', name: 'Үгийн мэргэн', hint: '250 англи үг сурах'},
+  {id: 'words1000', icon: '🦉', name: 'Үгийн мастер', hint: '1000 англи үг сурах'},
+  {id: 'enmedal', icon: '🎖️', name: 'Үгийн медальт', hint: 'Англи хэлний улирлын тэмцээнд эхний 3-т орох'},
+  {id: 'enchamp', icon: '👑', name: 'Үгийн аварга', hint: 'Англи хэлний улирлын тэмцээнд 1-р байр эзлэх'},
 ];
+
+/** The badges that need a medal given (not only due): the rules check it for the title and the gold looks. */
+export const MEDAL_BADGES = {medal: 'any', enmedal: 'english', enchamp: 'english'} as const;
 
 export function badges(f: BadgeFacts): Badge[] {
   const earned: Record<string, boolean> = {
@@ -104,6 +117,11 @@ export function badges(f: BadgeFacts): Badge[] {
     medal: f.medals > 0,
     curious: f.asked,
     regular: f.weeks >= 4,
+    words50: f.words >= 50,
+    words250: f.words >= 250,
+    words1000: f.words >= 1000,
+    enmedal: f.wordMedals > 0,
+    enchamp: f.wordGold,
   };
   return BADGES.map((b) => ({...b, earned: !!earned[b.id]}));
 }

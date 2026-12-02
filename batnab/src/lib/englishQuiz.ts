@@ -116,10 +116,14 @@ export function gradeOf(kind: Kind, verdict: 'right' | 'near' | 'wrong', s: Seen
   return recognised && (s?.i ?? 0) >= 7 ? 'hard' : 'good';
 }
 
-/** A day's answers (`n`, `ok` right) and, at its end, how many words were started (`s`) and learned (`k`). */
+/**
+ * A day's answers (`n`, `ok` right), the words that reached «сурсан» that day (`m`: the season's board, lib/englishBoard)
+ * and, at its end, how many words were started (`s`) and learned (`k`).
+ */
 export interface DayLog {
   n: number;
   ok: number;
+  m?: number;
   s?: number;
   k?: number;
 }

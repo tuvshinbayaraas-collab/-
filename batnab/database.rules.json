@@ -88,11 +88,11 @@
         },
         "frame": {
           ".write": "auth != null && auth.uid === $uid && data.parent().child('username').exists() && data.parent().child('disabled').val() !== true",
-          ".validate": "newData.isString() && newData.val().matches(/^(sky|mint|violet|rose|amber|white|dawn|aqua|fire|perfect|master|rainbow|gold|galaxy|lead)$/) && (newData.val() !== 'lead' || newData.parent().child('lead').val() === true) && (newData.val() !== 'gold' || root.child('medals').child($uid).exists() || root.child('gameMedals').child($uid).exists())"
+          ".validate": "newData.isString() && newData.val().matches(/^(sky|mint|violet|rose|amber|white|dawn|aqua|fire|perfect|master|rainbow|gold|galaxy|lead)$/) && (newData.val() !== 'lead' || newData.parent().child('lead').val() === true) && (newData.val() !== 'gold' || root.child('medals').child($uid).exists() || root.child('gameMedals').child($uid).exists() || root.child('englishMedals').child($uid).exists())"
         },
         "banner": {
           ".write": "auth != null && auth.uid === $uid && data.parent().child('username').exists() && data.parent().child('disabled').val() !== true",
-          ".validate": "newData.isString() && newData.val().matches(/^(dusk|sea|forest|sunset|night|notebook|flame|formulas|aurora|gold|stars|lead)$/) && (newData.val() !== 'lead' || newData.parent().child('lead').val() === true) && (newData.val() !== 'gold' || root.child('medals').child($uid).exists() || root.child('gameMedals').child($uid).exists())"
+          ".validate": "newData.isString() && newData.val().matches(/^(dusk|sea|forest|sunset|night|notebook|flame|formulas|aurora|gold|stars|lead)$/) && (newData.val() !== 'lead' || newData.parent().child('lead').val() === true) && (newData.val() !== 'gold' || root.child('medals').child($uid).exists() || root.child('gameMedals').child($uid).exists() || root.child('englishMedals').child($uid).exists())"
         },
         "accent": {
           ".write": "auth != null && auth.uid === $uid && data.parent().child('username').exists() && data.parent().child('disabled').val() !== true",
@@ -104,15 +104,15 @@
         },
         "title": {
           ".write": "auth != null && auth.uid === $uid && data.parent().child('username').exists() && data.parent().child('disabled').val() !== true",
-          ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9]{1,12}$/) && (newData.val() !== 'medal' || root.child('medals').child($uid).exists() || root.child('gameMedals').child($uid).exists())"
+          ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9]{1,12}$/) && ((newData.val() !== 'enmedal' && newData.val() !== 'enchamp') || root.child('englishMedals').child($uid).exists()) && (newData.val() !== 'medal' || root.child('medals').child($uid).exists() || root.child('gameMedals').child($uid).exists() || root.child('englishMedals').child($uid).exists())"
         },
         "theme": {
           ".write": "auth != null && auth.uid === $uid && data.parent().child('username').exists() && data.parent().child('disabled').val() !== true",
-          ".validate": "newData.isString() && newData.val().matches(/^(night|ocean|forest|sunset|fire|candy|mint|galaxy|berry|mono|gold)$/) && (newData.val() !== 'gold' || root.child('medals').child($uid).exists() || root.child('gameMedals').child($uid).exists())"
+          ".validate": "newData.isString() && newData.val().matches(/^(night|ocean|forest|sunset|fire|candy|mint|galaxy|berry|mono|gold)$/) && (newData.val() !== 'gold' || root.child('medals').child($uid).exists() || root.child('gameMedals').child($uid).exists() || root.child('englishMedals').child($uid).exists())"
         },
         "effect": {
           ".write": "auth != null && auth.uid === $uid && data.parent().child('username').exists() && data.parent().child('disabled').val() !== true",
-          ".validate": "newData.isString() && newData.val().matches(/^(snow|stars|bubbles|hearts|math|embers|confetti|comets|gold)$/) && (newData.val() !== 'gold' || root.child('medals').child($uid).exists() || root.child('gameMedals').child($uid).exists())"
+          ".validate": "newData.isString() && newData.val().matches(/^(snow|stars|bubbles|hearts|math|embers|confetti|comets|gold)$/) && (newData.val() !== 'gold' || root.child('medals').child($uid).exists() || root.child('gameMedals').child($uid).exists() || root.child('englishMedals').child($uid).exists())"
         },
         "about": {
           ".write": "auth != null && auth.uid === $uid && data.parent().child('username').exists() && data.parent().child('disabled').val() !== true",
@@ -2134,6 +2134,9 @@
           "ok": {
             ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0 && newData.val() <= newData.parent().child('n').val()"
           },
+          "m": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0 && newData.val() <= newData.parent().child('n').val()"
+          },
           "s": {
             ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 10000000 && newData.val() % 1 === 0"
           },
@@ -2194,6 +2197,73 @@
         },
         "fresh": {
           ".validate": "newData.val() === 5 || newData.val() === 10 || newData.val() === 15 || newData.val() === 20 || newData.val() === 30"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "englishBoard": {
+      ".read": "auth != null && (root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true))",
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$season": {
+        ".validate": "$season.matches(/^[0-9]{13}$/)",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid && root.child('users').child($uid).child('username').exists() && root.child('users').child($uid).child('disabled').val() !== true && data.child('out').val() !== true && (!newData.exists() || ($season === (now - ((now - 1795795200000) % 7862400000)) + '' && root.child('englishWords').child($uid).exists() && (!data.exists() || newData.child('s').val() >= data.child('s').val())))",
+          ".validate": "newData.hasChildren(['s', 'w', 'at', 'name']) || (newData.child('out').val() === true && newData.hasChildren(['at']) && auth != null && root.child('admins').child(auth.uid).val() === true)",
+          "s": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 100000 && newData.val() % 1 === 0"
+          },
+          "w": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100000000 && newData.val() % 1 === 0"
+          },
+          "at": {
+            ".validate": "newData.val() === now"
+          },
+          "name": {
+            ".validate": "newData.isString() && (newData.val() === root.child('users').child($uid).child('nickname').val() || newData.val() === '@' + root.child('users').child($uid).child('username').val())"
+          },
+          "cls": {
+            ".validate": "newData.val() === root.child('users').child($uid).child('class').val()"
+          },
+          "out": {
+            ".validate": "newData.val() === true && auth != null && root.child('admins').child(auth.uid).val() === true"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "englishMedals": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || (root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true))",
+        "$season": {
+          ".validate": "$season < (now - ((now - 1795795200000) % 7862400000)) + '' && $season.matches(/^[0-9]{13}$/) && newData.hasChildren(['place', 'score'])",
+          "place": {
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 3 && newData.val() % 1 === 0"
+          },
+          "score": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "englishRounds": {
+      ".read": "auth != null && (root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true))",
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$season": {
+        ".validate": "$season < (now - ((now - 1795795200000) % 7862400000)) + '' && $season.matches(/^[0-9]{13}$/) && newData.hasChildren(['at', 'medals'])",
+        "at": {
+          ".validate": "newData.isNumber()"
+        },
+        "medals": {
+          ".validate": "newData.isNumber() && newData.val() >= 0"
         },
         "$other": {
           ".validate": false

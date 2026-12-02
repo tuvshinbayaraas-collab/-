@@ -732,7 +732,8 @@ function LooksSheet({uid, profile, onClose}: {uid: string; profile: ProfileData;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const name = shownName(profile);
-  const titles = BADGES.filter((b) => earned?.all.includes(b.id));
+  // (A medal's title once the medal is given: the rules check it.)
+  const titles = BADGES.filter((b) => earned?.open.has(b.id));
   const same = accent === (profile.accent ?? null) && mood === (profile.mood ?? null) && title === (profile.title ?? null);
   const save = async () => {
     setBusy(true);

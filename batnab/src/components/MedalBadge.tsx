@@ -1,4 +1,5 @@
 import {useId} from 'react';
+import {seasonOf} from '../lib/englishBoard';
 import {gameOf} from '../lib/games';
 import {animalOf, medalName, medalPeriod, PLACES, type Medal} from '../lib/leaderboard';
 import {medalFor} from '../lib/medals';
@@ -118,6 +119,47 @@ export function GameMedalArt({place, game, size = 64}: {place: 1 | 2 | 3; game: 
   );
 }
 
+/**
+ * An English season's medal: a round seal with a toothed edge on a sky-blue ribbon, «Aa» on the disc in a dotted ring,
+ * and the season's sign (❄️ 🌱 ☀️ 🍂) under it.
+ */
+export function WordMedalArt({place, season, size = 64}: {place: 1 | 2 | 3; season: number; size?: number}) {
+  const id = useId();
+  const m = METAL[place];
+  return (
+    <svg width={size} height={size * 1.25} viewBox="0 0 64 80" aria-hidden className="shrink-0 drop-shadow">
+      <defs>
+        <linearGradient id={`${id}b`} x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor={m.edge} />
+          <stop offset="0.45" stopColor={m.hi} />
+          <stop offset="1" stopColor={m.rim} />
+        </linearGradient>
+        <radialGradient id={`${id}d`} cx="0.35" cy="0.3" r="0.85">
+          <stop offset="0" stopColor={m.hi} />
+          <stop offset="1" stopColor={m.lo} />
+        </radialGradient>
+      </defs>
+      {/* The ribbon: two blues folded to a V, the metal down the middle. */}
+      <path d="M14 0h14l6 28h-12z" fill="#0ea5e9" />
+      <path d="M50 0H36l-6 28h12z" fill="#0369a1" />
+      <path d="M29.5 0h5l-1 28h-3z" fill={m.ribbon[1]} />
+      <path d="M22 28h20l-3 4H25z" fill="#000" fillOpacity="0.18" />
+      <circle cx="32" cy="27" r="3" fill="none" stroke={m.lo} strokeWidth="1.8" />
+      <polygon points={star(28, 26, 23.5)} fill={`url(#${id}b)`} strokeLinejoin="round" />
+      <circle cx="32" cy="52" r="20.5" fill={`url(#${id}d)`} stroke={m.rim} strokeOpacity="0.6" strokeWidth="1" />
+      <circle cx="32" cy="52" r="17" fill="none" stroke={m.rim} strokeOpacity="0.45" strokeWidth="1.1" strokeDasharray="2 2.3" />
+      <text x="32" y="55" textAnchor="middle" fontSize="15" fontWeight="900" fontFamily="Georgia, 'Times New Roman', serif" fill={m.rim}>
+        Aa
+      </text>
+      <text x="32" y="66.5" textAnchor="middle" fontSize="7">
+        {seasonOf(season).sign}
+      </text>
+      <path d="M16.5 42l8-6.5" fill="none" stroke="#fff" strokeOpacity="0.55" strokeWidth="2.4" strokeLinecap="round" />
+      {place === 1 && <path d={glint(47, 36, 5)} fill="#fff" className="motion-safe:animate-pulse" />}
+    </svg>
+  );
+}
+
 /** Points of a star around (32, cy): `n` rays between radius `out` and `inn`, the first straight up. */
 const star = (n: number, out: number, inn: number, cy = 52) =>
   Array.from({length: n * 2}, (_, i) => {
@@ -185,9 +227,9 @@ export function OrderArt({place, size = 64}: {place: 1 | 2 | 3; size?: number}) 
   );
 }
 
-/** Any medal's art: a test's, an order, a game's. */
+/** Any medal's art: a test's, an order, a game's, an English season's. */
 export function Art({m, size}: {m: Medal; size: number}) {
-  return m.game ? <GameMedalArt place={m.place} game={m.game} size={size} /> : m.top ? <OrderArt place={m.place} size={size} /> : <MedalArt place={m.place} round={m.round} size={size} />;
+  return m.english ? <WordMedalArt place={m.place} season={m.week} size={size} /> : m.game ? <GameMedalArt place={m.place} game={m.game} size={size} /> : m.top ? <OrderArt place={m.place} size={size} /> : <MedalArt place={m.place} round={m.round} size={size} />;
 }
 
 export const testTitle = (id: string) => testInfo(id)?.title ?? id;

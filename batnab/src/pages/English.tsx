@@ -1,6 +1,7 @@
-import {Archive, ArchiveRestore, ArrowLeft, BarChart3, Check, ChevronRight, ClipboardPaste, ExternalLink, Download, Eye, EyeOff, Flame, Languages, Layers, ListPlus, Pencil, Plus, RotateCcw, Search, Settings2, Shuffle, Trash2, Volume2, X} from 'lucide-react';
+import {Archive, ArchiveRestore, ArrowLeft, BarChart3, Check, ChevronRight, ClipboardPaste, ExternalLink, Download, Eye, EyeOff, Flame, Languages, Layers, ListPlus, Pencil, Plus, RotateCcw, Search, Settings2, Shuffle, Trash2, Trophy, Volume2, X} from 'lucide-react';
 import {useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode} from 'react';
 import Loading from '../components/Loading';
+import {WordMedalArt} from '../components/MedalBadge';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import Sheet from '../components/Sheet';
 import Switch from '../components/Switch';
@@ -56,6 +57,7 @@ import {
   MAX_EX,
   MAX_MN,
   MAX_TITLE,
+  MATURE,
   MAX_WORDS,
   MILESTONES,
   pairUp,
@@ -72,8 +74,11 @@ import {
   type Seen,
   type Word,
 } from '../lib/englishQuiz';
+import {letBack, matured, putEntry, SEASON, SEASON_ANCHOR, seasonLabel, seasonOf, seasonScore, seasonStart, takeOff, useBoard, useMyEntry, type BoardEntry} from '../lib/englishBoard';
+import {publicName} from '../lib/leaderboard';
 import {Link, navigate, useLocation} from '../lib/router';
-import {useSession} from '../lib/session';
+import {useSession, type Profile} from '../lib/session';
+import {useSettings} from '../lib/settings';
 import {sfx} from '../lib/sfx';
 import {serverNow} from '../lib/time';
 import {canSpeak, speak, useEnglishVoice} from '../lib/speech';
@@ -116,7 +121,12 @@ export default function English() {
   const sets = [...(mine ?? []), ...cls];
   const name = admin ? 'Багш' : session.profile?.name || session.profile?.username || '';
   const aims = {goal: own.stats?.goal ?? GOALS[0], fresh: own.stats?.fresh ?? FRESH[0]};
-  const keep = !admin && <KeepStats uid={uid} name={name} cls={session.profile?.class} sets={sets} learn={learn} days={days} stored={own.stats} />;
+  const keep = !admin && (
+    <>
+      <KeepStats uid={uid} name={name} cls={session.profile?.class} sets={sets} learn={learn} days={days} stored={own.stats} />
+      {session.profile && <KeepBoard uid={uid} profile={session.profile} sets={sets} learn={learn} days={days} />}
+    </>
+  );
   const play = q.get('play');
   const sid = q.get('s');
   if (play === 'quiz' || play === 'cards' || play === 'today') {
@@ -248,6 +258,31 @@ function KeepStats({uid, name, cls, sets, learn, days, stored}: {uid: string; na
   return null;
 }
 
+/**
+ * The student's place on the season's board kept up to date (lib/englishBoard): the words memorized this season, all
+ * memorized, the name the boards show. Only with words in a note of their own (the rules check that too), and not
+ * while they keep scores off boards. Read only then: their own entry, a few bytes.
+ */
+function KeepBoard({uid, profile, sets, learn, days}: {uid: string; profile: Profile; sets: WordSet[]; learn: Learn; days: Days}) {
+  const season = seasonStart();
+  const s = seasonScore(days, season);
+  const on = !profile.prefs?.lbOff && s >= 1 && sets.some((x) => x.mine && x.n > 0);
+  const kept = useMyEntry(uid, season, on);
+  const w = seenIn(sets, learn).filter((x) => x.i >= MATURE).length;
+  const want = {s: Math.max(s, kept?.entry?.s ?? 0), w, name: publicName(profile), ...(profile.class ? {cls: profile.class} : {})};
+  const e = kept?.entry;
+  const same = !on || !kept || kept.out || (!!e && e.s === want.s && e.w === want.w && e.name === want.name && (e.cls ?? '') === (want.cls ?? ''));
+  const key = JSON.stringify([season, want]);
+  useEffect(() => {
+    if (same) return;
+    const timer = setTimeout(() => putEntry(uid, season, want).catch(() => {}), 1500);
+    return () => clearTimeout(timer);
+    // `key` holds everything written.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, same]);
+  return null;
+}
+
 /** The word said aloud (where the device can speak). */
 function Say({text, size = 18, className = ''}: {text: string; size?: number; className?: string}) {
   if (!canSpeak()) return null;
@@ -279,7 +314,7 @@ function countsOf(s: WordSet, learn: Learn, day: number) {
   return {learned, due, fresh: Math.max(0, s.n - known.length)};
 }
 
-type Tab = 'today' | 'notes' | 'progress' | 'class';
+type Tab = 'today' | 'notes' | 'progress' | 'class' | 'board';
 
 /**
  * The English page in tabs, each with one thing to do: a student's «Өнөөдөр» (today's work), «Тэмдэглэл» (the notes),
@@ -293,11 +328,13 @@ function Home({uid, admin, name, mine, cls, learn, days, aims, asked}: {uid: str
     ? [
         ['notes', 'Ангийн үгс', <ListPlus key="n" size={16} />],
         ['class', 'Сурагчид', <BarChart3 key="c" size={16} />],
+        ['board', 'Тэмцээн', <Trophy key="b" size={16} />],
       ]
     : [
         ['today', 'Өнөөдөр', <RotateCcw key="t" size={16} />],
         ['notes', 'Тэмдэглэл', <Layers key="n" size={16} />],
         ['progress', 'Ахиц', <BarChart3 key="p" size={16} />],
+        ['board', 'Тэмцээн', <Trophy key="b" size={16} />],
       ];
   const tab: Tab = tabs.find(([t]) => t === asked)?.[0] ?? (admin || !words ? 'notes' : 'today');
   // Words kept on the device for notes since deleted let go.
@@ -321,7 +358,7 @@ function Home({uid, admin, name, mine, cls, learn, days, aims, asked}: {uid: str
             key={id}
             href={`/english?tab=${id}`}
             aria-current={tab === id ? 'page' : undefined}
-            className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 py-2 text-sm font-medium sm:px-3 ${tab === id ? 'bg-neutral-700 text-neutral-50' : 'text-neutral-400 hover:text-neutral-200'}`}
+            className={`flex min-w-0 flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-1.5 py-2 text-[13px] font-medium sm:flex-1 sm:px-3 sm:text-sm ${tab === id ? 'bg-neutral-700 text-neutral-50' : 'text-neutral-400 hover:text-neutral-200'}`}
             data-english-tab-link={id}
           >
             <span className="hidden sm:inline">{icon}</span> <span className="truncate">{label}</span>
@@ -337,6 +374,8 @@ function Home({uid, admin, name, mine, cls, learn, days, aims, asked}: {uid: str
         </>
       ) : tab === 'class' ? (
         <TeacherTable uid={uid} />
+      ) : tab === 'board' ? (
+        <Board uid={uid} admin={admin} mine={mine} days={days} />
       ) : (
         <Notes uid={uid} admin={admin} mine={mine} cls={cls} learn={learn} words={words} />
       )}
@@ -559,6 +598,227 @@ function AimsSheet({uid, name, aims, onClose}: {uid: string; name: string; aims:
         </button>
       </div>
     </Sheet>
+  );
+}
+
+
+/**
+ * «Тэмцээн»: the season's board (13 weeks, lib/englishBoard): who learned the most English words in it («сурсан»: 3+
+ * weeks apart); the top three get the season's medal as it ends. On it: those with words in a note of their own.
+ * The teacher can take a place off it.
+ */
+function Board({uid, admin, mine, days}: {uid: string; admin: boolean; mine: WordSet[]; days: Days}) {
+  const session = useSession();
+  const settings = useSettings();
+  const classes = useClasses();
+  const season = seasonStart();
+  const tree = useBoard(season);
+  const board = tree?.list ?? null;
+  const last = season - SEASON;
+  const before = useBoard(last, last >= SEASON_ANCHOR)?.list;
+  const names = useAllStats(admin);
+  const takenOff = !!tree?.out.includes(uid);
+  const myClass = admin ? undefined : session.profile?.class;
+  const [view, setView] = useState<'all' | 'class'>('all');
+  const [more, setMore] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
+  const left = Math.max(1, Math.ceil((season + SEASON - serverNow()) / 86_400_000));
+  const sn = seasonOf(season);
+  const mineNow = seasonScore(days, season);
+  const own = mine.some((x) => x.n > 0);
+  const off = !!session.profile?.prefs?.lbOff;
+  const list = (board ?? []).filter((e) => view === 'all' || e.cls === myClass);
+  const at = list.findIndex((e) => e.uid === uid);
+  const shown = more ? list : list.slice(0, 20);
+  const className = (id?: string) => classes?.find((c) => c.id === id)?.name ?? '';
+  const act = (who: string, run: () => Promise<unknown>) => {
+    setBusy(who);
+    run()
+      .catch((err) => alert((err as Error).message))
+      .finally(() => setBusy(null));
+  };
+  const remove = (e: BoardEntry) => confirm(`${e.name}-г энэ улирлын самбараас хасах уу? Улирал дуустал дахин гарахгүй.`) && act(e.uid, () => takeOff(e.uid, season));
+  const row = (e: BoardEntry, i: number) => (
+    <li key={e.uid} className={`flex items-center gap-3 px-4 py-2.5 ${e.uid === uid ? 'bg-sky-500/10' : ''}`} data-board-row={e.uid}>
+      <span className={`w-7 shrink-0 text-center font-bold tabular-nums ${i === 0 ? 'text-amber-300' : i < 3 ? 'text-neutral-200' : 'text-neutral-500'}`}>{i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate">
+          {e.name}
+          {e.uid === uid && <span className="ml-1.5 rounded-full bg-sky-500/20 px-1.5 py-px text-[10px] font-semibold text-sky-200">Та</span>}
+        </span>
+        <span className="block truncate text-xs text-neutral-500">
+          {view === 'all' && e.cls && className(e.cls) ? `${className(e.cls)} · ` : ''}нийт {e.w} үг сурсан
+        </span>
+      </span>
+      <span className="shrink-0 text-right">
+        <b className="tabular-nums">{e.s}</b> <span className="text-xs text-neutral-400">үг</span>
+      </span>
+      {admin && (
+        <button type="button" disabled={busy === e.uid} onClick={() => remove(e)} aria-label={`${e.name}-г самбараас хасах`} className="-mr-1 shrink-0 rounded-lg p-1.5 text-neutral-500 hover:bg-neutral-800 hover:text-red-400" data-board-remove>
+          <Trash2 size={15} />
+        </button>
+      )}
+    </li>
+  );
+  return (
+    <>
+      <section className="rounded-2xl bg-gradient-to-br from-sky-500/15 via-neutral-900 to-neutral-900 p-4" data-board-head>
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-semibold text-sky-300">
+              {sn.sign} {sn.of} тэмцээн
+            </p>
+            <h2 className="mt-1 text-lg font-bold leading-snug">Хамгийн олон үг сурсан нь хэн бэ?</h2>
+            <p className="mt-1 text-sm text-neutral-300" data-board-left>
+              {seasonLabel(season)} · дуусахад <b>{left}</b> хоног
+            </p>
+          </div>
+          <span className="flex shrink-0 items-end" aria-hidden>
+            <span className="-mr-2.5">
+              <WordMedalArt place={2} season={season} size={32} />
+            </span>
+            <span className="relative z-10">
+              <WordMedalArt place={1} season={season} size={42} />
+            </span>
+            <span className="-ml-2.5">
+              <WordMedalArt place={3} season={season} size={32} />
+            </span>
+          </span>
+        </div>
+        <details className="mt-2 text-sm" data-board-rules>
+          <summary className="cursor-pointer text-sky-300 hover:text-sky-200">Дүрэм</summary>
+          <ul className="mt-2 space-y-1 text-neutral-400">
+            <li>• Үг 3 долоо хоногийн зайтай давтагдах шатанд хүрэхэд «сурсан» болно. Энэ улиралд сурсан үг бүр 1 оноо.</li>
+            <li>• Улирал 3 сар үргэлжилнэ. Дуусахад эхний гурав {sn.of.toLowerCase()} алт, мөнгө, хүрэл медаль авна.</li>
+            <li>• Самбарт зөвхөн өөрийн тэмдэглэлдээ үг нэмсэн сурагчид гарна. Ангийн үгсийг давтсан нь ч тооцогдоно.</li>
+          </ul>
+        </details>
+      </section>
+
+      {!admin &&
+        (!own ? (
+          <section className="rounded-2xl border border-dashed border-sky-500/40 p-4 text-center" data-board-join>
+            <p className="font-semibold">Тэмцээнд орохын тулд өөрийн тэмдэглэлд үг нэмээрэй</p>
+            <Link href="/english?tab=notes" className="mt-3 inline-flex items-center gap-2 rounded-full bg-sky-500 px-4 py-2 text-sm font-semibold text-black hover:bg-sky-400">
+              <Plus size={16} /> Тэмдэглэл рүү
+            </Link>
+          </section>
+        ) : takenOff ? (
+          <section className="rounded-2xl bg-neutral-900 p-4 text-sm text-neutral-300" data-board-out>
+            Багш таныг энэ улирлын самбараас хассан. Дараагийн улиралд дахин оролцоно.
+          </section>
+        ) : off ? (
+          <section className="rounded-2xl bg-neutral-900 p-4 text-sm text-neutral-300" data-board-off>
+            Та «Оноогоо leaderboard-д харуулах»-ыг унтраасан тул самбарт гарахгүй.{' '}
+            {settings?.leaderboard && (
+              <Link href="/settings" className="text-sky-300 hover:underline">
+                Тохиргоо
+              </Link>
+            )}
+          </section>
+        ) : (
+          <section className="flex items-center gap-3 rounded-2xl bg-neutral-900 p-4" data-board-me>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm text-neutral-400">Энэ улиралд сурсан</p>
+              <p className="text-2xl font-bold tabular-nums">
+                {mineNow} <span className="text-base font-medium text-neutral-400">үг</span>
+              </p>
+            </div>
+            <p className="shrink-0 text-right text-sm text-neutral-300">
+              {at >= 0 ? (
+                <>
+                  <b className="text-lg text-neutral-50">{at + 1}</b>-р байр
+                </>
+              ) : mineNow > 0 ? (
+                'Самбарт гарч байна…'
+              ) : (
+                'Эхний үгээ сурахад самбарт гарна'
+              )}
+            </p>
+          </section>
+        ))}
+
+      <section className="overflow-hidden rounded-2xl bg-neutral-900" data-board>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-4">
+          <h2 className="flex items-center gap-2 font-semibold">
+            <Trophy size={17} className="text-amber-300" /> Энэ улирлын шилдэг
+          </h2>
+          {myClass && (
+            <div className="grid grid-cols-2 rounded-full bg-neutral-800/70 p-0.5 text-xs font-medium" role="tablist" aria-label="Хэнийг харах">
+              {(
+                [
+                  ['all', 'Бүгд'],
+                  ['class', 'Миний анги'],
+                ] as const
+              ).map(([v, label]) => (
+                <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)} className={`rounded-full px-3 py-1 ${view === v ? 'bg-neutral-100 text-neutral-900' : 'text-neutral-400'}`}>
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        {board === null ? (
+          <p className="px-4 py-4 text-sm text-neutral-400">Ачаалж байна…</p>
+        ) : !list.length ? (
+          <p className="px-4 py-4 text-sm text-neutral-400" data-board-empty>
+            Энэ улиралд одоохондоо хэн ч үг сураагүй байна. Эхнийх нь та болоорой!
+          </p>
+        ) : (
+          <>
+            <ol className="mt-2 divide-y divide-neutral-800">
+              {shown.map(row)}
+              {!more && at >= shown.length && (
+                <>
+                  <li className="px-4 py-1 text-center text-neutral-600" aria-hidden>
+                    ⋯
+                  </li>
+                  {row(list[at], at)}
+                </>
+              )}
+            </ol>
+            {list.length > shown.length && (
+              <button type="button" onClick={() => setMore(true)} className="w-full border-t border-neutral-800 py-2.5 text-sm text-neutral-400 hover:text-neutral-200">
+                Бүгдийг харах ({list.length})
+              </button>
+            )}
+          </>
+        )}
+      </section>
+
+      {admin && !!tree?.out.length && (
+        <section className="rounded-2xl bg-neutral-900 p-4" data-board-taken>
+          <h2 className="text-sm font-semibold text-neutral-300">Самбараас хассан</h2>
+          <ul className="mt-2 divide-y divide-neutral-800">
+            {tree.out.map((who) => (
+              <li key={who} className="flex items-center gap-3 py-2">
+                <span className="min-w-0 flex-1 truncate text-sm">{names?.[who]?.name ?? 'Сурагч'}</span>
+                <button type="button" disabled={busy === who} onClick={() => act(who, () => letBack(who, season))} className="shrink-0 rounded-full border border-neutral-700 px-3 py-1 text-xs text-neutral-300 hover:border-neutral-500" data-board-back={who}>
+                  Буцаах
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {!!before?.length && (
+        <section className="rounded-2xl bg-neutral-900 p-4" data-board-before>
+          <h2 className="text-sm font-semibold text-neutral-300">
+            {seasonOf(last).of} тэмцээний шилдэг · {seasonLabel(last)}
+          </h2>
+          <ol className="mt-2 grid grid-cols-3 gap-2">
+            {before.slice(0, 3).map((e, i) => (
+              <li key={e.uid} className="flex min-w-0 flex-col items-center text-center">
+                <WordMedalArt place={(i + 1) as 1 | 2 | 3} season={last} size={44} />
+                <span className="mt-1 w-full truncate text-sm">{e.name}</span>
+                <span className="text-xs text-neutral-400">{e.s} үг</span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+    </>
   );
 }
 
@@ -1357,7 +1617,8 @@ function Quiz({uid, everyWord, learn, mode, back, next, today: isToday}: {uid: s
       sfx.wrong();
     }
     const s = seenOf(learn, q.word);
-    record(uid, q.word.set, q.word.id, after(s, gradeOf(q.kind, verdict, s), day), day, ok).catch(() => setSaveErr(true));
+    const next = after(s, gradeOf(q.kind, verdict, s), day);
+    record(uid, q.word.set, q.word.id, next, day, ok, matured(s, next)).catch(() => setSaveErr(true));
   };
   const choose = (o: string) => {
     if (result) return;
@@ -1565,7 +1826,9 @@ function Cards({uid, words, learn, back}: {uid: string; words: PoolWord[]; learn
       setKnown((k) => k + 1);
       sfx.right();
     } else setMissed((m) => [...m, w]);
-    record(uid, w.set, w.id, after(seenOf(learn, w), grade, day), day, ok).catch(() => setSaveErr(true));
+    const s = seenOf(learn, w);
+    const next = after(s, grade, day);
+    record(uid, w.set, w.id, next, day, ok, matured(s, next)).catch(() => setSaveErr(true));
     setFlipped(false);
     setI((x) => x + 1);
   };

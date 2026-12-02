@@ -1,12 +1,13 @@
 import {Award, ChevronDown} from 'lucide-react';
 import {useEffect, useMemo, useState} from 'react';
 import {useMyQuestions} from '../lib/classroom';
+import {useStats as useWordStats} from '../lib/english';
 import {grade, useKeys} from '../lib/keys';
 import {useHistory} from '../lib/history';
 import {useMedals} from '../lib/medals';
 import {useLive} from '../lib/live';
 import {useMyResults, type Result} from '../lib/results';
-import {badges, useStats, type BadgeFacts} from '../lib/stats';
+import {badges, MEDAL_BADGES, useStats, type BadgeFacts} from '../lib/stats';
 import {readKey, useMarks, useProgress, useTopics, verdict} from '../lib/topics';
 import {testInfo} from '../tests';
 import {isPerfect} from './Perfect';
@@ -20,6 +21,7 @@ export function useBadgeFacts(uid: string | undefined, results: Result[] | null,
   const marks = useMarks(uid);
   const medals = useMedals(uid, true);
   const questions = useMyQuestions(uid);
+  const words = useWordStats(uid);
   const [master, setMaster] = useState(false);
 
   // Every problem answered (those the teacher checks too).
@@ -44,7 +46,7 @@ export function useBadgeFacts(uid: string | undefined, results: Result[] | null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doneSig, marks]);
 
-  if (!history || !stats || !progress || !topics || !results || !marks) return null;
+  if (!history || !stats || !progress || !topics || !results || !marks || !words) return null;
   const weeks = Object.keys(history).length + (results.length ? 1 : 0);
   const perfect =
     results.some((r) => isPerfect(grade(r.answers, keys[r.test], testInfo(r.test)?.count ?? 30))) ||
@@ -59,13 +61,17 @@ export function useBadgeFacts(uid: string | undefined, results: Result[] | null,
     medals: medals?.length ?? 0,
     asked: (questions?.length ?? 0) > 0,
     weeks,
+    words: words.stats?.learned ?? 0,
+    wordMedals: (medals ?? []).filter((m) => m.english).length,
+    wordGold: (medals ?? []).some((m) => m.english && m.place === 1),
   };
 }
 
 /**
  * The signed-in student's badges, as ids: `all` every one earned (shown, and published on their profile), `open` the
- * ones that count for opening a frame or banner — «medal» only once a medal (a test's or a game's) is awarded to them, as
- * the rules check that (a finished week's medal can show before the teacher's page has awarded it). Null while loading.
+ * ones that count for a title or for opening a frame or banner — «medal» only once a medal (a test's, a game's or an
+ * English season's) is awarded to them, the English season ones once such a medal is, as the rules check that (a
+ * finished week's medal can show before the teacher's page has awarded it). Null while loading.
  */
 export function useEarned(uid: string | undefined): {all: string[]; open: Set<string>} | null {
   const results = useMyResults();
@@ -73,17 +79,21 @@ export function useEarned(uid: string | undefined): {all: string[]; open: Set<st
   const facts = useBadgeFacts(uid, results, keys);
   const fromTests = useLive(uid ? `medals/${uid}` : null, (v) => !!v && Object.keys(v as object).length > 0);
   const fromGames = useLive(uid ? `gameMedals/${uid}` : null, (v) => !!v && Object.keys(v as object).length > 0);
-  const awarded = fromTests === null || fromGames === null ? null : fromTests || fromGames;
+  const fromWords = useLive(uid ? `englishMedals/${uid}` : null, (v) => !!v && Object.keys(v as object).length > 0);
+  const loading = fromTests === null || fromGames === null || fromWords === null;
+  const any = !!(fromTests || fromGames || fromWords);
+  const english = !!fromWords;
   const sig = facts
     ? badges(facts)
         .flatMap((b) => (b.earned ? [b.id] : []))
         .join(',')
     : null;
   return useMemo(() => {
-    if (sig === null || awarded === null) return null;
+    if (sig === null || loading) return null;
     const all = sig ? sig.split(',') : [];
-    return {all, open: new Set(all.filter((id) => id !== 'medal' || awarded))};
-  }, [sig, awarded]);
+    const given = {any, english};
+    return {all, open: new Set(all.filter((id) => !(id in MEDAL_BADGES) || given[MEDAL_BADGES[id as keyof typeof MEDAL_BADGES]]))};
+  }, [sig, loading, any, english]);
 }
 
 const OPEN_KEY = 'batnab.badges.open';

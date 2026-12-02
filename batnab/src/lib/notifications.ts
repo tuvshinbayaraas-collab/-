@@ -164,7 +164,9 @@ function useStudentNotes(uid: string | undefined, classId: string | undefined, o
       id: `md:${m.key}`,
       kind: 'medal',
       at: medalEnd(m),
-      text: m.game
+      text: m.english
+        ? `${PLACES[m.place]} ${medalName(m)} · Англи хэл ${m.place}-р байр (${m.score} үг сурсан)`
+        : m.game
         ? `${PLACES[m.place]} ${medalName(m)} · ${m.place}-р байр: ${gameOf(m.game)?.title ?? m.game} (${m.score} оноо)`
         : m.top
           ? `${PLACES[m.place]} ${medalName(m)} · Шилдэг оноогоор ${m.place}-р байр · ${m.score} оноо, ${m.tests ?? 1} тест`

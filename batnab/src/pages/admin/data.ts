@@ -2,6 +2,7 @@
 import {get, onValue, ref, update} from 'firebase/database';
 import {useEffect, useState} from 'react';
 import {parseExamAnswer, type Exam, type ExamAnswer} from '../../lib/exams';
+import {awardEnglishMedals, seasonStart} from '../../lib/englishBoard';
 import {awardGameMedals, roundStart} from '../../lib/games';
 import {db} from '../../lib/firebase';
 import {useSignIns} from '../../lib/live';
@@ -20,6 +21,7 @@ const LEGACY = ['doneBy', 'doneCount', 'helpAnswers'];
 let legacyDone = false;
 /** The 14-day round of the games in which the finished rounds' medals were last given from here (lib/games). */
 let gamesAwarded = 0;
+let wordsAwarded = 0;
 
 export interface Student {
   uid: string;
@@ -105,6 +107,14 @@ export function useAdminData() {
     if (!users || error || gamesAwarded === round) return;
     gamesAwarded = round;
     awardGameMedals(users).catch(() => (gamesAwarded = 0));
+  }, [raw.users, raw.error]);
+  // A finished 13-week English season: the top three on its board get its medal, once (lib/englishBoard).
+  useEffect(() => {
+    const {users, error} = raw;
+    const season = seasonStart();
+    if (!users || error || wordsAwarded === season) return;
+    wordsAwarded = season;
+    awardEnglishMedals(users).catch(() => (wordsAwarded = 0));
   }, [raw.users, raw.error]);
   // Each class's students: how many (classes/{id}/n) and who (classRoster/{id}: names, for its class leaders and its
   // students, lib/lead and lib/people); everyone's picture and directory entry. Kept here, as the teacher's page has

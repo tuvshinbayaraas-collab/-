@@ -8,8 +8,9 @@
 //   englishSets/{sid} = {title, at, n, v, published? (true), order}, englishSetWords/{sid}/{wid}: the teacher's for the
 //                       class; students read the published ones
 //   englishLearn/{uid}/{sid}/{wid} = "i,e,d,r,w,f": how well the user knows a word (lib/englishQuiz Seen, packSeen)
-//   englishDays/{uid}/{day} = {n, ok, s?, k?}: that day's answers, right ones, and at its end the words started and
-//                             learned (lib/englishQuiz DayLog, today()): the streak, the year's map, the growth chart
+//   englishDays/{uid}/{day} = {n, ok, m?, s?, k?}: that day's answers, right ones, words memorized (the season's board,
+//                             lib/englishBoard), and at its end the words started and learned (lib/englishQuiz DayLog,
+//                             today()): the streak, the year's map, the growth chart
 //   englishStats/{uid} = {name, cls?, words, started, learned, mastered, answers, right, day, streak, best, at,
 //                         goal?, fresh?}: the user's totals (for the teacher's table) and their daily aims
 import {equalTo, get, increment, onValue, orderByChild, push, query, ref, serverTimestamp, set, update} from 'firebase/database';
@@ -97,7 +98,7 @@ export const useDays = (uid: string | null | undefined) =>
   useLive(uid ? `englishDays/${uid}` : null, (v) => {
     const out: Record<number, DayLog> = {};
     for (const [d, x] of Object.entries((v ?? {}) as Record<string, Record<string, unknown> | null>))
-      if (x && typeof x === 'object') out[Number(d)] = {n: num(x.n), ok: num(x.ok), ...(typeof x.s === 'number' ? {s: x.s} : {}), ...(typeof x.k === 'number' ? {k: x.k} : {})};
+      if (x && typeof x === 'object') out[Number(d)] = {n: num(x.n), ok: num(x.ok), ...(typeof x.m === 'number' ? {m: x.m} : {}), ...(typeof x.s === 'number' ? {s: x.s} : {}), ...(typeof x.k === 'number' ? {k: x.k} : {})};
     return out;
   });
 
@@ -278,9 +279,17 @@ export const deleteWord = (o: Owner, sid: string, wid: string) =>
 /** A note's count set right when its words, read whole, say otherwise (two devices adding at once, say). */
 export const fixCount = (o: Owner, sid: string, n: number) => set(ref(db, `${base(o)}/${sid}/n`), n);
 
-/** An answer: how well the word is now known, and one more answer today (a right one, or not). */
-export const record = (uid: string, sid: string, wid: string, s: Seen, day: number, right: boolean) =>
-  update(ref(db), {[`englishLearn/${uid}/${sid}/${wid}`]: packSeen(s), [`englishDays/${uid}/${day}/n`]: increment(1), [`englishDays/${uid}/${day}/ok`]: increment(right ? 1 : 0)});
+/**
+ * An answer: how well the word is now known, and one more answer today (a right one, or not); one more word memorized
+ * today when the answer took it there (`grew`: lib/englishBoard matured).
+ */
+export const record = (uid: string, sid: string, wid: string, s: Seen, day: number, right: boolean, grew = false) =>
+  update(ref(db), {
+    [`englishLearn/${uid}/${sid}/${wid}`]: packSeen(s),
+    [`englishDays/${uid}/${day}/n`]: increment(1),
+    [`englishDays/${uid}/${day}/ok`]: increment(right ? 1 : 0),
+    ...(grew ? {[`englishDays/${uid}/${day}/m`]: increment(1)} : {}),
+  });
 
 /** A file saved on the device. */
 export function download(name: string, text: string, type: string) {
