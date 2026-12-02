@@ -238,19 +238,22 @@ export interface Parsed {
 
 /**
  * Words from a pasted list, a line each: «apple - алим», «apple = алим», «apple: алим», «apple<tab>алим» (from a
- * spreadsheet), an example after « | » («apple - алим | I eat an apple.»). The Mongolian first works too. Lines that
- * aren't a word and a meaning come back in `bad`.
+ * spreadsheet), an example after « | » («apple - алим | I eat an apple.»). The Mongolian first works too. English
+ * alone on a line comes back in `bare` (to be translated); other lines that aren't a word and a meaning in `bad`.
  */
-export function parseList(text: string): {words: Parsed[]; bad: string[]} {
+export function parseList(text: string): {words: Parsed[]; bad: string[]; bare: string[]} {
   const words: Parsed[] = [];
   const bad: string[] = [];
+  // English alone on a line (its meaning still to come: translated all at once).
+  const bare: string[] = [];
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.replace(BULLET, '').trim();
     if (!line) continue;
     const [main, ...rest] = line.split(/\s+\|\s+|\s*\|\s*(?=[A-Za-z])/);
     const m = SEP.exec(main);
     if (!m || m.index === 0) {
-      bad.push(raw.trim());
+      if (!m && !rest.length && LAT.test(line) && !CYR.test(line) && line.length <= MAX_EN) bare.push(line);
+      else bad.push(raw.trim());
       continue;
     }
     let en = main.slice(0, m.index).trim();
@@ -264,7 +267,17 @@ export function parseList(text: string): {words: Parsed[]; bad: string[]} {
     }
     words.push({en, mn, ...(ex ? {ex} : {})});
   }
-  return {words, bad};
+  return {words, bad, bare};
+}
+
+/** English words alone on their lines given their meanings, line by line in the same order (as a translator gives them). */
+export function pairUp(bare: string[], meanings: string): {words: Parsed[]; count: number} {
+  const ms = meanings
+    .split(/\r?\n/)
+    .map((l) => l.replace(BULLET, '').trim())
+    .filter(Boolean);
+  const words = bare.flatMap((en, i) => (ms[i] && ms[i].length <= MAX_MN ? [{en, mn: ms[i]}] : []));
+  return {words, count: ms.length};
 }
 
 // ---- an answer checked

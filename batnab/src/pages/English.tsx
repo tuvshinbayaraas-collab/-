@@ -58,6 +58,7 @@ import {
   MAX_TITLE,
   MAX_WORDS,
   MILESTONES,
+  pairUp,
   parseList,
   pickToday,
   pickWords,
@@ -922,37 +923,57 @@ const field = 'w-full min-w-0 rounded-xl bg-neutral-950 px-3 py-2 outline-none r
  * Mongolian the other way), its translation copied there and pasted back here in a tap. Free, and nothing is sent
  * anywhere unless asked.
  */
+/** Google Translate opened on `text`, from one language to the other. */
+const translateUrl = (text: string, from: 'en' | 'mn') => `https://translate.google.com/?sl=${from}&tl=${from === 'en' ? 'mn' : 'en'}&text=${encodeURIComponent(text)}&op=translate`;
+
+/** The clipboard's text where the device lets the page read it (on a tap), else null. */
+async function readCopied() {
+  try {
+    return (await navigator.clipboard.readText()).trim();
+  } catch {
+    return null;
+  }
+}
+const canPaste = () => typeof navigator !== 'undefined' && !!navigator.clipboard?.readText;
+
 function TranslateHelp({en, mn, setEn, setMn}: {en: string; mn: string; setEn: (v: string) => void; setMn: (v: string) => void}) {
   const [note, setNote] = useState('');
   const from = en.trim() ? 'en' : mn.trim() ? 'mn' : null;
-  const href = from && `https://translate.google.com/?sl=${from}&tl=${from === 'en' ? 'mn' : 'en'}&text=${encodeURIComponent((from === 'en' ? en : mn).trim())}&op=translate`;
-  const canPaste = typeof navigator !== 'undefined' && !!navigator.clipboard?.readText;
+  const href = from && translateUrl((from === 'en' ? en : mn).trim(), from);
   const paste = async () => {
-    try {
-      const t = (await navigator.clipboard.readText()).trim();
-      if (!t) return setNote('Хуулсан зүйл алга.');
-      if (from === 'mn') setEn(t.slice(0, MAX_EN));
-      else setMn(t.slice(0, MAX_MN));
-      setNote('');
-    } catch {
-      setNote('Буулгаж чадсангүй: талбар дээр удаан дараад «Paste / Буулгах» гэнэ үү.');
-    }
+    const t = await readCopied();
+    if (t === null) return setNote('Буулгаж чадсангүй: талбар дээр удаан дараад «Paste / Буулгах» гэнэ үү.');
+    if (!t) return setNote('Хуулсан зүйл алга.');
+    if (from === 'mn') setEn(t.slice(0, MAX_EN));
+    else setMn(t.slice(0, MAX_MN));
+    setNote('');
   };
   return (
     <div className="flex flex-wrap items-center gap-1 text-sm" data-translate>
       {href ? (
-        <a href={href} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sky-300 hover:bg-sky-500/10" data-translate-open>
+        <a
+          href={href}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={() => setNote(canPaste() ? 'Орчуулгыг тэндээ хуулаад, энд буцаж ирээд «Буулгах» дар.' : 'Орчуулгыг тэндээ хуулаад, энд буцаж ирээд талбарт буулга.')}
+          className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sky-300 hover:bg-sky-500/10"
+          data-translate-open
+        >
           <Languages size={15} /> Google Translate <ExternalLink size={12} className="opacity-70" />
         </a>
       ) : (
         <span className="px-2.5 py-1 text-neutral-500">Үгээ бичвэл орчуулж болно</span>
       )}
-      {canPaste && from && (
+      {canPaste() && from && (
         <button type="button" onClick={paste} className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sky-300 hover:bg-sky-500/10" data-translate-paste>
           <ClipboardPaste size={15} /> Буулгах
         </button>
       )}
-      {note && <span className="px-2.5 text-amber-300">{note}</span>}
+      {note && (
+        <span className="px-2.5 text-xs text-neutral-400" data-translate-note>
+          {note}
+        </span>
+      )}
     </div>
   );
 }
@@ -1081,7 +1102,13 @@ function WordRow({w, seen, hide, edit, onSave, onDelete}: {w: Word; seen: Seen |
 
 function BulkAdd({words: inNote, onClose, onAdd}: {words: Word[]; onClose: () => void; onAdd: (ws: {en: string; mn: string; ex?: string}[]) => Promise<boolean>}) {
   const [text, setText] = useState('');
-  const {words, bad} = useMemo(() => parseList(text), [text]);
+  const [meanings, setMeanings] = useState('');
+  const [pasteNote, setPasteNote] = useState('');
+  const parsed = useMemo(() => parseList(text), [text]);
+  const {bad, bare} = parsed;
+  // English alone on its lines gets its meanings, line by line, from what the translator gave (pasted below).
+  const paired = useMemo(() => pairUp(bare, meanings), [bare, meanings]);
+  const words = useMemo(() => [...parsed.words, ...paired.words], [parsed.words, paired.words]);
   const have = new Set(inNote.map((w) => w.en.trim().toLowerCase()));
   const fresh = words.filter((w, i) => !have.has(w.en.toLowerCase()) && words.findIndex((x) => x.en.toLowerCase() === w.en.toLowerCase()) === i);
   const room = Math.max(0, MAX_WORDS - inNote.length);
@@ -1103,13 +1130,63 @@ function BulkAdd({words: inNote, onClose, onAdd}: {words: Word[]; onClose: () =>
         className="w-full rounded-xl bg-neutral-950 px-3 py-2 font-mono text-sm outline-none ring-1 ring-neutral-800 focus:ring-sky-500"
         data-bulk
       />
-      <p className="mt-1 text-xs text-neutral-500">«-», «=», «:» эсвэл Excel-ээс хуулсан хоёр багана ч болно. Монгол нь урдаа байсан ч ойлгоно.</p>
+      <p className="mt-1 text-xs text-neutral-500">«-», «=», «:» эсвэл Excel-ээс хуулсан хоёр багана ч болно. Монгол нь урдаа байсан ч ойлгоно. Зөвхөн англи үгсээ бичвэл доороос бүгдийг нь нэг дор орчуулна.</p>
+      {bare.length > 0 && (
+        <section className="mt-3 space-y-2 rounded-xl bg-neutral-950 p-3" aria-label="Утгагүй үгсийг орчуулах" data-bulk-bare>
+          <p className="text-sm">
+            Утгагүй <b>{bare.length}</b> үг. Бүгдийг нь Google Translate-ээр нэг дор орчуулаад, гарсан орчуулгыг доор буулга (мөр бүрт нэг, ижил дарааллаар).
+          </p>
+          <div className="flex flex-wrap gap-1 text-sm">
+            <a
+              href={translateUrl(bare.join('\n'), 'en')}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1.5 rounded-full bg-sky-500/15 px-3 py-1.5 font-medium text-sky-200 hover:bg-sky-500/25"
+              data-bulk-translate
+            >
+              <Languages size={15} /> {bare.length} үгийг Google Translate-д <ExternalLink size={12} className="opacity-70" />
+            </a>
+            {canPaste() && (
+              <button
+                type="button"
+                onClick={async () => {
+                  const t = await readCopied();
+                  if (t === null) return setPasteNote('Буулгаж чадсангүй: доорх талбар дээр удаан дараад буулгана уу.');
+                  if (!t) return setPasteNote('Хуулсан зүйл алга.');
+                  setMeanings(t);
+                  setPasteNote('');
+                }}
+                className="flex items-center gap-1.5 rounded-full px-3 py-1.5 font-medium text-sky-300 hover:bg-sky-500/10"
+                data-bulk-paste
+              >
+                <ClipboardPaste size={15} /> Орчуулгыг буулгах
+              </button>
+            )}
+          </div>
+          {pasteNote && <p className="text-xs text-amber-300">{pasteNote}</p>}
+          <textarea
+            value={meanings}
+            onChange={(e) => setMeanings(e.target.value)}
+            rows={Math.min(8, Math.max(3, bare.length))}
+            aria-label="Монгол утгууд (мөр бүрт нэг)"
+            placeholder={'алим\nном\n…'}
+            className="w-full rounded-xl bg-neutral-900 px-3 py-2 text-sm outline-none ring-1 ring-neutral-800 focus:ring-sky-500"
+            data-bulk-meanings
+          />
+          {meanings.trim() && paired.count !== bare.length && (
+            <p className="text-xs text-amber-300" data-bulk-mismatch>
+              {bare.length} үгэнд {paired.count} утга байна: мөр бүрт нэг утга, үгсийн дарааллаар байх ёстой. Доорх жагсаалтаас тохирохыг нь шалга.
+            </p>
+          )}
+        </section>
+      )}
       {text.trim() && (
         <div className="mt-3 space-y-1 text-sm" data-bulk-preview>
           <p>
             <b className="text-emerald-300">{add.length}</b> үг нэмэгдэнэ
             {words.length > fresh.length && <span className="text-neutral-400"> · {words.length - fresh.length} давхардсан (алгасна)</span>}
             {fresh.length > room && <span className="text-amber-300"> · {fresh.length - room} нь багтахгүй ({MAX_WORDS} хүртэл)</span>}
+            {bare.length > paired.words.length && <span className="text-amber-300"> · {bare.length - paired.words.length} үг утгаа хүлээж байна</span>}
           </p>
           {bad.length > 0 && (
             <p className="text-amber-300">
