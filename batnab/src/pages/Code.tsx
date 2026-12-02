@@ -384,7 +384,7 @@ function Playground() {
         <span className="hidden text-xs text-neutral-500 sm:inline">Ctrl+Enter дарж ч ажиллуулна</span>
       </div>
       {output}
-      <p className="text-xs text-neutral-500">Код Compiler Explorer (godbolt.org) дээр GCC 13, C++17-оор хөрвөж ажиллана. Хэдэн секунд болж магадгүй.</p>
+      <p className="text-xs text-neutral-500">C++17 · ажиллахад хэдэн секунд болно.</p>
     </div>
   );
 }

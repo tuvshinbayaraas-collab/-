@@ -192,7 +192,7 @@ function TestSolutions({id}: {id: string}) {
         <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300">Сурах</p>
         <h1 className="text-xl font-bold">{info.title}</h1>
         <p className="mt-1 text-sm text-neutral-400">
-          {numbers.length} бодлогын бодолт. Эхлээд өөрөө бодоорой. Гацвал сануулга аваад, дараа нь бодолтыг алхам алхмаар нээгээрэй.
+          {numbers.length} бодлогын бодолт. Эхлээд өөрөө бод, гацвал сануулга ав.
           {session.admin && ' Сурагч энэ тестийг өгсний дараа харна.'}
         </p>
         {g && (

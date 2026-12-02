@@ -20,7 +20,7 @@ const FIRST = 6;
 /** How a medal is won, in a sentence, for its card. */
 export function howWon(m: Medal) {
   if (m.english)
-    return `${seasonOf(m.week).of} улиралд ${m.score} англи үг сурч ${m.place}-р байр. Улирал бүр (13 долоо хоног) хамгийн олон үг сурсан эхний гурав медаль авдаг.`;
+    return `${seasonOf(m.week).of} улиралд ${m.score} англи үг сурч ${m.place}-р байр. 3 сар тутам эхний гурав медаль авдаг.`;
   if (m.game) return `14 хоногийн шилдэг оноогоор ${m.place}-р байр. Тоглоом бүрийн эхний гурав 14 хоног тутам медаль авдаг.`;
   if (m.top) return `Долоо хоногт өгсөн тест бүрийн хамгийн сайн оноог нэмээд ${m.place}-р байр. Шилдэг оноогоор эхний гурав одон авдаг.`;
   const week = m.round ? `${animalOf(m.round)[1]} долоо хоног (№${m.round}). ` : '';

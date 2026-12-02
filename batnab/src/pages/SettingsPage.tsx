@@ -103,7 +103,7 @@ export default function SettingsPage() {
             'blue',
             <UserRound size={18} />,
             'Профайлаа бусдад харуулах',
-            'Бусад сурагчид таныг Сурагчид хэсгээс хайж олоод профайлыг үзнэ. Ангийнхан жинхэнэ нэрийг тань, бусад нь nickname-ийг харна.',
+            'Ангийнхан жинхэнэ нэрийг тань, бусад нь nickname-ийг харна.',
             true,
           )}
         </Group>
@@ -126,7 +126,7 @@ export default function SettingsPage() {
                 'amber',
                 <Trophy size={18} />,
                 'Оноогоо leaderboard-д харуулах',
-                'Бусад сурагчид таны nickname, зураг, оноог харна. Жинхэнэ нэр харагдахгүй. Унтраавал энэ долоо хоногийн оноо жагсаалтаас хасагдаж, медаль авахгүй.',
+                'Бусдад nickname, зураг, оноо тань харагдана. Унтраавал медаль авахгүй.',
                 true,
               )}
               {toggle('lbHideRank', 'amber', <Medal size={18} />, 'Тест дуусахад байраа харуулах', 'Тестээ дуусгахад leaderboard-д хэддүгээрт явааг харуулна.', true)}
@@ -136,7 +136,7 @@ export default function SettingsPage() {
       )}
 
       <Group title="Тест өгөх">
-        {toggle('hideTimer', 'green', <Clock size={18} />, 'Цаг харуулах', 'Тест өгөх үед хэдэн минут болсныг дээд талд харуулна. Шалгалтын үлдсэн хугацаа үргэлж харагдана.', true)}
+        {toggle('hideTimer', 'green', <Clock size={18} />, 'Цаг харуулах', 'Тест өгөх үед хэдэн минут болсныг дээд талд харуулна.', true)}
         {toggle('autoNext', 'green', <Forward size={18} />, 'Дараагийн бодлого руу шилжих', 'Хариултаа сонгомогц дараагийн бодлого руу өөрөө гүйлгэнэ.')}
       </Group>
 
@@ -146,7 +146,7 @@ export default function SettingsPage() {
           <span className="min-w-0 flex-1">
             <span className="block font-semibold">Загвар</span>
             <span className="mt-0.5 block text-[13px] leading-snug text-neutral-400">
-              {lightSupported ? 'Бараан эсвэл гэрэлтэй. Гэрэлтэй нь проектор дээр сайн харагдана. Зөвхөн энэ төхөөрөмж дээр хадгалагдана.' : 'Энэ хөтөч гэрэлтэй загварыг харуулж чадахгүй. Хөтчөө шинэчилбэл болно.'}
+              {lightSupported ? 'Гэрэлтэй нь проектор дээр сайн харагдана.' : 'Энэ хөтөч гэрэлтэй загварыг харуулж чадахгүй. Хөтчөө шинэчилбэл болно.'}
             </span>
           </span>
           <div className="grid w-full grid-cols-3 rounded-full bg-neutral-800 p-1 text-sm sm:flex sm:w-auto" role="radiogroup" aria-label="Загвар">
@@ -173,7 +173,7 @@ export default function SettingsPage() {
             'violet',
             <LayoutList size={18} />,
             'Нүүр хуудсыг дэлгэрэнгүй харуулах',
-            'Нүүр хуудсанд Өдрийн дасгал, Алдааны дэвтэр, Асуултууд том картаар гарна. Унтраавал зөвхөн дүрс нь харагдана.',
+            'Унтраавал нүүр хуудсанд зөвхөн дүрс нь харагдана.',
           )}
       </Group>
 

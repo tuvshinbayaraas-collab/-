@@ -486,7 +486,7 @@ function Notes({uid, admin, mine, cls, learn, words}: {uid: string; admin: boole
           <summary className="flex cursor-pointer list-none items-center gap-2 text-sm text-neutral-400 hover:text-neutral-200">
             <Archive size={16} /> Архив ({mine.filter((s) => s.archived).length}) <ChevronRight size={14} className="transition-transform group-open:rotate-90" />
           </summary>
-          <p className="mb-2 mt-1 text-xs text-neutral-500">Архивласан тэмдэглэлийн үгс давтах өдрөө ирэхэд давталтад орсоор байна, харин шинэ үг гарахгүй.</p>
+          <p className="mb-2 mt-1 text-xs text-neutral-500">Эндхийн үгс давталтад орсоор байна, шинэ үг нь гарахгүй.</p>
           <SetList title="Архивласан" sets={mine.filter((s) => s.archived)} learn={learn} day={day} empty="" />
         </details>
       )}
@@ -588,11 +588,11 @@ function AimsSheet({uid, name, aims, onClose}: {uid: string; name: string; aims:
     onClose();
   };
   return (
-    <Sheet title="Өдрийн зорилго" sub="Өдөр бүр бага багаар тогтмол давтах нь нэг дор олон үг цээжлэхээс илүү удаан санагдана." onClose={onClose}>
+    <Sheet title="Өдрийн зорилго" sub="Өдөр бүр бага багаар давтах нь хамгийн сайн." onClose={onClose}>
       <div className="space-y-4" data-aims>
         <Chips label="Өдөрт хэдэн хариулт" items={[...GOALS].sort((a, b) => a - b).map((g) => [g, String(g)] as [number, string])} value={goal} onChange={setGoal} />
         <Chips label="Өдөрт хэдэн шинэ үг эхлэх" items={[...FRESH].sort((a, b) => a - b).map((g) => [g, String(g)] as [number, string])} value={fresh} onChange={setFresh} />
-        <p className="text-xs text-neutral-500">Шинэ үг олон авбал хэдэн өдрийн дараа давтах үг их болно. Эхлээд 10 орчмоор эхлээрэй.</p>
+        <p className="text-xs text-neutral-500">Шинэ үг олон авбал дараа нь давтах үг их болно. 10-аас эхлээрэй.</p>
         <button type="button" onClick={save} className="w-full rounded-full bg-sky-500 py-2.5 font-semibold text-black hover:bg-sky-400" data-aims-save>
           Хадгалах
         </button>
@@ -688,9 +688,9 @@ function Board({uid, admin, mine, days}: {uid: string; admin: boolean; mine: Wor
         <details className="mt-2 text-sm" data-board-rules>
           <summary className="cursor-pointer text-sky-300 hover:text-sky-200">Дүрэм</summary>
           <ul className="mt-2 space-y-1 text-neutral-400">
-            <li>• Үг 3 долоо хоногийн зайтай давтагдах шатанд хүрэхэд «сурсан» болно. Энэ улиралд сурсан үг бүр 1 оноо.</li>
-            <li>• Улирал 3 сар үргэлжилнэ. Дуусахад эхний гурав {sn.of.toLowerCase()} алт, мөнгө, хүрэл медаль авна.</li>
-            <li>• Самбарт зөвхөн өөрийн тэмдэглэлдээ үг нэмсэн сурагчид гарна. Ангийн үгсийг давтсан нь ч тооцогдоно.</li>
+            <li>• Энэ улиралд «Сурсан» болсон үг бүр 1 оноо.</li>
+            <li>• 3 сарын эцэст эхний гурав медаль авна.</li>
+            <li>• Өөрийн тэмдэглэлдээ үг нэмсэн хүн л оролцоно.</li>
           </ul>
         </details>
       </section>
@@ -705,7 +705,7 @@ function Board({uid, admin, mine, days}: {uid: string; admin: boolean; mine: Wor
           </section>
         ) : takenOff ? (
           <section className="rounded-2xl bg-neutral-900 p-4 text-sm text-neutral-300" data-board-out>
-            Багш таныг энэ улирлын самбараас хассан. Дараагийн улиралд дахин оролцоно.
+            Багш таныг энэ улирлын самбараас хассан.
           </section>
         ) : off ? (
           <section className="rounded-2xl bg-neutral-900 p-4 text-sm text-neutral-300" data-board-off>
@@ -762,7 +762,7 @@ function Board({uid, admin, mine, days}: {uid: string; admin: boolean; mine: Wor
           <p className="px-4 py-4 text-sm text-neutral-400">Ачаалж байна…</p>
         ) : !list.length ? (
           <p className="px-4 py-4 text-sm text-neutral-400" data-board-empty>
-            Энэ улиралд одоохондоо хэн ч үг сураагүй байна. Эхнийх нь та болоорой!
+            Одоохондоо хоосон байна.
           </p>
         ) : (
           <>
@@ -1215,7 +1215,7 @@ function TranslateHelp({en, mn, setEn, setMn}: {en: string; mn: string; setEn: (
           href={href}
           target="_blank"
           rel="noopener noreferrer"
-          onClick={() => setNote(canPaste() ? 'Орчуулгыг тэндээ хуулаад, энд буцаж ирээд «Буулгах» дар.' : 'Орчуулгыг тэндээ хуулаад, энд буцаж ирээд талбарт буулга.')}
+          onClick={() => setNote(canPaste() ? 'Орчуулгаа хуулаад, энд ирж «Буулгах» дар.' : 'Орчуулгаа хуулаад, энд ирж талбарт буулга.')}
           className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sky-300 hover:bg-sky-500/10"
           data-translate-open
         >
@@ -1302,7 +1302,7 @@ function WordRow({w, seen, hide, edit, onSave, onDelete}: {w: Word; seen: Seen |
   const level = LEVEL[levelOf(seen)];
   if (editing)
     return (
-      <li className="space-y-2 p-3">
+      <li className="space-y-2 p-3" data-word={w.en}>
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -1324,37 +1324,38 @@ function WordRow({w, seen, hide, edit, onSave, onDelete}: {w: Word; seen: Seen |
             <button type="button" onClick={() => setEditing(false)} className="rounded-xl px-3 py-1.5 text-sm text-neutral-400 hover:bg-neutral-800">
               Болих
             </button>
+            <button type="button" onClick={onDelete} aria-label={`«${w.en}» устгах`} className="ml-auto flex items-center gap-1 rounded-xl px-3 py-1.5 text-sm text-red-300 hover:bg-red-500/10">
+              <Trash2 size={14} /> Устгах
+            </button>
           </div>
         </form>
       </li>
     );
   // A covered side shows on a tap.
   const covered = (side: 'en' | 'mn') => hide === side && !shown;
+  // One line a word («apple — алим»), its level beside it, a pencil to change or delete it: a long note stays short.
   return (
-    <li className="flex items-start gap-2 p-3" data-word={w.en}>
-      <Say text={w.en} className="mt-0.5" />
-      <button type="button" disabled={!hide} onClick={() => setShown((v) => !v)} className="min-w-0 flex-1 text-left disabled:cursor-text">
-        <span className={`block font-semibold break-words ${covered('en') ? 'rounded bg-neutral-700 text-transparent' : ''}`} lang="en">
-          {w.en}
+    <li className="flex items-center gap-2 px-3 py-2" data-word={w.en}>
+      <Say text={w.en} size={16} />
+      <button type="button" disabled={!hide} onClick={() => setShown((v) => !v)} className="min-w-0 flex-1 py-0.5 text-left disabled:cursor-text">
+        <span className="break-words">
+          <span className={`font-semibold ${covered('en') ? 'rounded bg-neutral-700 text-transparent' : ''}`} lang="en">
+            {w.en}
+          </span>
+          <span className="text-neutral-500"> — </span>
+          <span className={`text-neutral-300 ${covered('mn') ? 'rounded bg-neutral-700 text-transparent' : ''}`}>{w.mn}</span>
         </span>
-        <span className={`block text-neutral-300 break-words ${covered('mn') ? 'rounded bg-neutral-700 text-transparent' : ''}`}>{w.mn}</span>
         {w.ex && !covered('en') && (
-          <span className="mt-0.5 block text-sm italic text-neutral-500 break-words" lang="en">
+          <span className="block text-sm italic text-neutral-500 break-words" lang="en">
             {w.ex}
           </span>
         )}
-        {/* Under the word, not beside it: a narrow phone keeps the whole width for the word. */}
-        <span className={`mt-1 inline-block rounded-full px-2 py-0.5 text-[11px] ${level.cls}`}>{level.label}</span>
       </button>
+      <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${level.cls}`}>{level.label}</span>
       {edit && (
-        <span className="flex shrink-0">
-          <button type="button" onClick={() => (setEn(w.en), setMn(w.mn), setEx(w.ex ?? ''), setEditing(true))} aria-label={`«${w.en}» засах`} className="rounded-full p-1.5 text-neutral-500 hover:bg-neutral-800 hover:text-neutral-200">
-            <Pencil size={15} />
-          </button>
-          <button type="button" onClick={onDelete} aria-label={`«${w.en}» устгах`} className="rounded-full p-1.5 text-neutral-500 hover:bg-neutral-800 hover:text-red-400">
-            <Trash2 size={15} />
-          </button>
-        </span>
+        <button type="button" onClick={() => (setEn(w.en), setMn(w.mn), setEx(w.ex ?? ''), setEditing(true))} aria-label={`«${w.en}» засах`} className="-mr-1 shrink-0 rounded-full p-1.5 text-neutral-500 hover:bg-neutral-800 hover:text-neutral-200">
+          <Pencil size={15} />
+        </button>
       )}
     </li>
   );
@@ -1379,7 +1380,7 @@ function BulkAdd({words: inNote, onClose, onAdd}: {words: Word[]; onClose: () =>
     onClose();
   };
   return (
-    <Sheet title="Олноор нэмэх" sub="Мөр бүрт нэг үг: англи үг, зураас, монгол утга. Жишээ өгүүлбэрийг «|»-ийн ард." onClose={onClose}>
+    <Sheet title="Олноор нэмэх" sub="Мөр бүрт нэг үг: apple - алим" onClose={onClose}>
       <textarea
         value={text}
         onChange={(e) => setText(e.target.value)}
@@ -1390,11 +1391,11 @@ function BulkAdd({words: inNote, onClose, onAdd}: {words: Word[]; onClose: () =>
         className="w-full rounded-xl bg-neutral-950 px-3 py-2 font-mono text-sm outline-none ring-1 ring-neutral-800 focus:ring-sky-500"
         data-bulk
       />
-      <p className="mt-1 text-xs text-neutral-500">«-», «=», «:» эсвэл Excel-ээс хуулсан хоёр багана ч болно. Монгол нь урдаа байсан ч ойлгоно. Зөвхөн англи үгсээ бичвэл доороос бүгдийг нь нэг дор орчуулна.</p>
+      <p className="mt-1 text-xs text-neutral-500">«-», «=», «:» эсвэл Excel-ийн хоёр багана. Зөвхөн англи үг бичвэл доор нь орчуулж болно.</p>
       {bare.length > 0 && (
         <section className="mt-3 space-y-2 rounded-xl bg-neutral-950 p-3" aria-label="Утгагүй үгсийг орчуулах" data-bulk-bare>
           <p className="text-sm">
-            Утгагүй <b>{bare.length}</b> үг. Бүгдийг нь Google Translate-ээр нэг дор орчуулаад, гарсан орчуулгыг доор буулга (мөр бүрт нэг, ижил дарааллаар).
+            Утгагүй <b>{bare.length}</b> үг байна. Google Translate-ээр орчуулаад, орчуулгыг доор буулга.
           </p>
           <div className="flex flex-wrap gap-1 text-sm">
             <a
@@ -1435,7 +1436,7 @@ function BulkAdd({words: inNote, onClose, onAdd}: {words: Word[]; onClose: () =>
           />
           {meanings.trim() && paired.count !== bare.length && (
             <p className="text-xs text-amber-300" data-bulk-mismatch>
-              {bare.length} үгэнд {paired.count} утга байна: мөр бүрт нэг утга, үгсийн дарааллаар байх ёстой. Доорх жагсаалтаас тохирохыг нь шалга.
+              {bare.length} үгэнд {paired.count} утга байна. Мөр бүрт нэг утга байх ёстой.
             </p>
           )}
         </section>
@@ -1509,7 +1510,7 @@ function QuizSetup({sets, picked, onClose}: {sets: WordSet[]; picked: string[]; 
     navigate(`/english?play=quiz${all && !picked.length ? '' : `&sets=${chosen.map(encodeURIComponent).join(',')}`}&n=${n}&m=${mode}`);
   };
   return (
-    <Sheet title="Quiz" sub="Сонгосон тэмдэглэлүүдээс санамсаргүй асууна. Давтах ёстой үг түрүүлж гарна." onClose={onClose}>
+    <Sheet title="Quiz" sub="Сонгосон тэмдэглэлээс санамсаргүй асууна." onClose={onClose}>
       <div className="space-y-4" data-quiz-setup>
         <fieldset className="min-w-0">
           <legend className="mb-1.5 text-sm text-neutral-400">Тэмдэглэл</legend>
@@ -1960,10 +1961,10 @@ function Progress({sets, learn, days}: {sets: WordSet[]; learn: Learn; days: Day
   const from = [...MILESTONES].reverse().find((m) => m.n <= t.learned)?.n ?? 0;
   // The four that matter most, big; the rest in a line under them.
   const tiles: [string, string | number, string?][] = [
-    ['Сурсан', t.learned, `${t.words} үгээс · 3+ долоо хоногийн зайтай санадаг`],
-    ['Цээжилсэн', t.mastered, '6+ сарын зайтай санадаг'],
-    ['Цуваа', run, `хамгийн урт нь ${best} өдөр`],
-    ['Зөв', `${acc}%`, `${t.answers} хариултаас`],
+    ['Сурсан', t.learned, `${t.words} үгээс`],
+    ['Цээжилсэн', t.mastered, 'хагас жил санасан'],
+    ['Цуваа', run, `дээд нь ${best} өдөр`],
+    ['Зөв', `${acc}%`, `${t.answers} хариулт`],
   ];
   return (
     <div className="space-y-6" data-progress>
@@ -1985,14 +1986,14 @@ function Progress({sets, learn, days}: {sets: WordSet[]; learn: Learn; days: Day
         {next ? (
           <>
             <p className="text-sm text-neutral-300">
-              Дараагийн шат: <b>{next.n}</b> сурсан үг{next.level && <span className="text-neutral-400"> (ойролцоогоор {next.level} түвшин)</span>} · {next.n - t.learned} үг дутуу
+              Дараагийн шат: <b>{next.n}</b> үг{next.level && <span className="text-neutral-400"> (≈{next.level})</span>} · {next.n - t.learned} дутуу
             </p>
             <div className="h-2 overflow-hidden rounded-full bg-neutral-800" role="progressbar" aria-label="Дараагийн шат хүртэл" aria-valuemin={from} aria-valuemax={next.n} aria-valuenow={t.learned}>
               <div className="h-full rounded-full bg-emerald-400" style={{width: `${((t.learned - from) / (next.n - from)) * 100}%`}} />
             </div>
           </>
         ) : (
-          <p className="text-sm text-emerald-300">Бүх шатыг давсан. Гайхалтай!</p>
+          <p className="text-sm text-emerald-300">Бүх шатыг давсан.</p>
         )}
         <ol className="flex flex-wrap gap-1.5">
           {MILESTONES.map((m) => (
@@ -2002,7 +2003,6 @@ function Progress({sets, learn, days}: {sets: WordSet[]; learn: Learn; days: Day
             </li>
           ))}
         </ol>
-        <p className="text-[11px] text-neutral-500">Түвшин нь мэддэг үгийн тоогоор хийсэн ойролцоо тооцоо.</p>
       </section>
 
       <section className="space-y-2" aria-label="Жилийн давталт">
@@ -2012,7 +2012,7 @@ function Progress({sets, learn, days}: {sets: WordSet[]; learn: Learn; days: Day
 
       <section className="space-y-2" aria-label="Үгийн тооны өсөлт">
         <h2 className="font-semibold">Үгийн тооны өсөлт</h2>
-        {g.points.length >= 2 ? <GrowthChart points={g.points} unit={g.unit} /> : <p className="text-sm text-neutral-400">Хэдэн өдөр давтсаны дараа энд өсөлт чинь харагдана.</p>}
+        {g.points.length >= 2 ? <GrowthChart points={g.points} unit={g.unit} /> : <p className="text-sm text-neutral-400">Хэдэн өдөр давтсаны дараа энд гарна.</p>}
       </section>
 
       <p className="text-sm text-neutral-400" data-forecast>

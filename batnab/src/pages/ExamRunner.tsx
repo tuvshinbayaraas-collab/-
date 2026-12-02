@@ -270,7 +270,7 @@ export default function ExamRunner({id, exam, uid, saved}: {id: string; exam: Ex
       {!finished && (
         <div className="mt-4 rounded-xl bg-neutral-900 px-4 py-3 text-sm text-neutral-300">
           <p>
-            Шалгалт {clock(exam.start)}–{clock(exam.end)}. Хариулт өөрөө хадгалагдаж, хугацаа дуусахад илгээгдэнэ. Өөр апп руу шилжих, хуудсаа хаах бүр багшид харагдана.
+            Шалгалт {clock(exam.start)}–{clock(exam.end)}. Хариулт өөрөө хадгалагдана. Өөр апп руу шилжвэл багшид харагдана.
           </p>
         </div>
       )}
@@ -403,7 +403,7 @@ export function ExamWait({id, exam, now}: {id: string; exam: Exam; now: number})
       </p>
       <p className="mt-2 text-4xl font-bold tabular-nums">{formatTime((exam.start - now) / 1000)}</p>
       <p className="mt-4 text-sm text-neutral-500">
-        Цаг болоход бодлогууд энд гарч ирнэ. Шалгалтын үеэр өөр апп руу шилжих, хуудсаа хаах бүр багшид харагдана.
+        Цаг болоход бодлогууд энд гарна. Шалгалтын үеэр өөр апп руу шилжвэл багшид харагдана.
       </p>
     </div>
   );
