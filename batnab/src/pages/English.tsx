@@ -1,4 +1,4 @@
-import {Archive, ArchiveRestore, ArrowLeft, BarChart3, Check, ChevronRight, Download, Eye, EyeOff, Flame, Languages, Layers, ListPlus, Pencil, Plus, RotateCcw, Search, Settings2, Shuffle, Trash2, Volume2, X} from 'lucide-react';
+import {Archive, ArchiveRestore, ArrowLeft, BarChart3, Check, ChevronRight, ClipboardPaste, ExternalLink, Download, Eye, EyeOff, Flame, Languages, Layers, ListPlus, Pencil, Plus, RotateCcw, Search, Settings2, Shuffle, Trash2, Volume2, X} from 'lucide-react';
 import {useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode} from 'react';
 import Loading from '../components/Loading';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
@@ -917,6 +917,46 @@ function SetView({uid, admin, set: s, sets, learn}: {uid: string; admin: boolean
 
 const field = 'w-full min-w-0 rounded-xl bg-neutral-950 px-3 py-2 outline-none ring-1 ring-neutral-800 focus:ring-sky-500';
 
+/**
+ * A word's translation from Google Translate: opened on the English (or, with only the meaning written, on the
+ * Mongolian the other way), its translation copied there and pasted back here in a tap. Free, and nothing is sent
+ * anywhere unless asked.
+ */
+function TranslateHelp({en, mn, setEn, setMn}: {en: string; mn: string; setEn: (v: string) => void; setMn: (v: string) => void}) {
+  const [note, setNote] = useState('');
+  const from = en.trim() ? 'en' : mn.trim() ? 'mn' : null;
+  const href = from && `https://translate.google.com/?sl=${from}&tl=${from === 'en' ? 'mn' : 'en'}&text=${encodeURIComponent((from === 'en' ? en : mn).trim())}&op=translate`;
+  const canPaste = typeof navigator !== 'undefined' && !!navigator.clipboard?.readText;
+  const paste = async () => {
+    try {
+      const t = (await navigator.clipboard.readText()).trim();
+      if (!t) return setNote('Хуулсан зүйл алга.');
+      if (from === 'mn') setEn(t.slice(0, MAX_EN));
+      else setMn(t.slice(0, MAX_MN));
+      setNote('');
+    } catch {
+      setNote('Буулгаж чадсангүй: талбар дээр удаан дараад «Paste / Буулгах» гэнэ үү.');
+    }
+  };
+  return (
+    <div className="flex flex-wrap items-center gap-1 text-sm" data-translate>
+      {href ? (
+        <a href={href} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sky-300 hover:bg-sky-500/10" data-translate-open>
+          <Languages size={15} /> Google Translate <ExternalLink size={12} className="opacity-70" />
+        </a>
+      ) : (
+        <span className="px-2.5 py-1 text-neutral-500">Үгээ бичвэл орчуулж болно</span>
+      )}
+      {canPaste && from && (
+        <button type="button" onClick={paste} className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sky-300 hover:bg-sky-500/10" data-translate-paste>
+          <ClipboardPaste size={15} /> Буулгах
+        </button>
+      )}
+      {note && <span className="px-2.5 text-amber-300">{note}</span>}
+    </div>
+  );
+}
+
 function AddWord({words, onAdd, focus}: {words: Word[]; onAdd: (w: {en: string; mn: string; ex?: string}) => Promise<boolean>; focus?: boolean}) {
   const [en, setEn] = useState('');
   const [mn, setMn] = useState('');
@@ -955,6 +995,7 @@ function AddWord({words, onAdd, focus}: {words: Word[]; onAdd: (w: {en: string; 
         <input ref={first} value={en} onChange={(e) => setEn(e.target.value)} maxLength={MAX_EN} placeholder="Англи үг (apple)" aria-label="Англи үг" lang="en" autoCapitalize="none" autoCorrect="off" spellCheck={false} className={field} data-en />
         <input value={mn} onChange={(e) => setMn(e.target.value)} maxLength={MAX_MN} placeholder="Монгол утга (алим)" aria-label="Монгол утга" className={field} data-mn />
       </div>
+      <TranslateHelp en={en} mn={mn} setEn={setEn} setMn={setMn} />
       {withEx && <input value={ex} onChange={(e) => setEx(e.target.value)} maxLength={MAX_EX} placeholder="Жишээ өгүүлбэр (I eat an apple.)" aria-label="Жишээ өгүүлбэр" lang="en" className={field} data-ex />}
       <div className="flex flex-wrap items-center gap-2">
         <button type="submit" disabled={!en.trim() || !mn.trim()} className="flex items-center gap-1.5 rounded-xl bg-sky-500 px-4 py-2 text-sm font-semibold text-black hover:bg-sky-400 disabled:opacity-40" data-add>
@@ -993,6 +1034,7 @@ function WordRow({w, seen, hide, edit, onSave, onDelete}: {w: Word; seen: Seen |
             <input value={en} onChange={(e) => setEn(e.target.value)} maxLength={MAX_EN} aria-label="Англи үг" lang="en" autoCapitalize="none" className={field} />
             <input value={mn} onChange={(e) => setMn(e.target.value)} maxLength={MAX_MN} aria-label="Монгол утга" className={field} />
           </div>
+          <TranslateHelp en={en} mn={mn} setEn={setEn} setMn={setMn} />
           <input value={ex} onChange={(e) => setEx(e.target.value)} maxLength={MAX_EX} placeholder="Жишээ өгүүлбэр (заавал биш)" aria-label="Жишээ өгүүлбэр" lang="en" className={field} />
           <div className="flex gap-2">
             <button type="submit" className="rounded-xl bg-sky-500 px-3 py-1.5 text-sm font-semibold text-black">
