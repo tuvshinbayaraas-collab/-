@@ -68,10 +68,10 @@ export default function Home() {
       <Link
         key={t.id}
         href={locked ? loginHref(`/test/${t.id}`) : done && !examOn ? `/review/${t.id}/${mine[0].id}` : `/test/${t.id}`}
-        className={`group flex min-w-0 items-center gap-4 rounded-2xl bg-neutral-900 p-4 hover:bg-neutral-800 ${locked ? 'opacity-70' : ''}`}
+        className={`group flex min-w-0 flex-col items-start gap-2 rounded-2xl bg-neutral-900 p-3 hover:bg-neutral-800 sm:flex-row sm:items-center sm:gap-4 sm:p-4 ${locked ? 'opacity-70' : ''}`}
       >
-        <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 text-lg font-semibold">
+        <div className="w-full min-w-0 flex-1">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-lg font-semibold">
             {t.title}
             {!session.user && trial?.id === t.id && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-300">Туршилт</span>}
             {examOn && (
@@ -145,7 +145,8 @@ export default function Home() {
             {groups.map((g) => (
               <section key={g}>
                 <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-neutral-400">Тест {g}</h2>
-                <div className={`grid gap-3 sm:grid-cols-2 ${student ? '' : 'lg:grid-cols-1'}`}>{TESTS.filter((t) => t.group === g).map(testCards)}</div>
+                {/* Its A and B side by side, on a phone too: the list half as long. */}
+                <div className={`grid grid-cols-2 gap-2 sm:gap-3 ${student ? '' : 'lg:grid-cols-1'}`}>{TESTS.filter((t) => t.group === g).map(testCards)}</div>
               </section>
             ))}
           </div>

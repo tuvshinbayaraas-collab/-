@@ -267,9 +267,11 @@ export function Shortcuts({uid, full, stack, className = ''}: {uid: string; full
           href={c.href}
           title={`${c.title}: ${c.text}`}
           aria-label={`${c.title}: ${c.text}`}
-          className={`relative flex h-14 items-center justify-center rounded-2xl ${c.hot ? c.hotBg : 'bg-neutral-900 hover:bg-neutral-800'}`}
+          className={`relative flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2.5 ${c.hot ? c.hotBg : 'bg-neutral-900 hover:bg-neutral-800'}`}
         >
-          <c.icon size={24} className={c.lit ? c.tone : 'text-neutral-500'} />
+          <c.icon size={22} className={c.lit ? c.tone : 'text-neutral-500'} />
+          {/* The name under the sign: a sign alone doesn't say where it goes. */}
+          <span className="max-w-full truncate text-xs text-neutral-300">{c.title}</span>
           {c.badge > 0 && <span className={`absolute right-2 top-1.5 min-w-5 rounded-full px-1.5 text-center text-[11px] font-bold leading-5 text-black ${c.badgeBg}`}>{c.badge}</span>}
         </Link>
       ))}
