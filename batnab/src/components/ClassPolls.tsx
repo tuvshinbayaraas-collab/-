@@ -168,7 +168,7 @@ function NewPoll({cls, slot, onClose}: {cls: string; slot: string | null; onClos
           Болих
         </button>
       </div>
-      <p className="text-xs text-neutral-500">Хэн гаргасныг ангийнхан харахгүй, зөвхөн багш харна. Нэг дор 3 хүртэл асуулга гаргаж болно.</p>
+      <p className="text-xs text-neutral-500">Хэн гаргасныг зөвхөн багш харна. Нэг дор 3 хүртэл.</p>
     </form>
   );
 }

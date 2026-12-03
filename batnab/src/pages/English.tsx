@@ -405,7 +405,7 @@ function Today({uid, name, all, learn, days, aims}: {uid: string; name: string; 
     return (
       <section className="rounded-2xl bg-neutral-900 p-5 text-center" data-today-empty>
         <p className="font-semibold">Эхлээд үгээ бичээрэй</p>
-        <p className="mt-1 text-sm text-neutral-400">Тэмдэглэл үүсгээд үгээ нэмбэл энд өдөр бүрийн давталт гарна.</p>
+        <p className="mt-1 text-sm text-neutral-400">Үгээ нэмбэл энд өдөр бүрийн давталт гарна.</p>
         <Link href="/english?tab=notes" className="mt-4 inline-flex items-center gap-2 rounded-full bg-sky-500 px-4 py-2 text-sm font-semibold text-black hover:bg-sky-400">
           <Plus size={16} /> Тэмдэглэл үүсгэх
         </Link>
@@ -471,7 +471,7 @@ function Notes({uid, admin, mine, cls, learn, words}: {uid: string; admin: boole
     <div className="space-y-6">
       {words > 0 && <WordSearch uid={uid} sets={all} learn={learn} />}
       {!admin && (
-        <SetList title="Миний тэмдэглэл" sets={mine.filter((s) => !s.archived)} learn={learn} day={day} add={(t) => addSet({mine: true, uid}, t)} empty="Тэмдэглэл алга. Эхнийхээ нэрийг бичээд үүсгэ (жишээ нь «Unit 1», «Хоол»)." />
+        <SetList title="Миний тэмдэглэл" sets={mine.filter((s) => !s.archived)} learn={learn} day={day} add={(t) => addSet({mine: true, uid}, t)} empty="Тэмдэглэл алга. Нэр өгөөд үүсгэ (жишээ нь «Unit 1»)." />
       )}
       {(admin || cls.length > 0) && (
         <SetList
@@ -1219,7 +1219,7 @@ function TranslateHelp({en, mn, setEn, setMn}: {en: string; mn: string; setEn: (
   };
   const paste = async () => {
     const t = await readCopied();
-    if (t === null) return setNote('Буулгаж чадсангүй: талбар дээр удаан дараад «Paste / Буулгах» гэнэ үү.');
+    if (t === null) return setNote('Буулгаж чадсангүй. Талбарт удаан дараад буулга.');
     if (!t) return setNote('Хуулсан зүйл алга.');
     put(t);
     setNote('');
@@ -1449,7 +1449,7 @@ function BulkAdd({words: inNote, onClose, onAdd}: {words: Word[]; onClose: () =>
         className="w-full rounded-xl bg-neutral-950 px-3 py-2 font-mono text-sm outline-none ring-1 ring-neutral-800 focus:ring-sky-500"
         data-bulk
       />
-      <p className="mt-1 text-xs text-neutral-500">«-», «=», «:» эсвэл Excel-ийн хоёр багана. Зөвхөн англи үг бичвэл доор нь орчуулж болно.</p>
+      <p className="mt-1 text-xs text-neutral-500">Зөвхөн англи үг бичвэл доор нь орчуулна.</p>
       {bare.length > 0 && (
         <section className="mt-3 space-y-2 rounded-xl bg-neutral-950 p-3" aria-label="Утгагүй үгсийг орчуулах" data-bulk-bare>
           <p className="text-sm">
@@ -1481,7 +1481,7 @@ function BulkAdd({words: inNote, onClose, onAdd}: {words: Word[]; onClose: () =>
                 type="button"
                 onClick={async () => {
                   const t = await readCopied();
-                  if (t === null) return setPasteNote('Буулгаж чадсангүй: доорх талбар дээр удаан дараад буулгана уу.');
+                  if (t === null) return setPasteNote('Буулгаж чадсангүй. Доорх талбарт буулга.');
                   if (!t) return setPasteNote('Хуулсан зүйл алга.');
                   setMeanings(t);
                   setPasteNote('');
@@ -1493,7 +1493,7 @@ function BulkAdd({words: inNote, onClose, onAdd}: {words: Word[]; onClose: () =>
               </button>
             )}
           </div>
-          {bulkFailed && <p className="text-xs text-amber-300" data-bulk-failed>Зарим үгийг орчуулж чадсангүй. Утгыг нь доор бичээрэй (мөр бүрт нэг).</p>}
+          {bulkFailed && <p className="text-xs text-amber-300" data-bulk-failed>«?» гэсэн мөрөнд утгыг нь бич.</p>}
           {pasteNote && <p className="text-xs text-amber-300">{pasteNote}</p>}
           <textarea
             value={meanings}
@@ -1727,7 +1727,7 @@ function Quiz({uid, everyWord, learn, mode, back, next, today: isToday}: {uid: s
         <p className="text-5xl font-bold tabular-nums" data-score>
           {right} / {qs.length}
         </p>
-        <p className="text-neutral-300">{pct === 100 ? 'Бүгд зөв! Гайхалтай.' : pct >= 80 ? 'Сайн байна!' : pct >= 50 ? 'Дажгүй. Алдсанаа дахин давтаарай.' : 'Алдсан үгсээ дахин давтаад үзээрэй.'}</p>
+        <p className="text-neutral-300">{pct === 100 ? 'Бүгд зөв.' : pct >= 80 ? 'Сайн байна.' : 'Алдсанаа дахин давтаарай.'}</p>
         {missed.length > 0 && (
           <ul className="divide-y divide-neutral-800 rounded-2xl bg-neutral-900 text-left" data-missed>
             {missed.map((m, k) => (
@@ -1755,7 +1755,7 @@ function Quiz({uid, everyWord, learn, mode, back, next, today: isToday}: {uid: s
             Дуусгах
           </Link>
         </div>
-        {saveErr && <p className="text-sm text-amber-300">Зарим хариулт хадгалагдсангүй (интернэт тасарсан байж магадгүй).</p>}
+        {saveErr && <p className="text-sm text-amber-300">Зарим хариулт хадгалагдсангүй. Интернэтээ шалга.</p>}
       </div>
     );
   }
@@ -1937,7 +1937,7 @@ function Cards({uid, words, learn, back}: {uid: string; words: PoolWord[]; learn
             Дуусгах
           </Link>
         </div>
-        {saveErr && <p className="text-sm text-amber-300">Зарим хариулт хадгалагдсангүй (интернэт тасарсан байж магадгүй).</p>}
+        {saveErr && <p className="text-sm text-amber-300">Зарим хариулт хадгалагдсангүй. Интернэтээ шалга.</p>}
       </div>
     );
   const front = mnFirst ? w.mn : w.en;

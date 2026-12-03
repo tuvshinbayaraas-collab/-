@@ -576,7 +576,7 @@ function Notes({cls, uid, name}: {cls: string; uid: string; name: string}) {
     <Section
       icon={<Megaphone size={20} />}
       title="Ангийн зарлал"
-      sub="Зарлал таны нэртэйгээр ангийн бүх сурагчийн нүүр хуудас, хонхонд 7 хоног гарна. Багш харж, устгаж болно."
+      sub="Зарлал таны нэрээр ангийнхны нүүр хуудсанд 7 хоног гарна."
     >
       {mine.length < NOTES_EACH ? (
         <form onSubmit={post} className="space-y-2 rounded-2xl bg-neutral-900 p-4">
@@ -644,7 +644,7 @@ function Help({cls, uid, name}: {cls: string; uid: string; name: string}) {
     <Section
       icon={<HandHelping size={20} />}
       title="Ангийнхандаа туслах"
-      sub="Ангийнхан багшаас асуухдаа ангийн дарга ч тайлбарлаж болно гэж сонгосон асуултууд. Тайлбар шууд асуусан хүнд очно."
+      sub="Ангийн даргаас ч тайлбар авъя гэсэн асуултууд. Тайлбар шууд асуусан хүнд очно."
     >
       {!open.length ? <Empty>Одоогоор тайлбар хүлээж буй асуулт алга.</Empty> : <ul className="space-y-2">{open.map(row)}</ul>}
       {done.length > 0 && (
@@ -796,7 +796,7 @@ function Reports({uid, cls}: {uid: string; cls: string}) {
     <Section
       icon={<Bug size={20} />}
       title="Бодлогын алдаа мэдээлэх"
-      sub="Бодлого бүрийн доорх «Алдаа мэдээлэх» товчоор шууд мэдээлж болно. Эсвэл энд тест, сэдвээ сонгоод бодлогын дугаар дээр дарна."
+      sub="Тест, сэдвээ сонгоод бодлогын дугаар дээр дарна."
     >
       <form onSubmit={submit} className="space-y-3 rounded-2xl bg-neutral-900 p-4">
         <p className="text-sm font-semibold">1. Аль тест, сэдэв вэ?</p>

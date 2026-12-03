@@ -108,7 +108,7 @@ function MyWork({uid, tid, pid, sent, open, onSent}: {uid: string; tid: string; 
       setFile(null);
       onSent();
     } catch (e) {
-      setError(/permission/i.test((e as Error).message) ? 'Зургийг илгээж чадсангүй. Багш аль хэдийн шалгасан эсвэл сэдэв хаагдсан байх. Хуудсаа дахин ачаална уу.' : (e as Error).message);
+      setError(/permission/i.test((e as Error).message) ? 'Зургийг илгээж чадсангүй. Хуудсаа дахин ачаална уу.' : (e as Error).message);
     } finally {
       setBusy(false);
     }

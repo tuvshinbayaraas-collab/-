@@ -77,7 +77,7 @@ export default function Videos() {
         </span>
         <div className="min-w-0">
           <h1 className="text-2xl font-bold">Видео хичээл</h1>
-          <p className="text-sm text-neutral-400">{session.admin ? 'Сурагчид ингэж харна: зөвхөн нийтэлсэн хавтсууд. Засах бол багшийн самбарын «Видео» хэсэгт орно.' : 'Багшийн бэлдсэн видеонууд. Үзээд, доорх бодлогоор ойлгосноо шалгаарай.'}</p>
+          <p className="text-sm text-neutral-400">{session.admin ? 'Сурагчид ингэж харна: зөвхөн нийтэлсэн хавтсууд. Засах бол багшийн самбарын «Видео» хэсэгт орно.' : 'Үзээд, доорх бодлогоор шалгаарай.'}</p>
         </div>
       </header>
       {!folders ? (
