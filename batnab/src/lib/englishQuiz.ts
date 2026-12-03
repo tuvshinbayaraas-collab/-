@@ -296,7 +296,8 @@ export function pairUp(bare: string[], meanings: string): {words: Parsed[]; coun
     .split(/\r?\n/)
     .map((l) => tidy(l.replace(BULLET, '')))
     .filter(Boolean);
-  const words = bare.flatMap((en, i) => (ms[i] && ms[i].length <= MAX_MN ? [{en, mn: ms[i]}] : []));
+  // A «?» line: a word still without its meaning (left out, its line kept so the rest stay with their words).
+  const words = bare.flatMap((en, i) => (ms[i] && ms[i] !== '?' && ms[i].length <= MAX_MN ? [{en, mn: ms[i]}] : []));
   return {words, count: ms.length};
 }
 

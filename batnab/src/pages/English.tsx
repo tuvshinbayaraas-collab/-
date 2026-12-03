@@ -78,6 +78,7 @@ import {
 } from '../lib/englishQuiz';
 import {letBack, matured, putEntry, SEASON, SEASON_ANCHOR, seasonLabel, seasonOf, seasonScore, seasonStart, takeOff, useBoard, useMyEntry, type BoardEntry} from '../lib/englishBoard';
 import {publicName} from '../lib/leaderboard';
+import {translate, translateAll, translateUrl, type Lang, type Translation} from '../lib/translate';
 import {Link, navigate, useLocation} from '../lib/router';
 import {useSession, type Profile} from '../lib/session';
 import {useSettings} from '../lib/settings';
@@ -1180,14 +1181,6 @@ function SetView({uid, admin, set: s, sets, learn}: {uid: string; admin: boolean
 
 const field = 'w-full min-w-0 rounded-xl bg-neutral-950 px-3 py-2 outline-none ring-1 ring-neutral-800 focus:ring-sky-500';
 
-/**
- * A word's translation from Google Translate: opened on the English (or, with only the meaning written, on the
- * Mongolian the other way), its translation copied there and pasted back here in a tap. Free, and nothing is sent
- * anywhere unless asked.
- */
-/** Google Translate opened on `text`, from one language to the other. */
-const translateUrl = (text: string, from: 'en' | 'mn') => `https://translate.google.com/?sl=${from}&tl=${from === 'en' ? 'mn' : 'en'}&text=${encodeURIComponent(text)}&op=translate`;
-
 /** The clipboard's text where the device lets the page read it (on a tap), else null. */
 async function readCopied() {
   try {
@@ -1198,43 +1191,92 @@ async function readCopied() {
 }
 const canPaste = () => typeof navigator !== 'undefined' && !!navigator.clipboard?.readText;
 
+/**
+ * «Орчуулах» beside the word being added: its meaning (or the English, from the Mongolian) found here, on the page
+ * (lib/translate), put in the empty field, with the dictionary's other meanings to pick from. Only when that can't be
+ * reached: Google Translate to open, and its translation pasted back in a tap.
+ */
 function TranslateHelp({en, mn, setEn, setMn}: {en: string; mn: string; setEn: (v: string) => void; setMn: (v: string) => void}) {
+  const [busy, setBusy] = useState(false);
+  const [got, setGot] = useState<{src: string; t: Translation} | null>(null);
+  const [failed, setFailed] = useState(false);
   const [note, setNote] = useState('');
-  const from = en.trim() ? 'en' : mn.trim() ? 'mn' : null;
-  const href = from && translateUrl((from === 'en' ? en : mn).trim(), from);
+  const from: Lang | null = en.trim() ? 'en' : mn.trim() ? 'mn' : null;
+  const src = from === 'en' ? en.trim() : mn.trim();
+  const target = from === 'en' ? mn : en;
+  const put = (v: string) => (from === 'en' ? setMn(v.slice(0, MAX_MN)) : setEn(v.slice(0, MAX_EN)));
+  const run = async () => {
+    if (!from) return;
+    setBusy(true);
+    setFailed(false);
+    setNote('');
+    const t = await translate(src, from);
+    setBusy(false);
+    if (!t) return setFailed(true);
+    setGot({src, t});
+    // Into the empty field; one already written is left, the meanings offered beside it.
+    if (!target.trim()) put(t.text);
+  };
   const paste = async () => {
     const t = await readCopied();
     if (t === null) return setNote('Буулгаж чадсангүй: талбар дээр удаан дараад «Paste / Буулгах» гэнэ үү.');
     if (!t) return setNote('Хуулсан зүйл алга.');
-    if (from === 'mn') setEn(t.slice(0, MAX_EN));
-    else setMn(t.slice(0, MAX_MN));
+    put(t);
     setNote('');
   };
+  const options = got && got.src === src ? [got.t.text, ...got.t.alts] : [];
   return (
-    <div className="flex flex-wrap items-center gap-1 text-sm" data-translate>
-      {href ? (
-        <a
-          href={href}
-          target="_blank"
-          rel="noopener noreferrer"
-          onClick={() => setNote(canPaste() ? 'Орчуулгаа хуулаад, энд ирж «Буулгах» дар.' : 'Орчуулгаа хуулаад, энд ирж талбарт буулга.')}
-          className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sky-300 hover:bg-sky-500/10"
-          data-translate-open
-        >
-          <Languages size={15} /> Google Translate <ExternalLink size={12} className="opacity-70" />
-        </a>
-      ) : (
-        <span className="px-2.5 py-1 text-neutral-500">Үгээ бичвэл орчуулж болно</span>
-      )}
-      {canPaste() && from && (
-        <button type="button" onClick={paste} className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sky-300 hover:bg-sky-500/10" data-translate-paste>
-          <ClipboardPaste size={15} /> Буулгах
-        </button>
+    <div className="space-y-1.5 text-sm" data-translate>
+      <div className="flex flex-wrap items-center gap-1">
+        {from ? (
+          <button type="button" onClick={run} disabled={busy} className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sky-300 hover:bg-sky-500/10 disabled:opacity-60" data-translate-run>
+            <Languages size={15} /> {busy ? 'Орчуулж байна…' : 'Орчуулах'}
+          </button>
+        ) : (
+          <span className="px-2.5 py-1 text-neutral-500">Үгээ бичвэл орчуулж болно</span>
+        )}
+        {failed && from && (
+          <>
+            <span className="px-1 text-xs text-amber-300" data-translate-failed>
+              Орчуулж чадсангүй.
+            </span>
+            <a
+              href={translateUrl(src, from)}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setNote(canPaste() ? 'Орчуулгаа хуулаад, энд ирж «Буулгах» дар.' : 'Орчуулгаа хуулаад, энд ирж талбарт буулга.')}
+              className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sky-300 hover:bg-sky-500/10"
+              data-translate-open
+            >
+              Google Translate <ExternalLink size={12} className="opacity-70" />
+            </a>
+            {canPaste() && (
+              <button type="button" onClick={paste} className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sky-300 hover:bg-sky-500/10" data-translate-paste>
+                <ClipboardPaste size={15} /> Буулгах
+              </button>
+            )}
+          </>
+        )}
+      </div>
+      {options.length > 1 && (
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Өөр утгууд" data-translate-options>
+          {options.map((o) => (
+            <button
+              key={o}
+              type="button"
+              onClick={() => put(o)}
+              aria-pressed={target.trim() === o}
+              className={`rounded-full border px-2.5 py-0.5 text-xs ${target.trim() === o ? 'border-sky-400 bg-sky-500/15 text-sky-100' : 'border-neutral-700 text-neutral-300 hover:border-neutral-500'}`}
+            >
+              {o}
+            </button>
+          ))}
+        </div>
       )}
       {note && (
-        <span className="px-2.5 text-xs text-neutral-400" data-translate-note>
+        <p className="px-2.5 text-xs text-neutral-400" data-translate-note>
           {note}
-        </span>
+        </p>
       )}
     </div>
   );
@@ -1367,11 +1409,25 @@ function BulkAdd({words: inNote, onClose, onAdd}: {words: Word[]; onClose: () =>
   const [text, setText] = useState('');
   const [meanings, setMeanings] = useState('');
   const [pasteNote, setPasteNote] = useState('');
+  const [progress, setProgress] = useState<{done: number; total: number} | null>(null);
+  const [bulkFailed, setBulkFailed] = useState(false);
   const parsed = useMemo(() => parseList(text), [text]);
   const {bad, bare} = parsed;
   // English alone on its lines gets its meanings, line by line, from what the translator gave (pasted below).
   const paired = useMemo(() => pairUp(bare, meanings), [bare, meanings]);
   const words = useMemo(() => [...parsed.words, ...paired.words], [parsed.words, paired.words]);
+  // Every word without its meaning translated here, one by one, its meaning put on its line below (to look over).
+  const translateBare = async () => {
+    const list = bare;
+    setBulkFailed(false);
+    setPasteNote('');
+    setProgress({done: 0, total: list.length});
+    const got = await translateAll(list, 'en', (done) => setProgress({done, total: list.length}));
+    setProgress(null);
+    // A word not translated keeps «?» on its line (the lines stay with their words), to be written in.
+    setMeanings(got.map((t) => t?.text ?? '?').join('\n'));
+    if (got.some((t) => !t)) setBulkFailed(true);
+  };
   const have = new Set(inNote.map((w) => norm(w.en)));
   const fresh = words.filter((w, i) => !have.has(norm(w.en)) && words.findIndex((x) => norm(x.en) === norm(w.en)) === i);
   const room = Math.max(0, MAX_WORDS - inNote.length);
@@ -1397,19 +1453,30 @@ function BulkAdd({words: inNote, onClose, onAdd}: {words: Word[]; onClose: () =>
       {bare.length > 0 && (
         <section className="mt-3 space-y-2 rounded-xl bg-neutral-950 p-3" aria-label="Утгагүй үгсийг орчуулах" data-bulk-bare>
           <p className="text-sm">
-            Утгагүй <b>{bare.length}</b> үг байна. Google Translate-ээр орчуулаад, орчуулгыг доор буулга.
+            Утгагүй <b>{bare.length}</b> үг байна.
           </p>
-          <div className="flex flex-wrap gap-1 text-sm">
-            <a
-              href={translateUrl(bare.join('\n'), 'en')}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-1.5 rounded-full bg-sky-500/15 px-3 py-1.5 font-medium text-sky-200 hover:bg-sky-500/25"
+          <div className="flex flex-wrap items-center gap-1 text-sm">
+            <button
+              type="button"
+              onClick={translateBare}
+              disabled={!!progress}
+              className="flex items-center gap-1.5 rounded-full bg-sky-500/15 px-3 py-1.5 font-medium text-sky-200 hover:bg-sky-500/25 disabled:opacity-60"
               data-bulk-translate
             >
-              <Languages size={15} /> {bare.length} үгийг Google Translate-д <ExternalLink size={12} className="opacity-70" />
-            </a>
-            {canPaste() && (
+              <Languages size={15} /> {progress ? `Орчуулж байна… ${progress.done} / ${progress.total}` : `${bare.length} үгийг орчуулах`}
+            </button>
+            {bulkFailed && (
+              <a
+                href={translateUrl(bare.join('\n'), 'en')}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sky-300 hover:bg-sky-500/10"
+                data-bulk-google
+              >
+                Google Translate <ExternalLink size={12} className="opacity-70" />
+              </a>
+            )}
+            {bulkFailed && canPaste() && (
               <button
                 type="button"
                 onClick={async () => {
@@ -1426,6 +1493,7 @@ function BulkAdd({words: inNote, onClose, onAdd}: {words: Word[]; onClose: () =>
               </button>
             )}
           </div>
+          {bulkFailed && <p className="text-xs text-amber-300" data-bulk-failed>Зарим үгийг орчуулж чадсангүй. Утгыг нь доор бичээрэй (мөр бүрт нэг).</p>}
           {pasteNote && <p className="text-xs text-amber-300">{pasteNote}</p>}
           <textarea
             value={meanings}
