@@ -60,11 +60,13 @@ import {
   MATURE,
   MAX_WORDS,
   MILESTONES,
+  norm,
   pairUp,
   parseList,
   pickToday,
   pickWords,
   streak,
+  tidy,
   today,
   type DayLog,
   type Grade,
@@ -1255,7 +1257,7 @@ function AddWord({words, onAdd, focus}: {words: Word[]; onAdd: (w: {en: string; 
     e.preventDefault();
     if (!en.trim() || !mn.trim()) return;
     if (!/[A-Za-z]/.test(en)) return setNote('Англи үгийг латин үсгээр бичнэ.');
-    if (words.some((w) => w.en.trim().toLowerCase() === en.trim().toLowerCase())) return setNote(`«${en.trim()}» энэ тэмдэглэлд аль хэдийн байна.`);
+    if (words.some((w) => norm(w.en) === norm(en))) return setNote(`«${tidy(en)}» энэ тэмдэглэлд аль хэдийн байна.`);
     if (words.length >= MAX_WORDS) return setNote(`Нэг тэмдэглэлд ${MAX_WORDS} хүртэл үг. Шинэ тэмдэглэл үүсгээрэй.`);
     setNote('');
     // Ready for the next word at once (offline the save waits for the connection); put back if it can't be saved.
@@ -1370,8 +1372,8 @@ function BulkAdd({words: inNote, onClose, onAdd}: {words: Word[]; onClose: () =>
   // English alone on its lines gets its meanings, line by line, from what the translator gave (pasted below).
   const paired = useMemo(() => pairUp(bare, meanings), [bare, meanings]);
   const words = useMemo(() => [...parsed.words, ...paired.words], [parsed.words, paired.words]);
-  const have = new Set(inNote.map((w) => w.en.trim().toLowerCase()));
-  const fresh = words.filter((w, i) => !have.has(w.en.toLowerCase()) && words.findIndex((x) => x.en.toLowerCase() === w.en.toLowerCase()) === i);
+  const have = new Set(inNote.map((w) => norm(w.en)));
+  const fresh = words.filter((w, i) => !have.has(norm(w.en)) && words.findIndex((x) => norm(x.en) === norm(w.en)) === i);
   const room = Math.max(0, MAX_WORDS - inNote.length);
   const add = fresh.slice(0, room);
   // The words show in the note at once (offline too); a save that fails is said there.

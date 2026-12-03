@@ -227,6 +227,22 @@ export function growth(days: Record<number, DayLog>, day: number): {unit: 'day' 
 
 // ---- a list pasted in
 
+/** Invisible characters a copy brings along: zero-width spaces and joiners, a byte-order mark, soft hyphens. */
+const INVISIBLE = /[\u00AD\u200B-\u200F\u2060\uFEFF]/g;
+/** Odd spaces (no-break, thin…), made plain. */
+const SPACES = /[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g;
+/**
+ * What a copy (from a chat with an AI, a web page, a list) leaves at a word's edges: bullets and numbering, dashes,
+ * stray dots and commas, quotes, markdown's stars. Not «?», «!» or brackets: those are part of a phrase.
+ */
+const LEAD = /^(?:[\s\-–—•·*+.,:;"'“”‘’«»`_>]+|\d{1,4}\s*[.)]\s+)+/;
+const TRAIL = /[\s\-–—•·*+.,:;"'“”‘’«»`_]+$/;
+const plain = (s: string) => s.replace(INVISIBLE, '').replace(SPACES, ' ').replace(/\*\*|__|`/g, '').replace(/\s+/g, ' ');
+/** A word or meaning as it should be kept: «- apple.», «1. **apple**», « “apple”, » all become «apple». */
+export const tidy = (s: string) => plain(s).replace(LEAD, '').replace(TRAIL, '');
+/** An example sentence: its start cleaned the same way, its own full stop kept. */
+export const tidyEx = (s: string) => plain(s).replace(LEAD, '').trim();
+
 const CYR = /[Ѐ-ӿ]/;
 const LAT = /[A-Za-z]/;
 /** "1. ", "2) ", "- ", "• " before a line. */
@@ -256,15 +272,15 @@ export function parseList(text: string): {words: Parsed[]; bad: string[]; bare: 
     const [main, ...rest] = line.split(/\s+\|\s+|\s*\|\s*(?=[A-Za-z])/);
     const m = SEP.exec(main);
     if (!m || m.index === 0) {
-      if (!m && !rest.length && LAT.test(line) && !CYR.test(line) && line.length <= MAX_EN) bare.push(line);
+      if (!m && !rest.length && LAT.test(line) && !CYR.test(line) && tidy(line).length <= MAX_EN) bare.push(tidy(line));
       else bad.push(raw.trim());
       continue;
     }
-    let en = main.slice(0, m.index).trim();
-    let mn = main.slice(m.index + m[0].length).trim();
+    let en = tidy(main.slice(0, m.index));
+    let mn = tidy(main.slice(m.index + m[0].length));
     // Mongolian first, English after: turned round.
     if (CYR.test(en) && !CYR.test(mn) && LAT.test(mn)) [en, mn] = [mn, en];
-    const ex = rest.join(' | ').trim();
+    const ex = tidyEx(rest.join(' | '));
     if (!LAT.test(en) || !mn || en.length > MAX_EN || mn.length > MAX_MN || ex.length > MAX_EX) {
       bad.push(raw.trim());
       continue;
@@ -278,7 +294,7 @@ export function parseList(text: string): {words: Parsed[]; bad: string[]; bare: 
 export function pairUp(bare: string[], meanings: string): {words: Parsed[]; count: number} {
   const ms = meanings
     .split(/\r?\n/)
-    .map((l) => l.replace(BULLET, '').trim())
+    .map((l) => tidy(l.replace(BULLET, '')))
     .filter(Boolean);
   const words = bare.flatMap((en, i) => (ms[i] && ms[i].length <= MAX_MN ? [{en, mn: ms[i]}] : []));
   return {words, count: ms.length};
@@ -287,12 +303,9 @@ export function pairUp(bare: string[], meanings: string): {words: Parsed[]; coun
 // ---- an answer checked
 
 /** Lower case, one kind of apostrophe, single spaces, no full stop at the end. */
+/** An answer as compared: small letters, one kind of apostrophe, nothing at its edges (lib tidy) nor «!», «?». */
 export const norm = (s: string) =>
-  s
-    .toLowerCase()
-    .replace(/[’‘`´]/g, "'")
-    .replace(/\s+/g, ' ')
-    .trim()
+  tidy(s.toLowerCase().replace(/[’‘´]/g, "'"))
     .replace(/[.!?;,]+$/, '')
     .trim();
 /** Without «to», «a», «an», «the» before it: «to run» and «run» are the same answer. */

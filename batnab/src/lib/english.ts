@@ -17,7 +17,7 @@ import {equalTo, get, increment, onValue, orderByChild, push, query, ref, server
 import {useEffect, useState} from 'react';
 import {db} from './firebase';
 import {keepNote, pruneNotes, readNote} from './englishCache';
-import {FRESH, GOALS, levelOf, MAX_EN, MAX_EX, MAX_MN, MAX_TITLE, packSeen, unpackSeen, type DayLog, type Parsed, type PoolWord, type Seen, type Word} from './englishQuiz';
+import {FRESH, GOALS, levelOf, MAX_EN, MAX_EX, MAX_MN, MAX_TITLE, packSeen, tidy, tidyEx, unpackSeen, type DayLog, type Parsed, type PoolWord, type Seen, type Word} from './englishQuiz';
 import {useLive, useSignIns} from './live';
 
 export interface WordSet {
@@ -46,9 +46,17 @@ const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0
 /** A new version for a note's words (only told apart, never ordered). */
 const version = () => Math.random().toString(36).slice(2, 10);
 
+/**
+ * A word cleaned as read (lib/englishQuiz tidy): one saved with a copy's «- », «.» or invisible space shows and is
+ * checked as the word itself, with nothing written over (kept on the device before this, too).
+ */
+const tidyWord = (w: Word): Word => {
+  const ex = tidyEx(w.ex ?? '');
+  return {id: w.id, en: tidy(w.en) || w.en.trim(), mn: tidy(w.mn) || w.mn.trim(), ...(ex ? {ex} : {}), at: w.at};
+};
 export const parseWords = (v: unknown): Word[] =>
   Object.entries((v ?? {}) as Record<string, Record<string, unknown> | null>)
-    .flatMap(([id, w]) => (w && typeof w.en === 'string' && typeof w.mn === 'string' ? [{id, en: w.en, mn: w.mn, ...(typeof w.ex === 'string' && w.ex ? {ex: w.ex} : {}), at: num(w.at)}] : []))
+    .flatMap(([id, w]) => (w && typeof w.en === 'string' && typeof w.mn === 'string' ? [tidyWord({id, en: w.en, mn: w.mn, ...(typeof w.ex === 'string' ? {ex: w.ex} : {}), at: num(w.at)})] : []))
     .sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1));
 
 const parseSets = (mine: boolean) => (v: unknown): WordSet[] =>
@@ -207,8 +215,9 @@ export async function loadWords(o: Owner, s: WordSet): Promise<Word[]> {
   if (m && s.v && m.v === s.v) return m.words;
   const kept = s.v ? await readNote(key) : null;
   if (kept && kept.v === s.v) {
-    memory.set(key, kept);
-    return kept.words;
+    const words = kept.words.map(tidyWord);
+    memory.set(key, {v: kept.v, words});
+    return words;
   }
   const words = parseWords((await get(ref(db, `${wordsBase(o)}/${s.id}`))).val());
   if (s.v && words.length === s.n) {
@@ -245,7 +254,11 @@ export function dropGone(uid: string, sets: WordSet[], words: PoolWord[], learn:
   return Object.keys(ops).length ? update(ref(db), ops) : Promise.resolve();
 }
 
-const clean = (w: Parsed) => ({en: w.en.trim().slice(0, MAX_EN), mn: w.mn.trim().slice(0, MAX_MN), ...(w.ex?.trim() ? {ex: w.ex.trim().slice(0, MAX_EX)} : {})});
+/** A word as saved: what a copy leaves at its edges taken off (lib/englishQuiz tidy), within the lengths. */
+const clean = (w: Parsed) => {
+  const ex = tidyEx(w.ex ?? '');
+  return {en: (tidy(w.en) || w.en.trim()).slice(0, MAX_EN), mn: (tidy(w.mn) || w.mn.trim()).slice(0, MAX_MN), ...(ex ? {ex: ex.slice(0, MAX_EX)} : {})};
+};
 
 /** A note made: its id at once (it shows here at once, offline too), `saved` once the server has it. */
 export function addSet(o: Owner, title: string, order = 0) {
