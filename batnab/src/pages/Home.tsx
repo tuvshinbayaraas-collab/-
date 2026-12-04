@@ -1,4 +1,4 @@
-import {BookOpen, Check, ChevronRight, FlaskConical, GraduationCap, Library, Lock, LogIn, PlayCircle, School, Target, Timer, Trophy} from 'lucide-react';
+import {BookMarked, BookOpen, Check, ChevronRight, FlaskConical, GraduationCap, Library, Lock, LogIn, PlayCircle, School, Target, Timer, Trophy} from 'lucide-react';
 import {useEffect} from 'react';
 import AppNudge from '../components/AppNudge';
 import {LogoMark} from '../components/Logo';
@@ -10,6 +10,7 @@ import {DAILY, keptDaily} from '../lib/bankStudy';
 import {doneToday, practised, useStats} from '../lib/stats';
 import {usePublishedVideoFolders} from '../lib/videos';
 import {useClasses} from '../lib/classes';
+import {useOffline} from '../lib/connection';
 import {examState, useExamAnswer, useExams, type Exam} from '../lib/exams';
 import {grade, percent, useKeys, type Grade} from '../lib/keys';
 import {useMyResults} from '../lib/results';
@@ -30,6 +31,7 @@ export default function Home() {
   const student = isStudent(session);
   const classes = useClasses();
   const wide = useWide();
+  const offline = useOffline();
   const myClass = classes?.find((c) => c.id === session.profile?.class)?.name;
   const keys = useKeys(student && results ? results.map((r) => r.test) : []);
   const groups = [...new Set(TESTS.map((t) => t.group))];
@@ -99,6 +101,17 @@ export default function Home() {
 
   return (
     <div className="mx-auto max-w-3xl py-6 lg:max-w-6xl">
+      {/* Opened without the internet: the account's details never come, nor the tests; the books downloaded here do. */}
+      {session.user && !session.ready && offline && (
+        <Link href="/books" className="mb-5 flex items-center gap-3 rounded-2xl border border-blue-500/30 bg-blue-500/10 p-4 hover:bg-blue-500/15" data-home-offline>
+          <BookMarked size={24} className="shrink-0 text-blue-300" />
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">Татсан ном</span>
+            <span className="block text-sm text-neutral-300">Интернэтгүй ч уншина.</span>
+          </span>
+          <ChevronRight size={20} className="shrink-0 text-neutral-400" />
+        </Link>
+      )}
       {student ? (
         <section className="relative overflow-hidden rounded-3xl border border-blue-500/20 bg-gradient-to-br from-blue-600/20 via-blue-500/5 to-transparent px-5 py-5 sm:px-7 sm:py-6">
           <MathMarks className="hidden sm:block" />

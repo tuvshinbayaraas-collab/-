@@ -1,5 +1,6 @@
-import {ChevronDown, CircleHelp, Download, GraduationCap, ListChecks, LogIn, LogOut, Moon, Settings, Sun, UserRound} from 'lucide-react';
+import {BookMarked, ChevronDown, CircleHelp, Download, GraduationCap, ListChecks, LogIn, LogOut, Moon, Settings, Sun, UserRound} from 'lucide-react';
 import {Fragment, lazy, Suspense, useState, type ReactNode} from 'react';
+import {useOffline} from '../lib/connection';
 import {Link, useLocation} from '../lib/router';
 import {logOut, shownName, useSession} from '../lib/session';
 import {isAt, useSections, type Place} from '../lib/sections';
@@ -79,6 +80,8 @@ export default function Header() {
   const name = shownName(profile);
   // What's on the page now ("Төхөөрөмжийн" included): the menu offers the other one.
   const {light, setTheme} = useTheme();
+  // Without the internet the account's details don't come, so none of its places show: the downloaded books still open.
+  const offline = useOffline();
 
   // The pages as small tiles, three to a row (the menu fits a phone's screen); the account's own actions as rows.
   const item = (href: string, icon: ReactNode, label: string) => (
@@ -157,6 +160,13 @@ export default function Header() {
                       <div className="grid grid-cols-3 gap-0.5 border-b border-neutral-700 px-2 py-2">
                         {item('/admin', <GraduationCap size={20} />, 'Багшийн самбар')}
                         {item('/admin/report', <ListChecks size={20} />, 'Тайлан')}
+                      </div>
+                    )}
+                    {!ready && offline && (
+                      <div className="border-b border-neutral-700 py-1" data-menu-offline>
+                        <Link href="/books" onClick={() => setMenuOpen(false)} className={row}>
+                          <BookMarked size={20} /> Татсан ном
+                        </Link>
                       </div>
                     )}
                     {/* A student's places are in the bars (the top one on a computer, the bottom one on a phone): their own pages here. */}

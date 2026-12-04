@@ -74,6 +74,8 @@ export interface BadgeFacts {
   weeks: number;
   /** English words learned («Сурсан»: 21+ days apart, lib/english totals). */
   words: number;
+  /** The essay for «Үгийн анчин» let through by the teacher (lib/essay). */
+  essay: boolean;
   /** English season medals, and whether one is a gold. */
   wordMedals: number;
   wordGold: boolean;
@@ -93,7 +95,7 @@ export const BADGES: Omit<Badge, 'earned'>[] = [
   {id: 'medal', icon: '🏅', name: 'Медальт', hint: 'Тест, тоглоом эсвэл англи хэлнээс медаль авах'},
   {id: 'curious', icon: '💬', name: 'Сониуч', hint: 'Багшаас анхны асуултаа асуух'},
   {id: 'regular', icon: '📅', name: 'Тогтмол', hint: '4 өөр долоо хоногт тест өгөх'},
-  {id: 'words50', icon: '🔤', name: 'Үгийн анчин', hint: '50 англи үг сурах'},
+  {id: 'words50', icon: '🔤', name: 'Үгийн анчин', hint: '50 англи үг сурч, зохион бичлэг бичих'},
   {id: 'words250', icon: '📗', name: 'Үгийн мэргэн', hint: '250 англи үг сурах'},
   {id: 'words1000', icon: '🦉', name: 'Үгийн мастер', hint: '1000 англи үг сурах'},
   {id: 'enmedal', icon: '🎖️', name: 'Үгийн медальт', hint: 'Англи хэлний улирлын тэмцээнд эхний 3-т орох'},
@@ -117,7 +119,7 @@ export function badges(f: BadgeFacts): Badge[] {
     medal: f.medals > 0,
     curious: f.asked,
     regular: f.weeks >= 4,
-    words50: f.words >= 50,
+    words50: f.words >= 50 && f.essay,
     words250: f.words >= 250,
     words1000: f.words >= 1000,
     enmedal: f.wordMedals > 0,

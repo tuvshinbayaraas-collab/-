@@ -286,6 +286,28 @@ export function addWords(o: Owner, sid: string, words: Parsed[]) {
   ops[`${base(o)}/${sid}/v`] = version();
   return update(ref(db), ops);
 }
+/**
+ * Ready words (lib/wordPacks) as notes, one write each: to a user's own notes (`uid`: one's own, or a student's the
+ * teacher gives them to), or the class lists (null; not published). A note of the same name already there is left as
+ * it is. The first given is listed first. `step` hears how many are done; the number added comes back.
+ */
+export async function giveWords(uid: string | null, packs: {title: string; words: Parsed[]}[], step?: (k: number) => void) {
+  const o: Owner = uid ? {mine: true, uid} : {mine: false};
+  const heads = ((await get(ref(db, base(o)))).val() ?? {}) as Record<string, {title?: unknown} | null>;
+  const there = new Set(Object.values(heads).map((s) => s?.title));
+  const todo = packs.map((p) => ({...p, title: p.title.trim().slice(0, MAX_TITLE)})).filter((p) => !there.has(p.title));
+  const now = Date.now();
+  // One's own notes are listed newest first: added from the last.
+  const run = o.mine ? [...todo].reverse() : todo;
+  for (const [k, p] of run.entries()) {
+    const id = push(ref(db, base(o))).key!;
+    const ops: Record<string, unknown> = {[`${base(o)}/${id}`]: {title: p.title, at: serverTimestamp(), n: p.words.length, v: version(), ...(o.mine ? {} : {order: now + k})}};
+    p.words.forEach((w, i) => (ops[`${wordsBase(o)}/${id}/${push(ref(db, `${wordsBase(o)}/${id}`)).key!}`] = {...clean(w), at: now + i}));
+    await update(ref(db), ops);
+    step?.(k + 1);
+  }
+  return todo.length;
+}
 export const saveWord = (o: Owner, sid: string, w: Word, c: Parsed) => update(ref(db), {[`${wordsBase(o)}/${sid}/${w.id}`]: {...clean(c), at: w.at}, [`${base(o)}/${sid}/v`]: version()});
 export const deleteWord = (o: Owner, sid: string, wid: string) =>
   update(ref(db), {[`${wordsBase(o)}/${sid}/${wid}`]: null, [`${base(o)}/${sid}/n`]: increment(-1), [`${base(o)}/${sid}/v`]: version(), ...(o.mine ? {[`englishLearn/${o.uid}/${sid}/${wid}`]: null} : {})});

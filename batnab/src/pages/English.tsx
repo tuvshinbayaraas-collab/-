@@ -1,10 +1,11 @@
 import {Archive, ArchiveRestore, ArrowLeft, BarChart3, Check, ChevronRight, ClipboardCopy, ClipboardPaste, ExternalLink, Download, Eye, EyeOff, Flame, Languages, Layers, ListPlus, Pencil, Plus, RotateCcw, Search, Settings2, Shuffle, Sparkles, Trash2, Trophy, Volume2, X} from 'lucide-react';
-import {useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode} from 'react';
+import {lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode} from 'react';
 import Loading from '../components/Loading';
 import {WordMedalArt} from '../components/MedalBadge';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import Sheet from '../components/Sheet';
 import Switch from '../components/Switch';
+import WordPacks from '../components/WordPacks';
 import {useClasses} from '../lib/classes';
 import {
   addSet,
@@ -79,6 +80,7 @@ import {
   type Seen,
   type Word,
 } from '../lib/englishQuiz';
+import {NEED, useEssay} from '../lib/essay';
 import {letBack, matured, putEntry, SEASON, SEASON_ANCHOR, seasonLabel, seasonOf, seasonScore, seasonStart, takeOff, useBoard, useMyEntry, type BoardEntry} from '../lib/englishBoard';
 import {publicName} from '../lib/leaderboard';
 import {translate, translateAll, translateUrl, type Lang, type Translation} from '../lib/translate';
@@ -90,6 +92,8 @@ import {serverNow} from '../lib/time';
 import {canSpeak, speak, useEnglishVoice} from '../lib/speech';
 
 type Learn = Record<string, Record<string, Seen>>;
+const EssayPage = lazy(() => import('./EnglishEssay'));
+const EssayInbox = lazy(() => import('./EnglishEssay').then((m) => ({default: m.EssayInbox})));
 /** Today by the server's clock (in the device's time zone): a phone set to the wrong date doesn't upset the schedule. */
 const dayNow = () => today(serverNow());
 type Days = Record<number, DayLog>;
@@ -145,6 +149,15 @@ export default function English() {
       </div>
     );
   }
+  if (q.get('essay') && !admin)
+    return (
+      <>
+        {keep}
+        <Suspense fallback={<Loading />}>
+          <EssayPage uid={uid} sets={sets} learn={learn} />
+        </Suspense>
+      </>
+    );
   if (sid) {
     const s = sets.find((x) => x.id === sid);
     if (!s)
@@ -379,7 +392,12 @@ function Home({uid, admin, name, mine, cls, learn, days, aims, asked}: {uid: str
           {words > 0 && <ExportAll uid={uid} sets={all} learn={learn} />}
         </>
       ) : tab === 'class' ? (
-        <TeacherTable uid={uid} />
+        <>
+          <Suspense fallback={null}>
+            <EssayInbox uid={uid} />
+          </Suspense>
+          <TeacherTable uid={uid} />
+        </>
       ) : tab === 'board' ? (
         <Board uid={uid} admin={admin} mine={mine} days={days} />
       ) : (
@@ -409,7 +427,7 @@ function Today({uid, name, all, learn, days, aims}: {uid: string; name: string; 
     return (
       <section className="rounded-2xl bg-neutral-900 p-5 text-center" data-today-empty>
         <p className="font-semibold">Эхлээд үгээ бичээрэй</p>
-        <p className="mt-1 text-sm text-neutral-400">Үгээ нэмбэл энд өдөр бүрийн давталт гарна.</p>
+        <p className="mt-1 text-sm text-neutral-400">Үгээ нэмбэл энд өдөр бүрийн давталт гарна. 11-р ангийн бэлэн үгс «Тэмдэглэл» хэсэгт бий.</p>
         <Link href="/english?tab=notes" className="mt-4 inline-flex items-center gap-2 rounded-full bg-sky-500 px-4 py-2 text-sm font-semibold text-black hover:bg-sky-400">
           <Plus size={16} /> Тэмдэглэл үүсгэх
         </Link>
@@ -466,10 +484,31 @@ function Today({uid, name, all, learn, days, aims}: {uid: string; name: string; 
           </button>
         )}
       </div>
+      <EssayCard uid={uid} learned={totalsOf(all, learn, {}).learned} />
       {ai && <AiPractice uid={uid} sets={all} learn={learn} onClose={() => setAi(false)} />}
       {setup && <QuizSetup sets={all} picked={[]} onClose={() => setSetup(false)} />}
       {aimsOpen && <AimsSheet uid={uid} name={name} aims={aims} onClose={() => setAimsOpen(false)} />}
     </>
+  );
+}
+
+/** The «Үгийн анчин» title: 50 words learned and the essay the teacher lets through (lib/essay, ./EnglishEssay). */
+function EssayCard({uid, learned}: {uid: string; learned: number}) {
+  const essay = useEssay(uid);
+  if (essay === null) return null;
+  const open = learned >= NEED && essay?.status === 'ok';
+  const state = !essay ? 'бичээгүй' : essay.status === 'ok' ? 'зөвшөөрсөн' : essay.status === 'back' ? 'буцаасан, засна' : 'багш шалгаж байна';
+  return (
+    <Link href="/english?essay=1" className="flex items-center gap-3 rounded-2xl bg-neutral-900 p-4 hover:bg-neutral-800" data-essay-card>
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-500/15 text-xl" aria-hidden>
+        🔤
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">«Үгийн анчин» цол</span>
+        <span className="block text-sm text-neutral-400">{open ? 'Цол нээгдсэн' : `${Math.min(learned, NEED)}/${NEED} үг сурсан · Зохион бичлэг ${state}`}</span>
+      </span>
+      <ChevronRight size={16} className="shrink-0 text-neutral-500" />
+    </Link>
   );
 }
 
@@ -574,6 +613,7 @@ function Notes({uid, admin, mine, cls, learn, words}: {uid: string; admin: boole
   return (
     <div className="space-y-6">
       {words > 0 && <WordSearch uid={uid} sets={all} learn={learn} />}
+      <WordPacks uid={uid} admin={admin} have={admin ? cls : all} />
       {!admin && (
         <SetList title="Миний тэмдэглэл" sets={mine.filter((s) => !s.archived)} learn={learn} day={day} add={(t) => addSet({mine: true, uid}, t)} empty="Тэмдэглэл алга. Нэр өгөөд үүсгэ (жишээ нь «Unit 1»)." />
       )}
