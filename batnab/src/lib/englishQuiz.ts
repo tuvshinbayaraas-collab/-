@@ -443,3 +443,35 @@ export function kindsOf(mode: Mode, canHear: boolean): Kind[] {
   if (mode === 'listen') return canHear ? ['listen'] : ['en-mn'];
   return ['en-mn', 'mn-en', 'type', 'cloze', ...hear];
 }
+
+/** The kinds of practice «AI-тай дасгал» prepares. */
+export type AiKind = 'write' | 'read' | 'talk';
+/** The level the words learned so far come to (the ladder's, from A1). */
+export const levelFor = (learned: number) => [...MILESTONES].reverse().find((m) => m.level && learned >= m.n)?.level ?? 'A1';
+/**
+ * A prompt to paste into Claude (or another AI chat) for practising one's own words, written the way Anthropic's prompt
+ * course teaches: the role and the learner's level first, the words apart in tags, numbered steps, one thing at a time,
+ * a set form for the summary. Mongolian for the explanations, English at the learner's level.
+ */
+export function aiPrompt(kind: AiKind, words: {en: string; mn: string}[], level: string) {
+  const list = words.map((w) => `${w.en} — ${w.mn}`).join('\n');
+  const head = `Чи миний англи хэлний багш. Би монгол сурагч, түвшин ойролцоогоор ${level}.\n\n<words>\n${list}\n</words>\n\n`;
+  const steps: Record<AiKind, string> = {
+    write: `Дасгал: эдгээр үгээр англи өгүүлбэр бичих.
+1. Нэг удаад нэг үг өг. Би тэр үгээр нэг өгүүлбэр бичнэ.
+2. Миний өгүүлбэр алдаатай бол зөв хариуг шууд бүү хэл, эхлээд надаар засуул.
+3. Дахин буруу бичвэл зөв хувилбарыг өгөөд яагаад гэдгийг монголоор нэг хоёр өгүүлбэрээр тайлбарла.
+4. Бүх үг дуусахад алдаануудыг хүснэгтээр гарга: миний бичсэн | зөв | тайлбар.`,
+    read: `Дасгал: унших.
+1. Эдгээр үгийг бүгдийг нь ашиглан ${level} түвшний 120–150 үгтэй богино өгүүллэг англиар бич. Эдгээр үгийг тодоор бич.
+2. Дараа нь өгүүллэгийн талаар 5 асуулт асуу. Нэг удаад нэг асуулт асуугаад миний хариултыг хүлээ.
+3. Хариулт бүрийг шалга. Буруу бол өгүүллэгээс тохирох өгүүлбэрийг иш татаж монголоор тайлбарла.
+4. Зөв хариуг би асуухаас нааш бүү харуул.`,
+    talk: `Дасгал: ярилцах.
+1. Надтай англиар энгийн яриа өрнүүл, сэдэв нь сургууль, өдөр тутмын амьдрал. Нэг удаад нэг асуулт асуу.
+2. Асуултаараа намайг эдгээр үгийг хэрэглэхэд хүргэ.
+3. Хариулт бүрийн төгсгөлд миний алдааг монголоор богино засаж хэл.
+4. 10 асуултын дараа аль үгийг зөв, аль үгийг буруу хэрэглэснийг хэл.`,
+  };
+  return `${head}${steps[kind]}\n\nАнгли өгүүлбэрүүд ${level} түвшинд байг. Тайлбарыг монголоор, товч бич. Эхэлцгээе.`;
+}

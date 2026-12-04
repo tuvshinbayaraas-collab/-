@@ -1,9 +1,9 @@
 // The site's places in sections, so a student finds what they need at once: the menus show the sections (Математик,
-// Англи хэл, C++, Тоглоом, Анги) and a section's own places inside it, and a page of a section with several places
+// Англи хэл, C++, Ном, Тоглоом, Анги) and a section's own places inside it, and a page of a section with several places
 // shows them along its top (components/SectionBar). One list for the top bar, the phone's menu and the section bars.
 import {useLearnIndex} from './learn';
 import {useSettings} from './settings';
-import {BookOpen, BookOpenCheck, Code2, Flame, Gamepad2, Home, Languages, Library, ListChecks, MessageCircleQuestion, NotebookPen, PlayCircle, Trophy, Users, Zap, type LucideIcon} from 'lucide-react';
+import {BookMarked, BookOpen, BookOpenCheck, Code2, Flame, Gamepad2, Home, Languages, Library, ListChecks, MessageCircleQuestion, NotebookPen, PlayCircle, Trophy, Users, Zap, type LucideIcon} from 'lucide-react';
 
 export interface Place {
   href: string;
@@ -47,6 +47,7 @@ export function sectionsFor(on: Turned): Section[] {
     },
     {id: 'english', label: 'Англи хэл', icon: Languages, places: [{href: '/english', label: 'Англи хэл', icon: Languages}]},
     {id: 'code', label: 'C++', icon: Code2, places: [{href: '/code', label: 'C++ програмчлал', short: 'C++', icon: Code2}]},
+    {id: 'books', label: 'Ном', icon: BookMarked, places: [{href: '/books', label: 'Ном', icon: BookMarked}]},
     ...(on.games ? [{id: 'games', label: 'Тоглоом', icon: Gamepad2, places: [{href: '/games', label: 'Тоглоом', icon: Gamepad2}]}] : []),
     {
       id: 'class',

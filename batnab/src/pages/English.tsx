@@ -1,4 +1,4 @@
-import {Archive, ArchiveRestore, ArrowLeft, BarChart3, Check, ChevronRight, ClipboardPaste, ExternalLink, Download, Eye, EyeOff, Flame, Languages, Layers, ListPlus, Pencil, Plus, RotateCcw, Search, Settings2, Shuffle, Trash2, Trophy, Volume2, X} from 'lucide-react';
+import {Archive, ArchiveRestore, ArrowLeft, BarChart3, Check, ChevronRight, ClipboardCopy, ClipboardPaste, ExternalLink, Download, Eye, EyeOff, Flame, Languages, Layers, ListPlus, Pencil, Plus, RotateCcw, Search, Settings2, Shuffle, Sparkles, Trash2, Trophy, Volume2, X} from 'lucide-react';
 import {useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode} from 'react';
 import Loading from '../components/Loading';
 import {WordMedalArt} from '../components/MedalBadge';
@@ -59,6 +59,9 @@ import {
   MAX_TITLE,
   MATURE,
   MAX_WORDS,
+  aiPrompt,
+  levelFor,
+  type AiKind,
   MILESTONES,
   norm,
   pairUp,
@@ -401,6 +404,7 @@ function Today({uid, name, all, learn, days, aims}: {uid: string; name: string; 
   const tomorrow = forecast(known, day, 2)[1];
   const [setup, setSetup] = useState(false);
   const [aimsOpen, setAimsOpen] = useState(false);
+  const [ai, setAi] = useState(false);
   if (!words)
     return (
       <section className="rounded-2xl bg-neutral-900 p-5 text-center" data-today-empty>
@@ -456,10 +460,110 @@ function Today({uid, name, all, learn, days, aims}: {uid: string; name: string; 
             Хэцүү үгс ({hard})
           </Link>
         )}
+        {known.length > 0 && (
+          <button type="button" onClick={() => setAi(true)} className="flex items-center gap-2 rounded-full bg-neutral-800 px-4 py-2 text-sm font-semibold hover:bg-neutral-700" data-ai-open>
+            <Sparkles size={16} /> AI-тай дасгал
+          </button>
+        )}
       </div>
+      {ai && <AiPractice uid={uid} sets={all} learn={learn} onClose={() => setAi(false)} />}
       {setup && <QuizSetup sets={all} picked={[]} onClose={() => setSetup(false)} />}
       {aimsOpen && <AimsSheet uid={uid} name={name} aims={aims} onClose={() => setAimsOpen(false)} />}
     </>
+  );
+}
+
+/**
+ * «AI-тай дасгал»: a prompt to paste into Claude or another AI chat, built from the user's own words (the ones missed
+ * most, then those being learned, ten at most) at the level their learned words come to (lib/englishQuiz aiPrompt).
+ * Nothing is sent from here: the user copies it and opens the chat themselves.
+ */
+function AiPractice({uid, sets, learn, onClose}: {uid: string; sets: WordSet[]; learn: Learn; onClose: () => void}) {
+  const [kind, setKind] = useState<AiKind>('write');
+  const [words, setWords] = useState<PoolWord[] | null>(null);
+  const [copied, setCopied] = useState<'' | 'yes' | 'no'>('');
+  const box = useRef<HTMLTextAreaElement>(null);
+  const t = totalsOf(sets, learn, {});
+  useEffect(() => {
+    let live = true;
+    // The ones missed most first, then those still being learned (soonest due first).
+    const picks: {set: string; id: string; k: number}[] = [];
+    for (const s of sets)
+      for (const [id, x] of Object.entries(learn[s.id] ?? {})) {
+        if (isHard(x)) picks.push({set: s.id, id, k: -1000 - x.w});
+        else if (levelOf(x) === 'learning') picks.push({set: s.id, id, k: x.d});
+      }
+    const chosen = picks.sort((a, b) => a.k - b.k).slice(0, 10);
+    const need = sets.filter((s) => chosen.some((c) => c.set === s.id));
+    loadPool(uid, need)
+      .then((pool) => {
+        if (!live) return;
+        const byKey = new Map(pool.map((w) => [`${w.set}/${w.id}`, w]));
+        setWords(chosen.flatMap((c) => byKey.get(`${c.set}/${c.id}`) ?? []));
+      })
+      .catch(() => live && setWords([]));
+    return () => {
+      live = false;
+    };
+    // Picked once, as the sheet opens.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const prompt = words?.length ? aiPrompt(kind, words, levelFor(t.learned)) : '';
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(prompt);
+      setCopied('yes');
+    } catch {
+      box.current?.select();
+      setCopied('no');
+    }
+  };
+  return (
+    <Sheet title="AI-тай дасгал" sub="Доорх бичвэрийг хуулаад Claude эсвэл өөр AI чатад буулгана." onClose={onClose}>
+      <div className="space-y-3 pb-2" data-ai>
+        <div className="flex flex-wrap gap-1.5">
+          {(
+            [
+              ['write', 'Өгүүлбэр бичих'],
+              ['read', 'Унших'],
+              ['talk', 'Ярилцах'],
+            ] as const
+          ).map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              onClick={() => (setKind(k), setCopied(''))}
+              aria-pressed={kind === k}
+              className={`rounded-full border px-3 py-1.5 text-sm ${kind === k ? 'border-sky-400 bg-sky-500/15 text-sky-100' : 'border-neutral-700 text-neutral-300 hover:border-neutral-500'}`}
+              data-ai-kind={k}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {words === null ? (
+          <p className="text-sm text-neutral-400">Үгсийг ачаалж байна…</p>
+        ) : !words.length ? (
+          <p className="text-sm text-neutral-400">Эхлээд хэдэн үг давтаарай. Давтаж буй үгсээр чинь дасгал бэлдэнэ.</p>
+        ) : (
+          <>
+            <p className="text-xs text-neutral-400">
+              {words.length} үг, хамгийн их алдсан болон одоо сурч буй үгс чинь. Түвшин ойролцоогоор {levelFor(t.learned)}.
+            </p>
+            <textarea ref={box} readOnly value={prompt} rows={9} aria-label="AI-д өгөх бичвэр" className="w-full rounded-xl bg-neutral-950 px-3 py-2 font-mono text-xs leading-relaxed outline-none ring-1 ring-neutral-800" data-ai-prompt />
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" onClick={copy} className="flex items-center gap-2 rounded-full bg-sky-500 px-4 py-2 text-sm font-semibold text-black hover:bg-sky-400" data-ai-copy>
+                <ClipboardCopy size={16} /> {copied === 'yes' ? 'Хуулсан' : 'Хуулах'}
+              </button>
+              <a href="https://claude.ai/new" target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 rounded-full px-3 py-2 text-sm text-sky-300 hover:bg-sky-500/10" data-ai-claude>
+                Claude нээх <ExternalLink size={12} className="opacity-70" />
+              </a>
+            </div>
+            {copied === 'no' && <p className="text-xs text-amber-300">Хуулж чадсангүй. Бичвэрийг сонгосон, удаан дараад хуулна уу.</p>}
+          </>
+        )}
+      </div>
+    </Sheet>
   );
 }
 
