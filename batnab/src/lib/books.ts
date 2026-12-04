@@ -404,9 +404,9 @@ export const SPACINGS = [1.4, 1.6, 1.9];
 export function readLook(): ReadLook {
   try {
     const v = JSON.parse(localStorage.getItem(LOOK) ?? '{}') as Partial<ReadLook>;
-    return {size: SIZES.includes(v.size!) ? v.size! : 18, spacing: SPACINGS.includes(v.spacing!) ? v.spacing! : 1.6, flow: v.flow === 'scrolled' ? 'scrolled' : 'paginated'};
+    return {size: SIZES.includes(v.size!) ? v.size! : 18, spacing: SPACINGS.includes(v.spacing!) ? v.spacing! : 1.6, flow: v.flow === 'paginated' ? 'paginated' : 'scrolled'};
   } catch {
-    return {size: 18, spacing: 1.6, flow: 'paginated'};
+    return {size: 18, spacing: 1.6, flow: 'scrolled'};
   }
 }
 export function saveLook(l: ReadLook) {
