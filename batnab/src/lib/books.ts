@@ -210,15 +210,37 @@ export const MAX_BOOK = 20 * 1024 * 1024;
 const PART = 512 * 1024;
 const FORMATS: BookFormat[] = ['epub', 'pdf', 'mobi', 'fb2', 'cbz'];
 
+/** A volume's series and number («Тунгалаг Тамир 2»: the series «тунгалаг тамир», 2; no number: 0). */
+function volume(title: string) {
+  const m = /^(.*?)\s*(\d{1,3})\s*$/.exec(title);
+  return m && m[1] ? {series: m[1].toLowerCase(), n: +m[2]} : {series: title.toLowerCase(), n: 0};
+}
+/** A title or name typed all in capitals («ТУНГАЛАГ ТАМИР 1»), with a capital first letter on each word instead. */
+export function tame(t: string) {
+  if (t !== t.toUpperCase() || t === t.toLowerCase() || !/\p{Lu}\P{Lu}*\p{Lu}/u.test(t)) return t;
+  return t.toLowerCase().replace(/(^|[\s\-«"'(.])(\p{L})/gu, (_, a: string, c: string) => a + c.toUpperCase());
+}
+
 export function parseShared(v: unknown): SharedBook[] {
   const out: SharedBook[] = [];
   for (const [id, x] of Object.entries((v ?? {}) as Record<string, Partial<SharedBook>>)) {
     if (!x || typeof x.title !== 'string' || !FORMATS.includes(x.format as BookFormat) || typeof x.parts !== 'number') continue;
     out.push({id, title: x.title, author: x.author ?? '', format: x.format as BookFormat, size: x.size ?? 0, parts: x.parts, at: x.at ?? 0, cover: x.cover, about: x.about});
   }
-  return out.sort((a, b) => b.at - a.at);
+  // Newest first; the volumes of a series together, in their order, where its newest volume would be.
+  const newest = new Map<string, number>();
+  for (const b of out) {
+    const s = volume(b.title).series;
+    newest.set(s, Math.max(newest.get(s) ?? 0, b.at));
+  }
+  return out.sort((a, b) => {
+    const x = volume(a.title);
+    const y = volume(b.title);
+    if (x.series !== y.series) return newest.get(y.series)! - newest.get(x.series)! || (x.series < y.series ? -1 : 1);
+    return x.n - y.n || b.at - a.at;
+  });
 }
-/** The class's books (newest first). */
+/** The class's books (newest first, a series' volumes in order). */
 export const useSharedBooks = (on = true) => useLive(on ? 'books' : null, parseShared);
 
 /** How far each student has read each book: {uid: {bid: {p, at}}} (the teacher reads it all, a student their own). */
@@ -267,7 +289,7 @@ export async function uploadBook(file: File, step?: (done: number, total: number
     step?.(parts, parts);
     const cover = about.cover ? `data:image/jpeg;base64,${await toBase64(about.cover)}` : undefined;
     await set(ref(db, `books/${bid}`), {
-      title: about.title.slice(0, 200) || 'Нэргүй ном',
+      title: tame(about.title).slice(0, 200) || 'Нэргүй ном',
       ...(about.author ? {author: about.author.slice(0, 200)} : {}),
       format,
       size: file.size,
@@ -283,7 +305,9 @@ export async function uploadBook(file: File, step?: (done: number, total: number
   return bid;
 }
 /** The teacher's word on a book (a task, a page to read to), or none. */
-export const saveAbout = (bid: string, about: string) => set(ref(db, `books/${bid}/about`), about.trim().slice(0, 500) || null);
+/** The teacher's name for a book (kept as it was when empty) and their word to the class on it. */
+export const saveBook = (bid: string, title: string, about: string) =>
+  update(ref(db, `books/${bid}`), {...(title.trim() ? {title: title.trim().slice(0, 200)} : {}), about: about.trim().slice(0, 500) || null});
 /** A book taken off for the class: its file, and how far each read it. Their marks stay on their devices. */
 export async function deleteShared(bid: string) {
   const reads = ((await get(ref(db, 'bookReads'))).val() ?? {}) as Reads;

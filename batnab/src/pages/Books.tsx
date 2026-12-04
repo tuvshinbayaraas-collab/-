@@ -22,7 +22,7 @@ import {
   MARKS,
   MAX_BOOK,
   readLook,
-  saveAbout,
+  saveBook,
   saveLook,
   saveNotes,
   saveProgress,
@@ -321,6 +321,8 @@ function SharedCard({b, e, kept, readers, onManage, onFree}: {b: SharedBook; e?:
 /** The teacher's sheet for a book: their word on it for the class, who has read how far (and who hasn't begun), delete. */
 function ManageSheet({b, reads, onClose, onError}: {b: SharedBook; reads: Reads; onClose: () => void; onError: (e: string) => void}) {
   const users = useLive('users', (v) => (v ?? {}) as Record<string, {name?: string; username?: string; disabled?: boolean}>);
+  const admins = useLive('admins', (v) => (v ?? {}) as Record<string, boolean>);
+  const [title, setTitle] = useState(b.title);
   const [about, setAbout] = useState(b.about ?? '');
   const [saved, setSaved] = useState(false);
   const nameOf = (uid: string) => users?.[uid]?.name || users?.[uid]?.username || 'Нэргүй';
@@ -328,7 +330,7 @@ function ManageSheet({b, reads, onClose, onError}: {b: SharedBook; reads: Reads;
     .filter(([, r]) => r[b.id])
     .map(([uid, r]) => ({uid, ...r[b.id]}))
     .sort((x, y) => y.p - x.p || y.at - x.at);
-  const not = users ? Object.entries(users).filter(([uid, u]) => u.username && !u.disabled && !reads[uid]?.[b.id]) : [];
+  const not = users && admins ? Object.entries(users).filter(([uid, u]) => u.username && !u.disabled && !admins[uid] && !reads[uid]?.[b.id]) : [];
   const remove = async () => {
     if (!confirm(`«${b.title}»-г ангиас устгах уу? Сурагчдад харагдахаа болино.`)) return;
     try {
@@ -345,12 +347,27 @@ function ManageSheet({b, reads, onClose, onError}: {b: SharedBook; reads: Reads;
           className="space-y-2"
           onSubmit={(ev) => {
             ev.preventDefault();
-            void saveAbout(b.id, about).then(
+            void saveBook(b.id, title, about).then(
               () => setSaved(true),
               () => onError('Хадгалж чадсангүй.'),
             );
           }}
         >
+          <label className="block text-sm text-neutral-400" htmlFor="book-title">
+            Номын нэр
+          </label>
+          <input
+            id="book-title"
+            value={title}
+            onChange={(ev) => {
+              setTitle(ev.target.value);
+              setSaved(false);
+            }}
+            maxLength={200}
+            required
+            className="w-full rounded-xl bg-neutral-800 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-sky-500"
+            data-book-title-input
+          />
           <label className="block text-sm text-neutral-400" htmlFor="book-about">
             Сурагчдад хэлэх үг
           </label>
