@@ -6,6 +6,8 @@
 #   BATNAB_ADMIN_PASSWORD — the first password of the teacher account Admin
 #   (only used to create it, or when the workflow is run by hand with
 #   "reset_admin_password" ticked).
+#   BATNAB_OWNER_PASSWORD — optional: a second teacher account Owner with this
+#   password; without the secret Owner is not a teacher.
 name: Deploy Batnab
 
 on:
@@ -15,7 +17,7 @@ on:
   workflow_dispatch:
     inputs:
       reset_admin_password:
-        description: Set the Admin password back to the BATNAB_ADMIN_PASSWORD secret
+        description: Set the Admin (and Owner) password back to the BATNAB_ADMIN_PASSWORD (BATNAB_OWNER_PASSWORD) secret
         type: boolean
         default: false
 
@@ -63,6 +65,7 @@ jobs:
         env:
           KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_RGTBN_BB94F }}
           ADMIN_PASSWORD: ${{ secrets.BATNAB_ADMIN_PASSWORD }}
+          OWNER_PASSWORD: ${{ secrets.BATNAB_OWNER_PASSWORD }}
           RESET_ADMIN_PASSWORD: ${{ inputs.reset_admin_password }}
         run: |
           trap 'rm -f "$RUNNER_TEMP/sa.json"' EXIT

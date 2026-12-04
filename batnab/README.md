@@ -608,9 +608,12 @@ Repository secrets (GitHub → Settings → Secrets and variables → Actions):
 |---|---|
 | `FIREBASE_SERVICE_ACCOUNT_RGTBN_BB94F` | Service account-ийн JSON түлхүүр (roles: **Firebase Admin**, **Service Usage Consumer**) |
 | `BATNAB_ADMIN_PASSWORD` | Багшийн (Admin) анхны нууц үг (6+ тэмдэгт). Зөвхөн бүртгэл үүсгэхэд хэрэглэгдэнэ. |
+| `BATNAB_OWNER_PASSWORD` | Заавал биш. Хоёр дахь багш «Owner»-ийн нууц үг (6+ тэмдэгт). Secret-ийг устгавал Owner багш байхаа болино. |
 
 Багш нууц үгээ сайтын «Профайл» хэсэгт сольж болно. Мартвал: secret-ийг шинэ нууц үгээр солиод GitHub →
-Actions → **Deploy Batnab** → **Run workflow** → «reset_admin_password»-г чагтлан ажиллуулна.
+Actions → **Deploy Batnab** → **Run workflow** → «reset_admin_password»-г чагтлан ажиллуулна (Owner-ийнх ч мөн).
+Deploy бүрт `admins`-д зөвхөн Admin, Owner үлдэнэ. Owner-ийг зөвхөн скрипт үүсгэж custom claim-аар тэмдэглэдэг тул
+«owner» нэртэй сурагч байвал түүнд багшийн эрх өгөхгүй (анхааруулга гаргана).
 
 Хэрэв лог дээр «Could not turn on Email/Password sign-in» гэж гарвал
 [Firebase → Authentication → Sign-in method](https://console.firebase.google.com/project/rgtbn-bb94f/authentication/providers)

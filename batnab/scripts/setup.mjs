@@ -1,7 +1,9 @@
 // Run by the deploy workflow with the service account (GOOGLE_APPLICATION_CREDENTIALS):
 //  - turns on username/password sign-in (Firebase Auth's Email/Password provider);
 //  - creates the teacher account "Admin" with the password from ADMIN_PASSWORD (only if it doesn't exist yet,
-//    or when RESET_ADMIN_PASSWORD=true), and makes it the site's only admin;
+//    or when RESET_ADMIN_PASSWORD=true);
+//  - while OWNER_PASSWORD is set, the same for a second teacher account "Owner";
+//  - makes these the site's only admins;
 //  - fills in default settings.
 // Against the emulators (FIREBASE_AUTH_EMULATOR_HOST / FIREBASE_DATABASE_EMULATOR_HOST) it needs no credentials.
 import {applicationDefault, initializeApp} from 'firebase-admin/app';
@@ -15,6 +17,9 @@ const ADMIN_EMAIL = `${ADMIN}@batnab.web.app`;
 const OLD_EMAIL = 'teacher001@batnab.web.app';
 const emulated = !!process.env.FIREBASE_AUTH_EMULATOR_HOST;
 const password = process.env.ADMIN_PASSWORD ?? '';
+const OWNER = 'owner';
+const OWNER_EMAIL = `${OWNER}@batnab.web.app`;
+const ownerPassword = process.env.OWNER_PASSWORD ?? '';
 const reset = process.env.RESET_ADMIN_PASSWORD === 'true';
 
 const warn = (msg) => console.log(process.env.GITHUB_ACTIONS ? `::warning::${msg}` : `WARNING: ${msg}`);
@@ -72,10 +77,47 @@ async function teacher() {
   } else console.log('Admin: exists');
   if (user.disabled) await auth.updateUser(user.uid, {disabled: false});
 
-  await db.ref('admins').set({[user.uid]: true});
   const profile = db.ref(`users/${user.uid}`);
   if (!(await profile.child('username').get()).exists()) await profile.update({username: ADMIN, name: 'Багш', createdAt: Date.now()});
   else await profile.update({username: ADMIN});
+  return user.uid;
+}
+
+// The second teacher "Owner", only while its secret is set (without it, it is no longer a teacher). Only this script
+// makes it, and marks it with a custom claim nobody else can set: an account with the login name "owner" that a
+// teacher made for a student never gets teacher rights.
+async function owner() {
+  let user = await byEmail(OWNER_EMAIL);
+  if (!ownerPassword) {
+    if (user?.customClaims?.batnabOwner) console.log('Owner: no BATNAB_OWNER_PASSWORD, so not a teacher now');
+    return null;
+  }
+  if (ownerPassword.length < 6) {
+    warn('BATNAB_OWNER_PASSWORD is shorter than 6 characters: Owner is not a teacher.');
+    return null;
+  }
+  if (user && !user.customClaims?.batnabOwner) {
+    warn('A student account already has the login name "owner": it is left as it is and gets no teacher rights.');
+    return null;
+  }
+  if (!user) {
+    user = await auth.createUser({email: OWNER_EMAIL, password: ownerPassword, displayName: 'Owner'});
+    try {
+      await auth.setCustomUserClaims(user.uid, {batnabOwner: true});
+    } catch (e) {
+      await auth.deleteUser(user.uid);
+      throw e;
+    }
+    console.log('Owner: created');
+  } else if (reset) {
+    await auth.updateUser(user.uid, {password: ownerPassword});
+    console.log('Owner: password reset');
+  } else console.log('Owner: exists');
+  if (user.disabled) await auth.updateUser(user.uid, {disabled: false});
+
+  const profile = db.ref(`users/${user.uid}`);
+  if (!(await profile.child('username').get()).exists()) await profile.update({username: OWNER, name: 'Owner', createdAt: Date.now()});
+  else await profile.update({username: OWNER});
   return user.uid;
 }
 
@@ -89,6 +131,8 @@ async function settings() {
 }
 
 await enableEmailSignIn();
-await teacher();
+const admin = await teacher();
+const second = await owner();
+if (admin) await db.ref('admins').set({[admin]: true, ...(second ? {[second]: true} : {})});
 await settings();
 process.exit(0);
