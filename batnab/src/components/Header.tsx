@@ -99,7 +99,7 @@ export default function Header() {
   const mineOnly = new Set(['/results', '/daily', '/mistakes', '/questions']);
   const groups = [
     {label: 'Математик', places: of('math')},
-    {label: 'Бусад хичээл', places: [...of('english'), ...of('code')]},
+    {label: 'Бусад хичээл', places: [...of('english'), ...of('code'), ...of('books')]},
     {label: 'Тоглоом, анги', places: [...of('games'), ...of('class')]},
     {label: 'Би', places: [{href: '/profile', label: 'Профайл', icon: UserRound}, {href: '/settings', label: 'Тохиргоо', icon: Settings}]},
   ]
