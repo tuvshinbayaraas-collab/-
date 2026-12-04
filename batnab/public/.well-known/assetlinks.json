@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "app.web.batnab.twa",
+        "sha256_cert_fingerprints": ["02:2B:E1:EA:47:78:F9:79:32:26:B5:00:E1:8F:14:FB:8C:91:2E:06:86:15:97:77:5F:2C:D0:46:BB:0C:C7:55"]
+      }
+    }]
