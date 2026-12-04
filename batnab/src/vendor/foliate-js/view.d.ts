@@ -15,7 +15,15 @@ export interface RelocateDetail {
   fraction?: number;
   cfi?: string;
   tocItem?: {label?: string; href?: string} | null;
+  /** Reading time left (in minutes): in the section and in the book. */
+  time?: {section?: number; total?: number};
 }
+/** A passage found: its place and the words around it. */
+export interface SearchHit {
+  cfi: string;
+  excerpt: {pre: string; match: string; post: string};
+}
+export type SearchResult = {progress: number} | {label: string; subitems: SearchHit[]} | 'done';
 export interface FoliateView extends HTMLElement {
   book: FoliateBook;
   renderer: HTMLElement & {setStyles?: (css: string) => void; next: () => Promise<void>; prev: () => Promise<void>};
@@ -28,5 +36,10 @@ export interface FoliateView extends HTMLElement {
   next(): Promise<void>;
   prev(): Promise<void>;
   close(): void;
+  getCFI(index: number, range: Range): string;
+  addAnnotation(a: {value: string; color?: string}, remove?: boolean): Promise<unknown>;
+  deleteAnnotation(a: {value: string}): Promise<unknown>;
+  search(o: {query: string}): AsyncGenerator<SearchResult>;
+  clearSearch(): void;
 }
 export function makeBook(file: File | Blob | string): Promise<FoliateBook>;

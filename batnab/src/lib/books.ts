@@ -26,7 +26,31 @@ export interface BookEntry {
   chapter?: string;
   /** The file's name, size and date: the same file added twice is found. */
   sig: string;
+  /** Highlights, notes and bookmarks in it. */
+  notes?: BookNote[];
+  /** Reading minutes left in the chapter where it stopped (EPUB). */
+  left?: number;
 }
+
+/** The colours a passage can be marked in. */
+export const MARKS = {yellow: '#facc15', green: '#4ade80', blue: '#60a5fa', pink: '#f472b6'} as const;
+export type MarkColor = keyof typeof MARKS;
+/** A passage marked (with a note to it, or none), or a place kept (a bookmark), as Readest keeps them: by CFI (a PDF's by page). */
+export interface BookNote {
+  id: string;
+  kind: 'mark' | 'bookmark';
+  /** Where: an EPUB CFI, or a PDF's page number. */
+  loc: string;
+  /** The passage marked (none for a bookmark). */
+  text?: string;
+  color?: MarkColor;
+  note?: string;
+  chapter?: string;
+  pct: number;
+  at: number;
+}
+/** The book's notes kept, as they now are. */
+export const saveNotes = (id: string, notes: BookNote[]) => change(id, (b) => ({...b, notes}));
 
 /** The kinds of file that can be added (for the file picker). */
 export const ACCEPT = '.epub,.pdf,.mobi,.azw,.azw3,.fb2,.cbz,application/epub+zip,application/pdf';
@@ -70,6 +94,17 @@ function run<T>(stores: string[], mode: IDBTransactionMode, f: (t: IDBTransactio
       }),
   );
 }
+/** A book's entry read and written back in one go: two saves close together (a note and the place read) can't undo
+ * each other, and the list read after a save sees it. */
+function change(id: string, f: (b: BookEntry) => BookEntry) {
+  return run(['books'], 'readwrite', (t) => {
+    const s = t.objectStore('books');
+    const r = s.get(id);
+    r.onsuccess = () => {
+      if (r.result) s.put(f(r.result as BookEntry));
+    };
+  });
+}
 
 /** The user's books on this device, the last read first. */
 export async function listBooks(uid: string): Promise<BookEntry[]> {
@@ -79,15 +114,9 @@ export async function listBooks(uid: string): Promise<BookEntry[]> {
 export const getBook = (id: string) => run<BookEntry | undefined>(['books'], 'readonly', (t) => t.objectStore('books').get(id));
 export const getFile = (id: string) => run<Blob | undefined>(['files'], 'readonly', (t) => t.objectStore('files').get(id));
 /** How far read, kept as reading goes. */
-export async function saveProgress(id: string, p: {pct: number; loc?: string; chapter?: string}) {
-  const b = await getBook(id);
-  if (!b) return;
-  await run(['books'], 'readwrite', (t) => void t.objectStore('books').put({...b, ...p, pct: Math.min(1, Math.max(0, p.pct)), opened: Date.now()}));
-}
-export async function markOpened(id: string) {
-  const b = await getBook(id);
-  if (b) await run(['books'], 'readwrite', (t) => void t.objectStore('books').put({...b, opened: Date.now()}));
-}
+export const saveProgress = (id: string, p: {pct: number; loc?: string; chapter?: string; left?: number}) =>
+  change(id, (b) => ({...b, ...p, pct: Math.min(1, Math.max(0, p.pct)), opened: Date.now()}));
+export const markOpened = (id: string) => change(id, (b) => ({...b, opened: Date.now()}));
 export const deleteBook = (id: string) =>
   run(['books', 'files'], 'readwrite', (t) => {
     t.objectStore('books').delete(id);
