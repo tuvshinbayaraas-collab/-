@@ -92,3 +92,9 @@ export async function eachPage(doc: PDFDocumentProxy, from: number, to: number, 
     await onPage(canvas, i, last - Math.max(1, from) + 1, words);
   }
 }
+
+/** pdf.js and its worker fetched ahead (for the service worker to keep: a downloaded PDF book opens offline). */
+export const warmPdf = () =>
+  pdfjs()
+    .then(() => fetch('/pdfjs/pdf.worker.min.js'))
+    .then(() => undefined, () => undefined);

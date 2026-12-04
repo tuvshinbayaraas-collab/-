@@ -18,6 +18,7 @@ import {useSession} from './lib/session';
 import {loadTest} from './tests';
 import Loading from './components/Loading';
 import WorkSync from './components/WorkSync';
+import PhoneFullscreen from './components/PhoneFullscreen';
 
 // The test pages carry the questions, figures and KaTeX, so they load on first visit.
 const TestPage = lazy(() => import('./pages/TestPage'));
@@ -166,6 +167,7 @@ export default function App() {
       <GuideHost />
       <InstallHelpHost />
       <MedalMoment path={path} />
+      <PhoneFullscreen />
     </div>
   );
 }

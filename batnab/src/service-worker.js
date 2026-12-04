@@ -8,6 +8,10 @@ const CACHE = `batnab-${VERSION}`;
 // Firebase and the fonts, a few hundred KB, stay); the rest is let go.
 const FILES = 'batnab-files';
 const CURRENT = new Set(JSON.parse('__FILES__'));
+// pdf.js's worker and fonts (/pdfjs/, not named by their content): the latest from the network, the kept copy offline.
+const PDFJS = 'batnab-pdfjs';
+// A built file's name without its content hash: the same piece of the site from one version to the next.
+const stem = (p) => p.replace(/-[\w-]{8}(\.[a-z0-9]+)$/i, '$1');
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.add('/')));
@@ -19,7 +23,7 @@ self.addEventListener('activate', (event) => {
     (async () => {
       const files = await caches.open(FILES);
       for (const k of await caches.keys()) {
-        if (!k.startsWith('batnab-') || k === CACHE || k === FILES) continue;
+        if (!k.startsWith('batnab-') || k === CACHE || k === FILES || k === PDFJS) continue;
         // A cache of an older version (from before the files were kept apart): what this one still uses moves over.
         const old = await caches.open(k);
         for (const req of await old.keys())
@@ -29,8 +33,26 @@ self.addEventListener('activate', (event) => {
           }
         await caches.delete(k);
       }
-      for (const req of await files.keys()) if (!CURRENT.has(new URL(req.url).pathname)) await files.delete(req);
+      // What was used before (a book's reader, say) comes again in its new version, so it opens offline after a deploy
+      // too, not only once it has been used again with the internet.
+      const used = new Set();
+      for (const req of await files.keys()) {
+        const p = new URL(req.url).pathname;
+        if (!CURRENT.has(p)) {
+          used.add(stem(p));
+          await files.delete(req);
+        }
+      }
       await self.clients.claim();
+      const again = [...CURRENT].filter((p) => used.has(stem(p)));
+      for (let i = 0; i < again.length; i += 4)
+        await Promise.all(
+          again.slice(i, i + 4).map(async (p) => {
+            if (await files.match(p)) return;
+            const response = await fetch(p).catch(() => null);
+            if (response?.ok && !(response.headers.get('content-type') || '').includes('text/html')) await files.put(p, response);
+          }),
+        );
     })(),
   );
 });
@@ -57,6 +79,21 @@ self.addEventListener('fetch', (event) => {
           return response;
         })
         .catch(() => caches.match('/')),
+    );
+    return;
+  }
+
+  if (url.pathname.startsWith('/pdfjs/')) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response.ok && !(response.headers.get('content-type') || '').includes('text/html')) {
+            const copy = response.clone();
+            caches.open(PDFJS).then((cache) => cache.put(request, copy));
+          }
+          return response;
+        })
+        .catch(() => caches.match(request, {cacheName: PDFJS}).then((hit) => hit || Response.error())),
     );
     return;
   }

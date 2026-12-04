@@ -57,3 +57,18 @@ export function useDbLost(ms = 6000) {
   }, [up, ms]);
   return lost;
 }
+
+const onLine = (l: () => void) => {
+  window.addEventListener('online', l);
+  window.addEventListener('offline', l);
+  return () => {
+    window.removeEventListener('online', l);
+    window.removeEventListener('offline', l);
+  };
+};
+/** No internet: the device says so, or the database has been out of reach for `ms`. */
+export function useOffline(ms = 4000) {
+  const lost = useDbLost(ms);
+  const online = useSyncExternalStore(onLine, () => navigator.onLine);
+  return !online || lost;
+}

@@ -1,4 +1,4 @@
-import {ArrowLeft, BookMarked, Bookmark, ChevronLeft, ChevronRight, Languages, List, Minus, PenLine, Plus, Search, Settings2, Trash2, Type, Volume2} from 'lucide-react';
+import {ArrowLeft, BookMarked, Bookmark, Check, ChevronLeft, ChevronRight, Download, Languages, List, Minus, PenLine, Plus, Search, Settings2, Trash2, Type, Volume2} from 'lucide-react';
 import {useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
 import type {PDFDocumentProxy} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import Loading from '../components/Loading';
@@ -34,6 +34,7 @@ import {
   useReads,
   useSharedBooks,
   type BookEntry,
+  type BookFormat,
   type BookNote,
   type MarkColor,
   type ReadLook,
@@ -41,6 +42,7 @@ import {
   type SharedBook,
 } from '../lib/books';
 import {addSet, addWords, useMySets} from '../lib/english';
+import {useOffline} from '../lib/connection';
 import {useLive} from '../lib/live';
 import {canSpeak, speak} from '../lib/speech';
 import {translate, translateUrl, type Translation} from '../lib/translate';
@@ -59,18 +61,49 @@ import type {FoliateView, RelocateDetail, SearchHit, TocItem} from '../vendor/fo
 export default function Books() {
   const session = useSession();
   const q = useLocation().query;
-  if (!session.ready) return <Loading />;
+  const offline = useOffline();
+  const id = q.get('read');
+  if (!session.ready) {
+    // Without the internet the account's details never come: the books downloaded here open all the same.
+    // (Who it is isn't known then: how far they read goes to the teacher next time, from the internet.)
+    if (session.user && offline) return id ? <Reader key={id} uid={session.user.uid} id={id} admin={false} tell={false} /> : <Library uid={session.user.uid} admin={false} offline />;
+    return <Loading />;
+  }
   if (!session.user) return <LockedNote text="Ном уншихын тулд нэвтэрнэ үү." />;
   if (!session.admin && (!session.profile || session.profile.disabled)) return <InactiveNote blocked={!!session.profile?.disabled} />;
-  const id = q.get('read');
-  return id ? <Reader key={id} uid={session.user.uid} id={id} admin={session.admin} /> : <Library uid={session.user.uid} admin={session.admin} />;
+  return id ? <Reader key={id} uid={session.user.uid} id={id} admin={session.admin} /> : <Library uid={session.user.uid} admin={session.admin} offline={offline} />;
 }
 
 const DONE = 0.99;
 const mb = (n: number) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(n < 10485760 ? 1 : 0)} MB`);
 const hrefOf = (e: BookEntry) => `/books?read=${encodeURIComponent(e.bid ?? e.id)}`;
+/** A teacher's book as this device knows it (its record here), for the downloaded ones when the class list can't come. */
+const keptCard = (e: BookEntry): SharedBook => ({id: e.bid!, title: e.title, author: e.author, format: e.format, size: e.size, parts: 0, at: e.added, cover: e.coverUrl});
 
-function Library({uid, admin}: {uid: string; admin: boolean}) {
+/**
+ * The reader's code fetched now, while there is internet: the service worker keeps what is fetched, so a downloaded
+ * book opens later without the internet too.
+ */
+function warmReader(format: BookFormat) {
+  const all: Promise<unknown>[] =
+    format === 'pdf'
+      ? [import('../lib/pdf').then((m) => m.warmPdf())]
+      : [
+          import('../vendor/foliate-js/view.js'),
+          import('../vendor/foliate-js/paginator.js'),
+          import('../vendor/foliate-js/overlayer.js'),
+          import('../vendor/foliate-js/search.js'),
+          import('../vendor/foliate-js/vendor/zip.js'),
+          import('../vendor/foliate-js/epub.js'),
+          import('../vendor/foliate-js/fixed-layout.js'),
+          ...(format === 'mobi' ? [import('../vendor/foliate-js/mobi.js'), import('../vendor/foliate-js/vendor/fflate.js')] : []),
+          ...(format === 'fb2' ? [import('../vendor/foliate-js/fb2.js')] : []),
+          ...(format === 'cbz' ? [import('../vendor/foliate-js/comic-book.js')] : []),
+        ];
+  return Promise.all(all).catch(() => {});
+}
+
+function Library({uid, admin, offline = false}: {uid: string; admin: boolean; offline?: boolean}) {
   const shared = useSharedBooks();
   const reads = useReads(admin ? 'bookReads' : null);
   // What this user has done in each book on this device, and which books are downloaded here.
@@ -79,6 +112,15 @@ function Library({uid, admin}: {uid: string; admin: boolean}) {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [manage, setManage] = useState<string | null>(null);
+  // Books downloading now, how far (0–1).
+  const [getting, setGetting] = useState<Record<string, number>>({});
+  // «Татсан ном»: only the downloaded books; on by itself when the internet goes.
+  const [onlyKept, setOnlyKept] = useState(offline);
+  const [wasOffline, setWasOffline] = useState(offline);
+  if (offline !== wasOffline) {
+    setWasOffline(offline);
+    setOnlyKept(offline);
+  }
   const pick = useRef<HTMLInputElement>(null);
   const load = () =>
     Promise.all([listBooks(uid), keptFiles()]).then(
@@ -120,13 +162,30 @@ function Library({uid, admin}: {uid: string; admin: boolean}) {
     await deleteBook(b.id).catch(() => setError('Устгаж чадсангүй.'));
     await load();
   };
+  const get = async (b: SharedBook) => {
+    setError('');
+    setGetting((g) => ({...g, [b.id]: 0}));
+    try {
+      await entryFor(uid, b);
+      await fileOf(b, (done, total) => setGetting((g) => ({...g, [b.id]: done / total})));
+      await warmReader(b.format);
+      await load();
+    } catch (e) {
+      setError(e instanceof Error && /зай|бүрэн/.test(e.message) ? e.message : `«${b.title}»-г татаж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.`);
+    }
+    setGetting(({[b.id]: _, ...g}) => g);
+  };
   const free = async (b: SharedBook) => {
     if (!confirm(`«${b.title}»-ийн татсан файлыг утаснаас устгах уу? Тэмдэглэл нь үлдэнэ, дахин нээхэд татна.`)) return;
     await dropFile(b.id).catch(() => setError('Устгаж чадсангүй.'));
     await load();
   };
   const own = mine?.filter((e) => !e.bid) ?? [];
-  const live = new Set(shared?.map((b) => b.id));
+  // The downloaded books: from the class list, or (no internet when the page opened) from this device's records.
+  const keptBooks = shared ? shared.filter((b) => kept.has(b.id)) : (mine ?? []).filter((e) => e.bid && kept.has(e.bid)).map(keptCard);
+  const list = onlyKept ? keptBooks : shared;
+  // (Without the internet, only a downloaded one opens.)
+  const live = new Set((offline || !shared ? keptBooks : shared).map((b) => b.id));
   // The book being read: the last opened, not finished.
   const going = mine?.find((e) => e.opened && e.pct < DONE && (!e.bid || live.has(e.bid)));
   const students = admin ? Object.keys(reads ?? {}).length : 0;
@@ -196,9 +255,43 @@ function Library({uid, admin}: {uid: string; admin: boolean}) {
           <ChevronRight size={18} className="shrink-0 text-neutral-400" />
         </Link>
       )}
-      {shared === null || mine === null ? (
+      {offline && (
+        <p className="rounded-xl bg-neutral-800/70 px-3 py-2 text-sm text-neutral-300" role="status" data-books-offline>
+          {keptBooks.length ? 'Татсан номоо интернэтгүй уншина.' : 'Энэ утсанд татсан ном алга. Интернэттэй үед номын доорх «Татах»-ыг дарна.'}
+        </p>
+      )}
+      {(kept.size > 0 || offline) && mine !== null && (
+        <div className="flex gap-2" role="group" aria-label="Аль номыг харуулах" data-books-tabs>
+          {[
+            [false, 'Бүх ном'],
+            [true, `Татсан ном (${keptBooks.length})`],
+          ].map(([v, label]) => (
+            <button
+              key={String(v)}
+              type="button"
+              onClick={() => setOnlyKept(v as boolean)}
+              aria-pressed={onlyKept === v}
+              className={`rounded-full px-3.5 py-1.5 text-sm ${onlyKept === v ? 'bg-amber-400 font-semibold text-black' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
+              data-books-tab={v ? 'kept' : 'all'}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {mine === null || (list === null && !offline) ? (
         <Loading />
-      ) : !shared.length ? (
+      ) : list === null ? (
+        <p className="text-sm text-neutral-400" data-books-need-net>
+          Бүх номыг харахад интернэт хэрэгтэй. Татсан номоо «Татсан ном» дээр дарж уншина.
+        </p>
+      ) : onlyKept && !list.length ? (
+        <section className="rounded-2xl border border-dashed border-neutral-700 p-6 text-center" data-books-none-kept>
+          <Download size={26} className="mx-auto text-neutral-500" />
+          <p className="mt-2 font-semibold">Татсан ном алга</p>
+          <p className="mt-1 text-sm text-neutral-400">Интернэттэй үед номын доорх «Татах»-ыг дарвал интернэтгүй үед ч уншина.</p>
+        </section>
+      ) : !list.length ? (
         <section className="rounded-2xl border border-dashed border-neutral-700 p-6 text-center" data-books-empty>
           <BookMarked size={28} className="mx-auto text-neutral-500" />
           <p className="mt-2 font-semibold">Одоогоор ном алга</p>
@@ -206,14 +299,17 @@ function Library({uid, admin}: {uid: string; admin: boolean}) {
         </section>
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" data-book-list>
-          {shared.map((b) => (
+          {list.map((b) => (
             <SharedCard
               key={b.id}
               b={b}
               e={mine.find((e) => e.bid === b.id)}
               kept={kept.has(b.id)}
+              getting={getting[b.id]}
+              offline={offline}
               readers={admin ? Object.values(reads ?? {}).filter((r) => r[b.id]).length : null}
-              onManage={admin ? () => setManage(b.id) : undefined}
+              onManage={admin && !offline ? () => setManage(b.id) : undefined}
+              onGet={() => void get(b)}
               onFree={() => void free(b)}
             />
           ))}
@@ -239,7 +335,7 @@ function Library({uid, admin}: {uid: string; admin: boolean}) {
           </ul>
         </section>
       )}
-      {!admin && shared?.length ? <p className="text-xs text-neutral-500">Ном нэг удаа татагдаад утсанд хадгалагдана.</p> : null}
+      {!admin && shared?.length ? <p className="text-xs text-neutral-500">Ном нэг удаа татагдаад утсанд хадгалагдана. Татсан номоо интернэтгүй үед ч уншина.</p> : null}
       {admin && students > 0 && <p className="text-xs text-neutral-500">{students} сурагч ном уншиж эхэлсэн.</p>}
       {managed && <ManageSheet b={managed} reads={reads ?? {}} onClose={() => setManage(null)} onError={setError} />}
     </div>
@@ -287,10 +383,30 @@ function Progress({e}: {e?: BookEntry}) {
   );
 }
 
-function SharedCard({b, e, kept, readers, onManage, onFree}: {b: SharedBook; e?: BookEntry; kept: boolean; readers: number | null; onManage?: () => void; onFree: () => void}) {
+function SharedCard({
+  b,
+  e,
+  kept,
+  getting,
+  offline,
+  readers,
+  onManage,
+  onGet,
+  onFree,
+}: {
+  b: SharedBook;
+  e?: BookEntry;
+  kept: boolean;
+  getting?: number;
+  offline: boolean;
+  readers: number | null;
+  onManage?: () => void;
+  onGet: () => void;
+  onFree: () => void;
+}) {
   return (
-    <li className="relative min-w-0" data-book={b.id}>
-      <Link href={`/books?read=${encodeURIComponent(b.id)}`} className="block rounded-2xl bg-neutral-900 p-2 hover:bg-neutral-800">
+    <li className="relative flex min-w-0 flex-col rounded-2xl bg-neutral-900" data-book={b.id}>
+      <Link href={`/books?read=${encodeURIComponent(b.id)}`} className="block flex-1 rounded-2xl p-2 hover:bg-neutral-800">
         <Cover title={b.title} format={b.format} url={b.cover} className="aspect-[3/4] rounded-xl" />
         <span className="mt-2 line-clamp-2 block text-sm font-semibold leading-snug">{b.title}</span>
         {b.author && <span className="block truncate text-xs text-neutral-400">{b.author}</span>}
@@ -300,9 +416,26 @@ function SharedCard({b, e, kept, readers, onManage, onFree}: {b: SharedBook; e?:
           </span>
         )}
         <Progress e={e} />
-        {!kept && readers === null && <span className="mt-1 block text-xs text-neutral-500">{mb(b.size)} татна</span>}
+        {kept && (
+          <span className="mt-1 flex items-center gap-1 text-xs text-emerald-300" data-book-kept>
+            <Check size={13} /> Татсан
+          </span>
+        )}
         {readers !== null && <span className="mt-1 block text-xs text-neutral-400" data-book-readers>{readers ? `${readers} сурагч уншиж байна` : 'Уншаагүй байна'}</span>}
       </Link>
+      {!kept && !offline && (
+        <button
+          type="button"
+          onClick={onGet}
+          disabled={getting !== undefined}
+          className="mx-2 mb-2 flex items-center justify-center gap-1.5 rounded-xl border border-neutral-700 py-1.5 text-xs text-neutral-200 hover:bg-neutral-800 disabled:opacity-70"
+          aria-label={`«${b.title}»-г утсандаа татах`}
+          data-book-get
+        >
+          <Download size={14} />
+          {getting !== undefined ? `Татаж байна ${Math.round(getting * 100)}%` : `Татах · ${mb(b.size)}`}
+        </button>
+      )}
       {onManage ? (
         <button type="button" onClick={onManage} aria-label={`«${b.title}»: хэн уншсан, тайлбар, устгах`} className="absolute right-3 top-3 rounded-full bg-black/60 p-1.5 text-neutral-200 hover:text-white" data-book-manage>
           <Settings2 size={14} />
@@ -446,7 +579,7 @@ interface Where {
 }
 
 /** A book open: its pages, a bar above (back, bookmark, search, contents, look) and below (back, where, on). */
-function Reader({uid, id, admin}: {uid: string; id: string; admin: boolean}) {
+function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: boolean; tell?: boolean}) {
   const [book, setBook] = useState<{entry: BookEntry; file: Blob} | null | {failed: string}>(null);
   const [got, setGot] = useState<{done: number; size: number} | null>(null);
   const [where, setWhere] = useState<Where>({pct: 0});
@@ -488,7 +621,7 @@ function Reader({uid, id, admin}: {uid: string; id: string; admin: boolean}) {
       // foliate-js reads a book's kind from its file's name as well.
       if (!(file instanceof File)) file = new File([file], `book.${entry.format}`, {type: file.type});
       key.current = entry.id;
-      if (entry.bid && !admin) told.current = {bid: entry.bid, p: -1};
+      if (entry.bid && !admin && tell) told.current = {bid: entry.bid, p: -1};
       setBook({entry, file});
       setNotes(entry.notes ?? []);
       setWhere({pct: entry.pct, loc: entry.loc, chapter: entry.chapter});
@@ -497,7 +630,7 @@ function Reader({uid, id, admin}: {uid: string; id: string; admin: boolean}) {
     return () => {
       live = false;
     };
-  }, [id, uid, admin]);
+  }, [id, uid, admin, tell]);
   // Kept as reading goes, a moment after the page settles, and on leaving the book; a student's per cent told to the
   // teacher when it changes.
   const saved = useRef('');
@@ -592,7 +725,7 @@ function Reader({uid, id, admin}: {uid: string; id: string; admin: boolean}) {
   };
   return (
     <div className="fixed inset-0 z-[45] flex flex-col bg-page" data-reader={entry.format}>
-      <div className={`${bar} h-12 shrink-0 border-b pt-[env(safe-area-inset-top)]`}>
+      <div className={`${bar} relative h-12 shrink-0 border-b pt-[env(safe-area-inset-top)]`}>
         <button type="button" onClick={() => navigate('/books')} aria-label="Номын сан руу буцах" className={icon} data-reader-back>
           <ArrowLeft size={20} />
         </button>
@@ -624,6 +757,28 @@ function Reader({uid, id, admin}: {uid: string; id: string; admin: boolean}) {
             <Type size={19} />
           </button>
         )}
+        {selected && (
+          <div className={`${bar} absolute inset-0 z-10 gap-1.5 border-b px-2 pt-[env(safe-area-inset-top)]`} data-reader-selected>
+            {(Object.keys(MARKS) as MarkColor[]).map((c) => (
+              <button key={c} type="button" onClick={() => mark(c)} aria-label={`${COLOR_NAMES[c]}аар тодруулах`} className="h-7 w-7 shrink-0 rounded-full ring-2 ring-transparent hover:ring-neutral-400" style={{background: MARKS[c]}} data-mark={c} />
+            ))}
+            <span className="flex-1" />
+            <button type="button" onClick={() => setSay(selected)} className={tool} data-reader-translate>
+              <Languages size={17} />
+              Орчуулах
+            </button>
+            {latin(selected.text) && canSpeak() && (
+              <button type="button" onClick={() => speak(selected.text.slice(0, 1000))} className={tool} data-reader-speak>
+                <Volume2 size={17} />
+                Сонсох
+              </button>
+            )}
+            <button type="button" onClick={() => mark('yellow', true)} className={tool} data-mark-note>
+              <PenLine size={17} />
+              Тэмдэглэл
+            </button>
+          </div>
+        )}
       </div>
       <div className="relative min-h-0 flex-1">
         {pdf ? (
@@ -643,46 +798,23 @@ function Reader({uid, id, admin}: {uid: string; id: string; admin: boolean}) {
           />
         )}
       </div>
-      {selected ? (
-        <div className={`${bar} h-14 shrink-0 gap-1.5 border-t px-2 pb-[env(safe-area-inset-bottom)]`} data-reader-selected>
-          {(Object.keys(MARKS) as MarkColor[]).map((c) => (
-            <button key={c} type="button" onClick={() => mark(c)} aria-label={`${COLOR_NAMES[c]}аар тодруулах`} className="h-7 w-7 shrink-0 rounded-full ring-2 ring-transparent hover:ring-neutral-400" style={{background: MARKS[c]}} data-mark={c} />
-          ))}
-          <span className="flex-1" />
-          <button type="button" onClick={() => setSay(selected)} className={tool} data-reader-translate>
-            <Languages size={17} />
-            Орчуулах
-          </button>
-          {latin(selected.text) && canSpeak() && (
-            <button type="button" onClick={() => speak(selected.text.slice(0, 1000))} className={tool} data-reader-speak>
-              <Volume2 size={17} />
-              Сонсох
-            </button>
-          )}
-          <button type="button" onClick={() => mark('yellow', true)} className={tool} data-mark-note>
-            <PenLine size={17} />
-            Тэмдэглэл
-          </button>
-        </div>
-      ) : (
-        <div className={`${bar} h-14 shrink-0 border-t pb-[env(safe-area-inset-bottom)]`}>
-          <button type="button" onClick={() => pages.current?.prev()} aria-label="Өмнөх хуудас" className={icon} data-reader-prev>
-            <ChevronLeft size={22} />
-          </button>
-          <div className="min-w-0 flex-1 text-center">
-            <div className="mx-auto h-1 max-w-md overflow-hidden rounded-full bg-neutral-800">
-              <div className="h-full rounded-full bg-amber-400" style={{width: `${Math.round(where.pct * 100)}%`}} />
-            </div>
-            <p className="mt-1 truncate text-xs text-neutral-400" data-reader-where>
-              {Math.round(where.pct * 100)}%{where.chapter ? ` · ${where.chapter}` : ''}
-              {where.left ? ` · ${where.left} мин` : ''}
-            </p>
+      <div className={`${bar} h-14 shrink-0 border-t pb-[env(safe-area-inset-bottom)]`}>
+        <button type="button" onClick={() => pages.current?.prev()} aria-label="Өмнөх хуудас" className={icon} data-reader-prev>
+          <ChevronLeft size={22} />
+        </button>
+        <div className="min-w-0 flex-1 text-center">
+          <div className="mx-auto h-1 max-w-md overflow-hidden rounded-full bg-neutral-800">
+            <div className="h-full rounded-full bg-amber-400" style={{width: `${Math.round(where.pct * 100)}%`}} />
           </div>
-          <button type="button" onClick={() => pages.current?.next()} aria-label="Дараах хуудас" className={icon} data-reader-next>
-            <ChevronRight size={22} />
-          </button>
+          <p className="mt-1 truncate text-xs text-neutral-400" data-reader-where>
+            {Math.round(where.pct * 100)}%{where.chapter ? ` · ${where.chapter}` : ''}
+            {where.left ? ` · ${where.left} мин` : ''}
+          </p>
         </div>
-      )}
+        <button type="button" onClick={() => pages.current?.next()} aria-label="Дараах хуудас" className={icon} data-reader-next>
+          <ChevronRight size={22} />
+        </button>
+      </div>
       {open === 'toc' && (
         <ContentsSheet
           toc={toc}
@@ -717,7 +849,7 @@ function Reader({uid, id, admin}: {uid: string; id: string; admin: boolean}) {
           </div>
         </Sheet>
       )}
-      {say && <TranslateSheet sel={say} uid={uid} canKeep={!admin} onClose={() => setSay(null)} />}
+      {say && <TranslateSheet sel={say} uid={uid} canKeep={!admin && tell} onClose={() => setSay(null)} />}
       {editing && (
         <NoteSheet
           note={editing}
@@ -1227,7 +1359,7 @@ function FoliatePages({
   return <div ref={host} className="absolute inset-0" data-reader-pages />;
 }
 
-/** The pages of a PDF one under another, drawn only near where you are (a long book stays light), fit to the width. */
+/** The pages of a PDF joined one under another with no gaps, drawn only near where you are (a long book stays light), fit to the width. */
 function PdfPages({file, start, zoom, onWhere, onToc, pages}: {file: Blob; start?: string; zoom: number; onWhere: (w: Where) => void; onToc: (t: TocItem[]) => void; pages: React.MutableRefObject<Pages | null>}) {
   const box = useRef<HTMLDivElement>(null);
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
@@ -1332,7 +1464,7 @@ function PdfPages({file, start, zoom, onWhere, onToc, pages}: {file: Blob; start
     el.addEventListener('scroll', onScroll, {passive: true});
     const to = (i: number) => {
       const s = slots[Math.min(n, Math.max(1, i)) - 1];
-      if (s) el.scrollTo({top: s.offsetTop - 8});
+      if (s) el.scrollTo({top: s.offsetTop});
     };
     pages.current = {next: () => to(current + 1), prev: () => to(current - 1), goTo: (loc) => to(Number(loc.replace('page:', '')) || 1)};
     to(first.current);
@@ -1352,10 +1484,10 @@ function PdfPages({file, start, zoom, onWhere, onToc, pages}: {file: Blob; start
   if (failed) return <p className="p-6 text-center text-sm text-neutral-400">Энэ PDF-ийг нээж чадсангүй.</p>;
   if (!doc) return <Loading />;
   return (
-    <div ref={box} tabIndex={0} role="region" aria-label="Номын хуудсууд" className="absolute inset-0 overflow-auto bg-neutral-950 py-2 outline-none" data-reader-pages>
-      <div className="mx-auto space-y-2 px-2" style={{width: `${zoom * 100}%`, maxWidth: zoom === 1 ? 900 : undefined}}>
+    <div ref={box} tabIndex={0} role="region" aria-label="Номын хуудсууд" className="absolute inset-0 overflow-auto bg-neutral-950 outline-none" data-reader-pages>
+      <div className="mx-auto" style={{width: `${zoom * 100}%`, maxWidth: zoom === 1 ? 900 : undefined}}>
         {Array.from({length: doc.numPages}, (_, i) => (
-          <div key={i} data-pdf-page={i + 1} className="w-full bg-white shadow" style={{aspectRatio: `1 / ${ratio}`}} />
+          <div key={i} data-pdf-page={i + 1} className="w-full bg-white" style={{aspectRatio: `1 / ${ratio}`}} />
         ))}
       </div>
     </div>

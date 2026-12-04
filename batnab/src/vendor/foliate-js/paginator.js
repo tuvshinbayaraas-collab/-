@@ -572,7 +572,9 @@ export class Paginator extends HTMLElement {
             doc.addEventListener('touchstart', this.#onTouchStart.bind(this), opts)
             doc.addEventListener('touchmove', this.#onTouchMove.bind(this), opts)
             doc.addEventListener('touchend', this.#onTouchEnd.bind(this))
+            doc.addEventListener('wheel', this.#onWheel.bind(this), { passive: true })
         })
+        this.addEventListener('wheel', this.#onWheel.bind(this), { passive: true })
 
         this.addEventListener('relocate', ({ detail }) => {
             if (detail.reason === 'selection') setSelectionTo(this.#anchor, 0)
@@ -826,11 +828,38 @@ export class Paginator extends HTMLElement {
             x: touch?.screenX, y: touch?.screenY,
             t: e.timeStamp,
             vx: 0, xy: 0,
+            // batnab: where a scrolled section stood when the finger came down, to go on past its ends
+            y0: touch?.screenY, x0: touch?.screenX,
+            atTop: this.scrolled && this.start <= 2,
+            atEnd: this.scrolled && this.viewSize - this.end <= 2,
         }
     }
+    // batnab: in scrolled mode a section ends where its text ends; pulling on past the end (or the top) goes to the
+    // next (or previous) section, so a phone reader scrolls through the whole book.
+    #pullOn(dy) {
+        if (!this.scrolled || this.#vertical || this.#locked) return
+        if (dy > 70 && this.viewSize - this.end <= 2) this.next()
+        else if (dy < -90 && this.start <= 2) this.prev()
+    }
+    #wheelPull = 0
+    #onWheel(e) {
+        if (!this.scrolled || this.#vertical) return
+        const atEnd = this.viewSize - this.end <= 2, atTop = this.start <= 2
+        if ((e.deltaY > 0 && atEnd) || (e.deltaY < 0 && atTop)) {
+            this.#wheelPull += e.deltaY
+            clearTimeout(this.#wheelTimer)
+            this.#wheelTimer = setTimeout(() => this.#wheelPull = 0, 400)
+            if (Math.abs(this.#wheelPull) > 240) {
+                const dy = this.#wheelPull
+                this.#wheelPull = 0
+                this.#pullOn(dy > 0 ? 100 : -100)
+            }
+        } else this.#wheelPull = 0
+    }
+    #wheelTimer
     #onTouchMove(e) {
         const state = this.#touchState
-        if (state.pinched) return
+        if (!state || state.pinched) return
         state.pinched = globalThis.visualViewport.scale > 1
         if (this.scrolled || state.pinched) return
         if (e.touches.length > 1) {
@@ -850,9 +879,17 @@ export class Paginator extends HTMLElement {
         this.#touchScrolled = true
         this.scrollBy(dx, dy)
     }
-    #onTouchEnd() {
+    #onTouchEnd(e) {
         this.#touchScrolled = false
-        if (this.scrolled) return
+        if (this.scrolled) {
+            const state = this.#touchState
+            const touch = e?.changedTouches?.[0]
+            if (!state || !touch || state.y0 == null || (e.touches?.length ?? 0) > 0) return
+            const dy = state.y0 - touch.screenY, dx = state.x0 - touch.screenX
+            if (Math.abs(dy) < Math.abs(dx) * 1.5) return
+            if ((dy > 0 && state.atEnd) || (dy < 0 && state.atTop)) this.#pullOn(dy)
+            return
+        }
 
         // XXX: Firefox seems to report scale as 1... sometimes...?
         // at this point I'm basically throwing `requestAnimationFrame` at
