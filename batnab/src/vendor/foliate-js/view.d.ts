@@ -26,7 +26,7 @@ export interface SearchHit {
 export type SearchResult = {progress: number} | {label: string; subitems: SearchHit[]} | 'done';
 export interface FoliateView extends HTMLElement {
   book: FoliateBook;
-  renderer: HTMLElement & {setStyles?: (css: string) => void; next: () => Promise<void>; prev: () => Promise<void>};
+  renderer: HTMLElement & {setStyles?: (css: string) => void; next: () => Promise<void>; prev: () => Promise<void>; getContents?: () => {doc: Document; index: number}[]};
   open(file: File | Blob | string): Promise<void>;
   init(o: {lastLocation?: string | null; showTextStart?: boolean}): Promise<void>;
   goTo(target: string | number): Promise<unknown>;

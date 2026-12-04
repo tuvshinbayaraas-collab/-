@@ -1,14 +1,27 @@
-// «Ном» (/books): books a user adds from their device and reads here. The book file, its cover and how far it is read
-// are kept on that device only (IndexedDB «batnab-books»: `books` the list, `files` the files), under the user's id, so
-// two people sharing a phone each see their own; nothing goes to the database and nothing is uploaded. EPUB, MOBI/AZW3,
-// FB2 and CBZ open with foliate-js (src/vendor/foliate-js), PDF with PDF.js (lib/pdf).
+// «Ном» (/books): the teacher's books for the class, read here. The teacher adds a book (lib: uploadBook); its file goes
+// to the database in parts, and each reader's device downloads it once and keeps it (IndexedDB «batnab-books»: `books`
+// what each user has done in each book, `files` the files). Where a user is in a book, their marks, notes and bookmarks
+// stay on their device; only how far they've read goes to the database, for the teacher's list.
+//   books/{bid} = {title, author?, format, size, parts, at, cover? (small JPEG), about? (the teacher's word on it)}
+//   bookParts/{bid}/{i} = a part of the file (512 KiB, base64), written before the book itself, so none shows half there
+//   bookReads/{uid}/{bid} = {p (0–100), at}: how far a student has read it
+// Books added from a device before (each user's own, never uploaded) stay on that device and can still be read.
+// EPUB, MOBI/AZW3, FB2 and CBZ open with foliate-js (src/vendor/foliate-js), PDF with PDF.js (lib/pdf).
+import {get, push, ref, serverTimestamp, set, update} from 'firebase/database';
+import {db} from './firebase';
+import {useLive} from './live';
 import {openPdf} from './pdf';
 
 export type BookFormat = 'epub' | 'pdf' | 'mobi' | 'fb2' | 'cbz';
 
 export interface BookEntry {
+  /** For a teacher's book: `${uid}:${bid}`. */
   id: string;
   uid: string;
+  /** The teacher's book this is (none: one the user added from their device before). */
+  bid?: string;
+  /** A teacher's book's cover (a data URL). */
+  coverUrl?: string;
   title: string;
   author: string;
   format: BookFormat;
@@ -67,7 +80,7 @@ export function formatOf(f: File): BookFormat | null {
 
 const DB = 'batnab-books';
 let opening: Promise<IDBDatabase> | null = null;
-function db() {
+function idb() {
   opening ??= new Promise<IDBDatabase>((ok, no) => {
     const r = indexedDB.open(DB, 1);
     r.onupgradeneeded = () => {
@@ -83,7 +96,7 @@ function db() {
   return opening;
 }
 function run<T>(stores: string[], mode: IDBTransactionMode, f: (t: IDBTransaction) => IDBRequest<T> | void): Promise<T> {
-  return db().then(
+  return idb().then(
     (d) =>
       new Promise<T>((ok, no) => {
         const t = d.transaction(stores, mode);
@@ -137,23 +150,23 @@ function text(v: unknown): string {
 }
 
 /** A cover picture made small (at most 240 px wide), as JPEG. */
-async function thumb(src: Blob | HTMLCanvasElement): Promise<Blob | undefined> {
+async function thumb(src: Blob | HTMLCanvasElement, most = 240): Promise<Blob | undefined> {
   try {
     const img = src instanceof HTMLCanvasElement ? src : await createImageBitmap(src);
-    const w = Math.min(240, img.width);
+    const w = Math.min(most, img.width);
     const h = Math.round((img.height / img.width) * w);
     const c = document.createElement('canvas');
     c.width = w;
     c.height = h;
     c.getContext('2d')!.drawImage(img, 0, 0, w, h);
-    return await new Promise<Blob | undefined>((ok) => c.toBlob((b) => ok(b ?? undefined), 'image/jpeg', 0.8));
+    return await new Promise<Blob | undefined>((ok) => c.toBlob((b) => ok(b ?? undefined), 'image/jpeg', most < 240 ? 0.72 : 0.8));
   } catch {
     return undefined;
   }
 }
 
 /** Title, author and cover, read from the book itself. */
-async function describe(file: File, format: BookFormat): Promise<{title: string; author: string; cover?: Blob}> {
+async function describe(file: File, format: BookFormat, most = 240): Promise<{title: string; author: string; cover?: Blob}> {
   const plain = file.name.replace(/\.[^.]+$/, '');
   if (format === 'pdf') {
     const doc = await openPdf(file);
@@ -169,7 +182,7 @@ async function describe(file: File, format: BookFormat): Promise<{title: string;
       ctx.fillStyle = '#fff';
       ctx.fillRect(0, 0, c.width, c.height);
       await page.render({canvasContext: ctx, viewport: view, canvas: c} as Parameters<typeof page.render>[0]).promise;
-      return {title: info.Title?.trim() || plain, author: info.Author?.trim() || '', cover: await thumb(c)};
+      return {title: info.Title?.trim() || plain, author: info.Author?.trim() || '', cover: await thumb(c, most)};
     } finally {
       void doc.loadingTask.destroy();
     }
@@ -177,37 +190,153 @@ async function describe(file: File, format: BookFormat): Promise<{title: string;
   const {makeBook} = await import('../vendor/foliate-js/view.js');
   const book = await makeBook(file);
   const cover = await Promise.resolve(book.getCover?.()).catch(() => null);
-  return {title: text(book.metadata?.title).trim() || plain, author: text(book.metadata?.author).trim(), cover: cover ? await thumb(cover) : undefined};
+  return {title: text(book.metadata?.title).trim() || plain, author: text(book.metadata?.author).trim(), cover: cover ? await thumb(cover, most) : undefined};
 }
 
+/** A teacher's book, as the class sees it. */
+export interface SharedBook {
+  id: string;
+  title: string;
+  author: string;
+  format: BookFormat;
+  size: number;
+  parts: number;
+  at: number;
+  cover?: string;
+  about?: string;
+}
+/** The biggest file a book can be (the database holds them, and every reader downloads it once). */
+export const MAX_BOOK = 20 * 1024 * 1024;
+const PART = 512 * 1024;
+const FORMATS: BookFormat[] = ['epub', 'pdf', 'mobi', 'fb2', 'cbz'];
+
+export function parseShared(v: unknown): SharedBook[] {
+  const out: SharedBook[] = [];
+  for (const [id, x] of Object.entries((v ?? {}) as Record<string, Partial<SharedBook>>)) {
+    if (!x || typeof x.title !== 'string' || !FORMATS.includes(x.format as BookFormat) || typeof x.parts !== 'number') continue;
+    out.push({id, title: x.title, author: x.author ?? '', format: x.format as BookFormat, size: x.size ?? 0, parts: x.parts, at: x.at ?? 0, cover: x.cover, about: x.about});
+  }
+  return out.sort((a, b) => b.at - a.at);
+}
+/** The class's books (newest first). */
+export const useSharedBooks = (on = true) => useLive(on ? 'books' : null, parseShared);
+
+/** How far each student has read each book: {uid: {bid: {p, at}}} (the teacher reads it all, a student their own). */
+export type Reads = Record<string, Record<string, {p: number; at: number}>>;
+export const useReads = (path: string | null) => useLive(path, (v) => (v ?? {}) as Reads);
+/** How far a student has read a book now (whole per cent). */
+export const sendRead = (uid: string, bid: string, pct: number) => set(ref(db, `bookReads/${uid}/${bid}`), {p: Math.round(Math.min(1, Math.max(0, pct)) * 100), at: serverTimestamp()});
+
+const toBase64 = (b: Blob) =>
+  new Promise<string>((ok, no) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result).slice(String(r.result).indexOf(',') + 1));
+    r.onerror = () => no(r.error);
+    r.readAsDataURL(b);
+  });
+function fromBase64(s: string) {
+  const bin = atob(s);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+const TYPES: Record<BookFormat, string> = {epub: 'application/epub+zip', pdf: 'application/pdf', mobi: 'application/x-mobipocket-ebook', fb2: 'application/x-fictionbook+xml', cbz: 'application/vnd.comicbook+zip'};
+
 /**
- * A book added from the device: read for its title and cover, kept with its file. The same file again is not added
- * twice (its entry is returned). Fails in words when it can't be read or the device has no room.
+ * The teacher adds a book for the class: read for its title and cover, its file written in parts, then the book itself
+ * (so no student sees it before it's all there). A failure part way takes the parts back out. Kept on this device too.
  */
-export async function addBook(uid: string, file: File): Promise<BookEntry> {
+export async function uploadBook(file: File, step?: (done: number, total: number) => void): Promise<string> {
   const format = formatOf(file);
   if (!format) throw new Error('Энэ төрлийн файл нээгдэхгүй. EPUB, PDF, MOBI, FB2 файл нэмнэ үү.');
-  const sig = `${file.name}|${file.size}|${file.lastModified}`;
-  const had = (await listBooks(uid)).find((b) => b.sig === sig);
-  if (had) return had;
-  const room = await navigator.storage?.estimate?.().catch(() => null);
-  if (room?.quota && room.usage !== undefined && file.size > room.quota - room.usage) throw new Error('Төхөөрөмжид зай хүрэлцэхгүй байна.');
-  // Kept unless the user clears it (the browser may otherwise free the space when the device runs short).
-  void navigator.storage?.persist?.().catch(() => false);
+  if (file.size > MAX_BOOK) throw new Error(`Файл ${Math.round(MAX_BOOK / 1048576)} MB-аас том байна.`);
   let about: Awaited<ReturnType<typeof describe>>;
   try {
-    about = await describe(file, format);
+    about = await describe(file, format, 160);
   } catch (e) {
     if (format === 'pdf' && e instanceof Error && /нууц үг|PDF гэж/.test(e.message)) throw e;
     throw new Error('Энэ номыг уншиж чадсангүй. Файл бүтэн эсэхийг шалгана уу.');
   }
-  const entry: BookEntry = {id: crypto.randomUUID(), uid, ...about, format, size: file.size, added: Date.now(), opened: 0, pct: 0, sig};
-  await run(['books', 'files'], 'readwrite', (t) => {
-    t.objectStore('files').put(file, entry.id);
-    t.objectStore('books').put(entry);
-  });
+  const bid = push(ref(db, 'books')).key!;
+  const parts = Math.max(1, Math.ceil(file.size / PART));
+  try {
+    for (let i = 0; i < parts; i++) {
+      step?.(i, parts);
+      await set(ref(db, `bookParts/${bid}/${i}`), await toBase64(file.slice(i * PART, (i + 1) * PART)));
+    }
+    step?.(parts, parts);
+    const cover = about.cover ? `data:image/jpeg;base64,${await toBase64(about.cover)}` : undefined;
+    await set(ref(db, `books/${bid}`), {
+      title: about.title.slice(0, 200) || 'Нэргүй ном',
+      ...(about.author ? {author: about.author.slice(0, 200)} : {}),
+      format,
+      size: file.size,
+      parts,
+      at: serverTimestamp(),
+      ...(cover && cover.length <= 60000 ? {cover} : {}),
+    });
+  } catch (e) {
+    await set(ref(db, `bookParts/${bid}`), null).catch(() => {});
+    throw new Error(e instanceof Error && /permission/i.test(e.message) ? 'Ном нэмэх эрх алга.' : 'Хадгалж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.');
+  }
+  await run(['files'], 'readwrite', (t) => void t.objectStore('files').put(file, `s:${bid}`)).catch(() => {});
+  return bid;
+}
+/** The teacher's word on a book (a task, a page to read to), or none. */
+export const saveAbout = (bid: string, about: string) => set(ref(db, `books/${bid}/about`), about.trim().slice(0, 500) || null);
+/** A book taken off for the class: its file, and how far each read it. Their marks stay on their devices. */
+export async function deleteShared(bid: string) {
+  const reads = ((await get(ref(db, 'bookReads'))).val() ?? {}) as Reads;
+  const ops: Record<string, null> = {[`books/${bid}`]: null, [`bookParts/${bid}`]: null};
+  for (const uid of Object.keys(reads)) if (reads[uid]?.[bid]) ops[`bookReads/${uid}/${bid}`] = null;
+  await update(ref(db), ops);
+  await run(['files'], 'readwrite', (t) => void t.objectStore('files').delete(`s:${bid}`)).catch(() => {});
+}
+
+/** The user's record of a teacher's book on this device, made the first time they open it. */
+export async function entryFor(uid: string, b: SharedBook): Promise<BookEntry> {
+  const id = `${uid}:${b.id}`;
+  const had = await getBook(id);
+  if (had) return had;
+  const entry: BookEntry = {id, uid, bid: b.id, title: b.title, author: b.author, format: b.format, size: b.size, added: b.at, opened: 0, pct: 0, sig: `shared:${b.id}`, ...(b.cover ? {coverUrl: b.cover} : {})};
+  await run(['books'], 'readwrite', (t) => void t.objectStore('books').put(entry));
   return entry;
 }
+/** A teacher's book from the database, by its id (null: there's none). */
+export async function sharedBook(bid: string): Promise<SharedBook | null> {
+  const v = (await get(ref(db, `books/${bid}`))).val();
+  return v ? (parseShared({[bid]: v})[0] ?? null) : null;
+}
+/** A teacher's book's file: from this device, or downloaded once (three parts at a time) and kept. */
+export async function fileOf(b: SharedBook, step?: (done: number, total: number) => void): Promise<Blob> {
+  const had = await getFile(`s:${b.id}`).catch(() => undefined);
+  if (had) return had;
+  const room = await navigator.storage?.estimate?.().catch(() => null);
+  if (room?.quota && room.usage !== undefined && b.size > room.quota - room.usage) throw new Error('Төхөөрөмжид зай хүрэлцэхгүй байна.');
+  void navigator.storage?.persist?.().catch(() => false);
+  const parts: Uint8Array[] = new Array(b.parts);
+  let next = 0;
+  let done = 0;
+  step?.(0, b.parts);
+  const worker = async () => {
+    while (next < b.parts) {
+      const i = next++;
+      const v = (await get(ref(db, `bookParts/${b.id}/${i}`))).val();
+      if (typeof v !== 'string') throw new Error('Номын файл бүрэн биш байна. Багшид хэлнэ үү.');
+      parts[i] = fromBase64(v);
+      step?.(++done, b.parts);
+    }
+  };
+  await Promise.all(Array.from({length: Math.min(3, b.parts)}, worker));
+  // A named file: foliate-js tells kinds of book apart by the name too.
+  const file = new File(parts as BlobPart[], `${b.id}.${b.format}`, {type: TYPES[b.format]});
+  await run(['files'], 'readwrite', (t) => void t.objectStore('files').put(file, `s:${b.id}`)).catch(() => {});
+  return file;
+}
+/** Which teacher's books are downloaded on this device. */
+export const keptFiles = () => run<IDBValidKey[]>(['files'], 'readonly', (t) => t.objectStore('files').getAllKeys()).then((ks) => new Set(ks.map(String).filter((k) => k.startsWith('s:')).map((k) => k.slice(2))));
+/** A downloaded teacher's book let go of (its marks and place stay; it downloads again when opened). */
+export const dropFile = (bid: string) => run(['files'], 'readwrite', (t) => void t.objectStore('files').delete(`s:${bid}`));
 
 const MARKUP = ['application/xhtml+xml', 'text/html', 'image/svg+xml'];
 /** Whether a book's resource is a page (or SVG) to clean before it is shown. */

@@ -1,4 +1,4 @@
-import {ArrowLeft, BookMarked, Bookmark, ChevronLeft, ChevronRight, List, Minus, PenLine, Plus, Search, Trash2, Type} from 'lucide-react';
+import {ArrowLeft, BookMarked, Bookmark, ChevronLeft, ChevronRight, Languages, List, Minus, PenLine, Plus, Search, Settings2, Trash2, Type, Volume2} from 'lucide-react';
 import {useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
 import type {PDFDocumentProxy} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import Loading from '../components/Loading';
@@ -6,27 +6,44 @@ import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import Sheet from '../components/Sheet';
 import {
   ACCEPT,
-  addBook,
   bookCss,
   cleanMarkup,
   deleteBook,
+  deleteShared,
+  dropFile,
+  entryFor,
+  fileOf,
   getBook,
   getFile,
   isMarkup,
+  keptFiles,
   listBooks,
   markOpened,
   MARKS,
+  MAX_BOOK,
   readLook,
+  saveAbout,
   saveLook,
   saveNotes,
   saveProgress,
+  sendRead,
+  sharedBook,
   SIZES,
   SPACINGS,
+  uploadBook,
+  useReads,
+  useSharedBooks,
   type BookEntry,
   type BookNote,
   type MarkColor,
   type ReadLook,
+  type Reads,
+  type SharedBook,
 } from '../lib/books';
+import {addSet, addWords, useMySets} from '../lib/english';
+import {useLive} from '../lib/live';
+import {canSpeak, speak} from '../lib/speech';
+import {translate, translateUrl, type Translation} from '../lib/translate';
 import {openPdf} from '../lib/pdf';
 import {Link, navigate, useLocation} from '../lib/router';
 import {useSession} from '../lib/session';
@@ -34,9 +51,10 @@ import {useTheme} from '../lib/theme';
 import type {FoliateView, RelocateDetail, SearchHit, TocItem} from '../vendor/foliate-js/view';
 
 /**
- * /books «Ном»: books from the user's device (EPUB, PDF, MOBI, FB2, CBZ), kept on it (lib/books) and read here: the
- * list with covers and how far each is read, and the reader (?read=id), which opens where reading stopped, with marked
- * passages and notes, bookmarks and a search (as Readest and Foliate do), all kept on the device.
+ * /books «Ном»: the teacher's books for the class (lib/books). The teacher adds them and sees who has read how far;
+ * everyone reads them here (?read=id), each book downloaded once to the device. The reader opens where reading
+ * stopped, with marked passages and notes, bookmarks and a search (as Readest and Foliate do), a passage translated or
+ * read aloud, and a word from an English book put into one's English notes to learn.
  */
 export default function Books() {
   const session = useSession();
@@ -45,47 +63,74 @@ export default function Books() {
   if (!session.user) return <LockedNote text="Ном уншихын тулд нэвтэрнэ үү." />;
   if (!session.admin && (!session.profile || session.profile.disabled)) return <InactiveNote blocked={!!session.profile?.disabled} />;
   const id = q.get('read');
-  return id ? <Reader key={id} uid={session.user.uid} id={id} /> : <Library uid={session.user.uid} />;
+  return id ? <Reader key={id} uid={session.user.uid} id={id} admin={session.admin} /> : <Library uid={session.user.uid} admin={session.admin} />;
 }
 
 const DONE = 0.99;
+const mb = (n: number) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(n < 10485760 ? 1 : 0)} MB`);
+const hrefOf = (e: BookEntry) => `/books?read=${encodeURIComponent(e.bid ?? e.id)}`;
 
-function Library({uid}: {uid: string}) {
-  const [books, setBooks] = useState<BookEntry[] | null>(null);
-  const [busy, setBusy] = useState(false);
+function Library({uid, admin}: {uid: string; admin: boolean}) {
+  const shared = useSharedBooks();
+  const reads = useReads(admin ? 'bookReads' : null);
+  // What this user has done in each book on this device, and which books are downloaded here.
+  const [mine, setMine] = useState<BookEntry[] | null>(null);
+  const [kept, setKept] = useState<Set<string>>(new Set());
+  const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  const [manage, setManage] = useState<string | null>(null);
   const pick = useRef<HTMLInputElement>(null);
   const load = () =>
-    listBooks(uid).then(setBooks, () => {
-      setBooks([]);
-      setError('Энэ хөтөч ном хадгалж чадахгүй байна (нууц горимд байж магадгүй).');
-    });
+    Promise.all([listBooks(uid), keptFiles()]).then(
+      ([list, files]) => {
+        setMine(list);
+        setKept(files);
+      },
+      () => {
+        setMine([]);
+        setError('Энэ хөтөч ном хадгалж чадахгүй байна (нууц горимд байж магадгүй).');
+      },
+    );
   useEffect(() => {
     void load();
     // `uid` is the only input.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid]);
+  // A book the teacher took off: its download let go of (the space), its marks kept.
+  useEffect(() => {
+    if (!shared?.length) return;
+    const ids = new Set(shared.map((b) => b.id));
+    for (const k of kept) if (!ids.has(k)) void dropFile(k).catch(() => {});
+  }, [shared, kept]);
   const add = async (files: FileList | null) => {
     if (!files?.length) return;
-    setBusy(true);
     setError('');
     for (const f of [...files]) {
       try {
-        await addBook(uid, f);
+        await uploadBook(f, (done, total) => setBusy(`«${f.name}» хадгалж байна: ${Math.round((done / total) * 100)}%`));
       } catch (e) {
         setError(`«${f.name}»: ${(e as Error).message}`);
       }
     }
-    setBusy(false);
+    setBusy('');
     await load();
   };
-  const remove = async (b: BookEntry) => {
+  const removeOwn = async (b: BookEntry) => {
     if (!confirm(`«${b.title}»-г энэ төхөөрөмжөөс устгах уу? Тэмдэглэл нь хамт устна.`)) return;
     await deleteBook(b.id).catch(() => setError('Устгаж чадсангүй.'));
     await load();
   };
+  const free = async (b: SharedBook) => {
+    if (!confirm(`«${b.title}»-ийн татсан файлыг утаснаас устгах уу? Тэмдэглэл нь үлдэнэ, дахин нээхэд татна.`)) return;
+    await dropFile(b.id).catch(() => setError('Устгаж чадсангүй.'));
+    await load();
+  };
+  const own = mine?.filter((e) => !e.bid) ?? [];
+  const live = new Set(shared?.map((b) => b.id));
   // The book being read: the last opened, not finished.
-  const going = books?.find((b) => b.opened && b.pct < DONE);
+  const going = mine?.find((e) => e.opened && e.pct < DONE && (!e.bid || live.has(e.bid)));
+  const students = admin ? Object.keys(reads ?? {}).length : 0;
+  const managed = shared?.find((b) => b.id === manage);
   return (
     <div className="mx-auto max-w-4xl space-y-5 py-4 sm:py-6" data-books>
       <header className="space-y-3">
@@ -95,28 +140,42 @@ function Library({uid}: {uid: string}) {
           </span>
           <h1 className="text-2xl font-bold">Ном</h1>
         </div>
-        <p className="text-sm text-neutral-400">Утсан дээрх номоо нэмээд эндээс уншина. Хаана хүртэл уншсаныг санана.</p>
-        <button
-          type="button"
-          onClick={() => pick.current?.click()}
-          disabled={busy}
-          className="flex items-center gap-2 rounded-full bg-sky-500 px-4 py-2 text-sm font-semibold text-black hover:bg-sky-400 disabled:opacity-60"
-          data-book-add
-        >
-          <Plus size={16} /> {busy ? 'Нэмж байна…' : 'Ном нэмэх'}
-        </button>
-        <input
-          ref={pick}
-          type="file"
-          accept={ACCEPT}
-          multiple
-          className="hidden"
-          onChange={(e) => {
-            void add(e.target.files);
-            e.target.value = '';
-          }}
-          data-book-file
-        />
+        <p className="text-sm text-neutral-400">
+          {admin ? 'Ангидаа ном нэмнэ. Сурагчид бүгд уншина, хэн хэр уншсаныг эндээс харна.' : 'Багшийн нэмсэн ном. Тодруулга, тэмдэглэл чинь энэ утсанд хадгалагдана.'}
+        </p>
+        {admin && (
+          <>
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => pick.current?.click()}
+                disabled={!!busy}
+                className="flex items-center gap-2 rounded-full bg-sky-500 px-4 py-2 text-sm font-semibold text-black hover:bg-sky-400 disabled:opacity-60"
+                data-book-add
+              >
+                <Plus size={16} /> {busy ? 'Нэмж байна…' : 'Ном нэмэх'}
+              </button>
+              <span className="text-xs text-neutral-500">EPUB, PDF, MOBI, FB2 · {mb(MAX_BOOK)} хүртэл</span>
+            </div>
+            {busy && (
+              <p className="text-sm text-neutral-300" role="status" data-book-busy>
+                {busy}
+              </p>
+            )}
+            <input
+              ref={pick}
+              type="file"
+              accept={ACCEPT}
+              multiple
+              className="hidden"
+              onChange={(e) => {
+                void add(e.target.files);
+                e.target.value = '';
+              }}
+              data-book-file
+            />
+          </>
+        )}
       </header>
       {error && (
         <p className="rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-300" role="alert" data-book-error>
@@ -124,8 +183,8 @@ function Library({uid}: {uid: string}) {
         </p>
       )}
       {going && (
-        <Link href={`/books?read=${encodeURIComponent(going.id)}`} className="flex items-center gap-3 rounded-2xl bg-amber-500/10 p-3 hover:bg-amber-500/15" data-book-going={going.id}>
-          <Cover b={going} className="h-16 w-12 shrink-0 rounded-lg" />
+        <Link href={hrefOf(going)} className="flex items-center gap-3 rounded-2xl bg-amber-500/10 p-3 hover:bg-amber-500/15" data-book-going={going.bid ?? going.id}>
+          <Cover title={going.title} format={going.format} blob={going.cover} url={going.coverUrl} className="h-16 w-12 shrink-0 rounded-lg" />
           <span className="min-w-0 flex-1">
             <span className="block text-xs font-semibold text-amber-300">Үргэлжлүүлэх</span>
             <span className="block truncate font-semibold">{going.title}</span>
@@ -137,70 +196,210 @@ function Library({uid}: {uid: string}) {
           <ChevronRight size={18} className="shrink-0 text-neutral-400" />
         </Link>
       )}
-      {books === null ? (
+      {shared === null || mine === null ? (
         <Loading />
-      ) : !books.length ? (
+      ) : !shared.length ? (
         <section className="rounded-2xl border border-dashed border-neutral-700 p-6 text-center" data-books-empty>
           <BookMarked size={28} className="mx-auto text-neutral-500" />
           <p className="mt-2 font-semibold">Одоогоор ном алга</p>
-          <p className="mt-1 text-sm text-neutral-400">EPUB, PDF, MOBI, FB2 файл нэмж болно.</p>
+          <p className="mt-1 text-sm text-neutral-400">{admin ? 'Нэмсэн ном тань сурагчдад шууд харагдана.' : 'Багш ном нэмэхээр энд гарна.'}</p>
         </section>
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" data-book-list>
-          {books.map((b) => (
-            <BookCard key={b.id} b={b} onRemove={() => void remove(b)} />
+          {shared.map((b) => (
+            <SharedCard
+              key={b.id}
+              b={b}
+              e={mine.find((e) => e.bid === b.id)}
+              kept={kept.has(b.id)}
+              readers={admin ? Object.values(reads ?? {}).filter((r) => r[b.id]).length : null}
+              onManage={admin ? () => setManage(b.id) : undefined}
+              onFree={() => void free(b)}
+            />
           ))}
         </ul>
       )}
-      <p className="text-xs text-neutral-500">Ном зөвхөн энэ төхөөрөмжид хадгалагдана, сайт руу илгээгдэхгүй.</p>
+      {own.length > 0 && (
+        <section className="space-y-2" data-books-own>
+          <h2 className="font-semibold">Өмнө нэмсэн ном</h2>
+          <p className="text-xs text-neutral-500">Энэ төхөөрөмж дээр л байгаа. Цаашид номыг багш нэмнэ.</p>
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {own.map((b) => (
+              <li key={b.id} className="relative min-w-0" data-book={b.id}>
+                <Link href={hrefOf(b)} className="block rounded-2xl bg-neutral-900 p-2 hover:bg-neutral-800">
+                  <Cover title={b.title} format={b.format} blob={b.cover} className="aspect-[3/4] rounded-xl" />
+                  <span className="mt-2 line-clamp-2 block text-sm font-semibold leading-snug">{b.title}</span>
+                  <Progress e={b} />
+                </Link>
+                <button type="button" onClick={() => void removeOwn(b)} aria-label={`«${b.title}» устгах`} className="absolute right-3 top-3 rounded-full bg-black/60 p-1.5 text-neutral-200 hover:text-red-300" data-book-remove>
+                  <Trash2 size={14} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {!admin && shared?.length ? <p className="text-xs text-neutral-500">Ном нэг удаа татагдаад утсанд хадгалагдана.</p> : null}
+      {admin && students > 0 && <p className="text-xs text-neutral-500">{students} сурагч ном уншиж эхэлсэн.</p>}
+      {managed && <ManageSheet b={managed} reads={reads ?? {}} onClose={() => setManage(null)} onError={setError} />}
     </div>
   );
 }
 
 /** A book's cover picture, or its title on a plain card. */
-function Cover({b, className = ''}: {b: BookEntry; className?: string}) {
+function Cover({title, format, blob, url, className = ''}: {title: string; format: string; blob?: Blob; url?: string; className?: string}) {
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => {
-    if (!b.cover) return;
-    const u = URL.createObjectURL(b.cover);
+    if (!blob) return;
+    const u = URL.createObjectURL(blob);
     setSrc(u);
     return () => URL.revokeObjectURL(u);
-  }, [b.cover]);
+  }, [blob]);
+  const shown = url ?? src;
   return (
     <span className={`relative block overflow-hidden bg-neutral-800 ${className}`}>
-      {src ? (
-        <img src={src} alt="" className="h-full w-full object-cover" />
+      {shown ? (
+        <img src={shown} alt="" className="h-full w-full object-cover" />
       ) : (
         <span className="flex h-full flex-col justify-between p-2">
-          <span className="line-clamp-5 text-xs font-semibold text-neutral-200">{b.title}</span>
-          <span className="text-[10px] uppercase text-neutral-500">{b.format}</span>
+          <span className="line-clamp-5 text-xs font-semibold text-neutral-200">{title}</span>
+          <span className="text-[10px] uppercase text-neutral-500">{format}</span>
         </span>
       )}
     </span>
   );
 }
 
-function BookCard({b, onRemove}: {b: BookEntry; onRemove: () => void}) {
-  const pct = Math.round(b.pct * 100);
-  const marks = b.notes?.length ?? 0;
+/** How far a book is read: a bar and the per cent, «Дууссан» or «Шинэ»; its notes counted. */
+function Progress({e}: {e?: BookEntry}) {
+  const pct = Math.round((e?.pct ?? 0) * 100);
+  const marks = e?.notes?.length ?? 0;
+  return (
+    <>
+      <span className="mt-1.5 flex items-center gap-2">
+        <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-neutral-800">
+          <span className="block h-full rounded-full bg-amber-400" style={{width: `${pct}%`}} />
+        </span>
+        <span className="text-xs tabular-nums text-neutral-400">{e && e.pct >= DONE ? 'Дууссан' : e?.opened ? `${pct}%` : 'Шинэ'}</span>
+      </span>
+      {marks > 0 && <span className="mt-1 block text-xs text-neutral-500">{marks} тэмдэглэл</span>}
+    </>
+  );
+}
+
+function SharedCard({b, e, kept, readers, onManage, onFree}: {b: SharedBook; e?: BookEntry; kept: boolean; readers: number | null; onManage?: () => void; onFree: () => void}) {
   return (
     <li className="relative min-w-0" data-book={b.id}>
-      <Link href={`/books?read=${encodeURIComponent(b.id)}`} className="group block rounded-2xl bg-neutral-900 p-2 hover:bg-neutral-800">
-        <Cover b={b} className="aspect-[3/4] rounded-xl" />
+      <Link href={`/books?read=${encodeURIComponent(b.id)}`} className="block rounded-2xl bg-neutral-900 p-2 hover:bg-neutral-800">
+        <Cover title={b.title} format={b.format} url={b.cover} className="aspect-[3/4] rounded-xl" />
         <span className="mt-2 line-clamp-2 block text-sm font-semibold leading-snug">{b.title}</span>
         {b.author && <span className="block truncate text-xs text-neutral-400">{b.author}</span>}
-        <span className="mt-1.5 flex items-center gap-2">
-          <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-neutral-800">
-            <span className="block h-full rounded-full bg-amber-400" style={{width: `${pct}%`}} />
+        {b.about && (
+          <span className="mt-1 line-clamp-3 block rounded-lg bg-sky-500/10 px-2 py-1 text-xs text-sky-200" data-book-about>
+            {b.about}
           </span>
-          <span className="text-xs tabular-nums text-neutral-400">{b.pct >= DONE ? 'Дууссан' : b.opened ? `${pct}%` : 'Шинэ'}</span>
-        </span>
-        {marks > 0 && <span className="mt-1 block text-xs text-neutral-500">{marks} тэмдэглэл</span>}
+        )}
+        <Progress e={e} />
+        {!kept && readers === null && <span className="mt-1 block text-xs text-neutral-500">{mb(b.size)} татна</span>}
+        {readers !== null && <span className="mt-1 block text-xs text-neutral-400" data-book-readers>{readers ? `${readers} сурагч уншиж байна` : 'Уншаагүй байна'}</span>}
       </Link>
-      <button type="button" onClick={onRemove} aria-label={`«${b.title}» устгах`} className="absolute right-3 top-3 rounded-full bg-black/60 p-1.5 text-neutral-200 hover:text-red-300" data-book-remove>
-        <Trash2 size={14} />
-      </button>
+      {onManage ? (
+        <button type="button" onClick={onManage} aria-label={`«${b.title}»: хэн уншсан, тайлбар, устгах`} className="absolute right-3 top-3 rounded-full bg-black/60 p-1.5 text-neutral-200 hover:text-white" data-book-manage>
+          <Settings2 size={14} />
+        </button>
+      ) : (
+        kept && (
+          <button type="button" onClick={onFree} aria-label={`«${b.title}»-ийн татсан файлыг утаснаас устгах`} className="absolute right-3 top-3 rounded-full bg-black/60 p-1.5 text-neutral-200 hover:text-red-300" data-book-free>
+            <Trash2 size={14} />
+          </button>
+        )
+      )}
     </li>
+  );
+}
+
+/** The teacher's sheet for a book: their word on it for the class, who has read how far (and who hasn't begun), delete. */
+function ManageSheet({b, reads, onClose, onError}: {b: SharedBook; reads: Reads; onClose: () => void; onError: (e: string) => void}) {
+  const users = useLive('users', (v) => (v ?? {}) as Record<string, {name?: string; username?: string; disabled?: boolean}>);
+  const [about, setAbout] = useState(b.about ?? '');
+  const [saved, setSaved] = useState(false);
+  const nameOf = (uid: string) => users?.[uid]?.name || users?.[uid]?.username || 'Нэргүй';
+  const read = Object.entries(reads)
+    .filter(([, r]) => r[b.id])
+    .map(([uid, r]) => ({uid, ...r[b.id]}))
+    .sort((x, y) => y.p - x.p || y.at - x.at);
+  const not = users ? Object.entries(users).filter(([uid, u]) => u.username && !u.disabled && !reads[uid]?.[b.id]) : [];
+  const remove = async () => {
+    if (!confirm(`«${b.title}»-г ангиас устгах уу? Сурагчдад харагдахаа болино.`)) return;
+    try {
+      await deleteShared(b.id);
+      onClose();
+    } catch {
+      onError('Устгаж чадсангүй.');
+    }
+  };
+  return (
+    <Sheet title={b.title} sub={`${b.format.toUpperCase()} · ${mb(b.size)}`} onClose={onClose}>
+      <div className="space-y-4 pb-2" data-book-sheet>
+        <form
+          className="space-y-2"
+          onSubmit={(ev) => {
+            ev.preventDefault();
+            void saveAbout(b.id, about).then(
+              () => setSaved(true),
+              () => onError('Хадгалж чадсангүй.'),
+            );
+          }}
+        >
+          <label className="block text-sm text-neutral-400" htmlFor="book-about">
+            Сурагчдад хэлэх үг
+          </label>
+          <textarea
+            id="book-about"
+            value={about}
+            onChange={(ev) => {
+              setAbout(ev.target.value);
+              setSaved(false);
+            }}
+            maxLength={500}
+            rows={2}
+            placeholder="Жишээ нь: 1–3-р бүлгийг баасан гараг гэхэд уншина."
+            className="w-full rounded-xl bg-neutral-800 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-sky-500"
+            data-book-about-input
+          />
+          <button type="submit" className="rounded-full bg-sky-500 px-4 py-1.5 text-sm font-semibold text-black hover:bg-sky-400" data-book-about-save>
+            {saved ? 'Хадгалсан' : 'Хадгалах'}
+          </button>
+        </form>
+        <section>
+          <h3 className="mb-1.5 text-sm font-semibold">Уншиж байгаа ({read.length})</h3>
+          {read.length ? (
+            <ul className="divide-y divide-neutral-800 text-sm" data-book-read-list>
+              {read.map((r) => (
+                <li key={r.uid} className="flex items-center gap-2 py-1.5">
+                  <span className="min-w-0 flex-1 truncate">{nameOf(r.uid)}</span>
+                  <span className="text-xs text-neutral-500">{new Date(r.at).toLocaleDateString('mn-MN', {month: 'numeric', day: 'numeric'})}</span>
+                  <span className="w-12 text-right tabular-nums">{r.p >= 99 ? 'Дууссан' : `${r.p}%`}</span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-sm text-neutral-500">Одоогоор хэн ч нээгээгүй.</p>
+          )}
+        </section>
+        {not.length > 0 && (
+          <details className="text-sm">
+            <summary className="cursor-pointer text-neutral-400">Нээгээгүй ({not.length})</summary>
+            <p className="mt-1 text-neutral-300" data-book-not-read>
+              {not.map(([uid]) => nameOf(uid)).join(', ')}
+            </p>
+          </details>
+        )}
+        <button type="button" onClick={() => void remove()} className="flex items-center gap-2 rounded-full border border-red-500/40 px-4 py-1.5 text-sm text-red-300 hover:bg-red-500/10" data-book-delete>
+          <Trash2 size={15} /> Ангиас устгах
+        </button>
+      </div>
+    </Sheet>
   );
 }
 
@@ -216,6 +415,11 @@ interface Pages {
   search?: (q: string, found: (label: string, hits: SearchHit[]) => void) => Promise<void>;
   clearSearch?: () => void;
 }
+/** A passage selected in the book, with the sentence around it (for a word's example). */
+interface Selected {
+  text: string;
+  around?: string;
+}
 interface Where {
   pct: number;
   loc?: string;
@@ -225,51 +429,81 @@ interface Where {
 }
 
 /** A book open: its pages, a bar above (back, bookmark, search, contents, look) and below (back, where, on). */
-function Reader({uid, id}: {uid: string; id: string}) {
-  const [book, setBook] = useState<{entry: BookEntry; file: Blob} | null | 'gone'>(null);
+function Reader({uid, id, admin}: {uid: string; id: string; admin: boolean}) {
+  const [book, setBook] = useState<{entry: BookEntry; file: Blob} | null | {failed: string}>(null);
+  const [got, setGot] = useState<{done: number; size: number} | null>(null);
   const [where, setWhere] = useState<Where>({pct: 0});
   const [toc, setToc] = useState<TocItem[]>([]);
   const [notes, setNotes] = useState<BookNote[]>([]);
   const [open, setOpen] = useState<'toc' | 'look' | 'search' | null>(null);
   const [editing, setEditing] = useState<BookNote | null>(null);
-  const [selected, setSelected] = useState('');
+  const [selected, setSelected] = useState<Selected | null>(null);
+  const [say, setSay] = useState<Selected | null>(null);
   const [look, setLook] = useState<ReadLook>(readLook);
   const [zoom, setZoom] = useState(1);
   const pages = useRef<Pages | null>(null);
+  // This user's record of the book on this device, and (for a teacher's book read by a student) how far they've told.
+  const key = useRef('');
+  const told = useRef<{bid: string; p: number} | null>(null);
   const {light} = useTheme();
   useEffect(() => {
     let live = true;
-    Promise.all([getBook(id), getFile(id)])
-      .then(([entry, file]) => {
-        if (!live) return;
-        if (!entry || !file || entry.uid !== uid) return setBook('gone');
-        setBook({entry, file});
-        setNotes(entry.notes ?? []);
-        setWhere({pct: entry.pct, loc: entry.loc, chapter: entry.chapter});
-        void markOpened(id);
-      })
-      .catch(() => live && setBook('gone'));
+    (async () => {
+      // A teacher's book (its id), or one added from this device before (its own id).
+      let entry = (await getBook(`${uid}:${id}`)) ?? null;
+      if (!entry) {
+        const before = await getBook(id);
+        if (before && before.uid === uid && !before.bid) entry = before;
+      }
+      let file: Blob | undefined;
+      if (entry && !entry.bid) file = await getFile(entry.id);
+      else {
+        file = await getFile(`s:${id}`).catch(() => undefined);
+        if (!entry || !file) {
+          const b = await sharedBook(id);
+          if (!b) return live && setBook({failed: 'Ном олдсонгүй. Багш устгасан байж магадгүй.'});
+          entry ??= await entryFor(uid, b);
+          file ??= await fileOf(b, (done, total) => live && setGot({done: done / total, size: b.size}));
+        }
+      }
+      if (!live) return;
+      if (!entry || !file) return setBook({failed: 'Ном олдсонгүй.'});
+      // foliate-js reads a book's kind from its file's name as well.
+      if (!(file instanceof File)) file = new File([file], `book.${entry.format}`, {type: file.type});
+      key.current = entry.id;
+      if (entry.bid && !admin) told.current = {bid: entry.bid, p: -1};
+      setBook({entry, file});
+      setNotes(entry.notes ?? []);
+      setWhere({pct: entry.pct, loc: entry.loc, chapter: entry.chapter});
+      void markOpened(entry.id);
+    })().catch((e: unknown) => live && setBook({failed: e instanceof Error && /зай|бүрэн/.test(e.message) ? e.message : 'Номыг татаж чадсангүй. Интернэтээ шалгаад дахин нээнэ үү.'}));
     return () => {
       live = false;
     };
-  }, [id, uid]);
-  // Kept as reading goes, a moment after the page settles, and on leaving the book.
+  }, [id, uid, admin]);
+  // Kept as reading goes, a moment after the page settles, and on leaving the book; a student's per cent told to the
+  // teacher when it changes.
   const saved = useRef('');
   const latest = useRef<Where | null>(null);
   const save = (w: Where) => {
-    const key = JSON.stringify(w);
-    if (key === saved.current) return;
-    saved.current = key;
-    void saveProgress(id, w).catch(() => {});
+    const k = JSON.stringify(w);
+    if (k === saved.current || !key.current) return;
+    saved.current = k;
+    void saveProgress(key.current, w).catch(() => {});
+    const t = told.current;
+    if (t && Math.round(w.pct * 100) !== t.p) {
+      t.p = Math.round(w.pct * 100);
+      void sendRead(uid, t.bid, w.pct).catch(() => {});
+    }
   };
   useEffect(() => {
-    if (!book || book === 'gone') return;
+    if (!book || 'failed' in book) return;
     latest.current = where;
     const t = setTimeout(() => save(where), 800);
     return () => clearTimeout(t);
     // `save` writes `where` for this book.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [where, book, id]);
+  }, [where, book]);
   useEffect(
     () => () => {
       if (latest.current) save(latest.current);
@@ -280,23 +514,37 @@ function Reader({uid, id}: {uid: string; id: string}) {
   );
   // The arrow keys turn pages.
   useEffect(() => {
-    const key = (e: KeyboardEvent) => {
-      if (open || editing || (e.target as HTMLElement)?.closest?.('input, textarea')) return;
+    const k = (e: KeyboardEvent) => {
+      if (open || editing || say || (e.target as HTMLElement)?.closest?.('input, textarea')) return;
       if (e.key === 'ArrowRight' || e.key === 'PageDown') pages.current?.next();
       if (e.key === 'ArrowLeft' || e.key === 'PageUp') pages.current?.prev();
     };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, [open, editing]);
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [open, editing, say]);
   const keep = (list: BookNote[]) => {
     setNotes(list);
-    void saveNotes(id, list).catch(() => {});
+    void saveNotes(key.current, list).catch(() => {});
   };
-  if (book === null) return <Loading />;
-  if (book === 'gone')
+  if (book === null)
+    return got ? (
+      <CenterNote title="Ном татаж байна">
+        <div className="mx-auto mt-2 h-2 w-56 max-w-full overflow-hidden rounded-full bg-neutral-800" role="progressbar" aria-valuenow={Math.round(got.done * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Татаж байна">
+          <div className="h-full rounded-full bg-amber-400 transition-[width]" style={{width: `${Math.round(got.done * 100)}%`}} />
+        </div>
+        <p className="mt-2 text-sm text-neutral-400" data-book-getting>
+          {Math.round(got.done * 100)}% · {mb(got.size)}. Нэг удаа татна.
+        </p>
+      </CenterNote>
+    ) : (
+      <Loading />
+    );
+  if ('failed' in book)
     return (
-      <CenterNote title="Ном олдсонгүй">
-        <p className="text-sm text-neutral-400">Өөр төхөөрөмж дээр нэмсэн бол энд дахин нэмнэ үү.</p>
+      <CenterNote title="Нээж чадсангүй">
+        <p className="text-sm text-neutral-400" data-book-failed>
+          {book.failed}
+        </p>
         <Link href="/books" className="mt-3 inline-block text-amber-300 hover:underline">
           Номын сан руу буцах
         </Link>
@@ -322,7 +570,7 @@ function Reader({uid, id}: {uid: string; id: string}) {
     if (!m) return;
     const n: BookNote = {id: crypto.randomUUID(), kind: 'mark', loc: m.loc, text: m.text, color, chapter: where.chapter, pct: where.pct, at: Date.now()};
     keep([...notes, n]);
-    setSelected('');
+    setSelected(null);
     if (withNote) setEditing(n);
   };
   return (
@@ -379,13 +627,24 @@ function Reader({uid, id}: {uid: string; id: string}) {
         )}
       </div>
       {selected ? (
-        <div className={`${bar} h-14 shrink-0 gap-2 border-t px-3 pb-[env(safe-area-inset-bottom)]`} data-reader-selected>
-          <span className="text-xs text-neutral-400">Тодруулах</span>
+        <div className={`${bar} h-14 shrink-0 gap-1.5 border-t px-2 pb-[env(safe-area-inset-bottom)]`} data-reader-selected>
           {(Object.keys(MARKS) as MarkColor[]).map((c) => (
-            <button key={c} type="button" onClick={() => mark(c)} aria-label={`${COLOR_NAMES[c]}аар тодруулах`} className="h-8 w-8 shrink-0 rounded-full ring-2 ring-transparent hover:ring-neutral-400" style={{background: MARKS[c]}} data-mark={c} />
+            <button key={c} type="button" onClick={() => mark(c)} aria-label={`${COLOR_NAMES[c]}аар тодруулах`} className="h-7 w-7 shrink-0 rounded-full ring-2 ring-transparent hover:ring-neutral-400" style={{background: MARKS[c]}} data-mark={c} />
           ))}
-          <button type="button" onClick={() => mark('yellow', true)} className="ml-auto flex items-center gap-1.5 rounded-full bg-neutral-800 px-3 py-1.5 text-sm hover:bg-neutral-700" data-mark-note>
-            <PenLine size={15} /> Тэмдэглэл
+          <span className="flex-1" />
+          <button type="button" onClick={() => setSay(selected)} className={tool} data-reader-translate>
+            <Languages size={17} />
+            Орчуулах
+          </button>
+          {latin(selected.text) && canSpeak() && (
+            <button type="button" onClick={() => speak(selected.text.slice(0, 1000))} className={tool} data-reader-speak>
+              <Volume2 size={17} />
+              Сонсох
+            </button>
+          )}
+          <button type="button" onClick={() => mark('yellow', true)} className={tool} data-mark-note>
+            <PenLine size={17} />
+            Тэмдэглэл
           </button>
         </div>
       ) : (
@@ -441,6 +700,7 @@ function Reader({uid, id}: {uid: string; id: string}) {
           </div>
         </Sheet>
       )}
+      {say && <TranslateSheet sel={say} uid={uid} canKeep={!admin} onClose={() => setSay(null)} />}
       {editing && (
         <NoteSheet
           note={editing}
@@ -462,6 +722,10 @@ function Reader({uid, id}: {uid: string; id: string}) {
 }
 
 const COLOR_NAMES: Record<MarkColor, string> = {yellow: 'Шар', green: 'Ногоон', blue: 'Цэнхэр', pink: 'Ягаан'};
+const tool = 'flex w-[3.6rem] shrink-0 flex-col items-center gap-0.5 rounded-xl py-1 text-[10px] text-neutral-300 hover:bg-neutral-800';
+/** English (Latin letters, no Cyrillic): read aloud, translated into Mongolian, a word put into the English notes. */
+const latin = (t: string) => /[A-Za-z]/.test(t) && !/[\u0400-\u04FF]/.test(t);
+
 
 function Chips<T extends string | number>({label, items, value, onChange}: {label: string; items: [T, ReactNode][]; value: T; onChange: (v: T) => void}) {
   return (
@@ -653,6 +917,127 @@ function TocList({items, current, onPick, depth = 0}: {items: TocItem[]; current
  * A selection's ends moved into its text (a whole paragraph picked by the element ends on the element itself, and its
  * place then names no words): the first and last letters of the text in it.
  */
+/** The sentence a passage stands in (at most 300 letters): an example for a word put into the English notes. */
+function sentenceOf(r: Range, text: string): string | undefined {
+  const start = r.startContainer;
+  const block = (start.nodeType === Node.ELEMENT_NODE ? (start as Element) : start.parentElement)?.closest('p, li, blockquote, dd, td, h1, h2, h3, h4, h5, h6, div');
+  const all = block?.textContent?.replace(/\s+/g, ' ').trim();
+  const t = text.replace(/\s+/g, ' ');
+  const at = all ? all.indexOf(t) : -1;
+  if (!all || at < 0) return undefined;
+  const from = Math.max(all.lastIndexOf('. ', at), all.lastIndexOf('! ', at), all.lastIndexOf('? ', at));
+  const end = /[.!?](\s|$)/.exec(all.slice(at + t.length));
+  const out = all.slice(from < 0 ? 0 : from + 2, end ? at + t.length + end.index + 1 : all.length).trim();
+  return out.length > t.length && out.length <= 300 ? out : undefined;
+}
+
+const FROM_BOOKS = 'Номоос';
+/**
+ * A passage translated (lib/translate: Google, asked on the tap), English read aloud, and a word or short phrase from
+ * an English book put into the student's own English note «Номоос», with the sentence it stood in, to learn there.
+ */
+function TranslateSheet({sel, uid, canKeep, onClose}: {sel: Selected; uid: string; canKeep: boolean; onClose: () => void}) {
+  const en = latin(sel.text);
+  const [t, setT] = useState<Translation | null | undefined>(undefined);
+  const [pick, setPick] = useState('');
+  const [kept, setKept] = useState<'' | 'saving' | 'done' | 'failed'>('');
+  const sets = useMySets(canKeep ? uid : null);
+  useEffect(() => {
+    let live = true;
+    void translate(sel.text, en ? 'en' : 'mn').then((r) => {
+      if (!live) return;
+      setT(r);
+      setPick(r?.text ?? '');
+    });
+    return () => {
+      live = false;
+    };
+  }, [sel.text, en]);
+  const word = en && sel.text.split(/\s+/).length <= 4 && sel.text.length <= 60;
+  const keepWord = async () => {
+    if (!pick || !sets) return;
+    setKept('saving');
+    try {
+      const o = {mine: true as const, uid};
+      const sid = sets.find((x) => x.title === FROM_BOOKS && !x.archived)?.id ?? addSet(o, FROM_BOOKS).id;
+      await addWords(o, sid, [{en: sel.text, mn: pick, ...(sel.around ? {ex: sel.around} : {})}]);
+      setKept('done');
+    } catch {
+      setKept('failed');
+    }
+  };
+  return (
+    <Sheet title="Орчуулга" onClose={onClose}>
+      <div className="space-y-3 pb-2" data-translate-sheet>
+        <p className="line-clamp-4 rounded-xl bg-neutral-800 px-3 py-2 text-sm text-neutral-200">{sel.text}</p>
+        {t === undefined ? (
+          <p className="text-sm text-neutral-400">Орчуулж байна…</p>
+        ) : t ? (
+          <>
+            <p className="text-lg font-semibold" data-translate-text>
+              {t.text}
+            </p>
+            {word && t.alts.length > 0 && (
+              <div className="flex flex-wrap gap-1.5" aria-label="Өөр утга">
+                {[t.text, ...t.alts].map((a) => (
+                  <button
+                    key={a}
+                    type="button"
+                    onClick={() => setPick(a)}
+                    aria-pressed={a === pick}
+                    className={`rounded-full border px-2.5 py-1 text-sm ${a === pick ? 'border-amber-400 bg-amber-500/15 text-amber-100' : 'border-neutral-700 text-neutral-300'}`}
+                  >
+                    {a}
+                  </button>
+                ))}
+              </div>
+            )}
+          </>
+        ) : (
+          <p className="text-sm text-neutral-400">
+            Орчуулж чадсангүй.{' '}
+            <a href={translateUrl(sel.text, en ? 'en' : 'mn')} target="_blank" rel="noreferrer" className="text-sky-300 underline">
+              Google Translate-д нээх
+            </a>
+          </p>
+        )}
+        {word && sel.around && <p className="text-xs text-neutral-400">Жишээ: {sel.around}</p>}
+        <div className="flex flex-wrap gap-2">
+          {en && canSpeak() && (
+            <button type="button" onClick={() => speak(sel.text.slice(0, 1000))} className="flex items-center gap-1.5 rounded-full bg-neutral-800 px-3 py-1.5 text-sm hover:bg-neutral-700">
+              <Volume2 size={15} /> Сонсох
+            </button>
+          )}
+          {word && canKeep && t && kept !== 'done' && (
+            <button
+              type="button"
+              onClick={() => void keepWord()}
+              disabled={kept === 'saving' || !sets}
+              className="flex items-center gap-1.5 rounded-full bg-sky-500 px-3 py-1.5 text-sm font-semibold text-black hover:bg-sky-400 disabled:opacity-60"
+              data-translate-keep
+            >
+              <Plus size={15} /> Англи үгэнд нэмэх
+            </button>
+          )}
+        </div>
+        {kept === 'done' && (
+          <p className="text-sm text-emerald-300" role="status" data-translate-kept>
+            «Англи хэл»-ний «{FROM_BOOKS}» тэмдэглэлд орлоо.{' '}
+            <Link href="/english" className="underline">
+              Очих
+            </Link>
+          </p>
+        )}
+        {kept === 'failed' && (
+          <p className="text-sm text-red-300" role="alert">
+            Нэмж чадсангүй. Интернэтээ шалгана уу.
+          </p>
+        )}
+      </div>
+    </Sheet>
+  );
+}
+
 function toText(r: Range, doc: Document): Range {
   if (r.startContainer.nodeType === Node.TEXT_NODE && r.endContainer.nodeType === Node.TEXT_NODE) return r;
   const walk = doc.createTreeWalker(r.commonAncestorContainer, NodeFilter.SHOW_TEXT, {acceptNode: (n) => (r.intersectsNode(n) && n.textContent?.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT)});
@@ -697,7 +1082,7 @@ function FoliatePages({
   notes: BookNote[];
   onWhere: (w: Where) => void;
   onToc: (t: TocItem[]) => void;
-  onSelect: (text: string) => void;
+  onSelect: (s: Selected | null) => void;
   onShowNote: (loc: string) => void;
   pages: React.MutableRefObject<Pages | null>;
 }) {
@@ -741,6 +1126,11 @@ function FoliatePages({
         const d = (e as CustomEvent<RelocateDetail>).detail;
         const left = d.time?.section;
         where.current({pct: d.fraction ?? 0, loc: d.cfi, chapter: d.tocItem?.label?.trim() || undefined, ...(left && left >= 1 ? {left: Math.round(left)} : {})});
+        // Gone to another chapter: what was selected in the last is no longer there to mark.
+        if (sel && !it.renderer.getContents?.().some((c) => c.doc === sel?.doc)) {
+          sel = null;
+          select.current(null);
+        }
       });
       // A page loaded: arrows turn pages from inside it too, and a selection in it can be marked.
       it.addEventListener('load', (e) => {
@@ -754,10 +1144,10 @@ function FoliatePages({
           const text = s && !s.isCollapsed ? s.toString().trim() : '';
           if (text && s) {
             sel = {index, range: toText(s.getRangeAt(0).cloneRange(), doc), doc};
-            select.current(text);
+            select.current({text, around: sentenceOf(sel.range, text)});
           } else if (sel?.doc === doc) {
             sel = null;
-            select.current('');
+            select.current(null);
           }
         });
       });

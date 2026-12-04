@@ -2269,6 +2269,71 @@
           ".validate": false
         }
       }
+    },
+    "books": {
+      ".read": "auth != null && (root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true))",
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$bid": {
+        ".validate": "$bid.matches(/^[A-Za-z0-9_-]{1,40}$/) && newData.hasChildren(['title', 'format', 'size', 'parts', 'at']) && (data.exists() || newData.parent().parent().child('bookParts').child($bid).child((newData.child('parts').val() - 1) + '').exists())",
+        "title": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 200"
+        },
+        "author": {
+          ".validate": "newData.isString() && newData.val().length <= 200"
+        },
+        "format": {
+          ".validate": "newData.isString() && newData.val().matches(/^(epub|pdf|mobi|fb2|cbz)$/)"
+        },
+        "size": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 20971520"
+        },
+        "parts": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 40 && newData.val() % 1 === 0"
+        },
+        "at": {
+          ".validate": "newData.isNumber()"
+        },
+        "cover": {
+          ".validate": "newData.isString() && newData.val().beginsWith('data:image/jpeg;base64,') && newData.val().length <= 60000"
+        },
+        "about": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 500"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "bookParts": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$bid": {
+        ".read": "auth != null && root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true && root.child('books').child($bid).exists()",
+        ".validate": "$bid.matches(/^[A-Za-z0-9_-]{1,40}$/)",
+        "$i": {
+          ".validate": "$i.matches(/^[0-9]{1,2}$/) && newData.isString() && newData.val().length >= 1 && newData.val().length <= 700000"
+        }
+      }
+    },
+    "bookReads": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$bid": {
+          ".write": "auth != null && auth.uid === $uid && root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true && root.child('books').child($bid).exists()",
+          ".validate": "newData.hasChildren(['p', 'at'])",
+          "p": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100 && newData.val() % 1 === 0"
+          },
+          "at": {
+            ".validate": "newData.val() === now || (auth != null && root.child('admins').child(auth.uid).val() === true && newData.isNumber())"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
     }
   }
 }
