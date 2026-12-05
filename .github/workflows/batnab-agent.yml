@@ -1,9 +1,9 @@
-# The agent («Agent» in the teacher's dashboard) splits photographed book pages into problems. Every 5 minutes it
-# takes the oldest request the topic editor sent («Agent-аар хуваах»): the pages come from the database, Claude reads
-# them (it can only look at the pictures: no commands, no edits, no internet) and answers with each problem's number,
-# its part of the page, its text and choices; that is kept for the teacher, who checks it and adds it to the topic.
-# Nothing here changes the site's code. The repository and these logs are public: nothing read from the pages is
-# printed (Claude's answer is read from its run's file, not from a step output).
+# The agent («Agent» in the teacher's dashboard) splits photographed book pages into problems, checks the essays the
+# students' word titles need and, once a month when a student asks, reviews their English words. Each run takes the
+# oldest request (batnab/scripts/agent.mjs plan): Claude reads what it is given (it can only read: no commands, no
+# edits, no internet) and answers in the shape the request needs (the plan's `schema`); the script keeps the answer
+# for the teacher or the student. Nothing here changes the site's code. The repository and these logs are public:
+# nothing read from the database is printed (Claude's answer is read from its run's file, not from a step output).
 # The schedule runs from the default branch (main), so this file must be there too; the code and the instructions
 # (batnab/agents/split.md) come from the site's branch.
 # Repository secrets: Claude's key, one of CLAUDE_CODE_OAUTH_TOKEN (from `claude setup-token`: the owner's Claude plan,
@@ -68,14 +68,15 @@ jobs:
         env:
           KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_RGTBN_BB94F }}
           CLAUDE: ${{ steps.keys.outputs.claude }}
+          AGENT_JOBS: all
           PAGES_DIR: ${{ github.workspace }}/.agent/pages
-          PROMPT_FILE: ${{ github.workspace }}/.agent/split.md
+          PROMPT_FILE: ${{ github.workspace }}/.agent/task.md
         run: |
           trap 'rm -f "$RUNNER_TEMP/sa.json"' EXIT
           printf '%s' "$KEY" > "$RUNNER_TEMP/sa.json"
           GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" node batnab/scripts/agent.mjs plan
 
-      - name: Claude reads the pages
+      - name: Claude reads it
         id: read
         if: steps.plan.outputs.task != ''
         continue-on-error: true
@@ -86,20 +87,21 @@ jobs:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           github_token: ${{ github.token }}
           allowed_bots: claude,github-actions
-          prompt: Read the file .agent/split.md and do what it says.
+          prompt: Read the file .agent/task.md and do what it says.
           settings: |
             {"permissions": {"allow": ["Read"], "deny": ["Bash", "Edit", "Write", "MultiEdit", "NotebookEdit", "WebFetch", "WebSearch", "Glob", "Grep", "Task", "Agent"]}}
           claude_args: |
             --model ${{ vars.AGENT_MODEL || 'sonnet' }}
             --max-turns 15
             --permission-mode default
-            --json-schema '{"type":"object","properties":{"problems":{"type":"array","items":{"type":"object","properties":{"page":{"type":"integer"},"num":{"type":"integer"},"boxes":{"type":"array","items":{"type":"object","properties":{"x0":{"type":"integer"},"y0":{"type":"integer"},"x1":{"type":"integer"},"y1":{"type":"integer"}},"required":["x0","y0","x1","y1"],"additionalProperties":false}},"text":{"type":"string"},"choices":{"type":"object","properties":{"A":{"type":"string"},"B":{"type":"string"},"C":{"type":"string"},"D":{"type":"string"},"E":{"type":"string"}},"additionalProperties":false}},"required":["page","num","boxes","text"],"additionalProperties":false}}},"required":["problems"],"additionalProperties":false}'
+            --json-schema '${{ steps.plan.outputs.schema }}'
 
       # Claude's answer is read from its run's file: a step output would show in the logs.
-      - name: Keep what was read for the teacher
+      - name: Keep what was read
         if: steps.plan.outputs.task != ''
         env:
           KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_RGTBN_BB94F }}
+          AGENT_JOBS: all
           ID: ${{ steps.plan.outputs.task }}
           EXEC: ${{ runner.temp }}/claude-execution-output.json
         run: |
@@ -111,6 +113,7 @@ jobs:
         if: failure() && steps.plan.outputs.task != ''
         env:
           KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_RGTBN_BB94F }}
+          AGENT_JOBS: all
           ID: ${{ steps.plan.outputs.task }}
         run: |
           trap 'rm -f "$RUNNER_TEMP/sa.json"' EXIT
