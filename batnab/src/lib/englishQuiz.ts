@@ -356,12 +356,49 @@ export interface Question {
 }
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** The example with the word blanked out (its -s, -ed, -ing forms too), or null when the word isn't in it. */
+// Verbs that don't take -ed (the common ones in school lists).
+const IRREGULAR: Record<string, string> = {
+  be: 'am is are was were been being', become: 'became', begin: 'began begun', break: 'broke broken', bring: 'brought',
+  build: 'built', buy: 'bought', catch: 'caught', choose: 'chose chosen', come: 'came', do: 'did done does', draw: 'drew drawn',
+  drink: 'drank drunk', drive: 'drove driven', eat: 'ate eaten', fall: 'fell fallen', feel: 'felt', fight: 'fought',
+  find: 'found', fly: 'flew flown', forget: 'forgot forgotten', get: 'got gotten', give: 'gave given', go: 'went gone goes',
+  grow: 'grew grown', have: 'had has', hear: 'heard', hide: 'hid hidden', hold: 'held', keep: 'kept', know: 'knew known',
+  lead: 'led', leave: 'left', lend: 'lent', lie: 'lay lain lying lied', lose: 'lost', make: 'made', mean: 'meant', meet: 'met',
+  pay: 'paid', ride: 'rode ridden', ring: 'rang rung', rise: 'rose risen', run: 'ran', say: 'said', see: 'saw seen',
+  sell: 'sold', send: 'sent', shake: 'shook shaken', shoot: 'shot', show: 'showed shown', sing: 'sang sung', sit: 'sat',
+  sleep: 'slept', speak: 'spoke spoken', spend: 'spent', stand: 'stood', steal: 'stole stolen', swim: 'swam swum',
+  take: 'took taken', teach: 'taught', tear: 'tore torn', tell: 'told', think: 'thought', throw: 'threw thrown',
+  understand: 'understood', wake: 'woke woken', wear: 'wore worn', win: 'won', write: 'wrote written', die: 'dying',
+};
+/**
+ * A word as it may stand in a sentence: -s, -es, -ed, -ing (cry → cried, save → saving, cut → cutting), the verbs above
+ * as they go (no «bed» for «be»), a plural one without its -s.
+ */
+function formsOf(w: string) {
+  const f = new Set([w, w + 's', w + 'ing']);
+  if (!IRREGULAR[w]) f.add(w + (/e$/.test(w) ? 'd' : 'ed'));
+  if (/(?:s|x|z|ch|sh|o)$/.test(w)) f.add(w + 'es');
+  if (/[^aeiou]y$/.test(w)) for (const e of ['ies', 'ied']) f.add(w.slice(0, -1) + e);
+  if (/[^e]e$/.test(w)) f.add(w.slice(0, -1) + 'ing');
+  if (/(?:^|[^aeiou])[aeiou][bdgklmnprt]$/.test(w)) for (const e of ['ed', 'ing']) f.add(w + w.at(-1) + e);
+  if (w.length >= 4 && /[^su]s$/.test(w)) f.add(w.slice(0, -1));
+  for (const v of IRREGULAR[w]?.split(' ') ?? []) f.add(v);
+  return [...f].sort((a, b) => b.length - a.length).map(escape).join('|');
+}
+/**
+ * The example with the word blanked out, or null when the word isn't in it. Its forms count (runs, cried, won), and for
+ * a phrase the first and last words' forms (takes care of, checked in, fossil fuel).
+ */
 export function blankOut(ex: string | undefined, en: string) {
   if (!ex) return null;
   const word = bare(norm(en.split(/\s*[/;,]\s*/)[0] ?? ''));
   if (!word) return null;
-  const re = new RegExp(`(^|[^A-Za-z])${escape(word)}(?:s|es|ed|d|ing)?(?![A-Za-z])`, 'i');
+  const parts = word.split(' ');
+  const body =
+    parts.length === 1
+      ? `(?:${formsOf(word)})`
+      : [`(?:${formsOf(parts[0])})`, ...parts.slice(1, -1).map(escape), `(?:${formsOf(parts.at(-1) ?? '')})`].join('\\s+');
+  const re = new RegExp(`(^|[^A-Za-z])${body}(?![A-Za-z])`, 'i');
   const m = re.exec(ex);
   if (!m) return null;
   return ex.slice(0, m.index + m[1].length) + '_____' + ex.slice(m.index + m[0].length);
