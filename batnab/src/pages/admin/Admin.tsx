@@ -25,6 +25,7 @@ import Students from './Students';
 import TopicEditor from './TopicEditor';
 import TopicsTab from './TopicsTab';
 import Loading from '../../components/Loading';
+import {kickOnOpen} from '../../lib/pushKick';
 
 const TABS = [
   {id: 'overview', label: 'Анализ', icon: BarChart3},
@@ -48,6 +49,7 @@ export default function Admin({student, topic, report}: {student?: string; topic
   const {data: all, error} = useAdminData();
   // The class leaders' «started / done» put right from the real answers (./classWork).
   useClassWorkFix(all);
+  useEffect(kickOnOpen, []);
   const picked = usePickedClass();
   const data = useMemo(() => (all ? forClass(all, picked) : null), [all, picked]);
   // On a phone the tabs scroll sideways: keep the open one in view.

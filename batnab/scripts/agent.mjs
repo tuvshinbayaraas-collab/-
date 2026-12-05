@@ -17,6 +17,7 @@ import {applicationDefault, initializeApp} from 'firebase-admin/app';
 import {getDatabase, ServerValue} from 'firebase-admin/database';
 import {appendFileSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
+import {sendPushes} from './push.mjs';
 
 const PROJECT = 'rgtbn-bb94f';
 const emulated = !!process.env.FIREBASE_DATABASE_EMULATOR_HOST;
@@ -405,6 +406,17 @@ if (!job || (cmd !== 'plan' && !ID.test(id ?? '') && !ESSAY_ID.test(id ?? '') &&
   process.exit(2);
 }
 try {
+  // First what is new goes to the phones (scripts/push.mjs); its trouble never stops the agent.
+  if (cmd === 'plan')
+    await sendPushes(db).then(
+      (r) =>
+        console.log(
+          r.skipped
+            ? 'push: just sent'
+            : `push: ${r.accounts} accounts, ${r.sent} sent, ${r.removed} devices off${Object.keys(r.failed).length ? `, not sent: ${Object.entries(r.failed).map(([c, n]) => `${c} ×${n}`).join(', ')}` : ''}`,
+        ),
+      (e) => console.log(`push: failed (${e?.code ?? e?.name ?? 'error'})`),
+    );
   const took = await (cmd === 'plan' ? plan() : job(id, arg));
   // Done with one (or the one taken could not be read): the next, if any wait. Not while one is being read.
   if (cmd !== 'plan' || took === 'dropped') await next();

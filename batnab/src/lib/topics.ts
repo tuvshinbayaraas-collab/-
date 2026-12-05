@@ -21,6 +21,7 @@ import {auth, db} from './firebase';
 import {sharedLive, useLive, useSignIns} from './live';
 import {sendKept} from './outbox';
 import {loadImage} from './photo';
+import {kicked} from './pushKick';
 
 /** A part of the lesson: text, a picture, or a video (a YouTube, Google Drive… link). */
 export type Block = {t: 'text'; text: string} | {t: 'img'; img: string} | {t: 'vid'; url: string};
@@ -446,7 +447,7 @@ export function setMarks(uids: string[], tid: string, pid: string, ok: boolean |
     ops[`${at}/at`] = serverTimestamp();
     if (note !== undefined) ops[`${at}/note`] = note.trim() ? note.trim().slice(0, 300) : null;
   }
-  return update(ref(db), ops);
+  return ok === null ? update(ref(db), ops) : kicked(update(ref(db), ops));
 }
 
 /**

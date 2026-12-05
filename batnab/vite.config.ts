@@ -194,8 +194,8 @@ export default defineConfig({
         // Long-lived vendor chunks: they rarely change between deploys, so browsers keep them cached.
         codeSplitting: {
           groups: [
-            // Analytics (and the installations module it needs) loads later on its own.
-            {name: 'firebase', test: /node_modules[\\/](@firebase[\\/](?!analytics|installations)|firebase[\\/](?!analytics))/},
+            // Analytics and phone notifications (and the installations module they need) load later on their own.
+            {name: 'firebase', test: /node_modules[\\/](@firebase[\\/](?!analytics|installations|messaging)|firebase[\\/](?!analytics|messaging))/},
             {name: 'react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/},
           ],
         },

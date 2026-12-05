@@ -13,6 +13,7 @@ import {onValue, ref} from 'firebase/database';
 import {useSyncExternalStore} from 'react';
 import {auth, db} from './firebase';
 import type {PrefKey} from './prefs';
+import {forgetPushDevice} from './push';
 
 export interface Profile {
   /** Login name, lower case. */
@@ -116,7 +117,8 @@ export async function logIn(username: string, password: string) {
   await signInWithEmailAndPassword(auth, emailFor(username), password);
 }
 
-export const logOut = () => signOut(auth);
+// This device stops getting the account's notifications first (lib/push).
+export const logOut = () => forgetPushDevice().then(() => signOut(auth));
 
 export async function changePassword(current: string, next: string) {
   const user = auth.currentUser;

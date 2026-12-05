@@ -1,8 +1,11 @@
 import {Bell as BellIcon, BellRing, CalendarClock, ClipboardCheck, Megaphone, MessageCircleQuestion, MessageCircleReply, Sparkles, Trophy, X, Zap} from 'lucide-react';
 import {useEffect, useRef, useState, type ReactNode} from 'react';
-import {canNotify, clearNotes, showSystemNote, useNotes, type Note, type NoteKind} from '../lib/notifications';
+import {clearNotes, showSystemNote, useNotes, type Note, type NoteKind} from '../lib/notifications';
 import {Link} from '../lib/router';
 import {timeAgo} from '../pages/admin/data';
+import {usePushSync} from '../lib/push';
+import {useSession} from '../lib/session';
+import PushOn from './PushOn';
 
 const ICONS: Record<NoteKind, [ReactNode, string]> = {
   task: [<ClipboardCheck key="t" size={16} />, 'bg-blue-500/15 text-blue-300'],
@@ -26,7 +29,8 @@ export default function Bell() {
   const [open, setOpen] = useState(false);
   // What counted as new when the list was opened stays marked while it's open.
   const [shownSeen, setShownSeen] = useState(seen);
-  const [permission, setPermission] = useState(() => (canNotify() ? Notification.permission : 'denied'));
+  // Notifications on the phone while the site is closed: kept as they are for this account on this device.
+  usePushSync(useSession().user?.uid);
 
   // The app's icon shows the count (an installed app, where the device allows it).
   useEffect(() => {
@@ -60,7 +64,6 @@ export default function Bell() {
     }
     setOpen(!open);
   };
-  const ask = () => Notification.requestPermission().then(setPermission, () => {});
 
   return (
     <div className="relative">
@@ -110,11 +113,7 @@ export default function Bell() {
                 })}
               </ul>
             )}
-            {canNotify() && permission === 'default' && (
-              <button onClick={ask} className="mx-4 mt-2 block w-[calc(100%-2rem)] rounded-full bg-neutral-700 px-4 py-2 text-sm font-medium hover:bg-neutral-600">
-                Утас, компьютерийн мэдэгдэлд харуулах
-              </button>
-            )}
+            <PushOn small />
           </div>
         </>
       )}

@@ -8,6 +8,7 @@ import {get, push, ref, serverTimestamp, set, update} from 'firebase/database';
 import {auth, db} from './firebase';
 import {helpPaths} from './lead';
 import {entries, useLive} from './live';
+import {kicked} from './pushKick';
 
 export interface Assignment {
   id: string;
@@ -52,10 +53,10 @@ export const useAssignments = () =>
  */
 export function createAssignment(a: Pick<Assignment, 'kind' | 'ref' | 'due' | 'classes'>, open?: Record<string, true> | null) {
   const id = push(ref(db, 'assignments')).key!;
-  return update(ref(db), {
+  return kicked(update(ref(db), {
     [`assignments/${id}`]: {kind: a.kind, ref: a.ref, due: a.due, classes: pick(a.classes), createdAt: serverTimestamp()},
     ...(a.kind === 'topic' && open !== undefined ? {[`topics/${a.ref}/classes`]: pick(open ?? undefined)} : {}),
-  });
+  }));
 }
 
 /** Opens a topic to these classes too (null: to every class). */
@@ -94,7 +95,7 @@ export const useAnnouncements = () =>
   useLive('announcements', (v) => entries<Omit<Announcement, 'id'>>(v).filter((a) => typeof a.text === 'string').sort((a, b) => b.at - a.at));
 
 export const postAnnouncement = (text: string, classes?: Record<string, true>) =>
-  set(push(ref(db, 'announcements')), {text: text.trim().slice(0, 600), at: serverTimestamp(), classes: pick(classes)});
+  kicked(set(push(ref(db, 'announcements')), {text: text.trim().slice(0, 600), at: serverTimestamp(), classes: pick(classes)}));
 
 export const deleteAnnouncement = (id: string) => set(ref(db, `announcements/${id}`), null);
 
@@ -135,12 +136,14 @@ export function askQuestion(ctx: Question['ctx'], text: string, help?: string, n
 
 /** The teacher's answer (the class leaders' copy stays: their part is their own). */
 export const replyQuestion = (q: Pick<Question, 'uid' | 'id'>, text: string) =>
-  update(ref(db), {[`questions/${q.uid}/${q.id}/reply`]: {text: text.trim().slice(0, 1000), at: serverTimestamp()}, [`questions/${q.uid}/${q.id}/seen`]: null});
+  kicked(update(ref(db), {[`questions/${q.uid}/${q.id}/reply`]: {text: text.trim().slice(0, 1000), at: serverTimestamp()}, [`questions/${q.uid}/${q.id}/seen`]: null}));
 /** One answer to several questions (students asking about the same problem), in one write. */
 export const replyQuestions = (qs: Pick<Question, 'uid' | 'id'>[], text: string) =>
-  update(
-    ref(db),
-    Object.fromEntries(qs.flatMap((q) => [[`questions/${q.uid}/${q.id}/reply`, {text: text.trim().slice(0, 1000), at: serverTimestamp()}], [`questions/${q.uid}/${q.id}/seen`, null]])),
+  kicked(
+    update(
+      ref(db),
+      Object.fromEntries(qs.flatMap((q) => [[`questions/${q.uid}/${q.id}/reply`, {text: text.trim().slice(0, 1000), at: serverTimestamp()}], [`questions/${q.uid}/${q.id}/seen`, null]])),
+    ),
   );
 /** Several questions deleted in one write. */
 export const deleteQuestions = (qs: Pick<Question, 'uid' | 'id' | 'help'>[]) => update(ref(db), Object.fromEntries(qs.flatMap((q) => [[`questions/${q.uid}/${q.id}`, null], ...Object.entries(helpPaths(q))])));

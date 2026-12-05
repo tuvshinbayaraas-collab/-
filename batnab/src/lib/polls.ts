@@ -14,6 +14,7 @@
 import {push, ref, serverTimestamp, set, update} from 'firebase/database';
 import {auth, db} from './firebase';
 import {useLive} from './live';
+import {kicked} from './pushKick';
 
 export interface Poll {
   id: string;
@@ -154,7 +155,7 @@ export const pickers = (all: Record<string, Picks>, poll: Poll, ideas: Idea[]) =
 export function createPoll(p: {q: string; options: string[]; multi: boolean; comment: boolean; ideas?: boolean; classes?: Record<string, true>}) {
   const options = p.options.map((o) => clip(o.trim(), 120)).filter(Boolean).slice(0, MAX_OPTIONS);
   const ideas = !!p.ideas;
-  return set(push(ref(db, 'polls')), {
+  return kicked(set(push(ref(db, 'polls')), {
     q: clip(p.q.trim(), 300),
     ...(options.length ? {options} : {}),
     // Ideas: as many picked as one likes.
@@ -164,7 +165,7 @@ export function createPoll(p: {q: string; options: string[]; multi: boolean; com
     ...(ideas ? {ideas: true} : {}),
     classes: p.classes && Object.keys(p.classes).length ? p.classes : null,
     at: serverTimestamp(),
-  });
+  }));
 }
 
 export const closePoll = (id: string, closed: boolean) => set(ref(db, `polls/${id}/closed`), closed || null);

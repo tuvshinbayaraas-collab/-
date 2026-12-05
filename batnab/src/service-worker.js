@@ -131,3 +131,25 @@ self.addEventListener('notificationclick', (event) => {
     }),
   );
 });
+
+// A notification sent while the site is closed (lib/push.ts, scripts/push.mjs): Firebase Cloud Messaging brings it as
+// data, shown here (a phone stops sending to a site that gets one and shows nothing). The same tag as the site's own
+// (lib/notifications.ts) replaces it instead of saying it twice.
+self.addEventListener('push', (event) => {
+  let d = {};
+  try {
+    const j = event.data ? event.data.json() : {};
+    d = j.data || j.notification || j;
+  } catch {
+    d = {body: event.data ? event.data.text() : ''};
+  }
+  const href = typeof d.href === 'string' && d.href.startsWith('/') ? d.href : '/';
+  event.waitUntil(
+    self.registration.showNotification(d.title || 'Batnab', {
+      body: d.body || 'Шинэ мэдэгдэл байна',
+      tag: d.tag || undefined,
+      icon: '/icons/icon-192.png',
+      data: {href},
+    }),
+  );
+});

@@ -17,6 +17,7 @@ import {doneToday, liveStreak, useStats} from '../lib/stats';
 import {clock, dayLabel, serverNow, useNow} from '../lib/time';
 import {forClassOf, useProgress, useTopics, type Progress, type Topic} from '../lib/topics';
 import {testInfo} from '../tests';
+import PushOn from './PushOn';
 
 const DAY = 86_400_000;
 const HIDDEN = 'batnab.announcements.hidden';
@@ -94,6 +95,7 @@ export default function Today({uid, classId}: {uid: string; classId?: string}) {
 
   return (
     <div className="mt-5 space-y-3">
+      <PushOn />
       {liveOn(live, now) && forClass(live.classes, classId) && (
         <Link href="/live" className="flex items-center gap-3 rounded-2xl bg-pink-500 p-4 text-black hover:bg-pink-400">
           <Zap size={24} className="shrink-0" />
