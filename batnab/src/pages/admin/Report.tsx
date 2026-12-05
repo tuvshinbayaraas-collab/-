@@ -1,6 +1,6 @@
 import {ArrowLeft, Printer} from 'lucide-react';
 import {assignmentState} from '../../components/Today';
-import {useAssignments} from '../../lib/classroom';
+import {useAllQuestions, useAssignments} from '../../lib/classroom';
 import {useClasses} from '../../lib/classes';
 import type {History} from '../../lib/history';
 import {percent} from '../../lib/keys';
@@ -26,6 +26,7 @@ export default function Report({data, picked}: {data: AdminData; picked: string}
   const assignments = useAssignments();
   const history = useLive('history', (v) => (v ?? {}) as Record<string, History>);
   const stats = useLive('stats', (v) => (v ?? {}) as Record<string, Partial<Stats>>);
+  const questions = useAllQuestions();
   if (!topics || !progress || !keys || !marks || !assignments || !history || !stats) return <Loading small />;
 
   const name = classes?.find((c) => c.id === picked)?.name ?? 'Бүх анги';
@@ -44,6 +45,11 @@ export default function Report({data, picked}: {data: AdminData; picked: string}
     return weeks.filter((x): x is number => x !== null);
   };
   const fmt = (x: number | null) => (x === null ? '—' : `${Math.round(x)}%`);
+  // How many of these students asked the teacher about a problem of each topic (those it is for, as its «Үр дүн»).
+  const askers = new Map<string, Set<string>>();
+  const byUid = new Map(students.map((s) => [s.uid, s]));
+  for (const q of questions ?? []) if (q.ctx.s === 'p' && byUid.has(q.uid)) (askers.get(q.ctx.t) ?? askers.set(q.ctx.t, new Set()).get(q.ctx.t)!).add(q.uid);
+  const asked = (t: {id: string; classes?: Record<string, true>}) => [...(askers.get(t.id) ?? [])].filter((uid) => forClass(t.classes, byUid.get(uid)!.profile.class)).length;
 
   return (
     <div className="space-y-5 print:space-y-3 print:text-black">
@@ -113,11 +119,15 @@ export default function Report({data, picked}: {data: AdminData; picked: string}
             {[...scores]
               .sort((a, b) => a.right / a.judged - b.right / b.judged)
               .map((t) => (
-                <li key={t.topic.id} className="flex justify-between gap-3 border-b border-neutral-800 py-1 print:border-neutral-300">
-                  <span>{t.topic.title}</span>
-                  <span className="tabular-nums">
-                    {pctOf(t.right, t.judged)}% · {t.started} бодсон
-                  </span>
+                <li key={t.topic.id} className="border-b border-neutral-800 print:border-neutral-300">
+                  {/* Its problems one by one (the most missed first), to go over in class. */}
+                  <Link href={`/admin/topic/${t.topic.id}?results`} className="flex justify-between gap-3 py-1 hover:text-blue-300">
+                    <span>{t.topic.title}</span>
+                    <span className="tabular-nums">
+                      {pctOf(t.right, t.judged)}% · {t.started} бодсон
+                      {asked(t.topic) ? ` · ${asked(t.topic)} асуусан` : ''}
+                    </span>
+                  </Link>
                 </li>
               ))}
           </ul>

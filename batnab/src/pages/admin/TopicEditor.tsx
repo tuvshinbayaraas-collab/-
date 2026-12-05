@@ -3,6 +3,7 @@ import {useEffect, useRef, useState, type DragEvent, type ReactNode} from 'react
 import Switch, {SavedNote, useSavedNote} from '../../components/Switch';
 import {Rich, TopicPicture} from '../../components/TopicParts';
 import VideoEmbed, {videoSource} from '../../components/VideoEmbed';
+import {useAllQuestions} from '../../lib/classroom';
 import {useClasses} from '../../lib/classes';
 import {chunks} from '../../lib/ocr';
 import {imageFile} from '../../lib/photo';
@@ -47,7 +48,7 @@ import {usePageFiles} from './PdfRange';
 import {finishTask, loadPages, pageAdded, type AgentTask} from '../../lib/agents';
 import {agentPage} from '../../lib/pageSplit';
 import TextProblems, {applyText} from './TextProblems';
-import ProblemStats, {problemStats} from './ProblemStats';
+import ProblemStats, {problemStats, type Asked} from './ProblemStats';
 import TopicCheck, {waitingIn} from './TopicCheck';
 import Loading from '../../components/Loading';
 import {dayLabel} from '../../lib/time';
@@ -84,13 +85,21 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
   const [draft, setDraft] = useState<Topic>(() => structuredClone(topic));
   const [answers, setAnswers] = useState<Record<string, string>>(() => ({...keys}));
   const [saved, setSaved] = useState(() => snapshot(topic, keys));
-  const [mode, setMode] = useState<'edit' | 'check' | 'results'>(() => (new URLSearchParams(location.search).has('check') ? 'check' : 'edit'));
-  // Sent to "Шалгах" while already here (the bell's "answers to check"): there it goes.
+  const [mode, setMode] = useState<'edit' | 'check' | 'results'>(() => {
+    const q = new URLSearchParams(location.search);
+    return q.has('check') ? 'check' : q.has('results') ? 'results' : 'edit';
+  });
+  // Sent to "Шалгах" while already here (the bell's "answers to check"): there it goes. ?results (the class report),
+  // ?results={problem} (back from that problem): "Үр дүн", at that problem.
   const {query} = useLocation();
   const toCheck = query.has('check');
+  const toResults = query.get('results');
   useEffect(() => {
     if (toCheck) setMode('check');
   }, [toCheck]);
+  useEffect(() => {
+    if (toResults !== null) setMode('results');
+  }, [toResults]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [note, flash] = useSavedNote();
@@ -308,7 +317,21 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
       </div>
 
       {mode === 'results' ? (
-        <Results topic={draft} answers={answers} data={data} />
+        <Results
+          topic={draft}
+          answers={answers}
+          data={data}
+          focus={toResults || undefined}
+          go={(href) => void leave(href)}
+          onOpen={(pid) => {
+            // Back (the phone's or the browser's) comes here again, to this problem.
+            history.replaceState(history.state, '', `/admin/topic/${draft.id}?results=${encodeURIComponent(pid)}`);
+            void leave(`/topics/${draft.id}?p=${encodeURIComponent(pid)}&from=results`).then(() => {
+              // The problem's page knows the results are one step back (its «Буцах» goes back, not forward).
+              if (location.pathname === `/topics/${draft.id}`) history.replaceState({...(history.state ?? {}), fromResults: true}, '');
+            });
+          }}
+        />
       ) : mode === 'check' ? (
         progress && marks ? (
           <TopicCheck topic={draft} students={data.students} progress={progress} marks={marks} keys={answers} onKey={(pid, k) => setAnswers((x) => ({...x, [pid]: k}))} />
@@ -1073,10 +1096,11 @@ function ProblemEditor(props: {
 }
 
 /** How the picked class did: each student's first answers (against the key or the teacher's mark), and each problem. */
-function Results({topic, answers, data}: {topic: Topic; answers: Record<string, string>; data: AdminData}) {
+function Results({topic, answers, data, focus, onOpen, go}: {topic: Topic; answers: Record<string, string>; data: AdminData; focus?: string; onOpen: (pid: string) => void; go: (href: string) => void}) {
   const progress = useAllProgress();
   const marks = useAllMarks();
   const rounds = useAllRounds();
+  const questions = useAllQuestions();
   if (!progress || !marks || !rounds) return <Loading small />;
   // The times a student did the topic again from the start (each one's right answers; the first still counts).
   const againOf = (uid: string) =>
@@ -1103,6 +1127,15 @@ function Results({topic, answers, data}: {topic: Topic; answers: Record<string, 
     const a = progress[uid]?.[topic.id]?.[pid];
     return a ? {a: a.a, v: judge(uid, pid) ?? null} : undefined;
   };
+  // The students (of those it is for) who asked the teacher about a problem, and how many of those are still unanswered.
+  const asked: Record<string, Asked> = {};
+  for (const q of questions ?? []) {
+    const s = q.ctx.s === 'p' && q.ctx.t === topic.id && q.ctx.q ? seeing.find((x) => x.uid === q.uid) : undefined;
+    if (!s) continue;
+    const a = (asked[q.ctx.q!] ??= {who: [], open: 0});
+    if (!a.who.includes(s)) a.who.push(s);
+    if (!q.reply) a.open++;
+  }
   const judged = rows.reduce((a, r) => a + r.done - r.waiting, 0);
 
   return (
@@ -1120,7 +1153,7 @@ function Results({topic, answers, data}: {topic: Topic; answers: Record<string, 
         </div>
       </div>
 
-      {n > 0 && <ProblemStats topic={topic} stats={problemStats(topic, seeing, first)} keys={answers} />}
+      {n > 0 && <ProblemStats topic={topic} stats={problemStats(topic, seeing, first)} keys={answers} asked={asked} focus={focus} onOpen={onOpen} go={go} />}
 
       <section>
         <h2 className="mb-2 font-semibold">Сурагч бүрээр</h2>

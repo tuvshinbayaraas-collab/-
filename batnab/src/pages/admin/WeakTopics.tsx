@@ -76,7 +76,7 @@ export default function WeakTopics({data}: {data: AdminData}) {
           return (
             <li key={s.topic.id} className="px-4 py-3">
               <div className="flex items-center gap-3">
-                <Link href={`/admin/topic/${s.topic.id}`} className="min-w-0 flex-1 truncate font-medium hover:underline">
+                <Link href={`/admin/topic/${s.topic.id}?results`} className="min-w-0 flex-1 truncate font-medium hover:underline">
                   {s.topic.title}
                 </Link>
                 {pct < 50 && (

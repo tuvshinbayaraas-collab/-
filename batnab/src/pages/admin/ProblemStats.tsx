@@ -1,6 +1,7 @@
-import {AlertTriangle, ChevronDown} from 'lucide-react';
-import {useState} from 'react';
+import {AlertTriangle, ChevronDown, ExternalLink, MessageCircleQuestion} from 'lucide-react';
+import {useEffect, useState} from 'react';
 import {Rich, TopicPicture} from '../../components/TopicParts';
+import {focusOn} from '../../lib/focus';
 import {Link} from '../../lib/router';
 import {LETTER_LABELS, lettersOf, normalize, problemNos, type Letter, type Problem, type Topic} from '../../lib/topics';
 import type {Student} from './data';
@@ -47,15 +48,48 @@ export function problemStats(topic: Topic, students: Student[], first: (uid: str
   });
 }
 
+/** The students who asked the teacher about a problem (questions), and how many of those questions wait for a reply. */
+export interface Asked {
+  who: Student[];
+  open: number;
+}
+
 /** Judged by at least this many before a problem counts as hard (one wrong answer out of one says little). */
 const ENOUGH = 3;
 const tone = (pct: number | null) => (pct === null ? 'text-neutral-500' : pct >= 70 ? 'text-green-400' : pct >= 40 ? 'text-amber-300' : 'text-red-400');
 const names = (xs: Student[]) => xs.map((s) => s.profile.name);
 
-/** "Бодлого бүрээр": every problem's right share, its wrong answers, who missed it; the hardest ones first if asked. */
-export default function ProblemStats({topic, stats, keys}: {topic: Topic; stats: ProblemStat[]; keys: Record<string, string>}) {
+/**
+ * "Бодлого бүрээр": every problem's right share, its wrong answers, who missed it; the hardest ones first if asked. A
+ * problem opens in full for the class (`onOpen`: the topic's page at it); back from it, `focus` is that one, open here.
+ */
+export default function ProblemStats({
+  topic,
+  stats,
+  keys,
+  asked,
+  focus,
+  onOpen,
+  go,
+}: {
+  topic: Topic;
+  stats: ProblemStat[];
+  keys: Record<string, string>;
+  asked: Record<string, Asked>;
+  focus?: string;
+  onOpen: (pid: string) => void;
+  go: (href: string) => void;
+}) {
   const [hardFirst, setHardFirst] = useState(false);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(() => (focus && stats.some((x) => x.p.id === focus) ? focus : null));
+  useEffect(() => {
+    if (!focus || !stats.some((x) => x.p.id === focus)) return;
+    setOpen(focus);
+    const el = document.getElementById(`stat-${focus}`);
+    if (el) focusOn(el);
+    // Once each time it is asked for (not again as the answers come in).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focus]);
   const hard = stats
     .filter((x) => x.pct !== null && x.right + x.wrong >= ENOUGH && x.pct < 50)
     .sort((a, b) => a.pct! - b.pct!)
@@ -80,7 +114,16 @@ export default function ProblemStats({topic, stats, keys}: {topic: Topic; stats:
         <p className="mb-2 flex items-start gap-2 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-200">
           <AlertTriangle size={16} className="mt-0.5 shrink-0" />
           <span>
-            Хамгийн их алдсан: {hard.map((x) => `${x.no}-р (${x.pct}%)`).join(', ')}. Эдгээрийг ангид дахин тайлбарлах нь зүйтэй.
+            Хамгийн их алдсан:{' '}
+            {hard.map((x, i) => (
+              <span key={x.p.id}>
+                {i > 0 && ', '}
+                <button type="button" onClick={() => onOpen(x.p.id)} className="font-semibold underline underline-offset-2 hover:text-amber-100">
+                  {x.no}-р ({x.pct}%)
+                </button>
+              </span>
+            ))}
+            . Дарвал тэр бодлого нээгдэнэ.
           </span>
         </p>
       )}
@@ -89,7 +132,7 @@ export default function ProblemStats({topic, stats, keys}: {topic: Topic; stats:
           const isOpen = open === x.p.id;
           const judged = x.right + x.wrong;
           return (
-            <li key={x.p.id}>
+            <li key={x.p.id} id={`stat-${x.p.id}`} className="scroll-mt-20 rounded-2xl">
               <button type="button" onClick={() => setOpen(isOpen ? null : x.p.id)} aria-expanded={isOpen} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-neutral-800/40">
                 <span className="w-9 shrink-0 font-semibold tabular-nums">{x.no}.</span>
                 <span className="min-w-0 flex-1">
@@ -106,11 +149,16 @@ export default function ProblemStats({topic, stats, keys}: {topic: Topic; stats:
                   </span>
                 </span>
                 {x.waiting > 0 && <span className="shrink-0 rounded-full bg-violet-500/15 px-2 py-0.5 text-xs text-violet-200">{x.waiting} шалгах</span>}
+                {asked[x.p.id] && (
+                  <span className="flex shrink-0 items-center gap-1 rounded-full bg-sky-500/15 px-2 py-0.5 text-xs text-sky-200" title={names(asked[x.p.id].who).join(', ')}>
+                    <MessageCircleQuestion size={12} /> {asked[x.p.id].who.length} асуусан
+                  </span>
+                )}
                 <span className={`min-w-16 shrink-0 whitespace-nowrap text-right text-sm font-semibold tabular-nums ${tone(x.pct)}`}>{x.pct === null ? '—' : `${x.pct}% зөв`}</span>
                 <span className="hidden w-16 shrink-0 text-right text-xs text-neutral-500 sm:block">{x.answers.length} бодсон</span>
                 <ChevronDown size={16} className={`shrink-0 text-neutral-500 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
               </button>
-              {isOpen && <Detail topic={topic} x={x} keyed={keys[x.p.id]} judged={judged} />}
+              {isOpen && <Detail topic={topic} x={x} keyed={keys[x.p.id]} judged={judged} asked={asked[x.p.id]} onOpen={() => onOpen(x.p.id)} go={go} />}
             </li>
           );
         })}
@@ -119,7 +167,7 @@ export default function ProblemStats({topic, stats, keys}: {topic: Topic; stats:
   );
 }
 
-function Detail({topic, x, keyed, judged}: {topic: Topic; x: ProblemStat; keyed?: string; judged: number}) {
+function Detail({topic, x, keyed, judged, asked, onOpen, go}: {topic: Topic; x: ProblemStat; keyed?: string; judged: number; asked?: Asked; onOpen: () => void; go: (href: string) => void}) {
   const p = x.p;
   // The answers given, the same ones together (written answers as they are compared: spaces, case, "," and "."), most first.
   const groups = new Map<string, {shown: string; who: Answer[]}>();
@@ -137,6 +185,9 @@ function Detail({topic, x, keyed, judged}: {topic: Topic; x: ProblemStat; keyed?
         {p.text && <Rich text={p.text} className="text-sm text-neutral-200" />}
         {p.img && <TopicPicture tid={topic.id} iid={p.img} className="mt-2 max-h-40 w-auto" />}
       </div>
+      <button type="button" onClick={onOpen} className="flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-1.5 text-sm font-semibold text-black hover:bg-blue-400">
+        <ExternalLink size={15} /> Бодлогыг бүтнээр нь нээх
+      </button>
       <p className="text-sm text-neutral-300">
         {x.answers.length} бодсон: <span className="text-green-300">{x.right} зөв</span>, <span className="text-red-300">{x.wrong} буруу</span>
         {x.waiting > 0 && <span className="text-violet-200">, {x.waiting} шалгаагүй</span>}
@@ -184,6 +235,16 @@ function Detail({topic, x, keyed, judged}: {topic: Topic; x: ProblemStat; keyed?
               </Link>
             </span>
           ))}
+        </p>
+      )}
+      {asked && (
+        <p className="text-sm">
+          <span className="text-neutral-500">Асуусан: </span>
+          <span className="text-neutral-200">{names(asked.who).join(', ')}</span>
+          {asked.open > 0 && <span className="text-sky-200"> · {asked.open} хариулаагүй</span>}{' '}
+          <button type="button" onClick={() => go('/admin?tab=questions')} className="text-sky-300 hover:underline">
+            Асуултууд руу
+          </button>
         </p>
       )}
       {x.missing.length > 0 && (

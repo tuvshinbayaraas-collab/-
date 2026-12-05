@@ -1,5 +1,5 @@
 import {ArrowLeft, BookOpen, ChevronDown, ListChecks, Pencil, RotateCcw} from 'lucide-react';
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useRef, useState, type MouseEvent} from 'react';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import {isPerfect, PerfectTitle, ResultCard} from '../components/Perfect';
 import {ProblemView, Rich, TopicPicture} from '../components/TopicParts';
@@ -45,7 +45,8 @@ export default function TopicView({id}: {id: string}) {
     return (t0?.problems ?? []).map((p, i) => ({el: kids[i] ?? null, key: p.id, open: !!progress && !progress[id]?.[p.id]}));
   });
   // Opened at one problem (?p=…, e.g. from a question about it): brought into view and lit up, once it is on screen.
-  const focus = useLocation().query.get('p');
+  const {query} = useLocation();
+  const focus = query.get('p');
   const focused = useRef<string | null>(null);
   const loaded = !!topics && !!progress && !!marks && (!uid || !!rounds);
   useEffect(() => {
@@ -123,13 +124,27 @@ export default function TopicView({id}: {id: string}) {
   };
   const jump = (i: number) => (list.current?.children[i] as HTMLElement | undefined)?.scrollIntoView({behavior: 'smooth', block: 'start'});
   const map = !session.admin && total > 0;
+  // The teacher came from the topic's results to show this problem to the class: back there, to the same problem.
+  const back = session.admin && focus && query.get('from') === 'results' ? `/admin/topic/${t.id}?results=${encodeURIComponent(focus)}` : null;
+  // Straight from there: one step back (so the phone's back button doesn't come here again); opened some other way: there.
+  const backOne = (e: MouseEvent) => {
+    if ((history.state as {fromResults?: boolean} | null)?.fromResults) {
+      e.preventDefault();
+      history.back();
+    }
+  };
 
   return (
     <div className={`mx-auto max-w-3xl py-4 sm:py-6 ${map ? 'lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start lg:gap-x-8' : ''}`}>
       <div className="min-w-0 lg:col-start-1">
-        <Link href="/topics" className="inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
-          <ArrowLeft size={16} /> Сэдвүүд
+        <Link href={back ?? '/topics'} onClick={back ? backOne : undefined} className="inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
+          <ArrowLeft size={16} /> {back ? 'Үр дүн рүү буцах' : 'Сэдвүүд'}
         </Link>
+        {back && (
+          <Link href={back} onClick={backOne} className="fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-4 z-30 flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-2.5 text-sm font-semibold text-black shadow-lg shadow-black/40 hover:bg-blue-400 print:hidden">
+            <ArrowLeft size={16} /> Буцах
+          </Link>
+        )}
         <header className="mt-3">
           <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold">
             {t.title}
