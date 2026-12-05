@@ -4,7 +4,9 @@
 //    or when RESET_ADMIN_PASSWORD=true);
 //  - while OWNER_PASSWORD is set, the same for a second teacher account "Owner";
 //  - makes these the site's only admins;
-//  - fills in default settings.
+//  - fills in default settings;
+//  - keeps only the last KEEP_VERSIONS versions of each Hosting site (every deploy stores a full copy of the site,
+//    and the Spark plan's Hosting storage is 10 GB); older ones are deleted by Firebase, the code stays in git.
 // Against the emulators (FIREBASE_AUTH_EMULATOR_HOST / FIREBASE_DATABASE_EMULATOR_HOST) it needs no credentials.
 import {applicationDefault, initializeApp} from 'firebase-admin/app';
 import {getAuth} from 'firebase-admin/auth';
@@ -22,6 +24,8 @@ const OWNER_EMAIL = `${OWNER}@batnab.web.app`;
 const ownerPassword = process.env.OWNER_PASSWORD ?? '';
 const reset = process.env.RESET_ADMIN_PASSWORD === 'true';
 
+const SITES = ['batnab', '11-6'];
+const KEEP_VERSIONS = 20;
 const warn = (msg) => console.log(process.env.GITHUB_ACTIONS ? `::warning::${msg}` : `WARNING: ${msg}`);
 
 initializeApp({
@@ -45,6 +49,24 @@ async function enableEmailSignIn() {
     console.log('Email/password sign-in: enabled');
   } catch (e) {
     warn(`Could not turn on Email/Password sign-in automatically (${e.message}). Turn it on in Firebase Console → Authentication → Sign-in method.`);
+  }
+}
+
+async function keepVersions() {
+  if (emulated) return;
+  const {access_token: token} = await applicationDefault().getAccessToken();
+  for (const site of SITES) {
+    try {
+      const res = await fetch(`https://firebasehosting.googleapis.com/v1beta1/sites/${site}/config?updateMask=maxVersions`, {
+        method: 'PATCH',
+        headers: {Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'X-Goog-User-Project': PROJECT},
+        body: JSON.stringify({maxVersions: KEEP_VERSIONS}),
+      });
+      if (!res.ok) throw new Error(`${res.status}`);
+      console.log(`Hosting ${site}: keeps the last ${KEEP_VERSIONS} versions`);
+    } catch (e) {
+      warn(`Could not set how many versions Hosting site ${site} keeps (${e.message}). Set it in Firebase Console → Hosting → Release storage settings.`);
+    }
   }
 }
 
@@ -135,4 +157,5 @@ const admin = await teacher();
 const second = await owner();
 if (admin) await db.ref('admins').set({[admin]: true, ...(second ? {[second]: true} : {})});
 await settings();
+await keepVersions().catch((e) => warn(`Hosting versions: ${e.message}`));
 process.exit(0);
