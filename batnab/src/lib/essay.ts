@@ -1,22 +1,44 @@
-// The essay that the «Үгийн анчин» title needs: a student writes it with 50 of their own words, the teacher reads it
-// and lets it through (or sends it back with a note).
-//   englishEssays/{uid}/w50 = {text, total (words in it), used (their words found in it), words (those, «,»-joined),
-//                              at, status ('sent' | 'ok' | 'back'), note? (the teacher's)}
-// A student only sends (status 'sent'), never once it's let through; the teacher's page sets 'ok' or 'back'.
-// Their words are found in the text with their endings (s, ed, ing, er, est, ly, the usual irregular forms), and a
-// phrase («give up», «in addition») word by word.
-import {ref, serverTimestamp, set, update} from 'firebase/database';
+// The essays that the word titles need: when a student has learned enough words for the next title (50, 250, 1000),
+// they write one with their own words, and Claude (the agent, scripts/agent.mjs) reads it and lets it through or sends
+// it back with what to fix. No teacher in between.
+//   englishEssays/{uid}/{goal} = {text, total (words in it), used (their words found in it), words (those,
+//                                 «,»-joined), at, status ('sent' | 'ok' | 'back'), and Claude's: note?, fixes?,
+//                                 checkedAt?, startedAt?, tries?}
+//   agentWaiting/{uid} = when they asked: the teacher's open site starts the agent (lib/agentKick) while one waits.
+// A student sends (status 'sent') once the words are learned, 10 minutes after the last time, not while Claude reads
+// it (a day at most), never once it's let through; each level after the one before. Their words are found in the text
+// with their endings (s, ed, ing, er, est, ly, the usual irregular forms), and a phrase («give up») word by word.
+import {ref, serverTimestamp, update} from 'firebase/database';
 import {db} from './firebase';
 import {useLive} from './live';
 
-/** Words of one's own the essay needs, and words it needs in all. */
-export const NEED = 50;
-export const MIN_TOTAL = 150;
+/** The word levels with an essay: the title it opens, words to have learned, one's words in it, words in all. */
+export interface Level {
+  goal: 'w50' | 'w250' | 'w1000';
+  title: 'words50' | 'words250' | 'words1000';
+  name: string;
+  at: number;
+  need: number;
+  total: number;
+  cefr: string;
+}
+// The same in scripts/agent.mjs (LEVELS) and database.rules.json.
+export const LEVELS: Level[] = [
+  {goal: 'w50', title: 'words50', name: 'Үгийн анчин', at: 50, need: 50, total: 150, cefr: 'A2'},
+  {goal: 'w250', title: 'words250', name: 'Үгийн мэргэн', at: 250, need: 75, total: 250, cefr: 'B1'},
+  {goal: 'w1000', title: 'words1000', name: 'Үгийн мастер', at: 1000, need: 100, total: 350, cefr: 'B2'},
+];
+export const levelOfGoal = (g: string | null | undefined) => LEVELS.find((l) => l.goal === g);
 export const MAX_TEXT = 8000;
-export const MAX_NOTE = 500;
-export const GOAL = 'w50';
+/** Between two sends of one essay. */
+export const GAP = 10 * 60_000;
 
 export type EssayStatus = 'sent' | 'ok' | 'back';
+export interface Fix {
+  from: string;
+  to: string;
+  why: string;
+}
 export interface Essay {
   text: string;
   total: number;
@@ -25,8 +47,11 @@ export interface Essay {
   at: number;
   status: EssayStatus;
   note: string;
+  fixes: Fix[];
 }
+export type Essays = Partial<Record<Level['goal'], Essay>>;
 
+const str = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : '');
 const parse = (v: unknown): Essay | null => {
   const x = v as Record<string, unknown> | null;
   if (!x || typeof x.text !== 'string' || (x.status !== 'sent' && x.status !== 'ok' && x.status !== 'back')) return null;
@@ -38,36 +63,47 @@ const parse = (v: unknown): Essay | null => {
     words: typeof x.words === 'string' && x.words ? x.words.split(',') : [],
     at: num(x.at),
     status: x.status,
-    note: typeof x.note === 'string' ? x.note : '',
+    note: str(x.note, 2000),
+    fixes: Object.values((x.fixes ?? {}) as Record<string, Record<string, unknown> | null>)
+      .filter((f) => f && typeof f.from === 'string' && typeof f.to === 'string')
+      .slice(0, 20)
+      .map((f) => ({from: str(f!.from, 300), to: str(f!.to, 300), why: str(f!.why, 300)})),
   };
 };
 
-/** One's essay (null while loading, undefined when there's none). */
-export const useEssay = (uid: string | null | undefined) => useLive(uid ? `englishEssays/${uid}/${GOAL}` : null, (v) => parse(v) ?? undefined);
-
-/** Every student's essay (the teacher's page), by uid. */
-export const useAllEssays = (on: boolean) =>
-  useLive(on ? 'englishEssays' : null, (v) =>
-    Object.entries((v ?? {}) as Record<string, Record<string, unknown> | null>).flatMap(([uid, x]) => {
-      const e = parse(x?.[GOAL]);
-      return e ? [{uid, ...e}] : [];
-    }),
-  );
-
-/** The essay sent to the teacher (a new send takes back an earlier note). */
-export const sendEssay = (uid: string, text: string, total: number, used: string[]) =>
-  set(ref(db, `englishEssays/${uid}/${GOAL}`), {
-    text: text.slice(0, MAX_TEXT),
-    total,
-    used: used.length,
-    words: used.join(',').slice(0, 4000),
-    at: serverTimestamp(),
-    status: 'sent',
+/** One's essays by level (null while loading). */
+export const useEssays = (uid: string | null | undefined) =>
+  useLive(uid ? `englishEssays/${uid}` : null, (v): Essays => {
+    const x = (v ?? {}) as Record<string, unknown>;
+    return Object.fromEntries(LEVELS.flatMap((l) => {
+      const e = parse(x[l.goal]);
+      return e ? [[l.goal, e]] : [];
+    }));
   });
 
-/** The teacher's answer: let through, or back with a note. */
-export const judgeEssay = (uid: string, ok: boolean, note: string) =>
-  update(ref(db, `englishEssays/${uid}/${GOAL}`), {status: ok ? 'ok' : 'back', note: note.trim().slice(0, MAX_NOTE) || null});
+/**
+ * The level one is at: the first whose essay isn't let through yet (none when all are), and whether its essay is due
+ * (its words learned, or one already sent).
+ */
+export function nextLevel(essays: Essays, learned: number) {
+  const level = LEVELS.find((l) => essays[l.goal]?.status !== 'ok');
+  if (!level) return null;
+  return {level, essay: essays[level.goal], due: learned >= level.at || !!essays[level.goal]};
+}
+
+/** The essay sent to Claude (a new send takes back the earlier answer). */
+export const sendEssay = (uid: string, goal: Level['goal'], text: string, total: number, used: string[]) =>
+  update(ref(db), {
+    [`englishEssays/${uid}/${goal}`]: {
+      text: text.slice(0, MAX_TEXT),
+      total,
+      used: used.length,
+      words: used.join(',').slice(0, 4000),
+      at: serverTimestamp(),
+      status: 'sent',
+    },
+    [`agentWaiting/${uid}`]: serverTimestamp(),
+  });
 
 // ---- finding one's words in a text
 

@@ -80,7 +80,7 @@ import {
   type Seen,
   type Word,
 } from '../lib/englishQuiz';
-import {NEED, useEssay} from '../lib/essay';
+import {nextLevel, useEssays} from '../lib/essay';
 import {letBack, matured, putEntry, SEASON, SEASON_ANCHOR, seasonLabel, seasonOf, seasonScore, seasonStart, takeOff, useBoard, useMyEntry, type BoardEntry} from '../lib/englishBoard';
 import {publicName} from '../lib/leaderboard';
 import {translate, translateAll, translateUrl, type Lang, type Translation} from '../lib/translate';
@@ -92,8 +92,8 @@ import {serverNow} from '../lib/time';
 import {canSpeak, speak, useEnglishVoice} from '../lib/speech';
 
 type Learn = Record<string, Record<string, Seen>>;
+const WordReview = lazy(() => import('../components/WordReview'));
 const EssayPage = lazy(() => import('./EnglishEssay'));
-const EssayInbox = lazy(() => import('./EnglishEssay').then((m) => ({default: m.EssayInbox})));
 /** Today by the server's clock (in the device's time zone): a phone set to the wrong date doesn't upset the schedule. */
 const dayNow = () => today(serverNow());
 type Days = Record<number, DayLog>;
@@ -154,7 +154,7 @@ export default function English() {
       <>
         {keep}
         <Suspense fallback={<Loading />}>
-          <EssayPage uid={uid} sets={sets} learn={learn} />
+          <EssayPage uid={uid} sets={sets} learn={learn} goal={q.get('essay') ?? ''} />
         </Suspense>
       </>
     );
@@ -389,13 +389,15 @@ function Home({uid, admin, name, mine, cls, learn, days, aims, asked}: {uid: str
       ) : tab === 'progress' ? (
         <>
           <Progress sets={all} learn={learn} days={days} />
+          {!admin && words > 0 && (
+            <Suspense fallback={null}>
+              <WordReview uid={uid} />
+            </Suspense>
+          )}
           {words > 0 && <ExportAll uid={uid} sets={all} learn={learn} />}
         </>
       ) : tab === 'class' ? (
         <>
-          <Suspense fallback={null}>
-            <EssayInbox uid={uid} />
-          </Suspense>
           <TeacherTable uid={uid} />
         </>
       ) : tab === 'board' ? (
@@ -492,20 +494,26 @@ function Today({uid, name, all, learn, days, aims}: {uid: string; name: string; 
   );
 }
 
-/** The «Үгийн анчин» title: 50 words learned and the essay the teacher lets through (lib/essay, ./EnglishEssay). */
+/**
+ * A word title's essay, once its words are learned (lib/essay LEVELS: 50, 250, 1000): to write it, or how Claude
+ * answered. Nothing before the words are learned, nor once every level's essay is through.
+ */
 function EssayCard({uid, learned}: {uid: string; learned: number}) {
-  const essay = useEssay(uid);
-  if (essay === null) return null;
-  const open = learned >= NEED && essay?.status === 'ok';
-  const state = !essay ? 'бичээгүй' : essay.status === 'ok' ? 'зөвшөөрсөн' : essay.status === 'back' ? 'буцаасан, засна' : 'багш шалгаж байна';
+  const essays = useEssays(uid);
+  const next = essays && nextLevel(essays, learned);
+  if (!next || !next.due) return null;
+  const {level, essay} = next;
+  const state = !essay ? 'бичих цаг боллоо' : essay.status === 'back' ? 'Claude буцаасан, засна' : 'Claude шалгаж байна';
   return (
-    <Link href="/english?essay=1" className="flex items-center gap-3 rounded-2xl bg-neutral-900 p-4 hover:bg-neutral-800" data-essay-card>
+    <Link href={`/english?essay=${level.goal}`} className="flex items-center gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 hover:bg-amber-500/15" data-essay-card={level.goal}>
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-500/15 text-xl" aria-hidden>
-        🔤
+        ✍️
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block font-semibold">«Үгийн анчин» цол</span>
-        <span className="block text-sm text-neutral-400">{open ? 'Цол нээгдсэн' : `${Math.min(learned, NEED)}/${NEED} үг сурсан · Зохион бичлэг ${state}`}</span>
+        <span className="block font-semibold">«{level.name}» цол: зохион бичлэг</span>
+        <span className="block text-sm text-neutral-300">
+          {level.at} үг сурлаа · {state}
+        </span>
       </span>
       <ChevronRight size={16} className="shrink-0 text-neutral-500" />
     </Link>

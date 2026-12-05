@@ -62,6 +62,7 @@ const PrintTopic = lazy(() => import('./pages/PrintTopic'));
 const Games = lazy(() => import('./pages/Games'));
 const GamePage = lazy(() => import('./pages/GamePage'));
 const NewMedal = lazy(() => import('./components/NewMedal'));
+const AgentKick = lazy(() => import('./components/AgentKick'));
 const Learn = lazy(() => import('./pages/Learn'));
 
 export default function App() {
@@ -167,8 +168,20 @@ export default function App() {
       <GuideHost />
       <InstallHelpHost />
       <MedalMoment path={path} />
+      <TeacherAgent />
       <PhoneFullscreen />
     </div>
+  );
+}
+
+/** The teacher's open site starts the agent while a student's essay or review waits (components/AgentKick). */
+function TeacherAgent() {
+  const {admin} = useSession();
+  if (!admin) return null;
+  return (
+    <Suspense fallback={null}>
+      <AgentKick />
+    </Suspense>
   );
 }
 

@@ -104,7 +104,7 @@
         },
         "title": {
           ".write": "auth != null && auth.uid === $uid && data.parent().child('username').exists() && data.parent().child('disabled').val() !== true",
-          ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9]{1,12}$/) && ((newData.val() !== 'enmedal' && newData.val() !== 'enchamp') || root.child('englishMedals').child($uid).exists()) && (newData.val() !== 'medal' || root.child('medals').child($uid).exists() || root.child('gameMedals').child($uid).exists() || root.child('englishMedals').child($uid).exists()) && (newData.val() !== 'words50' || root.child('englishEssays').child($uid).child('w50').child('status').val() === 'ok')"
+          ".validate": "newData.isString() && newData.val().matches(/^[a-z0-9]{1,12}$/) && ((newData.val() !== 'enmedal' && newData.val() !== 'enchamp') || root.child('englishMedals').child($uid).exists()) && (newData.val() !== 'medal' || root.child('medals').child($uid).exists() || root.child('gameMedals').child($uid).exists() || root.child('englishMedals').child($uid).exists()) && (newData.val() !== 'words50' || root.child('englishEssays').child($uid).child('w50').child('status').val() === 'ok') && (newData.val() !== 'words250' || root.child('englishEssays').child($uid).child('w250').child('status').val() === 'ok') && (newData.val() !== 'words1000' || root.child('englishEssays').child($uid).child('w1000').child('status').val() === 'ok')"
         },
         "theme": {
           ".write": "auth != null && auth.uid === $uid && data.parent().child('username').exists() && data.parent().child('disabled').val() !== true",
@@ -2112,8 +2112,8 @@
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         "$goal": {
-          ".write": "auth != null && auth.uid === $uid && root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true && data.child('status').val() !== 'ok' && (!newData.exists() || (newData.child('status').val() === 'sent' && !newData.child('note').exists()))",
-          ".validate": "$goal === 'w50' && newData.hasChildren(['text', 'total', 'used', 'words', 'at', 'status'])",
+          ".write": "auth != null && auth.uid === $uid && root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true && data.child('status').val() !== 'ok' && newData.child('status').val() === 'sent' && !newData.child('note').exists() && (data.child('status').val() !== 'sent' || data.child('at').val() < now - 86400000) && (!data.exists() || data.child('at').val() < now - 600000) && (($goal === 'w50' && root.child('englishStats').child($uid).child('learned').val() >= 50) || ($goal === 'w250' && root.child('englishStats').child($uid).child('learned').val() >= 250 && root.child('englishEssays').child($uid).child('w50').child('status').val() === 'ok') || ($goal === 'w1000' && root.child('englishStats').child($uid).child('learned').val() >= 1000 && root.child('englishEssays').child($uid).child('w250').child('status').val() === 'ok'))",
+          ".validate": "$goal.matches(/^w(50|250|1000)$/) && newData.hasChildren(['text', 'total', 'used', 'words', 'at', 'status'])",
           "text": {
             ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 8000"
           },
@@ -2127,7 +2127,7 @@
             ".validate": "newData.isString() && newData.val().length <= 4000"
           },
           "at": {
-            ".validate": "newData.isNumber()"
+            ".validate": "newData.val() === now"
           },
           "status": {
             ".validate": "newData.isString() && newData.val().matches(/^(sent|ok|back)$/)"
@@ -2139,6 +2139,32 @@
             ".validate": false
           }
         }
+      }
+    },
+    "englishReviews": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true && newData.child('status').val() === 'sent' && root.child('englishLearn').child($uid).exists() && (!data.exists() || data.child('status').val() === 'failed' || (data.child('status').val() === 'done' && data.child('at').val() < now - 2592000000) || (data.child('status').val() === 'sent' && data.child('at').val() < now - 172800000))",
+        ".validate": "newData.hasChildren(['at', 'status'])",
+        "at": {
+          ".validate": "newData.val() === now"
+        },
+        "status": {
+          ".validate": "newData.isString() && newData.val().matches(/^(sent|done|failed)$/)"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "agentWaiting": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true",
+        ".validate": "newData.val() === now"
       }
     },
     "englishLearn": {

@@ -2,7 +2,7 @@ import {Award, ChevronDown} from 'lucide-react';
 import {useEffect, useMemo, useState} from 'react';
 import {useMyQuestions} from '../lib/classroom';
 import {useStats as useWordStats} from '../lib/english';
-import {useEssay} from '../lib/essay';
+import {useEssays} from '../lib/essay';
 import {grade, useKeys} from '../lib/keys';
 import {useHistory} from '../lib/history';
 import {useMedals} from '../lib/medals';
@@ -23,7 +23,7 @@ export function useBadgeFacts(uid: string | undefined, results: Result[] | null,
   const medals = useMedals(uid, true);
   const questions = useMyQuestions(uid);
   const words = useWordStats(uid);
-  const essay = useEssay(uid);
+  const essays = useEssays(uid);
   const [master, setMaster] = useState(false);
 
   // Every problem answered (those the teacher checks too).
@@ -48,7 +48,7 @@ export function useBadgeFacts(uid: string | undefined, results: Result[] | null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [doneSig, marks]);
 
-  if (!history || !stats || !progress || !topics || !results || !marks || !words || essay === null) return null;
+  if (!history || !stats || !progress || !topics || !results || !marks || !words || !essays) return null;
   const weeks = Object.keys(history).length + (results.length ? 1 : 0);
   const perfect =
     results.some((r) => isPerfect(grade(r.answers, keys[r.test], testInfo(r.test)?.count ?? 30))) ||
@@ -64,7 +64,7 @@ export function useBadgeFacts(uid: string | undefined, results: Result[] | null,
     asked: (questions?.length ?? 0) > 0,
     weeks,
     words: words.stats?.learned ?? 0,
-    essay: essay?.status === 'ok',
+    essays: {w50: essays.w50?.status === 'ok', w250: essays.w250?.status === 'ok', w1000: essays.w1000?.status === 'ok'},
     wordMedals: (medals ?? []).filter((m) => m.english).length,
     wordGold: (medals ?? []).some((m) => m.english && m.place === 1),
   };

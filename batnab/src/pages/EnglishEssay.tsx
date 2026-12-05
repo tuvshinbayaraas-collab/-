@@ -1,10 +1,10 @@
 import {ArrowLeft, Check, ChevronRight, ClipboardCopy, ExternalLink, Plus, Send} from 'lucide-react';
 import {useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
-import Sheet from '../components/Sheet';
-import {loadPool, totalsOf, useAllStats, type WordSet} from '../lib/english';
-import {countWords, findWords, judgeEssay, MAX_NOTE, MAX_TEXT, MIN_TOTAL, NEED, sendEssay, useAllEssays, useEssay, type Essay} from '../lib/essay';
+import {loadPool, totalsOf, type WordSet} from '../lib/english';
+import {countWords, findWords, GAP, LEVELS, levelOfGoal, MAX_TEXT, nextLevel, sendEssay, useEssays, type Essay} from '../lib/essay';
 import {levelFor, levelOf, type PoolWord, type Seen} from '../lib/englishQuiz';
 import {Link} from '../lib/router';
+import {serverNow} from '../lib/time';
 
 type Learn = Record<string, Record<string, Seen>>;
 
@@ -30,18 +30,19 @@ const LINKS: [string, string][] = [
   ['Дүгнэх', 'In conclusion, · To sum up, · Overall,'],
 ];
 
-const draftKey = (uid: string) => `batnab.english.essay.${uid}`;
-const readDraft = (uid: string) => {
+// The first level's draft kept its first name.
+const draftKey = (uid: string, goal: string) => `batnab.english.essay.${uid}${goal === 'w50' ? '' : `.${goal}`}`;
+const readDraft = (uid: string, goal: string) => {
   try {
-    return localStorage.getItem(draftKey(uid));
+    return localStorage.getItem(draftKey(uid, goal));
   } catch {
     return null;
   }
 };
-const keepDraft = (uid: string, text: string) => {
+const keepDraft = (uid: string, goal: string, text: string) => {
   try {
-    if (text) localStorage.setItem(draftKey(uid), text);
-    else localStorage.removeItem(draftKey(uid));
+    if (text) localStorage.setItem(draftKey(uid, goal), text);
+    else localStorage.removeItem(draftKey(uid, goal));
   } catch {
     // storage blocked: the draft lives while the page is open
   }
@@ -76,7 +77,9 @@ function Meter({label, n, of}: {label: string; n: number; of: number}) {
   );
 }
 
-const statusText = (e: Essay) => (e.status === 'ok' ? 'Багш зөвшөөрсөн' : e.status === 'back' ? 'Багш буцаасан' : 'Багшид илгээсэн, шалгахыг хүлээж байна');
+const statusText = (e: Essay) => (e.status === 'ok' ? 'Claude зөвшөөрлөө' : e.status === 'back' ? 'Claude буцаалаа' : 'Claude шалгаж байна');
+/** Claude reads it within a day: a send left that long without an answer may go again. */
+const STUCK = 86_400_000;
 
 /** A prompt for Claude (or another AI chat) that points out the mistakes and leaves the writing to the student. */
 const checkPrompt = (text: string, level: string) =>
@@ -92,13 +95,13 @@ ${text}
 Зохион бичлэгийг бүхэлд нь дахин бүү бич. Би өөрөө засна.`;
 
 /**
- * «Зохион бичлэг» (/english?essay): the essay for the «Үгийн анчин» title. One's words being learned are found in it
- * as one writes; the helper gives topics, the build of an essay, linking words, the words not used yet, an AI check.
- * Sent to the teacher once it has 50 of one's words and 150 words in all; the title opens when the teacher lets it
- * through and 50 words are learned.
+ * «Зохион бичлэг» (/english?essay=w50): the essay a word title needs (lib/essay LEVELS). One's words being learned
+ * are found in it as one writes; the helper gives topics, the build of an essay, linking words, the words not used
+ * yet, an AI check. Sent to Claude (the agent) once it has enough of one's words and words in all; Claude lets it
+ * through and the title opens, or sends it back with what to fix.
  */
-export default function EssayPage({uid, sets, learn}: {uid: string; sets: WordSet[]; learn: Learn}) {
-  const essay = useEssay(uid);
+export default function EssayPage({uid, sets, learn, goal}: {uid: string; sets: WordSet[]; learn: Learn; goal: string}) {
+  const essays = useEssays(uid);
   const [pool, setPool] = useState<PoolWord[] | null>(null);
   const [text, setText] = useState<string | null>(null);
   const [topic, setTopic] = useState(-1);
@@ -111,6 +114,18 @@ export default function EssayPage({uid, sets, learn}: {uid: string; sets: WordSe
   const ai = useRef<HTMLTextAreaElement>(null);
   const t = totalsOf(sets, learn, {});
   const started = sets.filter((s) => Object.keys(learn[s.id] ?? {}).length > 0);
+  // The level asked for (a link), else the one one is at.
+  const level = levelOfGoal(goal) ?? (essays && nextLevel(essays, t.learned)?.level) ?? LEVELS[LEVELS.length - 1];
+  const essay = essays ? (essays[level.goal] ?? undefined) : null;
+  const before = LEVELS[LEVELS.indexOf(level) - 1];
+  const open = t.learned >= level.at && (!before || essays?.[before.goal]?.status === 'ok');
+  const NEED = level.need;
+  const MIN_TOTAL = level.total;
+  const [now, setNow] = useState(serverNow);
+  useEffect(() => {
+    const id = setInterval(() => setNow(serverNow()), 15_000);
+    return () => clearInterval(id);
+  }, []);
 
   // The words being learned (only those count), as they come down.
   const sig = started.map((s) => `${s.id}:${s.v}`).join();
@@ -126,18 +141,22 @@ export default function EssayPage({uid, sets, learn}: {uid: string; sets: WordSe
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sig]);
   // The draft on this device first, else what was sent.
-  if (text === null && essay !== null) setText(readDraft(uid) ?? essay?.text ?? '');
+  if (text === null && essay !== null) setText(readDraft(uid, level.goal) ?? essay?.text ?? '');
 
   const body = text ?? '';
   const total = useMemo(() => countWords(body), [body]);
   const {found, spans} = useMemo(() => findWords(body, (pool ?? []).map((w) => w.en)), [body, pool]);
   const used = new Set(found.map((w) => w.trim().toLowerCase()));
   const locked = essay?.status === 'ok';
-  const ready = found.length >= NEED && total >= MIN_TOTAL;
+  // Never before the last send (the clock here is read every 15 seconds).
+  const clock = Math.max(now, essay?.at ?? 0);
+  const reading = essay?.status === 'sent' && clock - essay.at < STUCK;
+  const wait = essay && !reading ? Math.max(0, essay.at + GAP - clock) : 0;
+  const ready = found.length >= NEED && total >= MIN_TOTAL && open && !reading && !wait;
 
   const edit = (v: string) => {
     setText(v);
-    keepDraft(uid, v);
+    keepDraft(uid, level.goal, v);
     setErr('');
   };
   const insert = (w: string) => {
@@ -157,7 +176,7 @@ export default function EssayPage({uid, sets, learn}: {uid: string; sets: WordSe
     setBusy(true);
     setErr('');
     try {
-      await sendEssay(uid, body.trim(), total, found);
+      await sendEssay(uid, level.goal, body.trim(), total, found);
     } catch {
       setErr('Илгээж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.');
     } finally {
@@ -180,6 +199,7 @@ export default function EssayPage({uid, sets, learn}: {uid: string; sets: WordSe
     .filter((w) => show === 'all' || !used.has(w.en.trim().toLowerCase()))
     .sort((a, b) => Number(levelOf(learn[b.set]?.[b.id]) !== 'learning') - Number(levelOf(learn[a.set]?.[a.id]) !== 'learning') || a.en.localeCompare(b.en));
 
+  if (essays === null) return <p className="py-10 text-center text-sm text-neutral-400">Ачаалж байна…</p>;
   return (
     <div className="mx-auto max-w-3xl space-y-4 py-4 sm:py-6" data-essay>
       <header className="flex items-center gap-2">
@@ -188,7 +208,7 @@ export default function EssayPage({uid, sets, learn}: {uid: string; sets: WordSe
         </Link>
         <div className="min-w-0">
           <h1 className="text-xl font-bold">Зохион бичлэг</h1>
-          <p className="text-sm text-neutral-400">«Үгийн анчин» цолны шалгалт</p>
+          <p className="text-sm text-neutral-400">«{level.name}» цолны шалгалт</p>
         </div>
       </header>
 
@@ -198,22 +218,40 @@ export default function EssayPage({uid, sets, learn}: {uid: string; sets: WordSe
           data-essay-status={essay.status}
         >
           <p className="font-semibold">{statusText(essay)}</p>
-          {essay.note && <p className="mt-1 whitespace-pre-wrap" data-essay-note>{essay.note}</p>}
-          {essay.status === 'ok' && <p className="mt-1">{t.learned >= NEED ? 'Цол чинь нээгдсэн. Профайлаасаа сонгоно.' : `${NEED} үг сурмагц цол нээгдэнэ. Одоо ${t.learned} үг сурсан.`}</p>}
-          {essay.status === 'back' && <p className="mt-1 text-amber-200/80">Засаад дахин илгээнэ.</p>}
+          {essay.status === 'sent' && <p className="mt-1">{reading ? 'Ихэвчлэн хэдэн минутаас нэг өдрийн дотор хариу ирнэ.' : 'Хариу удаж байна. Дахин илгээж болно.'}</p>}
+          {essay.status !== 'sent' && essay.note && (
+            <p className="mt-1 whitespace-pre-wrap" data-essay-note>
+              {essay.note}
+            </p>
+          )}
+          {essay.status !== 'sent' && essay.fixes.length > 0 && (
+            <ul className="mt-2 space-y-1.5" data-essay-fixes>
+              {essay.fixes.map((f, i) => (
+                <li key={i} className="rounded-xl bg-neutral-950/60 px-3 py-2">
+                  <span lang="en" className="text-red-300 line-through decoration-red-300/60">
+                    {f.from}
+                  </span>{' '}
+                  → <span lang="en" className="font-semibold text-emerald-200">{f.to}</span>
+                  {f.why && <span className="block text-xs opacity-80">{f.why}</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+          {essay.status === 'ok' && <p className="mt-1">Цол чинь нээгдсэн. Профайлаасаа сонгоно.</p>}
+          {essay.status === 'back' && <p className="mt-1">Засаад дахин илгээнэ.</p>}
         </div>
       )}
 
       {!essay && (
         <p className="text-sm text-neutral-300">
-          Давтаж байгаа үгсээсээ {NEED}-г хэрэглээд дор хаяж {MIN_TOTAL} үгтэй зохион бичлэг англиар бич. Бичих явцад үг чинь автоматаар тоологдоно. Багш уншаад зөвшөөрвөл {NEED} үг сурсны дараа цол нээгдэнэ.
+          Давтаж байгаа үгсээсээ {NEED}-г хэрэглээд дор хаяж {MIN_TOTAL} үгтэй зохион бичлэг англиар бич. Бичих явцад үг чинь автоматаар тоологдоно. Claude уншаад зөвшөөрвөл цол нээгдэнэ.
         </p>
       )}
 
       <div className="flex gap-2">
         <Meter label="Өөрийн үг" n={found.length} of={NEED} />
         <Meter label="Нийт үг" n={total} of={MIN_TOTAL} />
-        <Meter label="Сурсан" n={t.learned} of={NEED} />
+        <Meter label="Сурсан" n={t.learned} of={level.at} />
       </div>
 
       {!locked && (
@@ -270,11 +308,21 @@ export default function EssayPage({uid, sets, learn}: {uid: string; sets: WordSe
               className="flex items-center gap-2 rounded-full bg-sky-500 px-5 py-2.5 text-sm font-semibold text-black hover:bg-sky-400 disabled:opacity-40"
               data-essay-send
             >
-              <Send size={16} /> {essay?.status === 'sent' ? 'Дахин илгээх' : 'Багшид илгээх'}
+              <Send size={16} /> {essay ? 'Дахин илгээх' : 'Claude-д илгээх'}
             </button>
             {!ready && (
-              <span className="text-xs text-neutral-400">
-                {found.length < NEED ? `Өөрийн үг ${NEED - found.length} дутуу` : `Нийт ${MIN_TOTAL - total} үг дутуу`}
+              <span className="text-xs text-neutral-400" data-essay-why>
+                {!open
+                  ? before && essays?.[before.goal]?.status !== 'ok'
+                    ? `Эхлээд «${before.name}»-ийн зохион бичлэг`
+                    : `${level.at} үг сурмагц илгээнэ. Одоо ${t.learned}.`
+                  : reading
+                    ? 'Claude шалгаж байна'
+                    : wait
+                      ? `${Math.ceil(wait / 60_000)} минутын дараа илгээнэ`
+                      : found.length < NEED
+                        ? `Өөрийн үг ${NEED - found.length} дутуу`
+                        : `Нийт ${MIN_TOTAL - total} үг дутуу`}
               </span>
             )}
           </div>
@@ -382,7 +430,7 @@ export default function EssayPage({uid, sets, learn}: {uid: string; sets: WordSe
                 <b>Дүгнэлт</b> (1 догол мөр). Гол санаагаа өөр үгээр давтаад өөрийн бодлоо хэл.
               </li>
             </ol>
-            <p>Богино, ойлгомжтой өгүүлбэр бич. Үгээ зүгээр жагсааж болохгүй, өгүүлбэр дотор утгатай нь хэрэглэ. Багш уншиж шалгана.</p>
+            <p>Богино, ойлгомжтой өгүүлбэр бич. Үгээ зүгээр жагсааж болохгүй, өгүүлбэр дотор утгатай нь хэрэглэ. Claude уншиж шалгана.</p>
             <div className="space-y-1.5">
               <p className="font-semibold text-neutral-200">Холбох үгс</p>
               {LINKS.map(([k, v]) => (
@@ -416,92 +464,5 @@ export default function EssayPage({uid, sets, learn}: {uid: string; sets: WordSe
         </details>
       )}
     </div>
-  );
-}
-
-/** The essays sent in, for the teacher (the «Сурагчид» tab): read one, let it through or send it back. */
-export function EssayInbox({uid}: {uid: string}) {
-  const essays = useAllEssays(true);
-  const stats = useAllStats(true);
-  const [open, setOpen] = useState<string | null>(null);
-  if (!essays?.length) return null;
-  const nameOf = (u: string) => stats?.[u]?.name || '—';
-  const order = {sent: 0, back: 1, ok: 2};
-  const list = essays.filter((e) => e.uid !== uid).sort((a, b) => order[a.status] - order[b.status] || b.at - a.at);
-  const waiting = list.filter((e) => e.status === 'sent').length;
-  const shown = list.find((e) => e.uid === open);
-  return (
-    <section className="space-y-2" aria-label="Зохион бичлэг" data-essay-inbox>
-      <h2 className="text-lg font-semibold">
-        Зохион бичлэг {waiting > 0 && <span className="ml-1 rounded-full bg-sky-500 px-2 py-0.5 text-xs text-black">{waiting} шалгах</span>}
-      </h2>
-      <ul className="divide-y divide-neutral-800 overflow-hidden rounded-2xl bg-neutral-900">
-        {list.map((e) => (
-          <li key={e.uid}>
-            <button type="button" onClick={() => setOpen(e.uid)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-neutral-800" data-essay-row={e.uid}>
-              <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{nameOf(e.uid)}</span>
-                <span className="block text-xs text-neutral-400">
-                  {e.used} өөрийн үг · {e.total} үг
-                </span>
-              </span>
-              <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${e.status === 'ok' ? 'bg-emerald-500/15 text-emerald-300' : e.status === 'back' ? 'bg-amber-500/15 text-amber-200' : 'bg-sky-500/15 text-sky-200'}`}>
-                {e.status === 'ok' ? 'Зөвшөөрсөн' : e.status === 'back' ? 'Буцаасан' : 'Шалгах'}
-              </span>
-              <ChevronRight size={16} className="shrink-0 text-neutral-500" />
-            </button>
-          </li>
-        ))}
-      </ul>
-      {shown && <Review essay={shown} name={nameOf(shown.uid)} onClose={() => setOpen(null)} />}
-    </section>
-  );
-}
-
-function Review({essay, name, onClose}: {essay: Essay & {uid: string}; name: string; onClose: () => void}) {
-  const [note, setNote] = useState(essay.note);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState('');
-  const spans = useMemo(() => findWords(essay.text, essay.words).spans, [essay.text, essay.words]);
-  const judge = async (ok: boolean) => {
-    if (busy || (!ok && !note.trim())) return;
-    setBusy(true);
-    setErr('');
-    try {
-      await judgeEssay(essay.uid, ok, note);
-      onClose();
-    } catch {
-      setErr('Хадгалж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.');
-      setBusy(false);
-    }
-  };
-  return (
-    <Sheet title={name} sub={`${essay.used} өөрийн үг · ${essay.total} үг`} onClose={onClose} wide>
-      <div className="space-y-3 pb-2" data-essay-review>
-        <div lang="en" className="rounded-xl bg-neutral-950 p-3">
-          <Marked text={essay.text} spans={spans} />
-        </div>
-        <p className="text-xs text-neutral-400">Ногооноор тэмдэглэсэн нь сурагчийн давтаж буй үгс. Өгүүлбэр дотор зөв утгаар хэрэглэсэн эсэхийг харна.</p>
-        <textarea
-          value={note}
-          onChange={(e) => setNote(e.target.value)}
-          maxLength={MAX_NOTE}
-          rows={3}
-          placeholder="Сурагчид хэлэх үг (буцаахад заавал)"
-          aria-label="Сурагчид хэлэх үг"
-          className="w-full rounded-xl bg-neutral-900 px-3 py-2 text-sm outline-none ring-1 ring-neutral-800 focus:ring-sky-500"
-          data-essay-review-note
-        />
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => judge(true)} disabled={busy} className="flex items-center gap-1.5 rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-black hover:bg-emerald-400 disabled:opacity-40" data-essay-ok>
-            <Check size={16} /> Зөвшөөрөх
-          </button>
-          <button type="button" onClick={() => judge(false)} disabled={busy || !note.trim()} className="rounded-full bg-neutral-800 px-4 py-2 text-sm font-semibold hover:bg-neutral-700 disabled:opacity-40" data-essay-back>
-            Буцаах
-          </button>
-        </div>
-        {err && <p className="text-sm text-red-400">{err}</p>}
-      </div>
-    </Sheet>
   );
 }
