@@ -43,6 +43,7 @@ import {
   after,
   bestStreak,
   checkTyped,
+  sameOrder,
   dateOf,
   FRESH,
   forecast,
@@ -1790,6 +1791,7 @@ const PROMPT: Record<Question['kind'], string> = {
   type: 'Англиар бич',
   listen: 'Сонсоод утгыг нь сонго',
   cloze: 'Хоосон зайд тохирох үгийг сонго',
+  order: 'Үгсийг зөв дараалалд оруул',
 };
 
 /**
@@ -1806,12 +1808,20 @@ function Quiz({uid, everyWord, learn, mode, back, next, today: isToday}: {uid: s
   const [picked, setPicked] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
   const [result, setResult] = useState<'right' | 'near' | 'wrong' | null>(null);
+  // `order`: the mixed-up words put in so far (their places in `q.words`). A typed miss: the word typed again.
+  const [placed, setPlaced] = useState<number[]>([]);
+  const [again, setAgain] = useState('');
   const [missed, setMissed] = useState<Question[]>([]);
   const [right, setRight] = useState(0);
   const [saveErr, setSaveErr] = useState(false);
   const timer = useRef(0);
   const nextBtn = useRef<HTMLButtonElement>(null);
+  const againBox = useRef<HTMLInputElement>(null);
   const q = qs[i];
+  // A word typed wrong is typed right once before going on.
+  const mustRetype = q?.kind === 'type' && !!result && result !== 'right';
+  const retyped = mustRetype && checkTyped(again, q.word.en) === 'right';
+  const canGo = !!result && (!mustRetype || retyped);
 
   // A listening question says its word as it comes up.
   useEffect(() => {
@@ -1819,7 +1829,7 @@ function Quiz({uid, everyWord, learn, mode, back, next, today: isToday}: {uid: s
   }, [q]);
   useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => {
-    if (result && result !== 'right') nextBtn.current?.focus();
+    if (result && result !== 'right') (q?.kind === 'type' ? againBox : nextBtn).current?.focus();
   }, [result]);
 
   const go = () => {
@@ -1827,6 +1837,8 @@ function Quiz({uid, everyWord, learn, mode, back, next, today: isToday}: {uid: s
     setI((x) => x + 1);
     setPicked(null);
     setTyped('');
+    setPlaced([]);
+    setAgain('');
     setResult(null);
   };
   const restart = (words: PoolWord[]) => {
@@ -1842,7 +1854,7 @@ function Quiz({uid, everyWord, learn, mode, back, next, today: isToday}: {uid: s
     if (ok) {
       setRight((r) => r + 1);
       sfx.right();
-      timer.current = window.setTimeout(go, 900);
+      timer.current = window.setTimeout(go, q.kind === 'order' ? 1800 : 900);
     } else {
       setMissed((m) => [...m, q]);
       sfx.wrong();
@@ -1856,6 +1868,16 @@ function Quiz({uid, everyWord, learn, mode, back, next, today: isToday}: {uid: s
     setPicked(o);
     answer(o === q.answer ? 'right' : 'wrong');
   };
+  // The last word put in checks the sentence, and it's said out loud.
+  const put = (k: number) => {
+    if (result || !q.words || placed.includes(k)) return;
+    const now = [...placed, k];
+    setPlaced(now);
+    if (now.length < q.words.length) return;
+    const words = q.words;
+    answer(sameOrder(now.map((x) => words[x]), q.answer.split(' ')) ? 'right' : 'wrong');
+    if (q.word.ex) speak(q.word.ex);
+  };
 
   // On a computer: 1–4 pick, Enter goes on.
   useEffect(() => {
@@ -1863,7 +1885,7 @@ function Quiz({uid, everyWord, learn, mode, back, next, today: isToday}: {uid: s
       if (!q || (e.target as HTMLElement)?.tagName === 'INPUT') return;
       if (result && e.key === 'Enter') {
         e.preventDefault();
-        go();
+        if (canGo) go();
       } else if (!result && q.options.length && /^[1-9]$/.test(e.key) && q.options[Number(e.key) - 1]) choose(q.options[Number(e.key) - 1]);
     };
     window.addEventListener('keydown', key);
@@ -1935,6 +1957,29 @@ function Quiz({uid, everyWord, learn, mode, back, next, today: isToday}: {uid: s
             <Volume2 size={40} />
             <span className="text-sm">Дахин сонсох</span>
           </button>
+        ) : q.kind === 'order' && q.words ? (
+          <>
+            <p className="text-sm text-neutral-400">
+              <b lang="en" className="text-neutral-200">
+                {w.en}
+              </b>{' '}
+              — {w.mn}
+            </p>
+            <div role="group" aria-label="Таны өгүүлбэр" className="flex min-h-12 w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-dashed border-neutral-700 p-2" data-order-placed>
+              {placed.map((k) => (
+                <button
+                  key={k}
+                  type="button"
+                  disabled={!!result}
+                  onClick={() => setPlaced((p) => p.filter((x) => x !== k))}
+                  lang="en"
+                  className={`rounded-xl px-3 py-1.5 text-lg ring-1 ${!result ? 'bg-neutral-800 ring-neutral-700 hover:bg-neutral-700' : result === 'right' ? 'bg-emerald-500/15 text-emerald-100 ring-emerald-500' : 'bg-red-500/15 text-red-100 ring-red-500'}`}
+                >
+                  {q.words?.[k]}
+                </button>
+              ))}
+            </div>
+          </>
         ) : q.kind === 'cloze' ? (
           <>
             <p className="text-xl [overflow-wrap:anywhere]" lang="en">
@@ -1957,8 +2002,8 @@ function Quiz({uid, everyWord, learn, mode, back, next, today: isToday}: {uid: s
           className="mt-4 flex gap-2"
           onSubmit={(e) => {
             e.preventDefault();
-            if (result) go();
-            else if (typed.trim()) answer(checkTyped(typed, w.en));
+            if (result === 'right') go();
+            else if (!result && typed.trim()) answer(checkTyped(typed, w.en));
           }}
         >
           <input
@@ -1981,6 +2026,16 @@ function Quiz({uid, everyWord, learn, mode, back, next, today: isToday}: {uid: s
             </button>
           )}
         </form>
+      ) : q.kind === 'order' && q.words ? (
+        <div className="mt-4 flex flex-wrap justify-center gap-2" data-order>
+          {q.words.map((t, k) =>
+            placed.includes(k) ? null : (
+              <button key={k} type="button" onClick={() => put(k)} disabled={!!result} lang="en" className="min-h-11 rounded-xl bg-neutral-900 px-3.5 py-2 text-lg ring-1 ring-neutral-800 hover:bg-neutral-800" data-order-chip={t}>
+                {t}
+              </button>
+            ),
+          )}
+        </div>
       ) : (
         <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2" data-options>
           {q.options.map((o, k) => {
@@ -2020,8 +2075,34 @@ function Quiz({uid, everyWord, learn, mode, back, next, today: isToday}: {uid: s
               {w.ex}
             </p>
           )}
+          {mustRetype && (
+            <form
+              className="mt-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (retyped) go();
+              }}
+            >
+              <label htmlFor="retype" className="text-sm text-neutral-300">
+                Зөв бичгээр нь нэг удаа бич
+              </label>
+              <input
+                id="retype"
+                ref={againBox}
+                value={again}
+                onChange={(e) => setAgain(e.target.value)}
+                lang="en"
+                autoCapitalize="none"
+                autoCorrect="off"
+                autoComplete="off"
+                spellCheck={false}
+                className={`mt-1 w-full rounded-2xl bg-neutral-900 px-4 py-2.5 text-lg outline-none ring-2 ${retyped ? 'ring-emerald-500' : 'ring-neutral-800 focus:ring-sky-500'}`}
+                data-retype
+              />
+            </form>
+          )}
           {result !== 'right' && (
-            <button ref={nextBtn} type="button" onClick={go} className="mt-3 w-full rounded-full bg-sky-500 py-2.5 font-semibold text-black hover:bg-sky-400" data-next>
+            <button ref={nextBtn} type="button" onClick={go} disabled={!canGo} className="mt-3 w-full rounded-full bg-sky-500 py-2.5 font-semibold text-black hover:bg-sky-400 disabled:opacity-40" data-next>
               Дараах
             </button>
           )}

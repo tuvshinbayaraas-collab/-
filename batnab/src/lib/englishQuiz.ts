@@ -105,7 +105,7 @@ export const levelOf = (s: Seen | undefined): Level => (!s ? 'new' : s.i >= MAST
 export const isDue = (s: Seen | undefined, day: number) => !!s && s.d <= day;
 
 /**
- * A quiz answer as a grade: a word recalled (typed, the English picked, a gap filled) is known; one only recognised
+ * A quiz answer as a grade: a word recalled (typed, the English picked, a gap filled, its example put in order) is known; one only recognised
  * (its meaning picked, or heard) is known while it's young, but a word a week or more apart has to be recalled to
  * move on far. One letter off when typed: known with effort.
  */
@@ -341,16 +341,18 @@ export function checkTyped(typed: string, en: string): 'right' | 'near' | 'wrong
 
 // ---- a quiz
 
-export type Kind = 'en-mn' | 'mn-en' | 'type' | 'listen' | 'cloze';
+export type Kind = 'en-mn' | 'mn-en' | 'type' | 'listen' | 'cloze' | 'order';
 export interface Question {
   word: PoolWord;
   kind: Kind;
   /** The choices (for a typed answer none). */
   options: string[];
-  /** The right choice (or the word, typed). */
+  /** The right choice (the word, typed; for `order` the example's words in order). */
   answer: string;
   /** For `cloze`: the example with the word left out. */
   sentence?: string;
+  /** For `order`: the example's words mixed up. */
+  words?: string[];
 }
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -373,6 +375,11 @@ const shuffled = <T,>(xs: T[], rng: () => number) => {
   }
   return a;
 };
+
+/** An example's words, the punctuation at their edges taken off («don't», «well-known» kept whole). */
+export const tokensOf = (ex: string | undefined) => (ex ?? '').split(/\s+/).map((t) => t.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')).filter(Boolean);
+/** Words put in order the same as the example's (capitals don't matter). */
+export const sameOrder = (a: string[], b: string[]) => a.join(' ').toLowerCase() === b.join(' ').toLowerCase();
 
 /**
  * The words a quiz asks, `n` of them at random from `pool`: those due to be gone over first, then new ones, then the
@@ -409,22 +416,32 @@ function choices(word: PoolWord, pool: PoolWord[], side: 'en' | 'mn', rng: () =>
 
 /**
  * A question on `word`, of a kind from `kinds` that suits how well it's known: a new or missed word is recognised
- * (its meaning picked, or heard), a known one recalled (the English picked or typed, the example filled in). A kind
- * that can't be made (too few words to choose from, no example with the word) gives way to one that can; typing
- * always can.
+ * (its meaning picked, or heard), a known one recalled (the English picked or typed, the example filled in or put
+ * back in order). A kind that can't be made (too few words to choose from, no example with the word) gives way to
+ * one that can; typing always can.
  */
 export function makeQuestion(word: PoolWord, pool: PoolWord[], s: Seen | undefined, kinds: Kind[], rng: () => number = Math.random): Question {
   const early = !s || s.i < 3;
-  const prefer: Kind[] = early ? ['en-mn', 'listen', 'mn-en', 'cloze', 'type'] : ['type', 'mn-en', 'cloze', 'listen', 'en-mn'];
-  // The first two of those the quiz allows are as likely as each other; the rest are fallbacks.
+  const prefer: Kind[] = early ? ['en-mn', 'listen', 'mn-en', 'cloze', 'order', 'type'] : ['type', 'mn-en', 'order', 'cloze', 'listen', 'en-mn'];
+  // The first two (for a known word three) of those the quiz allows are as likely as each other; the rest are fallbacks.
   const allowed = prefer.filter((k) => kinds.includes(k));
-  const order = allowed.length > 1 ? [...shuffled(allowed.slice(0, 2), rng), ...allowed.slice(2)] : allowed;
+  const even = early ? 2 : 3;
+  const order = allowed.length > 1 ? [...shuffled(allowed.slice(0, even), rng), ...allowed.slice(even)] : allowed;
   for (const kind of [...order, 'type' as const]) {
     if (kind === 'type') return {word, kind, options: [], answer: word.en};
     if (kind === 'cloze') {
       const sentence = blankOut(word.ex, word.en);
       const options = sentence && choices(word, pool, 'en', rng);
       if (sentence && options) return {word, kind, options, answer: word.en, sentence};
+      continue;
+    }
+    if (kind === 'order') {
+      // An example of 4 to 12 words with the word in it, mixed up (never left as it was).
+      const words = tokensOf(word.ex);
+      if (words.length < 4 || words.length > 12 || !blankOut(word.ex, word.en)) continue;
+      let mixed = shuffled(words, rng);
+      if (sameOrder(mixed, words)) mixed = [...words.slice(1), words[0]];
+      if (!sameOrder(mixed, words)) return {word, kind, options: [], answer: words.join(' '), words: mixed};
       continue;
     }
     const side = kind === 'mn-en' ? 'en' : 'mn';
@@ -438,10 +455,10 @@ export function makeQuestion(word: PoolWord, pool: PoolWord[], s: Seen | undefin
 export type Mode = 'mix' | 'pick' | 'type' | 'listen';
 export function kindsOf(mode: Mode, canHear: boolean): Kind[] {
   const hear: Kind[] = canHear ? ['listen'] : [];
-  if (mode === 'pick') return ['en-mn', 'mn-en', 'cloze', ...hear];
+  if (mode === 'pick') return ['en-mn', 'mn-en', 'cloze', 'order', ...hear];
   if (mode === 'type') return ['type'];
   if (mode === 'listen') return canHear ? ['listen'] : ['en-mn'];
-  return ['en-mn', 'mn-en', 'type', 'cloze', ...hear];
+  return ['en-mn', 'mn-en', 'type', 'cloze', 'order', ...hear];
 }
 
 /** The kinds of practice «AI-тай дасгал» prepares. */
