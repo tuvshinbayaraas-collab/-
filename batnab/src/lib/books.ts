@@ -2,7 +2,8 @@
 // to the database in parts, and each reader's device downloads it once and keeps it (IndexedDB «batnab-books»: `books`
 // what each user has done in each book, `files` the files). Where a user is in a book, their marks, notes and bookmarks
 // stay on their device; only how far they've read goes to the database, for the teacher's list.
-//   books/{bid} = {title, author?, format, size, parts, at, cover? (small JPEG), about? (the teacher's word on it)}
+//   books/{bid} = {title, author?, format, size, parts, at, cover? (small JPEG), about? (the teacher's word on it),
+//     genre? (GENRES; a book without one is guessed from its name: genreOf)}
 //   bookParts/{bid}/{i} = a part of the file (512 KiB, base64), written before the book itself, so none shows half there
 //   bookReads/{uid}/{bid} = {p (0–100), at}: how far a student has read it
 //   bookStars/{uid}/{bid} = when: a star someone gave the book (one each; tapped again, taken back); everyone sees the count
@@ -205,7 +206,22 @@ export interface SharedBook {
   at: number;
   cover?: string;
   about?: string;
+  genre?: Genre;
 }
+/** The kinds of book the list can be narrowed to. */
+export const GENRES = {lit: 'Уран зохиол', math: 'Математик', sci: 'Шинжлэх ухаан', hist: 'Түүх', eng: 'Англи хэл', other: 'Бусад'} as const;
+export type Genre = keyof typeof GENRES;
+const isGenre = (g: unknown): g is Genre => typeof g === 'string' && (Object.keys(GENRES) as string[]).includes(g);
+/** A book's kind from its name and author: what a new book gets, and what one without a kind shows. */
+export function guessGenre(title: string, author = ''): Genre {
+  const t = `${title} ${author}`.toLowerCase();
+  if (/математик|алгебр|геометр|тригонометр|бодлогын|\bmath|algebra|geometry|calculus/.test(t)) return 'math';
+  if (/физик|хими|биологи|газарзүй|шинжлэх ухаан|physics|chemistry|biology|science/.test(t)) return 'sci';
+  if (/түүх|history/.test(t)) return 'hist';
+  if (/[a-z]/.test(title.toLowerCase()) && !/[а-яөү]/.test(title.toLowerCase())) return 'eng';
+  return 'lit';
+}
+export const genreOf = (b: {title: string; author?: string; genre?: Genre}): Genre => b.genre ?? guessGenre(b.title, b.author);
 /** The biggest file a book can be (the database holds them, and every reader downloads it once). */
 export const MAX_BOOK = 20 * 1024 * 1024;
 const PART = 512 * 1024;
@@ -226,7 +242,7 @@ export function parseShared(v: unknown): SharedBook[] {
   const out: SharedBook[] = [];
   for (const [id, x] of Object.entries((v ?? {}) as Record<string, Partial<SharedBook>>)) {
     if (!x || typeof x.title !== 'string' || !FORMATS.includes(x.format as BookFormat) || typeof x.parts !== 'number') continue;
-    out.push({id, title: x.title, author: x.author ?? '', format: x.format as BookFormat, size: x.size ?? 0, parts: x.parts, at: x.at ?? 0, cover: x.cover, about: x.about});
+    out.push({id, title: x.title, author: x.author ?? '', format: x.format as BookFormat, size: x.size ?? 0, parts: x.parts, at: x.at ?? 0, cover: x.cover, about: x.about, ...(isGenre(x.genre) ? {genre: x.genre} : {})});
   }
   // Newest first; the volumes of a series together, in their order, where its newest volume would be.
   const newest = new Map<string, number>();
@@ -296,8 +312,10 @@ export async function uploadBook(file: File, step?: (done: number, total: number
     }
     step?.(parts, parts);
     const cover = about.cover ? `data:image/jpeg;base64,${await toBase64(about.cover)}` : undefined;
+    const title = tame(about.title).slice(0, 200) || 'Нэргүй ном';
     await set(ref(db, `books/${bid}`), {
-      title: tame(about.title).slice(0, 200) || 'Нэргүй ном',
+      title,
+      genre: guessGenre(title, about.author),
       ...(about.author ? {author: about.author.slice(0, 200)} : {}),
       format,
       size: file.size,
@@ -312,10 +330,9 @@ export async function uploadBook(file: File, step?: (done: number, total: number
   await run(['files'], 'readwrite', (t) => void t.objectStore('files').put(file, `s:${bid}`)).catch(() => {});
   return bid;
 }
-/** The teacher's word on a book (a task, a page to read to), or none. */
-/** The teacher's name for a book (kept as it was when empty) and their word to the class on it. */
-export const saveBook = (bid: string, title: string, about: string) =>
-  update(ref(db, `books/${bid}`), {...(title.trim() ? {title: title.trim().slice(0, 200)} : {}), about: about.trim().slice(0, 500) || null});
+/** The teacher's name for a book (kept as it was when empty), its kind and their word to the class on it. */
+export const saveBook = (bid: string, title: string, genre: Genre, about: string) =>
+  update(ref(db, `books/${bid}`), {...(title.trim() ? {title: title.trim().slice(0, 200)} : {}), genre, about: about.trim().slice(0, 500) || null});
 /** A book taken off for the class: its file, how far each read it, its stars. Their marks stay on their devices. */
 export async function deleteShared(bid: string) {
   const [reads, stars] = await Promise.all([get(ref(db, 'bookReads')), get(ref(db, 'bookStars'))]).then((x) => x.map((s) => (s.val() ?? {}) as Record<string, Record<string, unknown> | null>));

@@ -2373,6 +2373,9 @@
         "about": {
           ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 500"
         },
+        "genre": {
+          ".validate": "newData.isString() && newData.val().matches(/^(lit|math|sci|hist|eng|other)$/)"
+        },
         "$other": {
           ".validate": false
         }

@@ -13,6 +13,8 @@ import {
   dropFile,
   entryFor,
   fileOf,
+  GENRES,
+  genreOf,
   getBook,
   getFile,
   isMarkup,
@@ -38,6 +40,7 @@ import {
   useStars,
   type BookEntry,
   type BookFormat,
+  type Genre,
   type BookNote,
   type MarkColor,
   type ReadLook,
@@ -120,6 +123,8 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
   const [getting, setGetting] = useState<Record<string, number>>({});
   // «Татсан ном»: only the downloaded books; on by itself when the internet goes.
   const [onlyKept, setOnlyKept] = useState(offline);
+  // The kind of book shown (null: all).
+  const [genre, setGenre] = useState<Genre | null>(null);
   const [wasOffline, setWasOffline] = useState(offline);
   if (offline !== wasOffline) {
     setWasOffline(offline);
@@ -187,7 +192,11 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
   const own = mine?.filter((e) => !e.bid) ?? [];
   // The downloaded books: from the class list, or (no internet when the page opened) from this device's records.
   const keptBooks = shared ? shared.filter((b) => kept.has(b.id)) : (mine ?? []).filter((e) => e.bid && kept.has(e.bid)).map(keptCard);
-  const list = onlyKept ? keptBooks : shared;
+  const all = onlyKept ? keptBooks : shared;
+  // How many of each kind (the kinds there are, in GENRES' order); a kind with none here shows all.
+  const kinds = all ? (Object.keys(GENRES) as Genre[]).map((g) => [g, all.filter((b) => genreOf(b) === g).length] as const).filter(([, n]) => n) : [];
+  const kind = kinds.some(([g]) => g === genre) ? genre : null;
+  const list = all && kind ? all.filter((b) => genreOf(b) === kind) : all;
   // (Without the internet, only a downloaded one opens.)
   const live = new Set((offline || !shared ? keptBooks : shared).map((b) => b.id));
   // The book being read: the last opened, not finished.
@@ -279,6 +288,22 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
               data-books-tab={v ? 'kept' : 'all'}
             >
               {label}
+            </button>
+          ))}
+        </div>
+      )}
+      {mine !== null && all && all.length > 0 && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Номын төрөл" data-books-genres>
+          {[[null, 'Бүгд', all.length] as const, ...kinds.map(([g, n]) => [g, GENRES[g], n] as const)].map(([g, label, n]) => (
+            <button
+              key={g ?? 'all'}
+              type="button"
+              onClick={() => setGenre(g)}
+              aria-pressed={kind === g}
+              className={`rounded-full px-3 py-1 text-sm ${kind === g ? 'bg-sky-500 font-semibold text-black' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
+              data-books-genre={g ?? 'all'}
+            >
+              {label} <span className="tabular-nums opacity-70">{n}</span>
             </button>
           ))}
         </div>
@@ -426,6 +451,9 @@ function SharedCard({
         <Cover title={b.title} format={b.format} url={b.cover} roomTop={!!star} className="aspect-[3/4] rounded-xl" />
         <span className="mt-2 line-clamp-2 block text-sm font-semibold leading-snug">{b.title}</span>
         {b.author && <span className="block truncate text-xs text-neutral-400">{b.author}</span>}
+        <span className="mt-1 inline-block rounded-md bg-neutral-800 px-1.5 py-0.5 text-[11px] text-neutral-300" data-book-genre={genreOf(b)}>
+          {GENRES[genreOf(b)]}
+        </span>
         {b.about && (
           <span className="mt-1 line-clamp-3 block rounded-lg bg-sky-500/10 px-2 py-1 text-xs text-sky-200" data-book-about>
             {b.about}
@@ -502,6 +530,7 @@ function ManageSheet({b, reads, onClose, onError}: {b: SharedBook; reads: Reads;
   const admins = useLive('admins', (v) => (v ?? {}) as Record<string, boolean>);
   const [title, setTitle] = useState(b.title);
   const [about, setAbout] = useState(b.about ?? '');
+  const [genre, setGenre] = useState(genreOf(b));
   const [saved, setSaved] = useState(false);
   const nameOf = (uid: string) => users?.[uid]?.name || users?.[uid]?.username || 'Нэргүй';
   const read = Object.entries(reads)
@@ -525,7 +554,7 @@ function ManageSheet({b, reads, onClose, onError}: {b: SharedBook; reads: Reads;
           className="space-y-2"
           onSubmit={(ev) => {
             ev.preventDefault();
-            void saveBook(b.id, title, about).then(
+            void saveBook(b.id, title, genre, about).then(
               () => setSaved(true),
               () => onError('Хадгалж чадсангүй.'),
             );
@@ -546,6 +575,25 @@ function ManageSheet({b, reads, onClose, onError}: {b: SharedBook; reads: Reads;
             className="w-full rounded-xl bg-neutral-800 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-sky-500"
             data-book-title-input
           />
+          <label className="block text-sm text-neutral-400" htmlFor="book-genre">
+            Төрөл
+          </label>
+          <select
+            id="book-genre"
+            value={genre}
+            onChange={(ev) => {
+              setGenre(ev.target.value as Genre);
+              setSaved(false);
+            }}
+            className="w-full rounded-xl bg-neutral-800 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-sky-500"
+            data-book-genre-input
+          >
+            {(Object.keys(GENRES) as Genre[]).map((g) => (
+              <option key={g} value={g}>
+                {GENRES[g]}
+              </option>
+            ))}
+          </select>
           <label className="block text-sm text-neutral-400" htmlFor="book-about">
             Сурагчдад хэлэх үг
           </label>
