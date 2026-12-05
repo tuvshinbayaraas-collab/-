@@ -1,4 +1,4 @@
-import {Archive, ArchiveRestore, ArrowLeft, BarChart3, Check, ChevronRight, ClipboardCopy, ClipboardPaste, ExternalLink, Download, Eye, EyeOff, Flame, Languages, Layers, ListPlus, Pencil, Plus, RotateCcw, Search, Settings2, Shuffle, Sparkles, Trash2, Trophy, Volume2, X} from 'lucide-react';
+import {Archive, ArchiveRestore, ArrowLeft, BarChart3, Check, ChevronRight, ClipboardCopy, ClipboardPaste, ExternalLink, Download, Eye, EyeOff, Flame, Languages, Layers, ListPlus, Pencil, Plus, RotateCcw, Search, Settings2, Shuffle, Snail, Sparkles, Trash2, Trophy, Volume2, X} from 'lucide-react';
 import {lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode} from 'react';
 import Loading from '../components/Loading';
 import {WordMedalArt} from '../components/MedalBadge';
@@ -1792,6 +1792,7 @@ const PROMPT: Record<Question['kind'], string> = {
   listen: 'Сонсоод утгыг нь сонго',
   cloze: 'Хоосон зайд тохирох үгийг сонго',
   order: 'Үгсийг зөв дараалалд оруул',
+  dictate: 'Сонсоод англиар бич',
 };
 
 /**
@@ -1818,18 +1819,19 @@ function Quiz({uid, everyWord, learn, mode, back, next, today: isToday}: {uid: s
   const nextBtn = useRef<HTMLButtonElement>(null);
   const againBox = useRef<HTMLInputElement>(null);
   const q = qs[i];
-  // A word typed wrong is typed right once before going on.
-  const mustRetype = q?.kind === 'type' && !!result && result !== 'right';
+  // A word typed wrong (or written down wrong as heard) is typed right once before going on.
+  const typing = q?.kind === 'type' || q?.kind === 'dictate';
+  const mustRetype = typing && !!result && result !== 'right';
   const retyped = mustRetype && checkTyped(again, q.word.en) === 'right';
   const canGo = !!result && (!mustRetype || retyped);
 
-  // A listening question says its word as it comes up.
+  // A listening question (and dictation) says its word as it comes up.
   useEffect(() => {
-    if (q?.kind === 'listen') speak(q.word.en);
+    if (q?.kind === 'listen' || q?.kind === 'dictate') speak(q.word.en);
   }, [q]);
   useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => {
-    if (result && result !== 'right') (q?.kind === 'type' ? againBox : nextBtn).current?.focus();
+    if (result && result !== 'right') (typing ? againBox : nextBtn).current?.focus();
   }, [result]);
 
   const go = () => {
@@ -1952,11 +1954,19 @@ function Quiz({uid, everyWord, learn, mode, back, next, today: isToday}: {uid: s
         {!seenOf(learn, w) && <span className="ml-2 rounded-full bg-sky-500/15 px-2 py-0.5 text-[11px] text-sky-300">шинэ үг</span>}
       </p>
       <div className="mt-2 flex min-h-28 flex-col items-center justify-center gap-2 rounded-3xl bg-neutral-900 p-5 text-center" data-prompt>
-        {q.kind === 'listen' ? (
-          <button type="button" onClick={() => speak(w.en)} onDoubleClick={() => speak(w.en, true)} className="flex flex-col items-center gap-1 rounded-2xl px-6 py-3 text-sky-300 hover:bg-sky-500/10" aria-label="Дахин сонсох">
-            <Volume2 size={40} />
-            <span className="text-sm">Дахин сонсох</span>
-          </button>
+        {q.kind === 'listen' || q.kind === 'dictate' ? (
+          <div className="flex items-end gap-2">
+            <button type="button" onClick={() => speak(w.en)} onDoubleClick={() => speak(w.en, true)} className="flex flex-col items-center gap-1 rounded-2xl px-6 py-3 text-sky-300 hover:bg-sky-500/10" aria-label="Дахин сонсох" data-say-again>
+              <Volume2 size={40} />
+              <span className="text-sm">Дахин сонсох</span>
+            </button>
+            {q.kind === 'dictate' && (
+              <button type="button" onClick={() => speak(w.en, true)} className="flex flex-col items-center gap-1 rounded-2xl px-4 py-3 text-sky-300 hover:bg-sky-500/10" data-say-slow>
+                <Snail size={32} />
+                <span className="text-sm">Удаанаар</span>
+              </button>
+            )}
+          </div>
         ) : q.kind === 'order' && q.words ? (
           <>
             <p className="text-sm text-neutral-400">
@@ -1997,7 +2007,7 @@ function Quiz({uid, everyWord, learn, mode, back, next, today: isToday}: {uid: s
         )}
       </div>
 
-      {q.kind === 'type' ? (
+      {typing ? (
         <form
           className="mt-4 flex gap-2"
           onSubmit={(e) => {
@@ -2016,7 +2026,7 @@ function Quiz({uid, everyWord, learn, mode, back, next, today: isToday}: {uid: s
             autoCorrect="off"
             autoComplete="off"
             spellCheck={false}
-            aria-label="Англиар бич"
+            aria-label={q.kind === 'dictate' ? 'Сонссон үгээ бич' : 'Англиар бич'}
             className={`min-w-0 flex-1 rounded-2xl bg-neutral-900 px-4 py-3 text-lg outline-none ring-2 ${result === 'right' ? 'ring-emerald-500' : result ? 'ring-red-500' : 'ring-neutral-800 focus:ring-sky-500'}`}
             data-typed
           />

@@ -105,9 +105,9 @@ export const levelOf = (s: Seen | undefined): Level => (!s ? 'new' : s.i >= MAST
 export const isDue = (s: Seen | undefined, day: number) => !!s && s.d <= day;
 
 /**
- * A quiz answer as a grade: a word recalled (typed, the English picked, a gap filled, its example put in order) is known; one only recognised
- * (its meaning picked, or heard) is known while it's young, but a word a week or more apart has to be recalled to
- * move on far. One letter off when typed: known with effort.
+ * A quiz answer as a grade: a word recalled (typed, written down as heard, the English picked, a gap filled, its example
+ * put in order) is known; one only recognised (its meaning picked, or heard) is known while it's young, but a word a
+ * week or more apart has to be recalled to move on far. One letter off when typed: known with effort.
  */
 export function gradeOf(kind: Kind, verdict: 'right' | 'near' | 'wrong', s: Seen | undefined): Grade {
   if (verdict === 'wrong') return 'again';
@@ -341,11 +341,11 @@ export function checkTyped(typed: string, en: string): 'right' | 'near' | 'wrong
 
 // ---- a quiz
 
-export type Kind = 'en-mn' | 'mn-en' | 'type' | 'listen' | 'cloze' | 'order';
+export type Kind = 'en-mn' | 'mn-en' | 'type' | 'listen' | 'cloze' | 'order' | 'dictate';
 export interface Question {
   word: PoolWord;
   kind: Kind;
-  /** The choices (for a typed answer none). */
+  /** The choices (for a typed answer, `type` or `dictate` (heard, then typed), none). */
   options: string[];
   /** The right choice (the word, typed; for `order` the example's words in order). */
   answer: string;
@@ -453,19 +453,20 @@ function choices(word: PoolWord, pool: PoolWord[], side: 'en' | 'mn', rng: () =>
 
 /**
  * A question on `word`, of a kind from `kinds` that suits how well it's known: a new or missed word is recognised
- * (its meaning picked, or heard), a known one recalled (the English picked or typed, the example filled in or put
- * back in order). A kind that can't be made (too few words to choose from, no example with the word) gives way to
- * one that can; typing always can.
+ * (its meaning picked, or heard), a known one recalled (the English picked, typed or written down as heard, the
+ * example filled in or put back in order). A kind that can't be made (too few words to choose from, no example with
+ * the word) gives way to one that can; typing always can.
  */
 export function makeQuestion(word: PoolWord, pool: PoolWord[], s: Seen | undefined, kinds: Kind[], rng: () => number = Math.random): Question {
   const early = !s || s.i < 3;
-  const prefer: Kind[] = early ? ['en-mn', 'listen', 'mn-en', 'cloze', 'order', 'type'] : ['type', 'mn-en', 'order', 'cloze', 'listen', 'en-mn'];
-  // The first two (for a known word three) of those the quiz allows are as likely as each other; the rest are fallbacks.
+  const prefer: Kind[] = early ? ['en-mn', 'listen', 'mn-en', 'cloze', 'order', 'type', 'dictate'] : ['type', 'dictate', 'mn-en', 'order', 'cloze', 'listen', 'en-mn'];
+  // As likely as each other: the first two ways the quiz allows to recognise a new word, the first four to recall a
+  // known one. The rest are fallbacks (a new word is never written down from hearing it).
   const allowed = prefer.filter((k) => kinds.includes(k));
-  const even = early ? 2 : 3;
-  const order = allowed.length > 1 ? [...shuffled(allowed.slice(0, even), rng), ...allowed.slice(even)] : allowed;
+  const even = allowed.filter((k) => (early ? ['en-mn', 'listen', 'mn-en'] : ['type', 'dictate', 'mn-en', 'order', 'cloze']).includes(k)).slice(0, early ? 2 : 4);
+  const order = [...shuffled(even, rng), ...allowed.filter((k) => !even.includes(k))];
   for (const kind of [...order, 'type' as const]) {
-    if (kind === 'type') return {word, kind, options: [], answer: word.en};
+    if (kind === 'type' || kind === 'dictate') return {word, kind, options: [], answer: word.en};
     if (kind === 'cloze') {
       const sentence = blankOut(word.ex, word.en);
       const options = sentence && choices(word, pool, 'en', rng);
@@ -488,14 +489,18 @@ export function makeQuestion(word: PoolWord, pool: PoolWord[], s: Seen | undefin
   return {word, kind: 'type', options: [], answer: word.en};
 }
 
-/** The kinds a quiz asks, by what was chosen: all mixed, picking only, typing only, listening only. */
+/**
+ * The kinds a quiz asks, by what was chosen: all mixed, picking only, typing only (dictation too), listening only (a
+ * known word written down as heard). Nothing heard on a device without an English voice.
+ */
 export type Mode = 'mix' | 'pick' | 'type' | 'listen';
 export function kindsOf(mode: Mode, canHear: boolean): Kind[] {
   const hear: Kind[] = canHear ? ['listen'] : [];
+  const dictate: Kind[] = canHear ? ['dictate'] : [];
   if (mode === 'pick') return ['en-mn', 'mn-en', 'cloze', 'order', ...hear];
-  if (mode === 'type') return ['type'];
-  if (mode === 'listen') return canHear ? ['listen'] : ['en-mn'];
-  return ['en-mn', 'mn-en', 'type', 'cloze', 'order', ...hear];
+  if (mode === 'type') return ['type', ...dictate];
+  if (mode === 'listen') return canHear ? ['listen', 'dictate'] : ['en-mn'];
+  return ['en-mn', 'mn-en', 'type', 'cloze', 'order', ...hear, ...dictate];
 }
 
 /** The kinds of practice «AI-тай дасгал» prepares. */
