@@ -6,7 +6,9 @@ import {ProblemView, Rich, TopicPicture} from '../components/TopicParts';
 import VideoEmbed from '../components/VideoEmbed';
 import {addMistakes, useMistakes} from '../lib/mistakes';
 import {focusOn} from '../lib/focus';
-import {Link, useLocation} from '../lib/router';
+import {Link, navigate, useLocation} from '../lib/router';
+import {useAllQuestions} from '../lib/classroom';
+import {askedOf, problemStats, StatBody, StatHead} from './admin/ProblemStats';
 import {useClasses, usePickedClass} from '../lib/classes';
 import {useLive} from '../lib/live';
 import {useSession, type Profile} from '../lib/session';
@@ -55,7 +57,7 @@ export default function TopicView({id}: {id: string}) {
   const loaded = !!topics && !!progress && !!marks && (!uid || !!rounds) && (!session.admin || !query.has('missed') || !!misses);
   useEffect(() => {
     if (!loaded || !focus || focused.current === focus || !t0) return;
-    const el = list.current?.children[(misses ? misses.shown.map((x) => x.p) : t0.problems).findIndex((p) => p.id === focus)];
+    const el = list.current?.children[(misses ? misses.shown.map((x) => x.stat.p) : t0.problems).findIndex((p) => p.id === focus)];
     if (!(el instanceof HTMLElement)) return;
     focused.current = focus;
     focusOn(el);
@@ -130,7 +132,7 @@ export default function TopicView({id}: {id: string}) {
   const map = !session.admin && total > 0;
   // The teacher came from the topic's results to show this problem to the class: back there, to the same problem.
   const back = session.admin && query.get('from') === 'results' ? `/admin/topic/${t.id}?results${focus ? `=${encodeURIComponent(focus)}` : ''}` : null;
-  const shown = misses ? misses.shown : t.problems.map((p, i) => ({p, i, wrong: 0, done: 0}));
+  const shown = misses ? misses.shown.map((x) => ({p: x.stat.p, i: x.i, miss: x})) : t.problems.map((p, i) => ({p, i, miss: null}));
   // Straight from there: one step back (so the phone's back button doesn't come here again); opened some other way: there.
   const backOne = (e: MouseEvent) => {
     if ((history.state as {fromResults?: boolean} | null)?.fromResults) {
@@ -232,7 +234,7 @@ export default function TopicView({id}: {id: string}) {
               </ResultCard>
             )}
             <ol ref={list} className="space-y-4 [&>li]:scroll-mt-20">
-              {shown.map(({p, i, wrong, done}) => (
+              {shown.map(({p, i, miss}) => (
                 <ProblemView
                   key={`${current}/${p.id}`}
                   tid={t.id}
@@ -244,11 +246,11 @@ export default function TopicView({id}: {id: string}) {
                   teacher={session.admin}
                   ask={`${t.title} · ${problemNo(t.problems, i)}-р бодлого`}
                   note={
-                    misses && (
-                      <p className="mt-3 border-t border-neutral-800 pt-2 text-sm">
-                        <span className="font-semibold text-red-300">{wrong} сурагч алдсан</span>
-                        <span className="text-neutral-500"> · {done} бодсон</span>
-                      </p>
+                    miss && (
+                      <div className="mt-4 space-y-3 border-t border-neutral-800 pt-3">
+                        <StatHead x={miss.stat} />
+                        <StatBody x={miss.stat} keyed={misses?.keys[p.id]} asked={misses?.asked[p.id]} go={navigate} fold />
+                      </div>
                     )
                   }
                   onOutcome={(o) => {
@@ -383,38 +385,30 @@ function TopicMap(props: {
 
 /**
  * The teacher's «алдаатай нь»: how each problem's first answers went among the students the topic is for (of the class
- * picked on the dashboard; not the closed accounts), and the problems someone got wrong, the most wrong first (then the
- * larger share wrong, then in order). Null while loading, or when not asked for.
+ * picked on the dashboard; not the closed accounts), as in the topic's results, and the problems someone got wrong, the
+ * most wrong first (then the larger share wrong, then in order). Null while loading, or when not asked for.
  */
 function useMisses(t: Topic | undefined, on: boolean) {
-  const users = useLive(on ? 'users' : null, (v) => (v ?? {}) as Record<string, Partial<Profile> | null>);
+  const users = useLive(on ? 'users' : null, (v) => (v ?? {}) as Record<string, Profile | null>);
   const admins = useLive(on ? 'admins' : null, (v) => (v ?? {}) as Record<string, unknown>);
   const keys = useLive(on && t ? `topicKeys/${t.id}` : null, (v) => (v ?? {}) as Record<string, string>);
   const progress = useAllProgress(on);
   const marks = useAllMarks(on);
+  const questions = useAllQuestions(on);
   const classes = useClasses();
   const picked = usePickedClass();
-  if (!on || !t || !users || !admins || !keys || !progress || !marks || !classes) return null;
+  if (!on || !t || !users || !admins || !keys || !progress || !marks || !questions || !classes) return null;
   const forTopic = (c: string | undefined) => !t.classes || !Object.keys(t.classes).length || (!!c && !!t.classes[c]);
-  const uids = Object.entries(users)
+  const students = Object.entries(users)
     .filter(([uid, u]) => !admins[uid] && !!u && typeof u.username === 'string' && !u.disabled && (!picked || u.class === picked) && forTopic(u.class))
-    .map(([uid]) => uid);
-  const shown = t.problems
-    .map((p, i) => {
-      let wrong = 0;
-      let done = 0;
-      let judged = 0;
-      for (const uid of uids) {
-        const a = progress[uid]?.[t.id]?.[p.id];
-        if (!a) continue;
-        done++;
-        const v = verdict(a.a, keys[p.id], marks[uid]?.[t.id]?.[p.id]);
-        if (v !== null) judged++;
-        if (v === false) wrong++;
-      }
-      return {p, i, wrong, done, judged};
-    })
-    .filter((x) => x.wrong > 0)
-    .sort((a, b) => b.wrong - a.wrong || b.wrong / b.judged - a.wrong / a.judged || a.i - b.i);
-  return {shown, students: uids.length, cls: picked ? (classes.find((c) => c.id === picked)?.name ?? '') : ''};
+    .map(([uid, profile]) => ({uid, profile: profile!}));
+  const first = (uid: string, pid: string) => {
+    const a = progress[uid]?.[t.id]?.[pid];
+    return a ? {a: a.a, v: verdict(a.a, keys[pid], marks[uid]?.[t.id]?.[pid])} : undefined;
+  };
+  const shown = problemStats(t, students, first)
+    .map((stat, i) => ({stat, i}))
+    .filter((x) => x.stat.wrong > 0)
+    .sort((a, b) => b.stat.wrong - a.stat.wrong || b.stat.wrong / (b.stat.wrong + b.stat.right) - a.stat.wrong / (a.stat.wrong + a.stat.right) || a.i - b.i);
+  return {shown, keys, asked: askedOf(questions, t.id, students), students: students.length, cls: picked ? (classes.find((c) => c.id === picked)?.name ?? '') : ''};
 }

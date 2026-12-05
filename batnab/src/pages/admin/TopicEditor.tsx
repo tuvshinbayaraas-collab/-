@@ -48,7 +48,7 @@ import {usePageFiles} from './PdfRange';
 import {finishTask, loadPages, pageAdded, type AgentTask} from '../../lib/agents';
 import {agentPage} from '../../lib/pageSplit';
 import TextProblems, {applyText} from './TextProblems';
-import ProblemStats, {problemStats, type Asked} from './ProblemStats';
+import ProblemStats, {askedOf, problemStats} from './ProblemStats';
 import TopicCheck, {waitingIn} from './TopicCheck';
 import Loading from '../../components/Loading';
 import {dayLabel} from '../../lib/time';
@@ -1135,14 +1135,7 @@ function Results({topic, answers, data, focus, onOpen, onMissed, go}: {topic: To
     return a ? {a: a.a, v: judge(uid, pid) ?? null} : undefined;
   };
   // The students (of those it is for) who asked the teacher about a problem, and how many of those are still unanswered.
-  const asked: Record<string, Asked> = {};
-  for (const q of questions ?? []) {
-    const s = q.ctx.s === 'p' && q.ctx.t === topic.id && q.ctx.q ? seeing.find((x) => x.uid === q.uid) : undefined;
-    if (!s) continue;
-    const a = (asked[q.ctx.q!] ??= {who: [], open: 0});
-    if (!a.who.includes(s)) a.who.push(s);
-    if (!q.reply) a.open++;
-  }
+  const asked = askedOf(questions, topic.id, seeing);
   const judged = rows.reduce((a, r) => a + r.done - r.waiting, 0);
 
   return (

@@ -1,4 +1,4 @@
-import {ChevronRight, CircleHelp, Clock, Forward, LayoutList, Medal, Monitor, Moon, Settings2, Sun, Trophy, Type, UserRound} from 'lucide-react';
+import {Bell, BellOff, ChevronRight, CircleHelp, Clock, Forward, LayoutList, Medal, Monitor, Moon, PanelTop, Settings2, Sun, Trophy, Type, UserRound} from 'lucide-react';
 import {useState, type ReactNode} from 'react';
 import {useGuideRole} from '../components/Guide';
 import {InactiveNote, LockedNote} from '../components/Notices';
@@ -10,6 +10,8 @@ import {grade, useKeys} from '../lib/keys';
 import {compare, refreshMine, submitScore, withdraw, type Entry} from '../lib/leaderboard';
 import {syncMine} from '../lib/people';
 import {savePref, usePrefs, type PrefKey} from '../lib/prefs';
+import {pushSupport, turnOnPush} from '../lib/push';
+import {hidePushBar, usePushBarHidden} from '../lib/pushBar';
 import {useMyResults} from '../lib/results';
 import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
@@ -177,6 +179,8 @@ export default function SettingsPage() {
           )}
       </Group>
 
+      <PushGroup />
+
       {guideRole && (
         <Group title="Тусламж">
           <button
@@ -200,6 +204,59 @@ export default function SettingsPage() {
       {error && <p className="rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-300">Хадгалж чадсангүй: {error}</p>}
       <SavedNote show={saved} />
     </div>
+  );
+}
+
+/** Notifications on this device: on or off (turned on here), and the line at the top of the site that asks for them. */
+function PushGroup() {
+  const support = pushSupport();
+  const [state, setState] = useState(() => (typeof Notification === 'function' ? Notification.permission : 'default'));
+  const [busy, setBusy] = useState(false);
+  const hidden = usePushBarHidden();
+  if (support === 'no') return null;
+  const on = state === 'granted';
+  const turnOn = () => {
+    setBusy(true);
+    turnOnPush()
+      .then(setState, () => {})
+      .finally(() => setBusy(false));
+  };
+  const button = 'shrink-0 rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-60';
+  return (
+    <Group title="Мэдэгдэл">
+      <div className="flex items-center gap-3 px-4 py-4">
+        <Icon tone="blue">{on ? <Bell size={18} /> : <BellOff size={18} />}</Icon>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">Утсанд ирэх мэдэгдэл</span>
+          <span className="mt-0.5 block text-[13px] leading-snug text-neutral-400">
+            {on ? 'Энэ төхөөрөмж дээр асаалттай.' : support === 'home' ? 'iPhone дээр эхлээд сайтыг нүүр дэлгэцэндээ нэмнэ.' : state === 'denied' ? 'Хаалттай. Утасныхаа тохиргооноос зөвшөөрнө.' : 'Энэ төхөөрөмж дээр унтраатай.'}
+          </span>
+        </span>
+        {!on &&
+          (support === 'home' ? (
+            <Link href="/?app" className={button}>
+              Яаж
+            </Link>
+          ) : (
+            state !== 'denied' && (
+              <button type="button" onClick={turnOn} disabled={busy} className={button}>
+                Асаах
+              </button>
+            )
+          ))}
+      </div>
+      {!on && (
+        <Switch on={!hidden} onChange={(v) => hidePushBar(!v)} className="px-4 py-4">
+          <Icon tone="blue">
+            <PanelTop size={18} />
+          </Icon>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">Дээд талд сануулах</span>
+            <span className="mt-0.5 block text-[13px] leading-snug text-neutral-400">Сайтын дээд талд «Мэдэгдэл унтраатай» мөр гарна. Зөвхөн энэ төхөөрөмж дээр.</span>
+          </span>
+        </Switch>
+      )}
+    </Group>
   );
 }
 

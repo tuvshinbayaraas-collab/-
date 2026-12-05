@@ -1,8 +1,9 @@
-import {BellOff, ChevronDown, ChevronUp} from 'lucide-react';
+import {BellOff, ChevronDown, ChevronUp, X} from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {useGuideOpen} from '../lib/guide';
 import {safePage} from '../lib/newVersion';
 import {pushSupport, turnOnPush} from '../lib/push';
+import {hidePushBar, usePushBarHidden} from '../lib/pushBar';
 import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
 import Sheet from './Sheet';
@@ -30,9 +31,12 @@ const permission = () => (typeof Notification === 'function' ? Notification.perm
 /**
  * Notifications on the phone (lib/push): asked on the first visit on this device («Асаах» / «Үгүй»). Until they are on, a
  * line at the top of the site that folds to a small button; gone as soon as they are on. Not over a test or an editor.
+ * The teacher hides the line with its X; anyone, in «Тохиргоо» (lib/pushBar, on this device).
  */
 export default function PushAsk({path}: {path: string}) {
-  const signedIn = !!useSession().user;
+  const session = useSession();
+  const signedIn = !!session.user;
+  const hidden = usePushBarHidden();
   const guide = useGuideOpen();
   const support = pushSupport();
   const [state, setState] = useState(permission);
@@ -45,7 +49,7 @@ export default function PushAsk({path}: {path: string}) {
     const t = setTimeout(() => setReady(true), 1500);
     return () => clearTimeout(t);
   }, []);
-  if (!signedIn || support === 'no' || state === 'granted' || !safePage(path)) return null;
+  if (!signedIn || hidden || support === 'no' || state === 'granted' || !safePage(path)) return null;
 
   const done = () => {
     write(ASKED, true);
@@ -65,6 +69,11 @@ export default function PushAsk({path}: {path: string}) {
     setFold(v);
   };
   const button = 'rounded-full bg-sky-500 px-4 py-1.5 text-sm font-semibold text-black hover:bg-sky-400 disabled:opacity-60';
+  const hide = session.admin && (
+    <button onClick={() => hidePushBar(true)} aria-label="Нуух" title="Нуух (Тохиргооноос буцааж гаргана)" className="shrink-0 rounded-full p-1 text-sky-200 hover:bg-sky-500/20">
+      <X size={16} />
+    </button>
+  );
 
   if (!asked) {
     if (!ready || guide) return null;
@@ -90,11 +99,12 @@ export default function PushAsk({path}: {path: string}) {
 
   if (fold)
     return (
-      <div className="flex justify-end px-4 pt-2 sm:px-6">
+      <div className="flex items-center justify-end gap-1 px-4 pt-2 sm:px-6">
         <button onClick={() => folding(false)} aria-label="Мэдэгдэл асаах" className="flex items-center gap-1 rounded-full bg-sky-500/10 px-3 py-1 text-xs text-sky-200 hover:bg-sky-500/20">
           <BellOff size={14} />
           <ChevronDown size={14} />
         </button>
+        {hide}
       </div>
     );
 
@@ -115,9 +125,10 @@ export default function PushAsk({path}: {path: string}) {
           </button>
         )
       )}
-      <button onClick={() => folding(true)} aria-label="Хураах" className="-mr-1 shrink-0 rounded-full p-1 text-sky-200 hover:bg-sky-500/20">
+      <button onClick={() => folding(true)} aria-label="Хураах" className={`${hide ? '' : '-mr-1 '}shrink-0 rounded-full p-1 text-sky-200 hover:bg-sky-500/20`}>
         <ChevronUp size={16} />
       </button>
+      {hide && <span className="-mr-1 flex">{hide}</span>}
     </div>
   );
 }

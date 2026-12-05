@@ -54,9 +54,22 @@ export interface Asked {
   open: number;
 }
 
+/** Who asked about each of a topic's problems, of these students (each once), and how many of those wait for a reply. */
+export function askedOf(questions: {uid: string; ctx: {s: string; t: string; q?: string}; reply?: unknown}[] | null, tid: string, students: Student[]) {
+  const asked: Record<string, Asked> = {};
+  for (const q of questions ?? []) {
+    const s = q.ctx.s === 'p' && q.ctx.t === tid && q.ctx.q ? students.find((x) => x.uid === q.uid) : undefined;
+    if (!s) continue;
+    const a = (asked[q.ctx.q!] ??= {who: [], open: 0});
+    if (!a.who.includes(s)) a.who.push(s);
+    if (!q.reply) a.open++;
+  }
+  return asked;
+}
+
 /** Judged by at least this many before a problem counts as hard (one wrong answer out of one says little). */
 const ENOUGH = 3;
-const tone = (pct: number | null) => (pct === null ? 'text-neutral-500' : pct >= 70 ? 'text-green-400' : pct >= 40 ? 'text-amber-300' : 'text-red-400');
+export const tone = (pct: number | null) => (pct === null ? 'text-neutral-500' : pct >= 70 ? 'text-green-400' : pct >= 40 ? 'text-amber-300' : 'text-red-400');
 const names = (xs: Student[]) => xs.map((s) => s.profile.name);
 
 // The most-missed note, hidden by the teacher for a topic: until its problems change (kept on this device).
@@ -163,16 +176,7 @@ export default function ProblemStats({
                 <span className="w-9 shrink-0 font-semibold tabular-nums">{x.no}.</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm text-neutral-400">{x.p.text || (x.p.img ? 'Зурагтай бодлого' : '—')}</span>
-                  {/* The right share as a bar: green right, red wrong, violet waiting for the check. */}
-                  <span className="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-neutral-800" role="img" aria-label={`${x.right} зөв, ${x.wrong} буруу, ${x.waiting} шалгах`}>
-                    {x.answers.length > 0 && (
-                      <>
-                        <span className="bg-green-500" style={{width: `${(x.right / x.answers.length) * 100}%`}} />
-                        <span className="bg-red-500" style={{width: `${(x.wrong / x.answers.length) * 100}%`}} />
-                        <span className="bg-violet-500" style={{width: `${(x.waiting / x.answers.length) * 100}%`}} />
-                      </>
-                    )}
-                  </span>
+                  <StatBar x={x} />
                 </span>
                 {x.waiting > 0 && <span className="shrink-0 rounded-full bg-violet-500/15 px-2 py-0.5 text-xs text-violet-200">{x.waiting} шалгах</span>}
                 {asked[x.p.id] && (
@@ -195,6 +199,59 @@ export default function ProblemStats({
 
 function Detail({topic, x, keyed, judged, asked, onOpen, go}: {topic: Topic; x: ProblemStat; keyed?: string; judged: number; asked?: Asked; onOpen: () => void; go: (href: string) => void}) {
   const p = x.p;
+  return (
+    <div className="space-y-3 border-t border-neutral-800 px-4 pb-4 pt-3 sm:pl-16">
+      <div className="max-h-56 overflow-hidden rounded-xl bg-neutral-800/40 p-3">
+        {p.text && <Rich text={p.text} className="text-sm text-neutral-200" />}
+        {p.img && <TopicPicture tid={topic.id} iid={p.img} className="mt-2 max-h-40 w-auto" />}
+      </div>
+      <button type="button" onClick={onOpen} className="flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-1.5 text-sm font-semibold text-black hover:bg-blue-400">
+        <ExternalLink size={15} /> Бодлогыг бүтнээр нь нээх
+      </button>
+      <StatBody x={x} keyed={keyed} asked={asked} go={go} />
+      {!judged && !x.answers.length && <p className="text-sm text-neutral-500">Одоогоор хэн ч бодоогүй.</p>}
+    </div>
+  );
+}
+
+/**
+ * The «алдаатай нь» view's head under a problem (pages/TopicView): how many got it wrong, and the right share as a bar,
+ * as in a results row.
+ */
+export function StatHead({x}: {x: ProblemStat}) {
+  return (
+    <div>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <span className="mr-auto font-semibold text-red-300">{x.wrong} сурагч алдсан</span>
+        {x.waiting > 0 && <span className="rounded-full bg-violet-500/15 px-2 py-0.5 text-xs text-violet-200">{x.waiting} шалгах</span>}
+        <span className={`text-sm font-semibold tabular-nums ${tone(x.pct)}`}>{x.pct === null ? '—' : `${x.pct}% зөв`}</span>
+      </div>
+      <StatBar x={x} />
+    </div>
+  );
+}
+
+/** The right share as a bar: green right, red wrong, violet waiting for the check. */
+function StatBar({x}: {x: ProblemStat}) {
+  return (
+    <span className="mt-1.5 flex h-1.5 overflow-hidden rounded-full bg-neutral-800" role="img" aria-label={`${x.right} зөв, ${x.wrong} буруу, ${x.waiting} шалгах`}>
+      {x.answers.length > 0 && (
+        <>
+          <span className="bg-green-500" style={{width: `${(x.right / x.answers.length) * 100}%`}} />
+          <span className="bg-red-500" style={{width: `${(x.wrong / x.answers.length) * 100}%`}} />
+          <span className="bg-violet-500" style={{width: `${(x.waiting / x.answers.length) * 100}%`}} />
+        </>
+      )}
+    </span>
+  );
+}
+
+/**
+ * How a problem went, as in its results: the counts, each choice's share or the common wrong answers, who missed it, who
+ * asked, who hasn't answered. `fold`: the names behind a tap (on the class's screen).
+ */
+export function StatBody({x, keyed, asked, go, fold}: {x: ProblemStat; keyed?: string; asked?: Asked; go: (href: string) => void; fold?: boolean}) {
+  const p = x.p;
   // The answers given, the same ones together (written answers as they are compared: spaces, case, "," and "."), most first.
   const groups = new Map<string, {shown: string; who: Answer[]}>();
   for (const a of x.answers) {
@@ -205,15 +262,16 @@ function Detail({topic, x, keyed, judged, asked, onOpen, go}: {topic: Topic; x: 
   }
   const wrongs = [...groups.values()].filter((g) => g.who.some((a) => a.v === false)).sort((a, b) => b.who.length - a.who.length);
   const missed = x.answers.filter((a) => a.v === false);
+  const missedNames = missed.map((a, i) => (
+    <span key={a.s.uid}>
+      {i > 0 && ', '}
+      <Link href={`/admin/student/${a.s.uid}`} className="text-neutral-200 hover:underline">
+        {a.s.profile.name}
+      </Link>
+    </span>
+  ));
   return (
-    <div className="space-y-3 border-t border-neutral-800 px-4 pb-4 pt-3 sm:pl-16">
-      <div className="max-h-56 overflow-hidden rounded-xl bg-neutral-800/40 p-3">
-        {p.text && <Rich text={p.text} className="text-sm text-neutral-200" />}
-        {p.img && <TopicPicture tid={topic.id} iid={p.img} className="mt-2 max-h-40 w-auto" />}
-      </div>
-      <button type="button" onClick={onOpen} className="flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-1.5 text-sm font-semibold text-black hover:bg-blue-400">
-        <ExternalLink size={15} /> Бодлогыг бүтнээр нь нээх
-      </button>
+    <>
       <p className="text-sm text-neutral-300">
         {x.answers.length} бодсон: <span className="text-green-300">{x.right} зөв</span>, <span className="text-red-300">{x.wrong} буруу</span>
         {x.waiting > 0 && <span className="text-violet-200">, {x.waiting} шалгаагүй</span>}
@@ -250,36 +308,47 @@ function Detail({topic, x, keyed, judged, asked, onOpen, go}: {topic: Topic; x: 
           </ul>
         </div>
       )}
-      {missed.length > 0 && (
-        <p className="text-sm">
-          <span className="text-neutral-500">Алдсан: </span>
-          {missed.map((a, i) => (
-            <span key={a.s.uid}>
-              {i > 0 && ', '}
-              <Link href={`/admin/student/${a.s.uid}`} className="text-neutral-200 hover:underline">
-                {a.s.profile.name}
-              </Link>
-            </span>
-          ))}
-        </p>
-      )}
-      {asked && (
-        <p className="text-sm">
-          <span className="text-neutral-500">Асуусан: </span>
-          <span className="text-neutral-200">{names(asked.who).join(', ')}</span>
-          {asked.open > 0 && <span className="text-sky-200"> · {asked.open} хариулаагүй</span>}{' '}
-          <button type="button" onClick={() => go('/admin?tab=questions')} className="text-sky-300 hover:underline">
-            Асуултууд руу
-          </button>
-        </p>
-      )}
+      {missed.length > 0 &&
+        (fold ? (
+          <details className="text-sm">
+            <summary className="cursor-pointer text-neutral-500">Алдсан: {missed.length} сурагч</summary>
+            <p className="mt-1">{missedNames}</p>
+          </details>
+        ) : (
+          <p className="text-sm">
+            <span className="text-neutral-500">Алдсан: </span>
+            {missedNames}
+          </p>
+        ))}
+      {asked &&
+        (fold ? (
+          <details className="text-sm">
+            <summary className="cursor-pointer text-neutral-500">
+              Асуусан: {asked.who.length} сурагч{asked.open > 0 && <span className="text-sky-200"> · {asked.open} хариулаагүй</span>}
+            </summary>
+            <p className="mt-1">
+              <span className="text-neutral-200">{names(asked.who).join(', ')}</span>{' '}
+              <button type="button" onClick={() => go('/admin?tab=questions')} className="text-sky-300 hover:underline">
+                Асуултууд руу
+              </button>
+            </p>
+          </details>
+        ) : (
+          <p className="text-sm">
+            <span className="text-neutral-500">Асуусан: </span>
+            <span className="text-neutral-200">{names(asked.who).join(', ')}</span>
+            {asked.open > 0 && <span className="text-sky-200"> · {asked.open} хариулаагүй</span>}{' '}
+            <button type="button" onClick={() => go('/admin?tab=questions')} className="text-sky-300 hover:underline">
+              Асуултууд руу
+            </button>
+          </p>
+        ))}
       {x.missing.length > 0 && (
         <details className="text-sm">
           <summary className="cursor-pointer text-neutral-500">Бодоогүй: {x.missing.length} сурагч</summary>
           <p className="mt-1 text-neutral-300">{names(x.missing).join(', ')}</p>
         </details>
       )}
-      {!judged && !x.answers.length && <p className="text-sm text-neutral-500">Одоогоор хэн ч бодоогүй.</p>}
-    </div>
+    </>
   );
 }
