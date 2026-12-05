@@ -1,5 +1,5 @@
 import {Camera, Check, Hourglass, ImageOff, Lightbulb, MessageSquare, RotateCcw, X} from 'lucide-react';
-import {useEffect, useRef, useState, type FormEvent} from 'react';
+import {useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
 import AskButton from './Ask';
 import ReportButton from './ReportMistake';
 import {useDbConnected} from '../lib/connection';
@@ -221,8 +221,10 @@ export function ProblemView(props: {
   /** The topic done again from the start (2, 3…): `first` is this time's answer, and answering records it for this
    * time only (the first time's answers still count); nothing goes to the teacher to check. */
   round?: number;
+  /** A line under the problem (the teacher's «алдаатай нь» view: how many got it wrong). */
+  note?: ReactNode;
 }) {
-  const {tid, p, num, teacher, onOutcome, review, ask, heading, mark, stepped, round} = props;
+  const {tid, p, num, teacher, onOutcome, review, ask, heading, mark, stepped, round, note} = props;
   const again2 = !!round && round > 1;
   const [help, setHelp] = useState(0);
   const first = review ? undefined : props.first;
@@ -518,6 +520,7 @@ export function ProblemView(props: {
           <AskButton ctx={{s: 'p', t: tid, q: p.id, label: ask}} />
         </div>
       )}
+      {note}
     </li>
   );
 }

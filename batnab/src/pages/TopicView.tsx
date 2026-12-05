@@ -7,9 +7,11 @@ import VideoEmbed from '../components/VideoEmbed';
 import {addMistakes, useMistakes} from '../lib/mistakes';
 import {focusOn} from '../lib/focus';
 import {Link, useLocation} from '../lib/router';
-import {useSession} from '../lib/session';
+import {useClasses, usePickedClass} from '../lib/classes';
+import {useLive} from '../lib/live';
+import {useSession, type Profile} from '../lib/session';
 import {topicTimeKey, useTimeOn} from '../lib/timeOn';
-import {forClassOf, problemNo, readKey, useMarks, useProgress, useRounds, useTopics, verdict, type Problem} from '../lib/topics';
+import {forClassOf, problemNo, readKey, useAllMarks, useAllProgress, useMarks, useProgress, useRounds, useTopics, verdict, type Problem, type Topic} from '../lib/topics';
 import Loading from '../components/Loading';
 
 /** How a problem went in one time at the topic. */
@@ -47,11 +49,13 @@ export default function TopicView({id}: {id: string}) {
   // Opened at one problem (?p=…, e.g. from a question about it): brought into view and lit up, once it is on screen.
   const {query} = useLocation();
   const focus = query.get('p');
+  // The teacher's «алдаатай нь» (?missed): only the problems someone got wrong, the most missed first.
+  const misses = useMisses(t0, !!session.admin && query.has('missed'));
   const focused = useRef<string | null>(null);
-  const loaded = !!topics && !!progress && !!marks && (!uid || !!rounds);
+  const loaded = !!topics && !!progress && !!marks && (!uid || !!rounds) && (!session.admin || !query.has('missed') || !!misses);
   useEffect(() => {
     if (!loaded || !focus || focused.current === focus || !t0) return;
-    const el = list.current?.children[t0.problems.findIndex((p) => p.id === focus)];
+    const el = list.current?.children[(misses ? misses.shown.map((x) => x.p) : t0.problems).findIndex((p) => p.id === focus)];
     if (!(el instanceof HTMLElement)) return;
     focused.current = focus;
     focusOn(el);
@@ -76,7 +80,7 @@ export default function TopicView({id}: {id: string}) {
   if (!session.ready) return <Loading />;
   if (!session.user) return <LockedNote text="Сэдвийг үзэхийн тулд нэвтэрнэ үү." />;
   if (!session.admin && (!session.profile || session.profile.disabled)) return <InactiveNote blocked={!!session.profile?.disabled} />;
-  if (!topics || !progress || !marks || (uid && !rounds)) return <Loading />;
+  if (!topics || !progress || !marks || (uid && !rounds) || !loaded) return <Loading />;
 
   const t = t0;
   if (!t || (!session.admin && !forClassOf(t, session.profile?.class)))
@@ -125,7 +129,8 @@ export default function TopicView({id}: {id: string}) {
   const jump = (i: number) => (list.current?.children[i] as HTMLElement | undefined)?.scrollIntoView({behavior: 'smooth', block: 'start'});
   const map = !session.admin && total > 0;
   // The teacher came from the topic's results to show this problem to the class: back there, to the same problem.
-  const back = session.admin && focus && query.get('from') === 'results' ? `/admin/topic/${t.id}?results=${encodeURIComponent(focus)}` : null;
+  const back = session.admin && query.get('from') === 'results' ? `/admin/topic/${t.id}?results${focus ? `=${encodeURIComponent(focus)}` : ''}` : null;
+  const shown = misses ? misses.shown : t.problems.map((p, i) => ({p, i, wrong: 0, done: 0}));
   // Straight from there: one step back (so the phone's back button doesn't come here again); opened some other way: there.
   const backOne = (e: MouseEvent) => {
     if ((history.state as {fromResults?: boolean} | null)?.fromResults) {
@@ -151,6 +156,11 @@ export default function TopicView({id}: {id: string}) {
             {!t.published && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-300">Ноорог</span>}
           </h1>
           {t.intro && <p className="mt-1 text-neutral-400">{t.intro}</p>}
+          {misses && (
+            <p className="mt-3 rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-200">
+              Алдаатай {misses.shown.length} бодлого, их алдсан нь эхэндээ · {misses.cls || 'Бүх анги'}, {misses.students} сурагч
+            </p>
+          )}
           {session.admin && (
             <Link href={`/admin/topic/${t.id}`} className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-neutral-800 px-4 py-1.5 text-sm font-medium hover:bg-neutral-700">
               <Pencil size={15} /> Засах
@@ -158,7 +168,7 @@ export default function TopicView({id}: {id: string}) {
           )}
         </header>
 
-        {t.lesson.length > 0 && (
+        {t.lesson.length > 0 && !misses && (
           <section className="mt-6 rounded-2xl bg-neutral-900 p-4 sm:p-6">
             <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-violet-300">
               <BookOpen size={16} /> Хичээл
@@ -194,11 +204,12 @@ export default function TopicView({id}: {id: string}) {
       )}
 
       <div className="min-w-0 lg:col-start-1">
-        {t.problems.length > 0 && (
+        {misses && !misses.shown.length && <p className="mt-6 rounded-2xl bg-neutral-900 p-6 text-center text-neutral-400">Одоогоор алдсан бодлого алга.</p>}
+        {shown.length > 0 && (
           <section className="mt-6">
             <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
               <h2 className="flex items-center gap-2 text-lg font-semibold">
-                <ListChecks size={18} /> Бодлого
+                <ListChecks size={18} /> {misses ? 'Алдаатай бодлого' : 'Бодлого'}
                 {current > 1 && <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-xs font-medium text-sky-200">{label(current)}</span>}
               </h2>
               {/* (How far, and the score: in the map.) Answers the teacher has yet to check, said here. */}
@@ -221,7 +232,7 @@ export default function TopicView({id}: {id: string}) {
               </ResultCard>
             )}
             <ol ref={list} className="space-y-4 [&>li]:scroll-mt-20">
-              {t.problems.map((p, i) => (
+              {shown.map(({p, i, wrong, done}) => (
                 <ProblemView
                   key={`${current}/${p.id}`}
                   tid={t.id}
@@ -232,6 +243,14 @@ export default function TopicView({id}: {id: string}) {
                   round={current > 1 ? current : undefined}
                   teacher={session.admin}
                   ask={`${t.title} · ${problemNo(t.problems, i)}-р бодлого`}
+                  note={
+                    misses && (
+                      <p className="mt-3 border-t border-neutral-800 pt-2 text-sm">
+                        <span className="font-semibold text-red-300">{wrong} сурагч алдсан</span>
+                        <span className="text-neutral-500"> · {done} бодсон</span>
+                      </p>
+                    )
+                  }
                   onOutcome={(o) => {
                     setKeys((m) => (m[p.id] === o.key ? m : {...m, [p.id]: o.key}));
                     // A wrong first answer goes into the mistakes notebook (once): wrong by the teacher's mark, else the key.
@@ -360,4 +379,42 @@ function TopicMap(props: {
       )}
     </div>
   );
+}
+
+/**
+ * The teacher's «алдаатай нь»: how each problem's first answers went among the students the topic is for (of the class
+ * picked on the dashboard; not the closed accounts), and the problems someone got wrong, the most wrong first (then the
+ * larger share wrong, then in order). Null while loading, or when not asked for.
+ */
+function useMisses(t: Topic | undefined, on: boolean) {
+  const users = useLive(on ? 'users' : null, (v) => (v ?? {}) as Record<string, Partial<Profile> | null>);
+  const admins = useLive(on ? 'admins' : null, (v) => (v ?? {}) as Record<string, unknown>);
+  const keys = useLive(on && t ? `topicKeys/${t.id}` : null, (v) => (v ?? {}) as Record<string, string>);
+  const progress = useAllProgress(on);
+  const marks = useAllMarks(on);
+  const classes = useClasses();
+  const picked = usePickedClass();
+  if (!on || !t || !users || !admins || !keys || !progress || !marks || !classes) return null;
+  const forTopic = (c: string | undefined) => !t.classes || !Object.keys(t.classes).length || (!!c && !!t.classes[c]);
+  const uids = Object.entries(users)
+    .filter(([uid, u]) => !admins[uid] && !!u && typeof u.username === 'string' && !u.disabled && (!picked || u.class === picked) && forTopic(u.class))
+    .map(([uid]) => uid);
+  const shown = t.problems
+    .map((p, i) => {
+      let wrong = 0;
+      let done = 0;
+      let judged = 0;
+      for (const uid of uids) {
+        const a = progress[uid]?.[t.id]?.[p.id];
+        if (!a) continue;
+        done++;
+        const v = verdict(a.a, keys[p.id], marks[uid]?.[t.id]?.[p.id]);
+        if (v !== null) judged++;
+        if (v === false) wrong++;
+      }
+      return {p, i, wrong, done, judged};
+    })
+    .filter((x) => x.wrong > 0)
+    .sort((a, b) => b.wrong - a.wrong || b.wrong / b.judged - a.wrong / a.judged || a.i - b.i);
+  return {shown, students: uids.length, cls: picked ? (classes.find((c) => c.id === picked)?.name ?? '') : ''};
 }

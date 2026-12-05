@@ -1,4 +1,4 @@
-import {ArrowDown, ArrowLeft, ArrowUp, BarChart3, Check, ChevronsDownUp, ChevronsUpDown, ChevronUp, ClipboardCheck, Copy, Eye, ImagePlus, Images, Library, ListChecks, Pencil, Plus, RotateCcw, ScanText, Printer, School, Trash2, Type, Video, X, Zap} from 'lucide-react';
+import {ArrowDown, ArrowLeft, ArrowUp, BarChart3, Check, ChevronsDownUp, ChevronsUpDown, ChevronUp, ClipboardCheck, Copy, Eye, ImagePlus, Images, Library, ListChecks, Pencil, Plus, RotateCcw, ScanText, Printer, School, Trash2, Type, Video, X, XCircle, Zap} from 'lucide-react';
 import {useEffect, useRef, useState, type DragEvent, type ReactNode} from 'react';
 import Switch, {SavedNote, useSavedNote} from '../../components/Switch';
 import {Rich, TopicPicture} from '../../components/TopicParts';
@@ -245,6 +245,14 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
     if (dirty && !((draft.title.trim() && (await save())) || confirm('Өөрчлөлтийг хадгалж чадсангүй, алга болно. Гарах уу?'))) return;
     navigate(href);
   };
+  // To the topic's page from the results; back (the phone's or the browser's) comes here again, to that problem.
+  const fromResults = (pid: string | null, href: string) => {
+    history.replaceState(history.state, '', `/admin/topic/${draft.id}?results${pid ? `=${encodeURIComponent(pid)}` : ''}`);
+    void leave(href).then(() => {
+      // The topic's page knows the results are one step back (its «Буцах» goes back, not forward).
+      if (location.pathname === `/topics/${draft.id}`) history.replaceState({...(history.state ?? {}), fromResults: true}, '');
+    });
+  };
   const open = draft.problems.filter((p) => !answers[p.id]).length;
   const waiting = progress && marks ? waitingIn(draft, data.students, progress, marks, answers) : 0;
   const toggle = (id: string) =>
@@ -305,6 +313,11 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
           <Eye size={15} /> Сурагчаар харах
         </button>
         {draft.problems.length > 0 && (
+          <button onClick={() => (mode === 'results' ? fromResults(null, `/topics/${draft.id}?missed&from=results`) : void leave(`/topics/${draft.id}?missed`))} className={`${small} text-red-200`} title="Алдаатай бодлогууд, их алдсан нь эхэндээ">
+            <XCircle size={15} /> Сурагчаар · алдаатай нь
+          </button>
+        )}
+        {draft.problems.length > 0 && (
           <button onClick={() => leave(`/print/topic/${draft.id}`)} className={small} title="Бодлогуудыг цаасан дасгалын хуудас болгож хэвлэх (PDF)">
             <Printer size={15} /> Хэвлэх
           </button>
@@ -323,14 +336,8 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
           data={data}
           focus={toResults || undefined}
           go={(href) => void leave(href)}
-          onOpen={(pid) => {
-            // Back (the phone's or the browser's) comes here again, to this problem.
-            history.replaceState(history.state, '', `/admin/topic/${draft.id}?results=${encodeURIComponent(pid)}`);
-            void leave(`/topics/${draft.id}?p=${encodeURIComponent(pid)}&from=results`).then(() => {
-              // The problem's page knows the results are one step back (its «Буцах» goes back, not forward).
-              if (location.pathname === `/topics/${draft.id}`) history.replaceState({...(history.state ?? {}), fromResults: true}, '');
-            });
-          }}
+          onOpen={(pid) => fromResults(pid, `/topics/${draft.id}?p=${encodeURIComponent(pid)}&from=results`)}
+          onMissed={(pid) => fromResults(pid, `/topics/${draft.id}?missed&p=${encodeURIComponent(pid)}&from=results`)}
         />
       ) : mode === 'check' ? (
         progress && marks ? (
@@ -1096,7 +1103,7 @@ function ProblemEditor(props: {
 }
 
 /** How the picked class did: each student's first answers (against the key or the teacher's mark), and each problem. */
-function Results({topic, answers, data, focus, onOpen, go}: {topic: Topic; answers: Record<string, string>; data: AdminData; focus?: string; onOpen: (pid: string) => void; go: (href: string) => void}) {
+function Results({topic, answers, data, focus, onOpen, onMissed, go}: {topic: Topic; answers: Record<string, string>; data: AdminData; focus?: string; onOpen: (pid: string) => void; onMissed: (pid: string) => void; go: (href: string) => void}) {
   const progress = useAllProgress();
   const marks = useAllMarks();
   const rounds = useAllRounds();
@@ -1153,7 +1160,7 @@ function Results({topic, answers, data, focus, onOpen, go}: {topic: Topic; answe
         </div>
       </div>
 
-      {n > 0 && <ProblemStats topic={topic} stats={problemStats(topic, seeing, first)} keys={answers} asked={asked} focus={focus} onOpen={onOpen} go={go} />}
+      {n > 0 && <ProblemStats topic={topic} stats={problemStats(topic, seeing, first)} keys={answers} asked={asked} focus={focus} onOpen={onOpen} onMissed={onMissed} go={go} />}
 
       <section>
         <h2 className="mb-2 font-semibold">Сурагч бүрээр</h2>

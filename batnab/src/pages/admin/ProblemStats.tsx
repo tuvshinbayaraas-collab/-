@@ -1,4 +1,4 @@
-import {AlertTriangle, ChevronDown, ExternalLink, MessageCircleQuestion} from 'lucide-react';
+import {AlertTriangle, ChevronDown, ExternalLink, MessageCircleQuestion, X} from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {Rich, TopicPicture} from '../../components/TopicParts';
 import {focusOn} from '../../lib/focus';
@@ -59,9 +59,20 @@ const ENOUGH = 3;
 const tone = (pct: number | null) => (pct === null ? 'text-neutral-500' : pct >= 70 ? 'text-green-400' : pct >= 40 ? 'text-amber-300' : 'text-red-400');
 const names = (xs: Student[]) => xs.map((s) => s.profile.name);
 
+// The most-missed note, hidden by the teacher for a topic: until its problems change (kept on this device).
+const hideKey = (tid: string) => `batnab.hardHide.${tid}`;
+const hiddenFor = (tid: string) => {
+  try {
+    return localStorage.getItem(hideKey(tid));
+  } catch {
+    return null;
+  }
+};
+
 /**
  * "Бодлого бүрээр": every problem's right share, its wrong answers, who missed it; the hardest ones first if asked. A
  * problem opens in full for the class (`onOpen`: the topic's page at it); back from it, `focus` is that one, open here.
+ * The most-missed note's numbers open the class's «алдаатай нь» view at that problem (`onMissed`).
  */
 export default function ProblemStats({
   topic,
@@ -70,6 +81,7 @@ export default function ProblemStats({
   asked,
   focus,
   onOpen,
+  onMissed,
   go,
 }: {
   topic: Topic;
@@ -78,9 +90,11 @@ export default function ProblemStats({
   asked: Record<string, Asked>;
   focus?: string;
   onOpen: (pid: string) => void;
+  onMissed: (pid: string) => void;
   go: (href: string) => void;
 }) {
   const [hardFirst, setHardFirst] = useState(false);
+  const [hidden, setHidden] = useState(() => hiddenFor(topic.id));
   const [open, setOpen] = useState<string | null>(() => (focus && stats.some((x) => x.p.id === focus) ? focus : null));
   useEffect(() => {
     if (!focus || !stats.some((x) => x.p.id === focus)) return;
@@ -94,6 +108,15 @@ export default function ProblemStats({
     .filter((x) => x.pct !== null && x.right + x.wrong >= ENOUGH && x.pct < 50)
     .sort((a, b) => a.pct! - b.pct!)
     .slice(0, 3);
+  const hardKey = hard.map((x) => x.p.id).join(',');
+  const hide = () => {
+    setHidden(hardKey);
+    try {
+      localStorage.setItem(hideKey(topic.id), hardKey);
+    } catch {
+      // storage blocked: hidden until the page is left
+    }
+  };
   const shown = hardFirst ? [...stats].sort((a, b) => (a.pct ?? 101) - (b.pct ?? 101) || a.no - b.no) : stats;
   return (
     <section>
@@ -110,22 +133,25 @@ export default function ProblemStats({
           ))}
         </div>
       </div>
-      {hard.length > 0 && (
-        <p className="mb-2 flex items-start gap-2 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-200">
-          <AlertTriangle size={16} className="mt-0.5 shrink-0" />
-          <span>
+      {hard.length > 0 && hidden !== hardKey && (
+        <div className="mb-2 flex items-start gap-2 rounded-xl bg-amber-500/10 py-1.5 pl-3 pr-1.5 text-sm text-amber-200">
+          <AlertTriangle size={16} className="mt-1.5 shrink-0" />
+          <p className="flex-1 py-1">
             Хамгийн их алдсан:{' '}
             {hard.map((x, i) => (
               <span key={x.p.id}>
                 {i > 0 && ', '}
-                <button type="button" onClick={() => onOpen(x.p.id)} className="font-semibold underline underline-offset-2 hover:text-amber-100">
+                <button type="button" onClick={() => onMissed(x.p.id)} className="font-semibold underline underline-offset-2 hover:text-amber-100">
                   {x.no}-р ({x.pct}%)
                 </button>
               </span>
             ))}
-            . Дарвал тэр бодлого нээгдэнэ.
-          </span>
-        </p>
+            .
+          </p>
+          <button type="button" onClick={hide} aria-label="Нуух" title="Нуух" className="shrink-0 rounded-lg p-1.5 text-amber-200/70 hover:bg-amber-500/15 hover:text-amber-100">
+            <X size={16} />
+          </button>
+        </div>
       )}
       <ul className="divide-y divide-neutral-800 rounded-2xl bg-neutral-900">
         {shown.map((x) => {
