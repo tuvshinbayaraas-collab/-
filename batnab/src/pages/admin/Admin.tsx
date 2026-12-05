@@ -8,6 +8,7 @@ import {usePickedClass} from '../../lib/classes';
 import {useSession} from '../../lib/session';
 import {ClassBar, forClass} from './Classes';
 import {useAdminData} from './data';
+import {useClassWorkFix} from './classWork';
 import AgentTab from './AgentTab';
 import BankTab from './BankTab';
 import VideoTab from './VideoTab';
@@ -45,6 +46,8 @@ export default function Admin({student, topic, report}: {student?: string; topic
   const session = useSession();
   const {query} = useLocation();
   const {data: all, error} = useAdminData();
+  // The class leaders' «started / done» put right from the real answers (./classWork).
+  useClassWorkFix(all);
   const picked = usePickedClass();
   const data = useMemo(() => (all ? forClass(all, picked) : null), [all, picked]);
   // On a phone the tabs scroll sideways: keep the open one in view.

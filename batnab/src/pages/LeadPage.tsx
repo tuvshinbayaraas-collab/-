@@ -326,12 +326,14 @@ function Power({icon, title, text}: {icon: ReactNode; title: string; text: strin
 
 /** How far the class is with an assignment, by the classmates' own pages and the class's list. */
 function useProgressOf(cls: string, aid: string, roster: Record<string, string> | null, size?: number) {
-  const work = useClassWork(cls, aid);
-  if (!work) return null;
+  const all = useClassWork(cls, aid);
+  if (!all) return null;
+  const list = roster && Object.keys(roster).length ? roster : null;
+  // Only those on the class's list (as the teacher counts): one moved out or switched off doesn't count.
+  const work = list ? Object.fromEntries(Object.entries(all).filter(([u]) => u in list)) : all;
   const done = Object.values(work).filter((w) => w === 'done').length;
   const started = Object.values(work).filter((w) => w === 'started').length;
-  const list = roster && Object.keys(roster).length ? roster : null;
-  const total = Math.max(list ? Object.keys(list).length : (size ?? 0), done + started);
+  const total = list ? Object.keys(list).length : Math.max(size ?? 0, done + started);
   // Who hasn't started, by name (when the class's list is there), A to Я.
   const missing = list
     ? Object.entries(list)
