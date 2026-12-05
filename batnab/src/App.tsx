@@ -19,6 +19,7 @@ import {loadTest} from './tests';
 import Loading from './components/Loading';
 import WorkSync from './components/WorkSync';
 import PhoneFullscreen from './components/PhoneFullscreen';
+import PushAsk from './components/PushAsk';
 
 // The test pages carry the questions, figures and KaTeX, so they load on first visit.
 const TestPage = lazy(() => import('./pages/TestPage'));
@@ -142,6 +143,7 @@ export default function App() {
       <Header />
       <OfflineBar />
       <UpdateBar path={path} />
+      <PushAsk path={path} />
       <main className="flex-1 px-4 pb-6 pt-4 sm:px-6 sm:pb-10">
         <SectionBar path={path} />
         <ErrorBoundary resetKey={path}>

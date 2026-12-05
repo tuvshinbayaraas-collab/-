@@ -64,13 +64,13 @@ async function register(uid: string) {
   return true;
 }
 
-/** Turns them on for the signed-in account on this device (asks the device's permission). */
+/** Turns them on for the signed-in account on this device (asks the device's permission). The address is saved after,
+ * in the background (failing that, again on the next visit: usePushSync). */
 export async function turnOnPush() {
   const uid = auth.currentUser?.uid;
   if (!uid) throw new Error('Нэвтэрнэ үү');
   const p = await Notification.requestPermission();
-  if (p !== 'granted') return p;
-  await register(uid);
+  if (p === 'granted') register(uid).catch(() => {});
   return p;
 }
 

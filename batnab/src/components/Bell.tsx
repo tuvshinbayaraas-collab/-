@@ -5,7 +5,6 @@ import {Link} from '../lib/router';
 import {timeAgo} from '../pages/admin/data';
 import {usePushSync} from '../lib/push';
 import {useSession} from '../lib/session';
-import PushOn from './PushOn';
 
 const ICONS: Record<NoteKind, [ReactNode, string]> = {
   task: [<ClipboardCheck key="t" size={16} />, 'bg-blue-500/15 text-blue-300'],
@@ -113,7 +112,6 @@ export default function Bell() {
                 })}
               </ul>
             )}
-            <PushOn small />
           </div>
         </>
       )}
