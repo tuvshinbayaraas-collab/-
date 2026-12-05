@@ -5,7 +5,7 @@ import {WordMedalArt} from '../components/MedalBadge';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import Sheet from '../components/Sheet';
 import Switch from '../components/Switch';
-import WordPacks from '../components/WordPacks';
+import WordPacks, {PacksOffer} from '../components/WordPacks';
 import {useClasses} from '../lib/classes';
 import {
   addSet,
@@ -355,7 +355,9 @@ function Home({uid, admin, name, mine, cls, learn, days, aims, asked}: {uid: str
         ['progress', 'Ахиц', <BarChart3 key="p" size={16} />],
         ['board', 'Тэмцээн', <Trophy key="b" size={16} />],
       ];
-  const tab: Tab = tabs.find(([t]) => t === asked)?.[0] ?? (admin || !words ? 'notes' : 'today');
+  // Where one lands, kept for the visit: adding one's first words (the packs) doesn't move one off «Тэмдэглэл».
+  const [landing] = useState<Tab>(admin || !words ? 'notes' : 'today');
+  const tab: Tab = tabs.find(([t]) => t === asked)?.[0] ?? landing;
   // Words kept on the device for notes since deleted let go.
   const ids = all.map((s) => s.id).join();
   useEffect(() => {
@@ -385,7 +387,7 @@ function Home({uid, admin, name, mine, cls, learn, days, aims, asked}: {uid: str
         ))}
       </nav>
       {tab === 'today' ? (
-        <Today uid={uid} name={name} all={all} learn={learn} days={days} aims={aims} />
+        <Today uid={uid} admin={admin} name={name} all={all} learn={learn} days={days} aims={aims} />
       ) : tab === 'progress' ? (
         <>
           <Progress sets={all} learn={learn} days={days} />
@@ -410,7 +412,7 @@ function Home({uid, admin, name, mine, cls, learn, days, aims, asked}: {uid: str
 }
 
 /** «Өнөөдөр»: today's work in one button, how far the day's goal is, a quiz of one's own choosing, the hard words. */
-function Today({uid, name, all, learn, days, aims}: {uid: string; name: string; all: WordSet[]; learn: Learn; days: Days; aims: {goal: number; fresh: number}}) {
+function Today({uid, admin, name, all, learn, days, aims}: {uid: string; admin: boolean; name: string; all: WordSet[]; learn: Learn; days: Days; aims: {goal: number; fresh: number}}) {
   const day = dayNow();
   const known = seenIn(all, learn);
   const words = all.reduce((a, s) => a + s.n, 0);
@@ -425,18 +427,24 @@ function Today({uid, name, all, learn, days, aims}: {uid: string; name: string; 
   const [setup, setSetup] = useState(false);
   const [aimsOpen, setAimsOpen] = useState(false);
   const [ai, setAi] = useState(false);
+  const offer = !admin && <PacksOffer uid={uid} have={all} />;
   if (!words)
     return (
-      <section className="rounded-2xl bg-neutral-900 p-5 text-center" data-today-empty>
-        <p className="font-semibold">Эхлээд үгээ бичээрэй</p>
-        <p className="mt-1 text-sm text-neutral-400">Үгээ нэмбэл энд өдөр бүрийн давталт гарна. 11-р ангийн бэлэн үгс «Тэмдэглэл» хэсэгт бий.</p>
-        <Link href="/english?tab=notes" className="mt-4 inline-flex items-center gap-2 rounded-full bg-sky-500 px-4 py-2 text-sm font-semibold text-black hover:bg-sky-400">
-          <Plus size={16} /> Тэмдэглэл үүсгэх
-        </Link>
-      </section>
+      <>
+        {offer}
+        <section className="rounded-2xl bg-neutral-900 p-5 text-center" data-today-empty>
+          <p className="font-semibold">Эхлээд үгээ бичээрэй</p>
+          <p className="mt-1 text-sm text-neutral-400">Үгээ нэмбэл энд өдөр бүрийн давталт гарна.</p>
+          <Link href="/english?tab=notes" className="mt-4 inline-flex items-center gap-2 rounded-full bg-sky-500 px-4 py-2 text-sm font-semibold text-black hover:bg-sky-400">
+            <Plus size={16} /> Тэмдэглэл үүсгэх
+          </Link>
+        </section>
+      </>
     );
+  // The offer first in both, so adding the first words doesn't close its sheet.
   return (
     <>
+      {offer}
       <section className="rounded-2xl bg-neutral-900 p-4" aria-label="Өнөөдөр" data-today>
         {todayN > 0 ? (
           <Link href="/english?play=today" className="flex w-full items-center justify-center gap-2 rounded-2xl bg-sky-500 px-4 py-3 font-semibold text-black hover:bg-sky-400" data-review>
@@ -621,7 +629,7 @@ function Notes({uid, admin, mine, cls, learn, words}: {uid: string; admin: boole
   return (
     <div className="space-y-6">
       {words > 0 && <WordSearch uid={uid} sets={all} learn={learn} />}
-      <WordPacks uid={uid} admin={admin} have={admin ? cls : all} />
+      {admin ? <WordPacks uid={uid} admin have={cls} /> : <PacksOffer uid={uid} have={all} quiet={<WordPacks uid={uid} admin={false} have={all} />} />}
       {!admin && (
         <SetList title="Миний тэмдэглэл" sets={mine.filter((s) => !s.archived)} learn={learn} day={day} add={(t) => addSet({mine: true, uid}, t)} empty="Тэмдэглэл алга. Нэр өгөөд үүсгэ (жишээ нь «Unit 1»)." />
       )}
