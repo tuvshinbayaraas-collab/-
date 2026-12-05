@@ -485,7 +485,7 @@
       ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
       "$tid": {
         "$iid": {
-          ".validate": "newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length <= 500000"
+          ".validate": "newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length <= 1000000"
         }
       }
     },
@@ -496,7 +496,7 @@
         "$iid": {
           ".validate": "$iid.matches(/^[A-Za-z0-9_-]{1,40}$/) && newData.hasChildren(['img', 'at'])",
           "img": {
-            ".validate": "newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length <= 500000"
+            ".validate": "newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length <= 1000000"
           },
           "at": {
             ".validate": "newData.isNumber()"
@@ -1620,7 +1620,7 @@
       ".read": "auth != null && (root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true))",
       ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
       "$iid": {
-        ".validate": "$iid.matches(/^[A-Za-z0-9_-]{1,40}$/) && newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length <= 500000"
+        ".validate": "$iid.matches(/^[A-Za-z0-9_-]{1,40}$/) && newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length <= 1000000"
       }
     },
     "bankKeys": {
