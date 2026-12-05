@@ -1,4 +1,4 @@
-import {ArrowLeft, BookMarked, Bookmark, Check, ChevronLeft, ChevronRight, Download, Languages, List, Minus, PenLine, Plus, Search, Settings2, Trash2, Type, Volume2} from 'lucide-react';
+import {ArrowLeft, BookMarked, Bookmark, Check, ChevronLeft, ChevronRight, Download, Languages, List, Minus, PenLine, Plus, Search, Settings2, Star, Trash2, Type, Volume2} from 'lucide-react';
 import {useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
 import type {PDFDocumentProxy} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import Loading from '../components/Loading';
@@ -30,9 +30,12 @@ import {
   sharedBook,
   SIZES,
   SPACINGS,
+  starBook,
+  starsOf,
   uploadBook,
   useReads,
   useSharedBooks,
+  useStars,
   type BookEntry,
   type BookFormat,
   type BookNote,
@@ -106,6 +109,7 @@ function warmReader(format: BookFormat) {
 function Library({uid, admin, offline = false}: {uid: string; admin: boolean; offline?: boolean}) {
   const shared = useSharedBooks();
   const reads = useReads(admin ? 'bookReads' : null);
+  const stars = useStars(!offline);
   // What this user has done in each book on this device, and which books are downloaded here.
   const [mine, setMine] = useState<BookEntry[] | null>(null);
   const [kept, setKept] = useState<Set<string>>(new Set());
@@ -308,6 +312,15 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
               getting={getting[b.id]}
               offline={offline}
               readers={admin ? Object.values(reads ?? {}).filter((r) => r[b.id]).length : null}
+              star={
+                stars && shared && !offline
+                  ? {
+                      count: starsOf(stars, b.id),
+                      mine: !!stars[uid]?.[b.id],
+                      onToggle: (on: boolean) => void starBook(uid, b.id, on).catch(() => setError('Од өгч чадсангүй. Интернэтээ шалгаад дахин дарна уу.')),
+                    }
+                  : undefined
+              }
               onManage={admin && !offline ? () => setManage(b.id) : undefined}
               onGet={() => void get(b)}
               onFree={() => void free(b)}
@@ -343,7 +356,8 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
 }
 
 /** A book's cover picture, or its title on a plain card. */
-function Cover({title, format, blob, url, className = ''}: {title: string; format: string; blob?: Blob; url?: string; className?: string}) {
+/** A book's cover, or its name on grey (`roomTop`: below the star over its corner). */
+function Cover({title, format, blob, url, className = '', roomTop = false}: {title: string; format: string; blob?: Blob; url?: string; className?: string; roomTop?: boolean}) {
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => {
     if (!blob) return;
@@ -357,7 +371,7 @@ function Cover({title, format, blob, url, className = ''}: {title: string; forma
       {shown ? (
         <img src={shown} alt="" className="h-full w-full object-cover" />
       ) : (
-        <span className="flex h-full flex-col justify-between p-2">
+        <span className={`flex h-full flex-col justify-between p-2 ${roomTop ? 'pt-10' : ''}`}>
           <span className="line-clamp-5 text-xs font-semibold text-neutral-200">{title}</span>
           <span className="text-[10px] uppercase text-neutral-500">{format}</span>
         </span>
@@ -390,6 +404,7 @@ function SharedCard({
   getting,
   offline,
   readers,
+  star,
   onManage,
   onGet,
   onFree,
@@ -400,6 +415,7 @@ function SharedCard({
   getting?: number;
   offline: boolean;
   readers: number | null;
+  star?: {count: number; mine: boolean; onToggle: (on: boolean) => void};
   onManage?: () => void;
   onGet: () => void;
   onFree: () => void;
@@ -407,7 +423,7 @@ function SharedCard({
   return (
     <li className="relative flex min-w-0 flex-col rounded-2xl bg-neutral-900" data-book={b.id}>
       <Link href={`/books?read=${encodeURIComponent(b.id)}`} className="block flex-1 rounded-2xl p-2 hover:bg-neutral-800">
-        <Cover title={b.title} format={b.format} url={b.cover} className="aspect-[3/4] rounded-xl" />
+        <Cover title={b.title} format={b.format} url={b.cover} roomTop={!!star} className="aspect-[3/4] rounded-xl" />
         <span className="mt-2 line-clamp-2 block text-sm font-semibold leading-snug">{b.title}</span>
         {b.author && <span className="block truncate text-xs text-neutral-400">{b.author}</span>}
         {b.about && (
@@ -436,6 +452,7 @@ function SharedCard({
           {getting !== undefined ? `Татаж байна ${Math.round(getting * 100)}%` : `Татах · ${mb(b.size)}`}
         </button>
       )}
+      {star && <StarButton title={b.title} {...star} />}
       {onManage ? (
         <button type="button" onClick={onManage} aria-label={`«${b.title}»: хэн уншсан, тайлбар, устгах`} className="absolute right-3 top-3 rounded-full bg-black/60 p-1.5 text-neutral-200 hover:text-white" data-book-manage>
           <Settings2 size={14} />
@@ -448,6 +465,34 @@ function SharedCard({
         )
       )}
     </li>
+  );
+}
+
+/**
+ * The yellow star on a book: how many gave it one; a tap gives this user's (the star pops), again takes it back.
+ */
+function StarButton({title, count, mine, onToggle}: {title: string; count: number; mine: boolean; onToggle: (on: boolean) => void}) {
+  const icon = useRef<HTMLSpanElement>(null);
+  const tap = () => {
+    onToggle(!mine);
+    if (!mine && icon.current?.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches)
+      icon.current.animate([{transform: 'scale(1)'}, {transform: 'scale(1.8) rotate(-12deg)'}, {transform: 'scale(1)'}], {duration: 420, easing: 'ease-out'});
+  };
+  return (
+    <button
+      type="button"
+      onClick={tap}
+      aria-pressed={mine}
+      aria-label={`«${title}»: ${count} од${mine ? ', таны од өгсөн' : ''}`}
+      title={mine ? 'Одоо буцааж авах' : 'Од өгөх'}
+      className={`absolute left-3 top-3 flex min-h-7 items-center gap-1 rounded-full bg-black/65 px-2 py-1 text-xs font-bold tabular-nums text-amber-200 shadow-md shadow-black/30 hover:bg-black/80 ${mine ? 'ring-1 ring-amber-400' : ''}`}
+      data-book-star={mine ? 'mine' : ''}
+    >
+      <span ref={icon} className="flex">
+        <Star size={16} className={mine ? 'fill-amber-400 text-amber-400' : 'text-amber-400'} />
+      </span>
+      {count > 0 && <span data-book-stars>{count}</span>}
+    </button>
   );
 }
 

@@ -5,6 +5,7 @@
 //   books/{bid} = {title, author?, format, size, parts, at, cover? (small JPEG), about? (the teacher's word on it)}
 //   bookParts/{bid}/{i} = a part of the file (512 KiB, base64), written before the book itself, so none shows half there
 //   bookReads/{uid}/{bid} = {p (0–100), at}: how far a student has read it
+//   bookStars/{uid}/{bid} = when: a star someone gave the book (one each; tapped again, taken back); everyone sees the count
 // Books added from a device before (each user's own, never uploaded) stay on that device and can still be read.
 // EPUB, MOBI/AZW3, FB2 and CBZ open with foliate-js (src/vendor/foliate-js), PDF with PDF.js (lib/pdf).
 import {get, push, ref, serverTimestamp, set, update} from 'firebase/database';
@@ -249,6 +250,13 @@ export const useReads = (path: string | null) => useLive(path, (v) => (v ?? {}) 
 /** How far a student has read a book now (whole per cent). */
 export const sendRead = (uid: string, bid: string, pct: number) => set(ref(db, `bookReads/${uid}/${bid}`), {p: Math.round(Math.min(1, Math.max(0, pct)) * 100), at: serverTimestamp()});
 
+/** Who gave which book a star: {uid: {bid: when}}. */
+export type Stars = Record<string, Record<string, number> | null>;
+export const useStars = (on = true) => useLive(on ? 'bookStars' : null, (v) => (v ?? {}) as Stars);
+export const starsOf = (stars: Stars, bid: string) => Object.values(stars).filter((s) => s?.[bid]).length;
+/** A star given to a book, or taken back. */
+export const starBook = (uid: string, bid: string, on: boolean) => set(ref(db, `bookStars/${uid}/${bid}`), on ? serverTimestamp() : null);
+
 const toBase64 = (b: Blob) =>
   new Promise<string>((ok, no) => {
     const r = new FileReader();
@@ -308,11 +316,12 @@ export async function uploadBook(file: File, step?: (done: number, total: number
 /** The teacher's name for a book (kept as it was when empty) and their word to the class on it. */
 export const saveBook = (bid: string, title: string, about: string) =>
   update(ref(db, `books/${bid}`), {...(title.trim() ? {title: title.trim().slice(0, 200)} : {}), about: about.trim().slice(0, 500) || null});
-/** A book taken off for the class: its file, and how far each read it. Their marks stay on their devices. */
+/** A book taken off for the class: its file, how far each read it, its stars. Their marks stay on their devices. */
 export async function deleteShared(bid: string) {
-  const reads = ((await get(ref(db, 'bookReads'))).val() ?? {}) as Reads;
+  const [reads, stars] = await Promise.all([get(ref(db, 'bookReads')), get(ref(db, 'bookStars'))]).then((x) => x.map((s) => (s.val() ?? {}) as Record<string, Record<string, unknown> | null>));
   const ops: Record<string, null> = {[`books/${bid}`]: null, [`bookParts/${bid}`]: null};
   for (const uid of Object.keys(reads)) if (reads[uid]?.[bid]) ops[`bookReads/${uid}/${bid}`] = null;
+  for (const uid of Object.keys(stars)) if (stars[uid]?.[bid]) ops[`bookStars/${uid}/${bid}`] = null;
   await update(ref(db), ops);
   await run(['files'], 'readwrite', (t) => void t.objectStore('files').delete(`s:${bid}`)).catch(() => {});
 }
