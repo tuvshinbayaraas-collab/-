@@ -2,8 +2,8 @@
 // each run of the agent's workflow (scripts/agent.mjs plan, before anything else), every account with a device gets
 // what is new for it since the last time, as the site's own list says it (lib/notifications.ts): a new assignment,
 // one due within a day and not done, the teacher's notes, polls and exams, the class leader's reminders and notes,
-// the teacher's checks and replies, a leader's explanation; a leader gets classmates' questions; the teacher, new
-// questions and mistake reports. Older than a day is not sent (a late run doesn't send old news); three at most each
+// the teacher's checks and replies, a leader's explanation, a classmate's duel and how one went; a leader gets
+// classmates' questions; the teacher, new questions and mistake reports. Older than a day is not sent (a late run doesn't send old news); three at most each
 // run, the rest as one «more». A device that no longer takes them is taken off.
 //   pushState = {last, users/{uid}: up to when theirs went}   the runner's own (no one else reads or writes it)
 // Nothing read is printed (the logs are public): counts only. PUSH_DRY=1 (or against the emulators) writes what
@@ -14,6 +14,13 @@ const DAY = 86_400_000;
 const MAX_EACH = 3;
 const GONE = new Set(['messaging/registration-token-not-registered', 'messaging/invalid-registration-token']);
 const WEEKDAYS = ['Ня', 'Да', 'Мя', 'Лх', 'Пү', 'Ба', 'Бя'];
+
+// The games' titles (src/lib/games.ts: {id: 'sprint', title: 'Хурдан тооцоо', …}).
+const GAME_TITLES = Object.fromEntries(
+  [...readFileSync(new URL('../src/lib/games.ts', import.meta.url), 'utf8').matchAll(/id: '(\w+)',\s*title: '([^']+)'/g)].map((m) => [m[1], m[2]]),
+);
+const DUEL_PLAY = 300_000;
+const DUEL_OPEN = DAY;
 
 // The tests' titles (src/tests/index.ts: {id: '1A', title: 'Тест 1.А', …}).
 const TESTS = Object.fromEntries(
@@ -35,6 +42,52 @@ const num = (v) => (typeof v === 'number' ? v : 0);
 const val = async (db, path) => (await db.ref(path).get()).val();
 const entries = (v) => Object.entries(v && typeof v === 'object' ? v : {});
 
+/** When a duel's go is over (src/lib/duels.ts goEnd): its end, or 5 minutes after it began. */
+const goEnd = (go, now) => (!go ? undefined : typeof go.end === 'number' ? go.end : now > go.at + DUEL_PLAY ? go.at + DUEL_PLAY : undefined);
+
+/** A duel's notes for one of its players, as src/lib/duels.ts duelNotes (duelState folded in). */
+async function duelNotes(id, d, me, now, name) {
+  if (!d || typeof d.a !== 'string' || typeof d.b !== 'string' || typeof d.at !== 'number') return [];
+  const rival = d.a === me ? d.b : d.a;
+  const go = (uid) => (typeof d.p?.[uid]?.at === 'number' ? d.p[uid] : undefined);
+  const my = go(me);
+  const their = go(rival);
+  const title = GAME_TITLES[d.g] ?? d.g;
+  const href = `/games/duel/${id}`;
+  if (d.no) return d.no.by === d.b && me === d.a ? [{id: `dr:${id}`, at: num(d.no.at), text: `${await name(d.b)} тулаанаас татгалзлаа: ${title}`, href}] : [];
+  const open = now < d.at + DUEL_OPEN;
+  if (!my && open && me === d.b) return [{id: `du:${id}`, at: d.at, text: `${await name(d.a)} таныг тулаанд урилаа: ${title}`, href}];
+  const myEnd = goEnd(my, now);
+  const theirEnd = goEnd(their, now);
+  const mine = num(my?.s);
+  const theirs = num(their?.s);
+  let outcome;
+  let decided;
+  let forfeit = false;
+  if (myEnd !== undefined && theirEnd !== undefined) {
+    outcome = mine > theirs ? 'win' : mine < theirs ? 'lose' : 'draw';
+    decided = Math.max(myEnd, theirEnd);
+  } else if (!open && (!my || myEnd !== undefined) && (!their || theirEnd !== undefined) && (my || their)) {
+    outcome = my ? 'win' : 'lose';
+    forfeit = true;
+    decided = Math.max(d.at + DUEL_OPEN, myEnd ?? 0, theirEnd ?? 0);
+  } else return [];
+  // Not to the one who saw it end: the last to finish, or within a minute of the other.
+  if (!forfeit && myEnd !== undefined && myEnd + 60_000 >= decided) return [];
+  const rn = await name(rival);
+  const score = `Та ${mine}, ${rn} ${theirs}`;
+  const text = forfeit
+    ? outcome === 'win'
+      ? `${rn} тоглоогүй тул тулаанд яллаа: ${title}`
+      : `Тоглоогүй тул тулаанд ялагдлаа: ${title}`
+    : outcome === 'win'
+      ? `Тулаанд яллаа! ${score}`
+      : outcome === 'lose'
+        ? `Тулаанд ялагдлаа. ${score}`
+        : `Тулаан тэнцлээ. ${score}`;
+  return [{id: `dr:${id}`, at: decided, text, href}];
+}
+
 /** What would be on each account's list now (only the kinds sent), by uid. */
 async function notesOf(db, users, now) {
   const [assignments, announcements, polls, exams] = await Promise.all(['assignments', 'announcements', 'polls', 'exams'].map((p) => val(db, p)));
@@ -54,6 +107,9 @@ async function notesOf(db, users, now) {
     (perClass[`${cls}|${lead}`] ??= Promise.all([val(db, `classReminders/${cls}`), val(db, `classNotes/${cls}`), lead ? val(db, `helpQueue/${cls}`) : null]));
 
   let teacherBits;
+  const games = (await val(db, 'settings/games')) !== false;
+  const names = {};
+  const nameOf = (uid) => (names[uid] ??= val(db, `users/${uid}/name`).then((n) => (typeof n === 'string' ? clip(n, 40) : 'Ангийн сурагч')));
   const out = {};
   for (const [uid, u] of Object.entries(users)) {
     const notes = [];
@@ -125,6 +181,10 @@ async function notesOf(db, users, now) {
       if (q?.reply) notes.push({id: `r:${qid}`, at: num(q.reply.at), text: `Багш асуултад тань хариуллаа: ${clip(q.ctx?.label, 80)}`, href: '/questions'});
       if (q?.peer) notes.push({id: `pa:${qid}`, at: num(q.peer.at), text: `Ангийн дарга ${clip(q.peer.name, 40)} асуултад тань тайлбар бичлээ: ${clip(q.ctx?.label, 80)}`, href: '/questions'});
     }
+    // Duels of the last two days: an invitation, how one went, a no.
+    if (games)
+      for (const [did, at] of entries(await val(db, `duelsOf/${uid}`)))
+        if (num(at) > now - 2 * DAY && /^[A-Za-z0-9_-]{1,40}$/.test(did)) notes.push(...(await duelNotes(did, await val(db, `duels/${did}`), uid, now, nameOf)));
     out[uid] = notes;
   }
   return out;

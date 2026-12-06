@@ -14,6 +14,7 @@ import {emailFor, USERNAME_RE} from './session';
 import {classPollPathsOf} from './classPolls';
 import {boardPathsOf} from './englishBoard';
 import {gamePathsOf} from './games';
+import {duelPathsOf} from './duels';
 import {pollPathsOf} from './polls';
 import {leadPathsOf, outOfClass} from './lead';
 
@@ -70,12 +71,15 @@ export async function setLead(uid: string, lead: boolean) {
 /** Removes the profile and all results. The sign-in account stays but can't do anything without a profile. */
 /**
  * The account's record, results, questions, topic answers (with the teacher's marks and their photos, and the times
- * done again), the time counted, their poll answers and their places on the games' boards and the English season's.
+ * done again), the time counted, their poll answers, their places on the games' boards and the English season's, and their
+ * duels.
  */
 export async function deleteStudent(uid: string) {
   const read = async (path: string) => (await get(ref(db, path)).catch(() => null))?.val() ?? null;
   const cls = (await read(`users/${uid}/class`)) as string | null;
   const [pollsNow, classPolls, classVotes, notes, queue, mine, work] = await Promise.all([read('polls'), read('classPolls'), read('classPollVotes'), read('classNotes'), read('helpQueue'), read(`questions/${uid}`), outOfClass(uid, cls)]);
+  const duelIds = (await read(`duelsOf/${uid}`)) as Record<string, unknown> | null;
+  const duels = Object.fromEntries(await Promise.all(Object.keys(duelIds ?? {}).map(async (did) => [did, (await read(`duels/${did}`)) as {a?: string; b?: string} | null] as const)));
   const polls = Object.keys((pollsNow ?? {}) as Record<string, unknown>);
   return update(ref(db), {
     [`users/${uid}`]: null,
@@ -97,6 +101,8 @@ export async function deleteStudent(uid: string) {
     ...work,
     ...leadPathsOf(uid, notes, queue, mine),
     ...gamePathsOf(uid),
+    // Their duels (the classmate's line for each too).
+    ...duelPathsOf(uid, duelIds, duels),
     ...boardPathsOf(uid),
   });
 }

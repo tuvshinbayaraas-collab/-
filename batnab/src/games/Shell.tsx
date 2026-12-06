@@ -58,22 +58,41 @@ export interface Play {
   onEnd: (f: () => void) => void;
 }
 
+/** A duel (lib/duels): the rival's problems, one go, the score seen live, how it stands instead of the boards. */
+export interface DuelPlay {
+  /** The source of the i-th problem, the same as the rival's. */
+  rngAt: (i: number) => Rng;
+  /** The go begins (the rules let it once): false when refused. */
+  begin: () => Promise<boolean>;
+  /** The score so far. */
+  score: (s: number) => void;
+  /** The time is up. */
+  end: (s: number) => Promise<void>;
+  /** Before the start, under the rules: who it is against (and turning it down). */
+  intro: ReactNode;
+  /** Under the clock while playing: the rival's score, live. */
+  rival: (mine: number) => ReactNode;
+  /** After the end: how it stands. */
+  after: ReactNode;
+}
+
 type Phase = 'ready' | 'prep' | 'count' | 'play' | 'done';
 
 /**
  * Around every game: how it is played and the bests before it starts, a 3-2-1, the clock and the score while it runs
  * (a wrong answer takes seconds off), and at the end the score with the slips and their right answers, saved as the
  * student's best this week (on the class board unless they keep scores off boards) or, in the day's challenge (`day`),
- * as the day's one try. The teacher plays without saving. The game itself is `children`, made anew for each go.
+ * as the day's one try, or in a duel (`duel`) as the student's one go against a classmate. The teacher plays without
+ * saving. The game itself is `children`, made anew for each go.
  */
-export default function GameShell({game, day, children}: {game: GameInfo; day?: number; children: (play: Play) => ReactNode}) {
+export default function GameShell({game, day, duel, children}: {game: GameInfo; day?: number; duel?: DuelPlay; children: (play: Play) => ReactNode}) {
   const session = useSession();
   const uid = session.user?.uid;
   const admin = session.admin;
   const daily = day !== undefined;
   const student = !!session.profile && !admin;
-  const stats = useGameStats(student ? uid : undefined, game.id);
-  const weekBoard = useGameBoard(game.id, !!uid && !daily);
+  const stats = useGameStats(student && !duel ? uid : undefined, game.id);
+  const weekBoard = useGameBoard(game.id, !!uid && !daily && !duel);
   const dayBoard = useDailyBoard(day ?? 0, game.id, !!uid && daily);
   const board = daily ? dayBoard : weekBoard;
   const tried = useTry(daily && student ? uid : undefined, day ?? 0);
@@ -101,10 +120,10 @@ export default function GameShell({game, day, children}: {game: GameInfo; day?: 
 
   const mine = board?.find((e) => e.uid === uid)?.s ?? 0;
   const best = Math.max(stats?.best ?? 0, bestHere(uid, game.id));
-  const startLevel = daily ? 1 : (stats?.lv ?? 1);
+  const startLevel = daily || duel ? 1 : (stats?.lv ?? 1);
   const left = Math.max(0, end - now);
   // A student's numbers come before the start: where the ladder begins, whether today's try is taken.
-  const loading = student && (stats === null || (daily && (tried === null || streak === null)));
+  const loading = student && !duel && (stats === null || (daily && (tried === null || streak === null)));
   const counts = daily && student && tried === false;
 
   const finish = () => {
@@ -115,6 +134,11 @@ export default function GameShell({game, day, children}: {game: GameInfo; day?: 
     const s = scoreRef.current;
     setResult(null);
     if (!session.profile || admin) return setResult({saved: false});
+    if (duel)
+      return void duel.end(s).then(
+        () => setResult({saved: true}),
+        (e) => setResult({saved: false, error: (e as Error).message}),
+      );
     if (daily) {
       if (!counted) return setResult({saved: false});
       return void finishTry(day!, game.id, s, session.profile, streak).then(
@@ -173,6 +197,15 @@ export default function GameShell({game, day, children}: {game: GameInfo; day?: 
       setPhase('prep');
       yes = await Promise.race([startTry(day!, game.id), new Promise<boolean>((r) => setTimeout(() => r(false), 8000))]);
     }
+    // A duel's go is set down first; without it there is no game.
+    if (duel && student) {
+      setPhase('prep');
+      if (!(await Promise.race([duel.begin(), new Promise<boolean>((r) => setTimeout(() => r(false), 15000))]))) {
+        setPhase('ready');
+        setResult({saved: false, error: 'Эхлүүлж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.'});
+        return;
+      }
+    }
     setCounted(yes);
     setCount(3);
     setPhase('count');
@@ -184,7 +217,8 @@ export default function GameShell({game, day, children}: {game: GameInfo; day?: 
       scoreRef.current += points;
       setScore(scoreRef.current);
       setFlash({text: `+${points}`, good: true, n: Date.now()});
-      if (!daily && bestRef.current > 0 && scoreRef.current > bestRef.current && !beatRef.current) {
+      if (duel && student) duel.score(scoreRef.current);
+      if (!daily && !duel && bestRef.current > 0 && scoreRef.current > bestRef.current && !beatRef.current) {
         beatRef.current = true;
         setBeat(true);
         sfx.record();
@@ -198,7 +232,7 @@ export default function GameShell({game, day, children}: {game: GameInfo; day?: 
     miss: (m) => {
       if (missesRef.current.length < 40) missesRef.current.push(m);
     },
-    rngAt: daily ? dailyRng(day!, game.id) : undefined,
+    rngAt: duel ? duel.rngAt : daily ? dailyRng(day!, game.id) : undefined,
     start: startLevel,
     reached: (level) => {
       topRef.current = Math.max(topRef.current, level);
@@ -212,7 +246,7 @@ export default function GameShell({game, day, children}: {game: GameInfo; day?: 
     setSound(!sound);
     if (!sound) unlock();
   };
-  const personal = phase === 'done' && !daily && student && score > bestRef.current && bestRef.current > 0;
+  const personal = phase === 'done' && !daily && !duel && student && score > bestRef.current && bestRef.current > 0;
   const shownBest = Math.max(best, phase === 'done' && student && !daily ? score : 0);
 
   return (
@@ -252,11 +286,14 @@ export default function GameShell({game, day, children}: {game: GameInfo; day?: 
               )}
             </span>
           </div>
-          {!daily && bestRef.current > 0 && (
-            <p className={`mt-1 text-right text-xs ${beat ? 'font-semibold text-amber-300' : 'text-neutral-500'}`} data-goal>
-              {beat ? 'Рекордоо эвдлээ!' : `Рекорд: ${bestRef.current}`}
-            </p>
-          )}
+          {duel
+            ? duel.rival(score)
+            : !daily &&
+              bestRef.current > 0 && (
+                <p className={`mt-1 text-right text-xs ${beat ? 'font-semibold text-amber-300' : 'text-neutral-500'}`} data-goal>
+                  {beat ? 'Рекордоо эвдлээ!' : `Рекорд: ${bestRef.current}`}
+                </p>
+              )}
           <div className="mt-4" key={go}>
             {children(play)}
           </div>
@@ -280,6 +317,7 @@ export default function GameShell({game, day, children}: {game: GameInfo; day?: 
             {game.sign}
           </span>
           {daily && <p className="mt-2 text-xs font-semibold uppercase tracking-wider text-amber-300">Өнөөдрийн сорил</p>}
+          {duel && <p className="mt-2 text-xs font-semibold uppercase tracking-wider text-rose-300">Тулаан</p>}
           <h1 className="mt-1 text-2xl font-bold">{game.title}</h1>
           {phase === 'done' ? (
             <>
@@ -308,7 +346,7 @@ export default function GameShell({game, day, children}: {game: GameInfo; day?: 
                   )}
                 </p>
               )}
-              {student && lbOff && (!daily || counted) && (
+              {student && lbOff && !duel && (!daily || counted) && (
                 <p className="mt-3 text-sm text-neutral-400">
                   Та оноогоо жагсаалтад харуулахгүй гэж{' '}
                   <Link href="/settings" className="text-blue-400 hover:underline">
@@ -320,6 +358,7 @@ export default function GameShell({game, day, children}: {game: GameInfo; day?: 
               {result?.error && <p className="mt-3 text-sm text-red-400">Оноог хадгалж чадсангүй: {result.error}</p>}
               {admin && <p className="mt-3 text-sm text-neutral-400">Багшийн оноо жагсаалтад орохгүй.</p>}
               {!misses.length && score > 0 && <p className="mt-3 text-sm text-green-300">Нэг ч алдаагүй!</p>}
+              {duel?.after}
             </>
           ) : (
             <>
@@ -342,9 +381,11 @@ export default function GameShell({game, day, children}: {game: GameInfo; day?: 
                   </li>
                 )}
               </ul>
+              {duel?.intro}
+              {duel && result?.error && <p className="mt-3 text-sm text-red-400">{result.error}</p>}
             </>
           )}
-          {daily ? (
+          {duel ? null : daily ? (
             student &&
             tried &&
             phase === 'ready' && (
@@ -359,20 +400,22 @@ export default function GameShell({game, day, children}: {game: GameInfo; day?: 
               {shownBest > 0 && ` · Рекорд: ${shownBest}`}
             </p>
           )}
-          <button
-            type="button"
-            onClick={() => void start()}
-            disabled={loading}
-            className="mx-auto mt-4 flex items-center gap-2 rounded-full bg-blue-500 px-7 py-3 text-base font-semibold text-black hover:bg-blue-400 disabled:opacity-50"
-            autoFocus
-          >
-            {phase === 'done' ? <RotateCcw size={18} /> : <PlayIcon size={18} />} {phase === 'done' ? 'Дахин тоглох' : counts ? 'Эхлэх' : daily && student ? 'Дасгал хийх' : 'Эхлэх'}
-          </button>
+          {!(duel && phase === 'done') && (
+            <button
+              type="button"
+              onClick={() => void start()}
+              disabled={loading}
+              className="mx-auto mt-4 flex items-center gap-2 rounded-full bg-blue-500 px-7 py-3 text-base font-semibold text-black hover:bg-blue-400 disabled:opacity-50"
+              autoFocus
+            >
+              {phase === 'done' ? <RotateCcw size={18} /> : <PlayIcon size={18} />} {phase === 'done' ? 'Дахин тоглох' : counts ? 'Эхлэх' : daily && student ? 'Дасгал хийх' : 'Эхлэх'}
+            </button>
+          )}
         </section>
       )}
 
       {phase === 'done' && <Review items={misses} />}
-      {(phase === 'ready' || phase === 'done') && (
+      {(phase === 'ready' || phase === 'done') && !duel && (
         <Board
           board={board}
           me={uid}

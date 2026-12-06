@@ -80,6 +80,9 @@ const NODES: [string, number][] = [
   ['gameScores', 0],
   ['gameTries', 0],
   ['gameDaily', 0],
+  ['duels', 0],
+  ['duelsOf', 0],
+  ['duelLast', 0],
   ['englishBoard', 0],
   ['pub', 0],
   // The teacher's requests to the agents: saved, not put back (their state is the runner's, with branches on GitHub).

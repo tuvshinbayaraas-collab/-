@@ -1,4 +1,5 @@
 import {CalendarDays, ChevronRight, Flame, Gamepad2, Medal} from 'lucide-react';
+import DuelSection from '../components/Duels';
 import Loading from '../components/Loading';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import {classTotals, dailyGame, GAMES, liveStreak, ubDay, untilMedals, useDailyBoard, useGameBoard, useStreak, useTry, type GameInfo} from '../lib/games';
@@ -7,7 +8,10 @@ import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
 import {useSettings} from '../lib/settings';
 
-/** /games — «Тоглоом»: the day's challenge, the medals every 14 days, then the five games, each with the student's best this round and who leads. */
+/**
+ * /games — «Тоглоом»: the day's challenge, duels with classmates, the medals every 14 days, then the five games, each with
+ * the student's best this round and who leads.
+ */
 export default function Games() {
   const session = useSession();
   const settings = useSettings();
@@ -32,6 +36,7 @@ export default function Games() {
         <p className="mt-3 rounded-xl bg-amber-500/10 px-3 py-2 text-sm text-amber-200">Сурагчдад хаалттай байна. Багшийн самбарын Тохиргоо хэсгээс нээнэ.</p>
       )}
       <Daily />
+      <DuelSection />
       <p className="mt-3 flex items-start gap-2 text-sm text-neutral-300" data-medal-info>
         <Medal size={16} className="mt-0.5 shrink-0 text-amber-300" aria-hidden />
         <span>
