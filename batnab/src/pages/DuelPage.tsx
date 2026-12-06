@@ -100,23 +100,15 @@ function Intro({d, me, name, now}: {d: Duel; me: string; name: Name; now: number
   const [busy, setBusy] = useState(false);
   const canRefuse = !d.p[d.b];
   return (
-    <div className="mx-auto mt-4 max-w-sm rounded-xl bg-neutral-800/60 p-3 text-left text-sm" data-duel-intro>
-      <p className="flex items-center gap-2">
-        <Swords size={15} className="shrink-0 text-rose-300" aria-hidden />
-        <span>
-          {me === d.b ? 'Урьсан' : 'Өрсөлдөгч'}: <b className="text-neutral-50">{name(rival)}</b>
+    <div className="mx-auto mt-4 flex max-w-sm flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-neutral-800/60 px-3 py-2 text-left text-sm" data-duel-intro>
+      <Swords size={15} className="shrink-0 text-rose-300" aria-hidden />
+      <span className="min-w-0 flex-1">
+        <b className="text-neutral-50">{name(rival)}</b>
+        <span className="text-neutral-400">
+          {' · '}
+          {done ? `${theirs!.s} оноо авсан` : theirs ? 'тоглож байна' : me === d.a ? `тоглоогүй, ${until(d.at + DUEL_OPEN, now)} үлдсэн` : 'урьсан'}
         </span>
-      </p>
-      <p className="mt-1.5 text-neutral-300">
-        {done
-          ? `${name(rival)} ${theirs!.s} оноо авсан. Үүнээс илүү авбал ялна.`
-          : theirs
-            ? `${name(rival)} одоо тоглож байна.`
-            : me === d.a
-              ? `${name(rival)} тоглоогүй байна (${until(d.at + DUEL_OPEN, now)} үлдсэн).`
-              : 'Хоёулаа ижил бодлого бодно.'}{' '}
-        Нэг л удаа тоглоно, эхэлмэгц тоологдоно.
-      </p>
+      </span>
       {canRefuse && (
         <button
           type="button"
@@ -128,12 +120,13 @@ function Intro({d, me, name, now}: {d: Duel; me: string; name: Name; now: number
               .catch((e) => alert((e as Error).message))
               .finally(() => setBusy(false));
           }}
-          className="mt-2 rounded-full px-3 py-1 text-sm text-neutral-400 hover:bg-neutral-700/60 hover:text-neutral-200 disabled:opacity-50"
+          className="rounded-full px-2.5 py-0.5 text-sm text-neutral-400 hover:bg-neutral-700/60 hover:text-neutral-200 disabled:opacity-50"
           data-duel-refuse
         >
           {me === d.b ? 'Татгалзах' : 'Цуцлах'}
         </button>
       )}
+      <p className="w-full text-xs text-neutral-400">Нэг л удаа тоглоно.</p>
     </div>
   );
 }
@@ -162,16 +155,16 @@ function Standing({d, me, name, now}: {d: Duel; me: string | null; name: Name; n
   const first = me ?? d.a;
   const other = rivalOf(d, first);
   const st = duelState(d, first, now);
+  const won = (uid: string) => (uid === first && st.outcome === 'win') || (uid === other && st.outcome === 'lose');
   const side = (uid: string, label: string) => {
     const go = d.p[uid];
-    const end = goEnd(go, now);
     return (
-      <div className={`min-w-0 flex-1 rounded-xl px-3 py-3 ${st.outcome && st.outcome !== 'off' && ((uid === first && st.outcome === 'win') || (uid === other && st.outcome === 'lose')) ? 'bg-green-500/10 ring-1 ring-green-400/40' : 'bg-neutral-800/60'}`}>
+      <div className="min-w-0 flex-1">
         <p className="truncate text-sm text-neutral-300">{label}</p>
-        <p className="text-3xl font-extrabold tabular-nums" data-duel-score={uid}>
+        <p className={`text-2xl font-extrabold tabular-nums ${won(uid) ? 'text-green-300' : ''}`} data-duel-score={uid}>
           {go ? go.s : '–'}
         </p>
-        <p className="text-xs text-neutral-500">{!go ? 'тоглоогүй' : end === undefined ? 'тоглож байна' : 'дууссан'}</p>
+        {!st.outcome && <p className="text-xs text-neutral-500">{!go ? 'тоглоогүй' : goEnd(go, now) === undefined ? 'тоглож байна' : 'дууссан'}</p>}
       </div>
     );
   };
@@ -188,34 +181,42 @@ function Standing({d, me, name, now}: {d: Duel; me: string | null; name: Name; n
           : st.off === 'declined'
             ? `${name(d.b)} татгалзсан`
             : st.off === 'cancelled'
-              ? 'Тулаан цуцлагдсан'
+              ? 'Цуцлагдсан'
               : st.off === 'expired'
                 ? 'Хэн ч тоглоогүй'
                 : null;
   const myGo = me ? d.p[me] : undefined;
-  const wait = !st.outcome && me && myGo
-    ? goEnd(myGo, now) === undefined
-      ? 'Таны тоглолт дуусаагүй. Удахгүй одоогийн оноо тань тоологдоно.'
-      : d.p[other]
-        ? `${rivalName} одоо тоглож байна.`
-        : `${rivalName} тоглохыг хүлээж байна. ${until(d.at + DUEL_OPEN, now)} үлдлээ.`
-    : null;
+  const wait =
+    !st.outcome && me && myGo
+      ? goEnd(myGo, now) === undefined
+        ? 'Таны оноо удахгүй тоологдоно.'
+        : d.p[other]
+          ? `${rivalName} тоглож байна.`
+          : `${rivalName} тоглоогүй, ${until(d.at + DUEL_OPEN, now)} үлдлээ.`
+      : null;
   return (
-    <div className="mt-4" data-duel-standing={st.outcome ?? 'open'}>
+    <div className="mt-3" data-duel-standing={st.outcome ?? 'open'}>
       {head && (
         <p className={`flex items-center justify-center gap-1.5 text-lg font-bold ${st.outcome === 'win' && me ? 'text-green-300' : st.outcome === 'lose' && me ? 'text-red-300' : 'text-neutral-100'}`} data-duel-head>
           {st.outcome === 'win' && me && <Trophy size={18} aria-hidden />}
           {head}
         </p>
       )}
-      {st.forfeit && <p className="mt-1 text-sm text-neutral-400">{st.outcome === 'win' ? `${rivalName} хугацаандаа тоглоогүй.` : 'Та хугацаандаа тоглоогүй.'}</p>}
-      {wait && <p className="text-sm text-neutral-300" data-duel-wait>{wait}</p>}
-      {st.outcome !== 'off' || Object.keys(d.p).length ? (
-        <div className="mt-3 flex gap-2 text-center">
+      {st.forfeit && <p className="text-sm text-neutral-400">{st.outcome === 'win' ? `${rivalName} тоглоогүй.` : 'Та тоглоогүй.'}</p>}
+      {wait && (
+        <p className="text-sm text-neutral-300" data-duel-wait>
+          {wait}
+        </p>
+      )}
+      {(st.outcome !== 'off' || Object.keys(d.p).length > 0) && (
+        <div className="mx-auto mt-2 flex max-w-xs items-center gap-3 rounded-xl bg-neutral-800/60 px-4 py-2 text-center">
           {side(first, me ? 'Та' : name(first))}
+          <span className="text-neutral-500" aria-hidden>
+            :
+          </span>
           {side(other, rivalName)}
         </div>
-      ) : null}
+      )}
     </div>
   );
 }
@@ -232,18 +233,17 @@ function DuelView({d, me, name, now}: {d: Duel; me: string | null; name: Name; n
       <Link href="/games" className="inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
         <ArrowLeft size={16} /> Тоглоомууд
       </Link>
-      <section className="mt-3 rounded-2xl bg-neutral-900 p-5 text-center">
-        <span className="text-5xl" aria-hidden>
-          {game.sign}
-        </span>
-        <p className="mt-2 text-xs font-semibold uppercase tracking-wider text-rose-300">Тулаан</p>
-        <h1 className="mt-1 text-2xl font-bold">{game.title}</h1>
+      <section className="mt-3 rounded-2xl bg-neutral-900 p-4 text-center">
+        <p className="text-xs font-semibold uppercase tracking-wider text-rose-300">Тулаан</p>
+        <h1 className="mt-0.5 text-xl font-bold">
+          <span aria-hidden>{game.sign}</span> {game.title}
+        </h1>
         <Standing d={d} me={me} name={name} now={now} />
         {me && st?.outcome && (
           <button
             type="button"
             onClick={() => setAgain(true)}
-            className="mx-auto mt-5 flex items-center gap-2 rounded-full bg-rose-500 px-6 py-2.5 font-semibold text-black hover:bg-rose-400"
+            className="mx-auto mt-4 flex items-center gap-2 rounded-full bg-rose-500 px-5 py-2 font-semibold text-black hover:bg-rose-400"
             data-duel-again
           >
             <RotateCcw size={17} /> Дахин урих

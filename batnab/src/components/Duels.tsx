@@ -40,30 +40,28 @@ export default function DuelSection() {
   const rows = (duels ?? []).map((d) => ({d, st: duelState(d, uid, now)}));
   const invites = rows.filter((r) => r.st.invited);
   const going = rows.filter((r) => !r.st.invited && !r.st.outcome);
-  const over = rows.filter((r) => r.st.outcome).slice(0, 8);
+  const over = rows.filter((r) => r.st.outcome).slice(0, 5);
   const t = tally(duels ?? [], uid, now);
+  const played = t.win + t.lose + t.draw > 0;
   return (
     <section className="mt-4 rounded-2xl border border-rose-500/30 bg-gradient-to-br from-rose-500/15 to-transparent p-4" data-duels>
       <div className="flex items-center gap-3">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-rose-500/15 text-rose-300" aria-hidden>
-          <Swords size={24} />
-        </span>
+        <Swords size={22} className="shrink-0 text-rose-300" aria-hidden />
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-bold leading-tight">Тулаан</h2>
-          <p className="text-sm text-neutral-300">Ангийнхаа нэгийг урь. Хоёулаа ижил бодлого бодож, өндөр оноотой нь ялна.</p>
+          <h2 className="font-bold leading-tight">Тулаан</h2>
+          {played ? (
+            <p className="text-sm text-neutral-300" data-duel-tally>
+              <b className="text-green-300">{t.win}</b> ялалт · <b className="text-red-300">{t.lose}</b> ялагдал · <b className="text-neutral-100">{t.draw}</b> тэнцээ
+            </p>
+          ) : (
+            <p className="text-sm text-neutral-300">Ангийнхантайгаа ижил бодлогоор өрсөл</p>
+          )}
         </div>
-        <button type="button" onClick={() => setPicking(true)} className="shrink-0 rounded-full bg-rose-500 px-4 py-2 text-sm font-semibold text-black hover:bg-rose-400" data-duel-new>
+        <button type="button" onClick={() => setPicking(true)} className="shrink-0 rounded-full bg-rose-500 px-4 py-1.5 text-sm font-semibold text-black hover:bg-rose-400" data-duel-new>
           Урих
         </button>
       </div>
-      {t.win + t.lose + t.draw > 0 && (
-        <p className="mt-3 text-sm text-neutral-300" data-duel-tally>
-          <b className="text-green-300">{t.win}</b> ялалт · <b className="text-red-300">{t.lose}</b> ялагдал · <b className="text-neutral-100">{t.draw}</b> тэнцээ
-        </p>
-      )}
-      {ids === null || duels === null ? (
-        <p className="mt-3 text-sm text-neutral-400">Ачаалж байна…</p>
-      ) : (
+      {ids === null || duels === null ? null : (
         <>
           {invites.length > 0 && (
             <ul className="mt-3 space-y-2">
@@ -72,22 +70,15 @@ export default function DuelSection() {
               ))}
             </ul>
           )}
-          {going.length > 0 && (
+          {going.length + over.length > 0 && (
             <ul className="mt-3 divide-y divide-neutral-800/70 overflow-hidden rounded-xl bg-neutral-900/70">
               {going.map(({d, st}) => (
                 <Row key={d.id} d={d} me={uid} st={st} rival={name(rivalOf(d, uid))} note={st.canPlay ? 'Таны ээлж' : d.p[rivalOf(d, uid)] ? 'Тоглож байна' : 'Хүлээж байна'} hot={st.canPlay} />
               ))}
+              {over.map(({d, st}) => (
+                <Row key={d.id} d={d} me={uid} st={st} rival={name(rivalOf(d, uid))} note={outcomeWord(st)} tone={TONE[st.outcome!]} />
+              ))}
             </ul>
-          )}
-          {over.length > 0 && (
-            <>
-              <h3 className="mt-4 text-xs font-semibold uppercase tracking-wider text-neutral-400">Сүүлийн тулаанууд</h3>
-              <ul className="mt-1.5 divide-y divide-neutral-800/70 overflow-hidden rounded-xl bg-neutral-900/70">
-                {over.map(({d, st}) => (
-                  <Row key={d.id} d={d} me={uid} st={st} rival={name(rivalOf(d, uid))} note={outcomeWord(st)} tone={TONE[st.outcome!]} />
-                ))}
-              </ul>
-            </>
           )}
         </>
       )}
@@ -101,14 +92,14 @@ function Invite({d, from, now}: {d: Duel; from: string; now: number}) {
   const game = gameOf(d.g)!;
   const [busy, setBusy] = useState(false);
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-neutral-900/80 px-3 py-2.5" data-duel-invite={d.id}>
-      <span className="text-2xl" aria-hidden>
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl bg-neutral-900/80 px-3 py-2" data-duel-invite={d.id}>
+      <span className="text-xl" aria-hidden>
         {game.sign}
       </span>
-      <span className="min-w-[10rem] flex-1">
-        <span className="block font-semibold">{from} таныг урилаа</span>
+      <span className="min-w-[9rem] flex-1">
+        <span className="block font-semibold">{from} урилаа</span>
         <span className="block text-xs text-neutral-400">
-          {game.title} · {until(d.at + DUEL_OPEN, now)} үлдлээ
+          {game.title} · {until(d.at + DUEL_OPEN, now)}
         </span>
       </span>
       <span className="ml-auto flex gap-2">
@@ -140,13 +131,11 @@ function Row({d, me, st, rival, note, hot, tone}: {d: Duel; me: string; st: Duel
   const theirs = !!d.p[rivalOf(d, me)];
   return (
     <li>
-      <Link href={`/games/duel/${d.id}`} className="flex items-center gap-3 px-3 py-2.5 hover:bg-neutral-800/60" data-duel-row={d.id}>
-        <span className="text-xl" aria-hidden>
-          {game.sign}
-        </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate font-medium">{rival}</span>
-          <span className="block truncate text-xs text-neutral-400">{game.title}</span>
+      <Link href={`/games/duel/${d.id}`} className="flex items-center gap-2.5 px-3 py-2 hover:bg-neutral-800/60" data-duel-row={d.id} title={game.title}>
+        <span aria-hidden>{game.sign}</span>
+        <span className="min-w-0 flex-1 truncate">
+          {rival}
+          <span className="sr-only"> · {game.title}</span>
         </span>
         {(st.played || theirs) && st.outcome !== 'off' && (
           <span className="shrink-0 font-semibold tabular-nums" aria-label={`Та ${st.played ? st.mine : 'тоглоогүй'}, ${rival} ${theirs ? st.theirs : 'тоглоогүй'}`}>
@@ -185,7 +174,7 @@ export function ChallengeSheet({me, roster, onClose, game: first, to}: {me: stri
     );
   };
   return (
-    <Sheet title="Тулаанд урих" sub="Ангийнхаа нэгийг, тоглоомоо сонго." onClose={onClose}>
+    <Sheet title="Тулаанд урих" onClose={onClose}>
       <p className="text-sm font-medium text-neutral-300" id="duel-game">
         Тоглоом
       </p>

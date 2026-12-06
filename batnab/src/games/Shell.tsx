@@ -312,8 +312,8 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
           )}
         </section>
       ) : (
-        <section className="mt-3 rounded-2xl bg-neutral-900 p-5 text-center">
-          <span className="text-5xl" aria-hidden>
+        <section className={`mt-3 rounded-2xl bg-neutral-900 text-center ${duel ? 'p-4' : 'p-5'}`}>
+          <span className={duel ? 'text-3xl' : 'text-5xl'} aria-hidden>
             {game.sign}
           </span>
           {daily && <p className="mt-2 text-xs font-semibold uppercase tracking-wider text-amber-300">Өнөөдрийн сорил</p>}
@@ -321,10 +321,15 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
           <h1 className="mt-1 text-2xl font-bold">{game.title}</h1>
           {phase === 'done' ? (
             <>
-              <p className="mt-3 text-sm text-neutral-400">Таны оноо</p>
-              <p className="text-5xl font-extrabold tabular-nums" data-final-score>
-                {score}
-              </p>
+              {/* (A duel's score is in its standing, beside the rival's.) */}
+              {!duel && (
+                <>
+                  <p className="mt-3 text-sm text-neutral-400">Таны оноо</p>
+                  <p className="text-5xl font-extrabold tabular-nums" data-final-score>
+                    {score}
+                  </p>
+                </>
+              )}
               {(personal || result?.record) && (
                 <p className="mx-auto mt-3 flex w-fit items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1 text-sm font-semibold text-amber-200" data-record>
                   <Crown size={15} /> {personal ? 'Хувийн шинэ рекорд!' : '14 хоногийн шинэ рекорд!'}
