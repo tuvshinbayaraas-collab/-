@@ -246,7 +246,7 @@ function DuelView({d, me, name, now}: {d: Duel; me: string | null; name: Name; n
             className="mx-auto mt-4 flex items-center gap-2 rounded-full bg-rose-500 px-5 py-2 font-semibold text-black hover:bg-rose-400"
             data-duel-again
           >
-            <RotateCcw size={17} /> Дахин урих
+            <RotateCcw size={17} /> <span lang="en">Invite</span>
           </button>
         )}
       </section>

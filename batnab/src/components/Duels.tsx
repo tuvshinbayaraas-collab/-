@@ -24,7 +24,7 @@ const TONE: Record<string, string> = {win: 'bg-green-500/15 text-green-300', los
 
 /**
  * On /games, for a student: duels with classmates. Invitations first (play or turn down), then the ones under way, then
- * the last results, with the wins and losses; «Урих» picks a classmate and a game.
+ * the last results, with the wins and losses; «Invite» picks a classmate and a game.
  */
 export default function DuelSection() {
   const session = useSession();
@@ -58,7 +58,7 @@ export default function DuelSection() {
           )}
         </div>
         <button type="button" onClick={() => setPicking(true)} className="shrink-0 rounded-full bg-rose-500 px-4 py-1.5 text-sm font-semibold text-black hover:bg-rose-400" data-duel-new>
-          Урих
+          <span lang="en">Invite</span>
         </button>
       </div>
       {ids === null || duels === null ? null : (
@@ -234,7 +234,7 @@ export function ChallengeSheet({me, roster, onClose, game: first, to}: {me: stri
         className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-rose-500 px-5 py-3 font-semibold text-black hover:bg-rose-400 disabled:opacity-50"
         data-duel-send
       >
-        {busy ? <Loader2 size={18} className="animate-spin motion-reduce:animate-none" /> : <Swords size={18} />} Урих
+        {busy ? <Loader2 size={18} className="animate-spin motion-reduce:animate-none" /> : <Swords size={18} />} <span lang="en">Invite</span>
       </button>
     </Sheet>
   );
