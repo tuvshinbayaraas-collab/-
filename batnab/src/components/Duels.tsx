@@ -3,6 +3,7 @@ import {useState} from 'react';
 import {challenge, duelState, DUEL_OPEN, rivalOf, refuse, tally, useDuels, useMyDuelIds, type Duel, type DuelState} from '../lib/duels';
 import {GAMES, gameOf, type GameId} from '../lib/games';
 import {useRoster} from '../lib/lead';
+import {nameHas} from '../lib/nameSearch';
 import {Link, navigate} from '../lib/router';
 import {useSession} from '../lib/session';
 import {useNow} from '../lib/time';
@@ -159,8 +160,7 @@ export function ChallengeSheet({me, roster, onClose, game: first, to}: {me: stri
   const list = Object.entries(roster ?? {})
     .filter(([u]) => u !== me)
     .sort((a, b) => a[1].localeCompare(b[1], 'mn'));
-  const find = q.trim().toLowerCase();
-  const shown = find ? list.filter(([, n]) => n.toLowerCase().includes(find)) : list;
+  const shown = list.filter(([, n]) => nameHas(q, n));
   const go = () => {
     if (!who) return;
     setBusy(true);

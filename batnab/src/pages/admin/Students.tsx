@@ -4,6 +4,7 @@ import {createStudent, randomPassword, suggestUsername} from '../../lib/accounts
 import {useClasses} from '../../lib/classes';
 import {useFolded} from '../../lib/fold';
 import {APP_LINK} from '../../lib/install';
+import {nameHas} from '../../lib/nameSearch';
 import {removeAbout} from '../../lib/people';
 import {percent} from '../../lib/keys';
 import {Link} from '../../lib/router';
@@ -33,8 +34,7 @@ export default function Students({data, all, picked}: {data: AdminData; all: Adm
   const info = classes.find((c) => c.id === picked);
   const nameOf = (id?: string) => classes.find((c) => c.id === id)?.name;
 
-  const q = filter.trim().toLowerCase();
-  const shown = data.students.filter((s) => !q || [s.profile.name, s.profile.nickname ?? '', s.profile.username].some((x) => x.toLowerCase().includes(q)));
+  const shown = data.students.filter((s) => nameHas(filter, s.profile.name, s.profile.nickname, s.profile.username));
 
   return (
     <div className="space-y-6">

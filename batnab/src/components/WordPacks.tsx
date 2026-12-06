@@ -4,6 +4,7 @@ import Sheet from './Sheet';
 import {useClasses} from '../lib/classes';
 import {giveWords, type WordSet} from '../lib/english';
 import {useLive} from '../lib/live';
+import {nameHas} from '../lib/nameSearch';
 import type {Pack} from '../lib/wordPacks';
 
 type Packs = typeof import('../lib/wordPacks');
@@ -322,10 +323,9 @@ function Students({picked, onPick}: {picked: Set<string>; onPick: (s: Set<string
   const [cls, setCls] = useState('');
   const [q, setQ] = useState('');
   if (!users || !admins) return <p className="text-sm text-neutral-400">Сурагчдыг ачаалж байна…</p>;
-  const term = q.trim().toLowerCase();
   const rows = Object.entries(users)
     .flatMap(([id, u]) => (u && u.username && !u.disabled && !admins[id] ? [{id, name: u.name || u.username, login: u.username, cls: u.class ?? ''}] : []))
-    .filter((r) => (!cls || r.cls === cls) && (!term || r.name.toLowerCase().includes(term) || r.login.toLowerCase().includes(term)))
+    .filter((r) => (!cls || r.cls === cls) && nameHas(q, r.name, r.login))
     .sort((a, b) => a.name.localeCompare(b.name));
   const all = rows.length > 0 && rows.every((r) => picked.has(r.id));
   const flip = (ids: string[], on: boolean) => {
