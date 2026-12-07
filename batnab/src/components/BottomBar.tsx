@@ -2,7 +2,7 @@ import {Code2, Home, Languages, MoreHorizontal, Settings, Sigma, UserRound} from
 import {useEffect, useState, type ReactNode} from 'react';
 import {Link, useLocation} from '../lib/router';
 import {isAt, useSections, type Place} from '../lib/sections';
-import {useSession} from '../lib/session';
+import {looksStudent, useSession} from '../lib/session';
 import {useWide} from '../lib/wide';
 import Sheet from './Sheet';
 
@@ -18,12 +18,12 @@ const busy = (path: string, query: URLSearchParams) => (/^\/(test|games|print|li
  * bar has them), not for the teacher (the dashboard), not while working on a test, a game or a quiz.
  */
 export default function BottomBar() {
-  const {profile, admin} = useSession();
+  const session = useSession();
   const {path, query} = useLocation();
   const wide = useWide();
   const sections = useSections();
   const [open, setOpen] = useState<'math' | 'more' | null>(null);
-  const shown = !wide && !admin && !!profile && !profile.disabled && !busy(path, query);
+  const shown = !wide && looksStudent(session) && !busy(path, query);
   // Things floating at the foot of the page («Хадгалагдлаа») sit above the bar while it's there.
   useEffect(() => {
     if (!shown) return;

@@ -31,8 +31,11 @@ export default function AppNudge() {
   const app = useGetApp();
   const {canPrompt} = useInstall();
   const [hidden, setHidden] = useState(resting);
+  // Android offers the app a little after the page opens: then it waits for the next visit here instead of pushing the
+  // page down under the finger.
+  const [offered] = useState(canPrompt);
   const p = platform();
-  if (app.installed || hidden || p === 'desktop' || (p === 'android' && !canPrompt)) return null;
+  if (app.installed || hidden || p === 'desktop' || (p === 'android' && !(canPrompt && offered))) return null;
   const close = () => {
     later();
     setHidden(true);

@@ -4,6 +4,7 @@ import AppNudge from '../components/AppNudge';
 import {LogoMark} from '../components/Logo';
 import {InactiveNote, loginHref} from '../components/Notices';
 import Today, {Shortcuts} from '../components/Today';
+import Loading from '../components/Loading';
 import {inProgress} from '../lib/attempt';
 import {useBankAnswers, usePublishedFolders} from '../lib/bank';
 import {DAILY, keptDaily} from '../lib/bankStudy';
@@ -15,7 +16,7 @@ import {examState, useExamAnswer, useExams, type Exam} from '../lib/exams';
 import {grade, percent, useKeys, type Grade} from '../lib/keys';
 import {useMyResults} from '../lib/results';
 import {Link} from '../lib/router';
-import {isStudent, shownName, useSession} from '../lib/session';
+import {isStudent, likely, shownName, useSession} from '../lib/session';
 import {useSettings} from '../lib/settings';
 import {clock, dayLabel, span, useNow} from '../lib/time';
 import {forClassOf, useProgress, useTopics} from '../lib/topics';
@@ -29,6 +30,9 @@ export default function Home() {
   const settings = useSettings();
   const results = useMyResults();
   const student = isStudent(session);
+  // The greeting held while the account loads (this device had a student last), so nothing jumps when it comes.
+  const seems = likely(session);
+  const greet = student || seems.student;
   const classes = useClasses();
   const wide = useWide();
   const offline = useOffline();
@@ -112,103 +116,109 @@ export default function Home() {
           <ChevronRight size={20} className="shrink-0 text-neutral-400" />
         </Link>
       )}
-      {student ? (
+      {greet ? (
         <section className="relative overflow-hidden rounded-3xl border border-blue-500/20 bg-gradient-to-br from-blue-600/20 via-blue-500/5 to-transparent px-5 py-5 sm:px-7 sm:py-6">
           <MathMarks className="hidden sm:block" />
-          <h1 className="relative text-2xl font-bold sm:text-3xl">Сайн уу, {shownName(session.profile)}!</h1>
-          <p className="relative mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-neutral-400">
+          <h1 className="relative truncate text-2xl font-bold sm:text-3xl">Сайн уу{session.profile ? `, ${shownName(session.profile)}` : ''}!</h1>
+          {/* One line, whatever it says, so nothing under it moves when it fills in. */}
+          <p className="relative mt-1 flex min-h-5 items-center gap-3 whitespace-nowrap text-sm text-neutral-400">
             {myClass && (
-              <span className="flex items-center gap-1.5">
+              <span className="flex shrink-0 items-center gap-1.5">
                 <School size={15} /> {myClass}
               </span>
             )}
-            {!session.admin && <span>{week.length ? `Энэ долоо хоногт ${week.length} тест өгсөн` : 'Энэ долоо хоногийн эхний тестээ өгөөрэй'}</span>}
+            {session.ready && !session.admin && <span className="min-w-0 truncate">{week.length ? `Энэ долоо хоногт ${week.length} тест өгсөн` : 'Энэ долоо хоногт тест өгөөгүй'}</span>}
           </p>
         </section>
       ) : (
         <Hero trial={trial ? {id: trial.id} : undefined} guest={session.ready && !session.user} admin={session.admin} />
       )}
       {/* A phone without the app yet (an iPhone above all, which never offers it itself): the app offered. */}
-      {student && !session.admin && <AppNudge />}
+      {greet && !seems.admin && <AppNudge />}
 
-      <div className={student ? 'lg:mt-2 lg:grid lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start lg:gap-8' : ''}>
-        <div className="min-w-0">
-          {student && <Today uid={session.user!.uid} classId={session.profile?.class} />}
-          {student && session.admin && (
-            <Link href="/admin" className="mt-5 flex items-center gap-3 rounded-2xl bg-blue-500/10 p-4 text-blue-300 hover:bg-blue-500/15">
-              <GraduationCap size={22} />
-              <span className="flex-1 font-semibold">Багшийн самбар</span>
-              <ChevronRight size={18} />
-            </Link>
-          )}
+      {/* While a student's account loads, only this; the page comes in under it whole instead of shoving the tests down. */}
+      {greet && !session.ready ? (
+        <Loading small />
+      ) : (
+        <div className={greet ? 'lg:mt-2 lg:grid lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start lg:gap-8' : ''}>
+          <div className="min-w-0">
+            {student && <Today uid={session.user!.uid} classId={session.profile?.class} />}
+            {student && session.admin && (
+              <Link href="/admin" className="mt-5 flex items-center gap-3 rounded-2xl bg-blue-500/10 p-4 text-blue-300 hover:bg-blue-500/15">
+                <GraduationCap size={22} />
+                <span className="flex-1 font-semibold">Багшийн самбар</span>
+                <ChevronRight size={18} />
+              </Link>
+            )}
 
-          {student && myExams.length > 0 && (
-            <section className="mt-8">
-              <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-neutral-400">Шалгалт</h2>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {myExams.map(([test, e]) => (
-                  <ExamCard key={test} test={test} exam={e} uid={session.user!.uid} now={now} />
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* Without the side column (a guest, the teacher) the three tests stand side by side on a computer. */}
-          <div className={`mt-8 space-y-6 ${student ? '' : 'lg:grid lg:grid-cols-3 lg:gap-6 lg:space-y-0'}`}>
-            {groups.map((g) => (
-              <section key={g}>
-                <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-neutral-400">Тест {g}</h2>
-                {/* Its A and B side by side, on a phone too: the list half as long. */}
-                <div className={`grid grid-cols-2 gap-2 sm:gap-3 ${student ? '' : 'lg:grid-cols-1'}`}>{TESTS.filter((t) => t.group === g).map(testCards)}</div>
-              </section>
-            ))}
-          </div>
-          {student && (
-            <div className="mt-6">
-              <TopicsSection classId={session.profile?.class} uid={session.user!.uid} />
-              <BankSection uid={session.admin ? null : session.user!.uid} />
-              <VideoSection />
-            </div>
-          )}
-        </div>
-
-        {student && wide && (
-          <aside className="sticky top-20 mt-5 space-y-3" aria-label="Миний долоо хоног">
-            {(!session.admin || week.length > 0) && (
-              <section className="rounded-2xl bg-neutral-900 p-4">
-                <h2 className="flex items-center justify-between text-sm font-semibold uppercase tracking-wide text-neutral-400">
-                  Энэ долоо хоног
-                  <Link href="/results" className="text-xs font-medium normal-case tracking-normal text-blue-400 hover:underline">
-                    Миний дүн
-                  </Link>
-                </h2>
-                {week.length ? (
-                  <ul className="mt-3 space-y-3">
-                    {week.map((id) => {
-                      const g = best(id);
-                      const p = g ? percent(g) : null;
-                      return (
-                        <li key={id}>
-                          <p className="flex justify-between text-sm">
-                            <span className="font-medium">{testInfo(id)!.title}</span>
-                            <span className="tabular-nums text-neutral-300">{p === null ? '—' : `${p}%`}</span>
-                          </p>
-                          <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-neutral-800">
-                            <span className="bar block h-full rounded-full bg-blue-500" style={{transform: `translateX(${(p ?? 0) - 100}%)`}} />
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : (
-                  <p className="mt-3 text-sm text-neutral-400">Тест өгсний дараа шилдэг дүн энд гарна.</p>
-                )}
+            {student && myExams.length > 0 && (
+              <section className="mt-8">
+                <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-neutral-400">Шалгалт</h2>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {myExams.map(([test, e]) => (
+                    <ExamCard key={test} test={test} exam={e} uid={session.user!.uid} now={now} />
+                  ))}
+                </div>
               </section>
             )}
-            <Shortcuts uid={session.user!.uid} stack />
-          </aside>
-        )}
-      </div>
+
+            {/* Without the side column (a guest, the teacher) the three tests stand side by side on a computer. */}
+            <div className={`mt-8 space-y-6 ${student ? '' : 'lg:grid lg:grid-cols-3 lg:gap-6 lg:space-y-0'}`}>
+              {groups.map((g) => (
+                <section key={g}>
+                  <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-neutral-400">Тест {g}</h2>
+                  {/* Its A and B side by side, on a phone too: the list half as long. */}
+                  <div className={`grid grid-cols-2 gap-2 sm:gap-3 ${student ? '' : 'lg:grid-cols-1'}`}>{TESTS.filter((t) => t.group === g).map(testCards)}</div>
+                </section>
+              ))}
+            </div>
+            {student && (
+              <div className="mt-6">
+                <TopicsSection classId={session.profile?.class} uid={session.user!.uid} />
+                <BankSection uid={session.admin ? null : session.user!.uid} />
+                <VideoSection />
+              </div>
+            )}
+          </div>
+
+          {student && wide && (
+            <aside className="sticky top-20 mt-5 space-y-3" aria-label="Миний долоо хоног">
+              {(!session.admin || week.length > 0) && (
+                <section className="rounded-2xl bg-neutral-900 p-4">
+                  <h2 className="flex items-center justify-between text-sm font-semibold uppercase tracking-wide text-neutral-400">
+                    Энэ долоо хоног
+                    <Link href="/results" className="text-xs font-medium normal-case tracking-normal text-blue-400 hover:underline">
+                      Миний дүн
+                    </Link>
+                  </h2>
+                  {week.length ? (
+                    <ul className="mt-3 space-y-3">
+                      {week.map((id) => {
+                        const g = best(id);
+                        const p = g ? percent(g) : null;
+                        return (
+                          <li key={id}>
+                            <p className="flex justify-between text-sm">
+                              <span className="font-medium">{testInfo(id)!.title}</span>
+                              <span className="tabular-nums text-neutral-300">{p === null ? '—' : `${p}%`}</span>
+                            </p>
+                            <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-neutral-800">
+                              <span className="bar block h-full rounded-full bg-blue-500" style={{transform: `translateX(${(p ?? 0) - 100}%)`}} />
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : (
+                    <p className="mt-3 text-sm text-neutral-400">Тест өгсний дараа шилдэг дүн энд гарна.</p>
+                  )}
+                </section>
+              )}
+              <Shortcuts uid={session.user!.uid} stack />
+            </aside>
+          )}
+        </div>
+      )}
     </div>
   );
 }

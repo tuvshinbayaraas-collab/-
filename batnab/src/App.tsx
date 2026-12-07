@@ -146,7 +146,8 @@ export default function App() {
       <OfflineBar />
       <UpdateBar path={path} />
       <PushAsk path={path} />
-      <main className="flex-1 px-4 pb-6 pt-4 sm:px-6 sm:pb-10">
+      {/* At least a screen tall: the footer starts below it, so a page filling in never pushes it about. */}
+      <main className="min-h-screen flex-1 px-4 pb-6 pt-4 supports-[min-height:100dvh]:min-h-dvh sm:px-6 sm:pb-10">
         <SectionBar path={path} />
         <ErrorBoundary resetKey={path}>
           <Suspense fallback={<Loading />}>{page}</Suspense>
@@ -220,7 +221,9 @@ function OfflineBar() {
       window.removeEventListener('offline', off);
     };
   }, []);
-  if (online && !lost) return null;
+  // Held: on a flaky line the bar doesn't blink in and out, shoving the page each time.
+  const shown = useHeld(!online || lost, 1500, 4000);
+  if (!shown) return null;
   return (
     <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 bg-amber-500/15 px-4 py-2 text-center text-sm text-amber-200">
       <WifiOff size={16} className="shrink-0" />
@@ -233,6 +236,17 @@ function OfflineBar() {
       )}
     </p>
   );
+}
+
+/** `on`, held: it turns true once it has been true for `rise` ms, and false once it has been false for `fall` ms. */
+function useHeld(on: boolean, rise: number, fall: number) {
+  const [held, setHeld] = useState(on);
+  useEffect(() => {
+    if (on === held) return;
+    const t = setTimeout(() => setHeld(on), on ? rise : fall);
+    return () => clearTimeout(t);
+  }, [on, held, rise, fall]);
+  return held;
 }
 
 /** A newer version of the site is out than this page runs (lib/newVersion): a line to load it. */

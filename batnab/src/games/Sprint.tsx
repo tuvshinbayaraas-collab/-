@@ -1,5 +1,6 @@
 import {Delete} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
+import Fit from '../components/Fit';
 import {climb, ladder} from './adapt';
 import type {Play} from './Shell';
 import {levelAfter, nextSum, type Sum} from './sprint';
@@ -81,10 +82,13 @@ export default function Sprint({play}: {play: Play}) {
         aria-live="polite"
       >
         <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">{sum.level}-р түвшин</p>
-        <p key={i} className="mt-1 animate-[q-in_.18s_var(--ease-out)] break-words text-3xl font-bold sm:text-4xl" data-sum>
-          {sum.text}
-        </p>
-        <p className={`mt-3 min-h-12 text-4xl font-extrabold tabular-nums ${shown && !shown.good ? 'text-red-300' : ''}`} data-typed>
+        {/* A fixed box: a long sum gets smaller, the keypad stays where it is. */}
+        <div key={i} className="mt-1 animate-[q-in_.18s_var(--ease-out)]">
+          <Fit nowrap className="h-10 text-3xl font-bold sm:h-12 sm:text-4xl" data-sum>
+            {sum.text}
+          </Fit>
+        </div>
+        <Fit nowrap className={`mt-3 h-12 text-4xl font-extrabold tabular-nums ${shown && !shown.good ? 'text-red-300' : ''}`} data-typed>
           {shown && !shown.good ? (
             <>
               <span className="line-through opacity-60">{typed.replace('-', '−')}</span> <span className="text-green-300">{String(shown.answer).replace('-', '−')}</span>
@@ -92,7 +96,7 @@ export default function Sprint({play}: {play: Play}) {
           ) : (
             typed.replace('-', '−') || <span className="text-neutral-600">?</span>
           )}
-        </p>
+        </Fit>
       </div>
       <div className="grid grid-cols-3 gap-2" role="group" aria-label="Тоо бичих">
         {['7', '8', '9', '4', '5', '6', '1', '2', '3', '−', '0', '⌫'].map((k) => (

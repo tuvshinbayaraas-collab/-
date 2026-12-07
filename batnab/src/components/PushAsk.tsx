@@ -5,7 +5,7 @@ import {safePage} from '../lib/newVersion';
 import {pushSupport, turnOnPush} from '../lib/push';
 import {hidePushBar, usePushBarHidden} from '../lib/pushBar';
 import {Link} from '../lib/router';
-import {useSession} from '../lib/session';
+import {likely, useSession} from '../lib/session';
 import Sheet from './Sheet';
 
 const ASKED = 'batnab.push.asked';
@@ -35,7 +35,8 @@ const permission = () => (typeof Notification === 'function' ? Notification.perm
  */
 export default function PushAsk({path}: {path: string}) {
   const session = useSession();
-  const signedIn = !!session.user;
+  // (While the account loads, as this device had it: the line is there from the start instead of shoving the page.)
+  const signedIn = likely(session).user;
   const hidden = usePushBarHidden();
   const guide = useGuideOpen();
   const support = pushSupport();

@@ -60,8 +60,31 @@ let state: Session = {ready: false, user: null, profile: null, admin: false};
 const listeners = new Set<() => void>();
 const emit = (s: Session) => {
   state = s;
+  remember(s);
   listeners.forEach((l) => l());
 };
+
+// Who was signed in on this device last time, so a page holds the room a student's bars and greeting take while the
+// account is still loading (nothing jumps when it comes). Only for the look: what may be done is read from the session.
+const WHO = 'batnab.who';
+function lastWho(): string {
+  try {
+    return localStorage.getItem(WHO) ?? '';
+  } catch {
+    return '';
+  }
+}
+function remember(s: Session) {
+  if (!s.ready) return;
+  const student = isStudent(s);
+  const who = !s.user ? '' : s.admin ? (student ? 'teacher-student' : 'teacher') : student ? 'student' : '';
+  try {
+    if (who) localStorage.setItem(WHO, who);
+    else localStorage.removeItem(WHO);
+  } catch {
+    // (Storage off: the bars just come with the account.)
+  }
+}
 
 let stop: (() => void)[] = [];
 onAuthStateChanged(auth, (user) => {
@@ -95,6 +118,19 @@ export const useSession = () => useSyncExternalStore(subscribe, () => state);
 
 /** A student who may take tests and save results. */
 export const isStudent = (s: Session) => !!s.user && !!s.profile && !s.profile.disabled;
+
+/** What the session is, or while the account loads, what it likely will be (this device's last one): only for the look. */
+export function likely(s: Session): {user: boolean; student: boolean; admin: boolean} {
+  if (s.ready) return {user: !!s.user, student: isStudent(s), admin: s.admin};
+  const who = lastWho();
+  return {user: !!s.user || !!who, student: who === 'student' || who === 'teacher-student', admin: who.startsWith('teacher')};
+}
+
+/** A student's page layout (their bars along the top and the foot): known, or likely while the account loads. */
+export const looksStudent = (s: Session) => {
+  const l = likely(s);
+  return l.student && !l.admin;
+};
 
 // Firebase Auth needs an e-mail address; usernames map to addresses on the site's own domain (nothing is ever sent there).
 export const emailFor = (username: string) => `${username.trim().toLowerCase()}@batnab.web.app`;

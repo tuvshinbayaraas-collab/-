@@ -1,5 +1,6 @@
 import {RotateCcw, SkipForward, Undo2} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
+import Fit from '../components/Fit';
 import {climb, ladder} from './adapt';
 import {apply, grade, isQ, levelOfSet, newPuzzle, OPS, q, show, solve, type Op, type Q} from './make24';
 import type {Play} from './Shell';
@@ -103,12 +104,13 @@ export default function Make24({play}: {play: Play}) {
 
   return (
     <div className="space-y-4">
-      <p className="text-center text-sm text-neutral-400">
+      {/* One line, whatever it says: the cards under it stay put. */}
+      <Fit nowrap className="h-5 text-center text-sm text-neutral-400">
         {state === 'won' ? '24 боллоо!' : state === 'wrong' ? '24 болсонгүй. Дахиад оролдоорой.' : sel === null ? 'Тоогоо сонго' : op === null ? 'Үйлдлээ сонго' : 'Нөгөө тоогоо сонго'}
         <span className="ml-2 text-neutral-500">
           · {GRADE[g]}, +{g} · бодсон: {solved}
         </span>
-      </p>
+      </Fit>
       <div className={`grid grid-cols-2 gap-3 ${state === 'wrong' ? 'animate-[shake_.4s_ease-in-out]' : ''}`} role="group" aria-label="Тоонууд">
         {cards.map((c) => (
           <button

@@ -136,10 +136,13 @@ export default function Header() {
                 <GraduationCap size={18} /> Багшийн самбар
               </Link>
             )}
-            {(admin || (profile && !profile.disabled)) && (
+            {admin || (profile && !profile.disabled) ? (
               <Suspense fallback={<span className="block h-[34px] w-[34px]" />}>
                 <Bell />
               </Suspense>
+            ) : (
+              // The bell's room while the account loads.
+              !ready && <span className="block h-[34px] w-[34px]" />
             )}
             <div className="relative">
               <button onClick={() => setMenuOpen((o) => !o)} aria-label="Миний бүртгэл" className="block rounded-full">

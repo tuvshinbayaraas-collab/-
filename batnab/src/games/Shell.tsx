@@ -123,6 +123,13 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
   const startLevel = daily || duel ? 1 : (stats?.lv ?? 1);
   // A student's numbers come before the start: where the ladder begins, whether today's try is taken.
   const loading = student && !duel && (stats === null || (daily && (tried === null || streak === null)));
+  // A wait that goes on is explained, with a way to try again (the game never starts on a record not yet read).
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!loading) return setSlow(false);
+    const t = setTimeout(() => setSlow(true), 6000);
+    return () => clearTimeout(t);
+  }, [loading]);
   const counts = daily && student && tried === false;
 
   const finish = () => {
@@ -398,6 +405,14 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
               {phase === 'done' ? <RotateCcw size={18} /> : <PlayIcon size={18} />} {phase === 'done' ? 'Дахин тоглох' : counts ? 'Эхлэх' : daily && student ? 'Дасгал хийх' : 'Эхлэх'}
             </button>
           )}
+          {loading && slow && (
+            <p className="mt-3 text-sm text-neutral-400" role="status" data-game-slow>
+              Удаж байна. Интернэтээ шалгаарай.{' '}
+              <button type="button" onClick={() => location.reload()} className="font-semibold text-blue-400 hover:underline">
+                Дахин оролдох
+              </button>
+            </p>
+          )}
         </section>
       )}
 
@@ -440,7 +455,7 @@ function Clock({end, seconds, onOut}: {end: number; seconds: number; onOut: () =
   const low = left < 10_000;
   return (
     <>
-      <span className="flex items-center gap-1.5 text-lg font-bold tabular-nums" aria-label="Үлдсэн хугацаа">
+      <span className="flex min-w-[3.25rem] items-center gap-1.5 text-lg font-bold tabular-nums" aria-label="Үлдсэн хугацаа">
         <Timer size={18} className={low ? 'text-red-400' : 'text-neutral-400'} />
         {Math.ceil(left / 1000)}
       </span>

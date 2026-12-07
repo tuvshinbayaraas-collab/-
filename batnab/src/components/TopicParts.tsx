@@ -9,7 +9,7 @@ import VideoEmbed from './VideoEmbed';
 import MathText from './MathText';
 import HelpLadder from './HelpLadder';
 import ZoomView from './ZoomView';
-import {trimmed, type Trimmed} from '../lib/trim';
+import {trimmed, trimmedNow, type Trimmed} from '../lib/trim';
 
 /** Text with $math$; each line its own line. */
 export function Rich({text, className = ''}: {text: string; className?: string}) {
@@ -39,7 +39,7 @@ function useTrimmed(url: string | null | undefined) {
       live = false;
     };
   }, [url]);
-  return url && t?.from === url ? t.to : null;
+  return !url ? null : t?.from === url ? t.to : (trimmedNow(url) ?? null);
 }
 
 /**
@@ -62,7 +62,7 @@ export function TopicPicture({tid, iid, className = '', trim}: {tid: string; iid
     <>
       <button type="button" onClick={() => setBig(true)} className={`block overflow-hidden rounded-xl bg-white ${className}`} aria-label="Зургийг томоор харах">
         {cut?.width ? (
-          <img src={cut.url} alt="" className="mx-auto block h-auto w-full" style={{maxWidth: `min(${cut.width * 2}px, calc(80vh * ${(cut.width / cut.height).toFixed(4)}))`}} />
+          <img src={cut.url} alt="" width={cut.width} height={cut.height} className="mx-auto block h-auto w-full" style={{maxWidth: `min(${cut.width * 2}px, calc(80vh * ${(cut.width / cut.height).toFixed(4)}))`}} />
         ) : (
           <img src={cut?.url ?? url} alt="" className="mx-auto max-h-[28rem] w-auto max-w-full object-contain" />
         )}

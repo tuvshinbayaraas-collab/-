@@ -1,19 +1,23 @@
 import {useLayoutEffect, useRef} from 'react';
 import {Link} from '../lib/router';
-import {useSections} from '../lib/sections';
-import {useSession} from '../lib/session';
+import {sectionsFor, useSections} from '../lib/sections';
+import {looksStudent, useSession} from '../lib/session';
 
 /**
  * On a page of a section with several places (Математик, Анги): those places along the top, this one marked, to move
  * between them in a tap. A student's only (the teacher has the dashboard); not on a page inside a place (a topic, a
  * game), where the work is.
  */
+const ALL = sectionsFor({learn: true, leaderboard: true, games: true});
+
 export default function SectionBar({path}: {path: string}) {
-  const {profile, admin} = useSession();
+  const session = useSession();
   const sections = useSections();
   const box = useRef<HTMLElement>(null);
-  const section = sections.find((s) => s.places.length > 1 && s.places.some((p) => p.href === path));
-  const shown = !!section && !admin && !!profile && !profile.disabled;
+  // Found among all the places, so one that shows once the settings come (the leaderboard, «Сурах») has its bar at once.
+  const id = ALL.find((s) => s.places.length > 1 && s.places.some((p) => p.href === path))?.id;
+  const section = sections.find((s) => s.id === id && s.places.length > 1) ?? ALL.find((s) => s.id === id);
+  const shown = !!section && looksStudent(session);
   // The marked one brought into sight on a narrow screen (only as far as needed: the first ones stay where they are).
   useLayoutEffect(() => {
     const nav = box.current;
