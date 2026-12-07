@@ -33,7 +33,7 @@ function NavSection({label, places, path}: {label: string; places: Place[]; path
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div role="menu" className="absolute left-0 top-10 z-50 min-w-52 rounded-xl bg-neutral-800 py-2 shadow-xl">
+          <div role="menu" className="menu-in absolute left-0 top-10 z-50 min-w-52 origin-top-left rounded-xl bg-neutral-800 py-2 shadow-xl">
             {places.map((p) => (
               <Link
                 key={p.href}
@@ -148,7 +148,7 @@ export default function Header() {
               {menuOpen && (
                 <>
                   <div className="fixed inset-0 z-40" onClick={() => setMenuOpen(false)} />
-                  <div className="absolute right-0 top-11 z-50 max-h-[calc(100vh-4rem)] w-72 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-xl bg-neutral-800 py-2 shadow-xl supports-[height:100dvh]:max-h-[calc(100dvh-4rem)]">
+                  <div className="menu-in absolute right-0 top-11 z-50 max-h-[calc(100vh-4rem)] w-72 origin-top-right max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-xl bg-neutral-800 py-2 shadow-xl supports-[height:100dvh]:max-h-[calc(100dvh-4rem)]">
                     <div className="flex items-center gap-3 border-b border-neutral-700 px-4 pb-2.5 pt-1">
                       <Avatar name={name} photo={profile?.photo} frame={profile?.frame} size={40} />
                       <div className="min-w-0">

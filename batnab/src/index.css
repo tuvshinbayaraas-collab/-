@@ -26,16 +26,64 @@
   --color-neutral-500: oklch(66% 0 0);
   /* The logo's gold dot, and the odd golden touch next to it. */
   --color-gold: #ffbf2e;
+  /* Motion. Things that come in slow down at the end, fast at first (the stock ease-out is too soft to feel quick);
+     sheets use the iOS sheet's curve. Only transform and opacity move, so the phone's GPU does the work. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
 }
 :root {
   --chart-track: #1a2766;
   --chart-muted: #525252;
 }
 
-/* Profile sheets slide up from the bottom on a phone. */
+/* Sheets slide up from the bottom on a phone; on a wider screen they grow a little out of the middle. The dark
+   backdrop fades in. Menus drop a few pixels from their button. (components/Sheet) */
 @keyframes sheet-up {
   from {
     transform: translateY(100%);
+  }
+}
+@keyframes sheet-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+.sheet-in {
+  animation: sheet-up 0.45s var(--ease-drawer);
+}
+.backdrop-in {
+  animation: fade-in 0.3s var(--ease-out);
+}
+.menu-in {
+  animation: menu-in 0.18s var(--ease-out);
+}
+@media (min-width: 40rem) {
+  .sheet-in {
+    animation: sheet-pop 0.2s var(--ease-out);
+  }
+}
+/* Asked for less motion: nothing moves or slides, changes just happen (fades and colours too, being that short). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
   }
 }
 /* A medal comes out: small and turned, then a little past its size. */
@@ -90,6 +138,54 @@
     transform: translateY(8px);
   }
 }
+/* A screen or a card comes in: up a little from faded. A new problem in a game: the same, shorter. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes q-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+/* «+3» or «−5 с» by the score: comes up, stays a moment, fades. */
+@keyframes float-up {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.9);
+  }
+  20% {
+    opacity: 1;
+    transform: none;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+/* The perfect frame's colours: a band twice as wide as the card, slid by half, over and over (components/Perfect). */
+@keyframes slide-half {
+  to {
+    transform: translateX(-50%);
+  }
+}
+/* A button gives a little under the finger. */
+.press {
+  transition-property: transform, background-color, color, box-shadow, opacity;
+  transition-duration: 0.16s;
+  transition-timing-function: var(--ease-out);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .press:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+}
 
 /* The special frames' ornaments and banners move a little (components/FrameOrnament, lib/banners): only where motion
    is welcome, and only on the big pictures (lists stay still). */
@@ -113,16 +209,22 @@
 @keyframes fx-orbit {
   to { transform: rotate(360deg); }
 }
-@keyframes banner-drift {
-  to { background-position-x: 160px, 0, 0; }
+/* A banner's moving part is a layer of its own (components/ProfileBanner) moved by transform or opacity alone, so the
+   phone's GPU slides it and nothing is repainted. The pattern's tile is 160px wide: the layer starts a tile to the
+   left and slides one tile, over and over. The light is a band 2.2 times the banner's width, swept across. The glow
+   is a pale veil that comes and goes. */
+.banner-drift-layer { position: absolute; top: 0; bottom: 0; left: -160px; right: 0; }
+.banner-shine-layer { position: absolute; top: 0; bottom: 0; left: 0; width: 220%; background-repeat: no-repeat; transform: translateX(-87.27%); }
+.banner-glow-layer { position: absolute; inset: 0; background: rgb(255 255 255 / 0.1); opacity: 0; }
+@keyframes banner-slide {
+  to { transform: translateX(160px); }
 }
-@keyframes banner-shine {
-  from { background-position: 160% 0, 0 0; }
-  to { background-position: -60% 0, 0 0; }
+@keyframes banner-sweep {
+  from { transform: translateX(-87.27%); }
+  to { transform: translateX(32.73%); }
 }
-@keyframes banner-glow {
-  0%, 100% { filter: hue-rotate(0deg) brightness(1); }
-  50% { filter: hue-rotate(18deg) brightness(1.12); }
+@keyframes banner-pulse {
+  50% { opacity: 1; }
 }
 .fx { transform-box: fill-box; transform-origin: center; }
 .fx-base { transform-origin: 50% 100%; }
@@ -134,9 +236,9 @@
   .fx-live .fx-sway { animation: fx-sway 4s ease-in-out infinite; }
   .fx-live .fx-glint { animation: fx-glint 2.8s ease-in-out infinite; }
   .fx-live .fx-orbit { animation: fx-orbit 9s linear infinite; }
-  .banner-drift { animation: banner-drift 28s linear infinite; }
-  .banner-shine { animation: banner-shine 5s ease-in-out infinite; }
-  .banner-glow { animation: banner-glow 7s ease-in-out infinite; }
+  .banner-drift-layer { animation: banner-slide 28s linear infinite; }
+  .banner-shine-layer { animation: banner-sweep 5s ease-in-out infinite; }
+  .banner-glow-layer { animation: banner-pulse 7s ease-in-out infinite; }
 }
 
 /* A profile in its theme's colours (lib/themes, components/ProfileCard): one at the top (behind the picture) going into

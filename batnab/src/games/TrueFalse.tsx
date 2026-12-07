@@ -69,7 +69,7 @@ export default function TrueFalse({play}: {play: Play}) {
           {cur.level}-р түвшин · Дараалан зөв: {streak}
           {bonus(streak) > 1 && <span className="ml-1.5 rounded-full bg-amber-500/20 px-1.5 py-px text-amber-200">×2</span>}
         </p>
-        <div className="mt-3 flex min-h-20 items-center justify-center text-3xl" data-claim>
+        <div key={n} className="mt-3 flex min-h-20 animate-[q-in_.18s_var(--ease-out)] items-center justify-center text-3xl" data-claim>
           <MathText text={cur.claim.tex} />
         </div>
         {shown && !shown.good && (
@@ -79,10 +79,10 @@ export default function TrueFalse({play}: {play: Play}) {
         )}
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <button type="button" onClick={() => answer(false)} className="flex h-20 items-center justify-center gap-2 rounded-2xl bg-red-500/15 text-xl font-bold text-red-200 hover:bg-red-500/25">
+        <button type="button" onClick={() => answer(false)} className="press flex h-20 items-center justify-center gap-2 rounded-2xl bg-red-500/15 text-xl font-bold text-red-200 hover:bg-red-500/25">
           <X size={26} /> Буруу
         </button>
-        <button type="button" onClick={() => answer(true)} className="flex h-20 items-center justify-center gap-2 rounded-2xl bg-green-500/15 text-xl font-bold text-green-200 hover:bg-green-500/25">
+        <button type="button" onClick={() => answer(true)} className="press flex h-20 items-center justify-center gap-2 rounded-2xl bg-green-500/15 text-xl font-bold text-green-200 hover:bg-green-500/25">
           <Check size={26} /> Зөв
         </button>
       </div>

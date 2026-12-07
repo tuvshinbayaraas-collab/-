@@ -81,7 +81,7 @@ export default function Sprint({play}: {play: Play}) {
         aria-live="polite"
       >
         <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">{sum.level}-р түвшин</p>
-        <p className="mt-1 break-words text-3xl font-bold sm:text-4xl" data-sum>
+        <p key={i} className="mt-1 animate-[q-in_.18s_var(--ease-out)] break-words text-3xl font-bold sm:text-4xl" data-sum>
           {sum.text}
         </p>
         <p className={`mt-3 min-h-12 text-4xl font-extrabold tabular-nums ${shown && !shown.good ? 'text-red-300' : ''}`} data-typed>
@@ -101,7 +101,7 @@ export default function Sprint({play}: {play: Play}) {
             type="button"
             onClick={() => key(k)}
             aria-label={k === '⌫' ? 'Арилгах' : k === '−' ? 'Хасах тэмдэг' : k}
-            className="flex h-14 items-center justify-center rounded-xl bg-neutral-800 text-2xl font-semibold hover:bg-neutral-700 active:scale-95"
+            className="press flex h-14 items-center justify-center rounded-xl bg-neutral-800 text-2xl font-semibold hover:bg-neutral-700"
           >
             {k === '⌫' ? <Delete size={22} /> : k}
           </button>
@@ -111,7 +111,7 @@ export default function Sprint({play}: {play: Play}) {
         type="button"
         onClick={() => send(typed)}
         disabled={typed === '' || typed === '-'}
-        className="h-14 w-full rounded-xl bg-blue-500 text-lg font-bold text-black hover:bg-blue-400 disabled:opacity-50"
+        className="press h-14 w-full rounded-xl bg-blue-500 text-lg font-bold text-black hover:bg-blue-400 disabled:opacity-50"
       >
         OK
       </button>

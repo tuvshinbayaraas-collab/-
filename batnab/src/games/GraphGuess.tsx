@@ -52,7 +52,9 @@ export default function GraphGuess({play}: {play: Play}) {
     <div className="space-y-4">
       <p className="text-center text-xs font-semibold uppercase tracking-wider text-neutral-500">{STAGE[round.curve.kind]}-р түвшин</p>
       <div className="flex justify-center rounded-2xl bg-neutral-900 p-3 text-neutral-200">
-        <Graph c={round.curve} />
+        <div key={n} className="animate-[q-in_.18s_var(--ease-out)]">
+          <Graph c={round.curve} />
+        </div>
       </div>
       <p className="text-center text-sm text-neutral-400">Аль тэгшитгэлийн график вэ?</p>
       <div className="grid grid-cols-2 gap-2" role="group" aria-label="Тэгшитгэлүүд">
@@ -65,7 +67,7 @@ export default function GraphGuess({play}: {play: Play}) {
               type="button"
               onClick={() => choose(c)}
               aria-label={say(c)}
-              className={`flex min-h-16 items-center justify-center rounded-xl px-2 py-3 text-lg transition ${
+              className={`press flex min-h-16 items-center justify-center rounded-xl px-2 py-3 text-lg ${
                 right ? 'bg-green-500/25 ring-2 ring-green-400' : wrong ? 'bg-red-500/25 ring-2 ring-red-400' : 'bg-neutral-800 hover:bg-neutral-700'
               }`}
               data-choice

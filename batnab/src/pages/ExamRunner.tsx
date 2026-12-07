@@ -1,5 +1,6 @@
 import {Check, CloudOff, Timer} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
+import RollUp from '../components/RollUp';
 import {isPerfect, perfectText, PerfectTitle, ResultCard} from '../components/Perfect';
 import Loading from '../components/Loading';
 import QuestionCard from '../components/QuestionCard';
@@ -220,7 +221,7 @@ export default function ExamRunner({id, exam, uid, saved}: {id: string; exam: Ex
 
   return (
     <div className="mx-auto max-w-4xl">
-      <div className="sticky top-14 z-20 -mx-4 border-b border-neutral-800 bg-page/95 px-4 pb-3 pt-2 backdrop-blur sm:-mx-6 sm:px-6">
+      <div className="sticky top-14 z-20 -mx-4 border-b border-neutral-800 bg-page px-4 pb-3 pt-2 sm:-mx-6 sm:px-6">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <h1 className="text-lg font-bold">Шалгалт: {info.title}</h1>
           <span className="text-sm text-neutral-400">
@@ -316,8 +317,10 @@ export default function ExamRunner({id, exam, uid, saved}: {id: string; exam: Ex
                 </p>
               ) : (
                 <p className="mt-1 text-4xl font-bold">
-                  {g.score} <span className="text-2xl text-neutral-400">/ {g.total}</span>
-                  <span className="ml-3 text-xl text-neutral-300">{percent(g)}%</span>
+                  <RollUp to={g.score} /> <span className="text-2xl text-neutral-400">/ {g.total}</span>
+                  <span className="ml-3 text-xl text-neutral-300">
+                    <RollUp to={percent(g)} />%
+                  </span>
                 </p>
               )}
               {perfect && <p className="mt-1 text-sm text-neutral-300">Шалгалтын бүх бодлогыг зөв бодлоо. Баяр хүргэе!</p>}

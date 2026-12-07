@@ -58,7 +58,7 @@ export default function BottomBar() {
       <div aria-hidden style={{height: BAR}} className="shrink-0" />
       <nav
         aria-label="Хэсгүүд"
-        className="fixed inset-x-0 bottom-0 z-30 flex border-t border-neutral-800 bg-page/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
+        className="fixed inset-x-0 bottom-0 z-30 flex border-t border-neutral-800 bg-page pb-[env(safe-area-inset-bottom)]"
         style={{height: `calc(${BAR}px + env(safe-area-inset-bottom))`}}
         data-bottom-bar
       >

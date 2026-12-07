@@ -190,7 +190,7 @@ export default function Keys({data, initial}: {data: AdminData; initial?: string
       <LearnImport info={info} keyString={saved} />
 
       {dirty && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-neutral-800 bg-page/95 px-4 py-3 backdrop-blur">
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-neutral-800 bg-page px-4 py-3">
           <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-2">
             {changedElsewhere && (
               <p role="alert" className="w-full text-sm text-neutral-300">
@@ -283,8 +283,8 @@ function Preview(props: {test: Test; index: number; draft: string; onPick: (i: n
   }, [index, last, onClose, onMove]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4" {...backdrop} role="dialog" aria-modal="true">
-      <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-t-2xl bg-neutral-950 p-3 sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
+    <div className="backdrop-in fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4" {...backdrop} role="dialog" aria-modal="true">
+      <div className="sheet-in max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-t-2xl bg-neutral-950 p-3 sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="mb-2 flex items-center gap-2">
           <button onClick={() => onMove(index - 1)} disabled={index === 0} aria-label="Өмнөх" className="rounded-full p-2 hover:bg-neutral-800 disabled:opacity-30">
             <ChevronLeft size={18} />

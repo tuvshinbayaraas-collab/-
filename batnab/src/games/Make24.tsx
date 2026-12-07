@@ -116,7 +116,7 @@ export default function Make24({play}: {play: Play}) {
             type="button"
             onClick={() => tap(c)}
             aria-pressed={sel === c.id}
-            className={`flex h-24 items-center justify-center rounded-2xl text-4xl font-extrabold tabular-nums transition ${
+            className={`press flex h-24 items-center justify-center rounded-2xl text-4xl font-extrabold tabular-nums ${
               state === 'won' ? 'bg-green-500/25 text-green-200' : sel === c.id ? 'bg-blue-500 text-black ring-4 ring-blue-300/40' : 'bg-neutral-900 hover:bg-neutral-800'
             }`}
             data-card
@@ -134,7 +134,7 @@ export default function Make24({play}: {play: Play}) {
             disabled={sel === null || !!state}
             aria-pressed={op === o}
             aria-label={{'+': 'Нэмэх', '−': 'Хасах', '×': 'Үржих', '÷': 'Хуваах'}[o]}
-            className={`h-14 rounded-xl text-3xl font-bold disabled:opacity-40 ${op === o ? 'bg-amber-400 text-black' : 'bg-neutral-800 hover:bg-neutral-700'}`}
+            className={`press h-14 rounded-xl text-3xl font-bold disabled:opacity-40 ${op === o ? 'bg-amber-400 text-black' : 'bg-neutral-800 hover:bg-neutral-700'}`}
           >
             {o}
           </button>

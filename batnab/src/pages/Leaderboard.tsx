@@ -266,7 +266,7 @@ function Rules({onClose}: {onClose: () => void}) {
   return (
     <>
       <div className="fixed inset-0 z-20" onClick={onClose} aria-hidden />
-      <div role="dialog" aria-label="Эрэмбийн дүрэм" className="absolute right-0 top-12 z-30 w-[min(22rem,calc(100vw-2rem))] rounded-2xl bg-neutral-800 p-4 text-sm shadow-xl">
+      <div role="dialog" aria-label="Эрэмбийн дүрэм" className="menu-in absolute right-0 top-12 z-30 origin-top-right w-[min(22rem,calc(100vw-2rem))] rounded-2xl bg-neutral-800 p-4 text-sm shadow-xl">
         <p className="font-semibold">Эрэмбийн дүрэм</p>
         <ul className="mt-2 list-disc space-y-1.5 pl-5 text-neutral-300 marker:text-neutral-500">
           <li>

@@ -1,7 +1,7 @@
 // A perfect score (every question right, with the whole key in): a rainbow card and confetti after a test, gold after
 // an exam. The confetti plays once per result on a device; the colours stay whenever the result is opened.
 import {Crown, Sparkles} from 'lucide-react';
-import {useEffect, useRef, useState, type ReactNode} from 'react';
+import {useEffect, type ReactNode} from 'react';
 import type {Grade} from '../lib/keys';
 
 export type PerfectKind = 'test' | 'exam';
@@ -37,15 +37,16 @@ export const perfectText = (kind: PerfectKind) =>
  * this result is seen on this device.
  */
 export function ResultCard({perfect, id, className = '', children}: {perfect: PerfectKind | null; id: string; className?: string; children: ReactNode}) {
-  const [burst, setBurst] = useState(false);
   useEffect(() => {
-    if (perfect && firstTime(id)) setBurst(true);
+    if (perfect && firstTime(id)) celebrate(LOOK[perfect].colors);
   }, [perfect, id]);
-  if (!perfect) return <div className={`rounded-2xl bg-neutral-900 p-5 ${className}`}>{children}</div>;
+  if (!perfect) return <div className={`animate-[rise-in_.4s_var(--ease-out)] rounded-2xl bg-neutral-900 p-5 ${className}`}>{children}</div>;
+  // The frame's colours are a layer four times the card's width (the gradient twice over), slid by transform: the GPU
+  // moves it and nothing is repainted.
   return (
-    <div className={`rounded-2xl p-[2px] ${LOOK[perfect].border} ${LOOK[perfect].glow} bg-[length:200%_100%] animate-[shimmer_4s_linear_infinite] motion-reduce:animate-none ${className}`}>
-      <div className="rounded-[14px] bg-neutral-900 p-5">{children}</div>
-      {burst && <Confetti colors={LOOK[perfect].colors} />}
+    <div className={`relative animate-[rise-in_.4s_var(--ease-out)] overflow-hidden rounded-2xl p-[2px] ${LOOK[perfect].glow} ${className}`}>
+      <div aria-hidden className={`absolute inset-y-0 left-0 w-[400%] ${LOOK[perfect].border} bg-[length:50%_100%] motion-safe:animate-[slide-half_4s_linear_infinite]`} />
+      <div className="relative rounded-[14px] bg-neutral-900 p-5">{children}</div>
     </div>
   );
 }
@@ -53,7 +54,7 @@ export function ResultCard({perfect, id, className = '', children}: {perfect: Pe
 /** The line above the score. */
 export function PerfectTitle({kind}: {kind: PerfectKind}) {
   return (
-    <p className="flex animate-[pop-in_.5s_ease-out] items-center gap-2 text-lg font-bold motion-reduce:animate-none">
+    <p className="flex animate-[pop-in_.5s_var(--ease-out)] items-center gap-2 text-lg font-bold motion-reduce:animate-none">
       {kind === 'exam' ? <Crown size={22} className="text-amber-300" /> : <Sparkles size={22} className="text-fuchsia-300" />}
       <span className={perfectText(kind)}>{kind === 'exam' ? 'Шалгалтад төгс оноо!' : 'Төгс оноо!'}</span>
       <span aria-hidden>{kind === 'exam' ? '🏆' : '🎉'}</span>
@@ -81,76 +82,21 @@ function firstTime(id: string) {
   return true;
 }
 
-/** Confetti over the whole screen for about three seconds, then gone. None with reduced motion. */
-function Confetti({colors}: {colors: string[]}) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const [done, setDone] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
-  useEffect(() => {
-    if (done) return;
-    const canvas = ref.current!;
-    const ctx = canvas.getContext('2d')!;
-    const dpr = Math.min(devicePixelRatio || 1, 2);
-    const size = () => {
-      canvas.width = innerWidth * dpr;
-      canvas.height = innerHeight * dpr;
-    };
-    size();
-    // Two bursts from the lower corners, and some falling from the top.
-    const pieces = Array.from({length: 170}, (_, i) => {
-      const side = i % 3;
-      const top = side === 2;
-      const left = side === 0;
-      return {
-        x: top ? Math.random() * innerWidth : (left ? 0.08 : 0.92) * innerWidth,
-        y: top ? -20 - Math.random() * innerHeight * 0.4 : innerHeight * 0.8,
-        vx: top ? (Math.random() - 0.5) * 2 : (left ? 1 : -1) * (3 + Math.random() * 7),
-        vy: top ? 1 + Math.random() * 2 : -(10 + Math.random() * 9),
-        w: 6 + Math.random() * 6,
-        h: 4 + Math.random() * 8,
-        turn: Math.random() * Math.PI,
-        spin: (Math.random() - 0.5) * 0.35,
-        sway: Math.random() * Math.PI * 2,
-        round: i % 4 === 0,
-        color: colors[i % colors.length],
-      };
+/**
+ * Confetti over the whole screen for about three seconds: two bursts from the lower corners, then one from the middle.
+ * canvas-confetti (github.com/catdad/canvas-confetti, ISC) draws it in a worker, off the page's own thread, so the page
+ * stays smooth on a slow phone. It is fetched only when there is something to celebrate. None with reduced motion.
+ */
+export function celebrate(colors: string[]) {
+  if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  void import('canvas-confetti')
+    .then(({default: confetti}) => {
+      const base = {colors, disableForReducedMotion: true, zIndex: 60, ticks: 260, shapes: ['square', 'circle'] as confetti.Shape[]};
+      void confetti({...base, particleCount: 70, angle: 60, spread: 60, startVelocity: 55, origin: {x: 0, y: 0.8}});
+      void confetti({...base, particleCount: 70, angle: 120, spread: 60, startVelocity: 55, origin: {x: 1, y: 0.8}});
+      setTimeout(() => void confetti({...base, particleCount: 60, spread: 100, startVelocity: 35, origin: {x: 0.5, y: 0.35}}), 250);
+    })
+    .catch(() => {
+      // Offline and not cached: no confetti, the card still shines.
     });
-    const start = performance.now();
-    let last = start;
-    let frame = 0;
-    const tick = (now: number) => {
-      const step = Math.min((now - last) / 16.7, 3);
-      last = now;
-      const age = (now - start) / 1000;
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.clearRect(0, 0, innerWidth, innerHeight);
-      ctx.globalAlpha = Math.max(0, Math.min(1, 3.2 - age));
-      for (const p of pieces) {
-        p.vy = Math.min(p.vy + 0.32 * step, 5);
-        p.vx *= 0.985 ** step;
-        p.x += (p.vx + Math.sin(age * 4 + p.sway) * 0.8) * step;
-        p.y += p.vy * step;
-        p.turn += p.spin * step;
-        ctx.save();
-        ctx.translate(p.x, p.y);
-        ctx.rotate(p.turn);
-        ctx.fillStyle = p.color;
-        if (p.round) {
-          ctx.beginPath();
-          ctx.arc(0, 0, p.w / 2.4, 0, Math.PI * 2);
-          ctx.fill();
-        } else ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h * Math.abs(Math.cos(p.turn * 2)) + 1);
-        ctx.restore();
-      }
-      if (age < 3.2) frame = requestAnimationFrame(tick);
-      else setDone(true);
-    };
-    frame = requestAnimationFrame(tick);
-    addEventListener('resize', size);
-    return () => {
-      cancelAnimationFrame(frame);
-      removeEventListener('resize', size);
-    };
-  }, [colors, done]);
-  if (done) return null;
-  return <canvas ref={ref} aria-hidden className="pointer-events-none fixed inset-0 z-[60] h-full w-full" />;
 }

@@ -3,6 +3,7 @@ import {useState} from 'react';
 import {challenge, duelState, DUEL_OPEN, rivalOf, refuse, tally, useDuels, useMyDuelIds, type Duel, type DuelState} from '../lib/duels';
 import {GAMES, gameOf, type GameId} from '../lib/games';
 import {useRoster} from '../lib/lead';
+import {useListMotion} from '../lib/listMotion';
 import {nameHas} from '../lib/nameSearch';
 import {Link, navigate} from '../lib/router';
 import {useSession} from '../lib/session';
@@ -36,6 +37,8 @@ export default function DuelSection() {
   const roster = useRoster(session.profile?.class, student);
   const now = useNow(30_000);
   const [picking, setPicking] = useState(false);
+  const inviteList = useListMotion<HTMLUListElement>();
+  const rowList = useListMotion<HTMLUListElement>();
   if (!student || !uid) return null;
   const name = nameIn(roster);
   const rows = (duels ?? []).map((d) => ({d, st: duelState(d, uid, now)}));
@@ -62,27 +65,20 @@ export default function DuelSection() {
           <span lang="en">Invite</span>
         </button>
       </div>
-      {ids === null || duels === null ? null : (
-        <>
-          {invites.length > 0 && (
-            <ul className="mt-3 space-y-2">
-              {invites.map(({d}) => (
-                <Invite key={d.id} d={d} from={name(d.a)} now={now} />
-              ))}
-            </ul>
-          )}
-          {going.length + over.length > 0 && (
-            <ul className="mt-3 divide-y divide-neutral-800/70 overflow-hidden rounded-xl bg-neutral-900/70">
-              {going.map(({d, st}) => (
-                <Row key={d.id} d={d} me={uid} st={st} rival={name(rivalOf(d, uid))} note={st.canPlay ? 'Таны ээлж' : d.p[rivalOf(d, uid)] ? 'Тоглож байна' : 'Хүлээж байна'} hot={st.canPlay} />
-              ))}
-              {over.map(({d, st}) => (
-                <Row key={d.id} d={d} me={uid} st={st} rival={name(rivalOf(d, uid))} note={outcomeWord(st)} tone={TONE[st.outcome!]} />
-              ))}
-            </ul>
-          )}
-        </>
-      )}
+      {/* The lists stay in place while they empty, so a row leaving (an invitation turned down) can fade out. */}
+      <ul ref={inviteList} className={invites.length ? 'mt-3 space-y-2' : ''}>
+        {invites.map(({d}) => (
+          <Invite key={d.id} d={d} from={name(d.a)} now={now} />
+        ))}
+      </ul>
+      <ul ref={rowList} className={going.length + over.length ? 'mt-3 divide-y divide-neutral-800/70 overflow-hidden rounded-xl bg-neutral-900/70' : ''}>
+        {going.map(({d, st}) => (
+          <Row key={d.id} d={d} me={uid} st={st} rival={name(rivalOf(d, uid))} note={st.canPlay ? 'Таны ээлж' : d.p[rivalOf(d, uid)] ? 'Тоглож байна' : 'Хүлээж байна'} hot={st.canPlay} />
+        ))}
+        {over.map(({d, st}) => (
+          <Row key={d.id} d={d} me={uid} st={st} rival={name(rivalOf(d, uid))} note={outcomeWord(st)} tone={TONE[st.outcome!]} />
+        ))}
+      </ul>
       {picking && <ChallengeSheet me={uid} roster={roster} onClose={() => setPicking(false)} />}
     </section>
   );

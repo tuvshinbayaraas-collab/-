@@ -49,7 +49,7 @@ export default function InstallHelp({onClose}: {onClose: () => void}) {
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex justify-center bg-black/70 ${arrow?.startsWith('bottom') ? 'items-start p-3 pt-4' : 'items-end sm:items-center sm:p-4'}`}
+      className={`backdrop-in fixed inset-0 z-50 flex justify-center bg-black/70 ${arrow?.startsWith('bottom') ? 'items-start p-3 pt-4' : 'items-end sm:items-center sm:p-4'}`}
       {...backdrop}
       role="dialog"
       aria-modal="true"

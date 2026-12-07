@@ -353,7 +353,7 @@ function Board({quiz}: {quiz: LiveQuiz}) {
           <ul className="mt-5 flex flex-wrap justify-center gap-2">
             {!quiz.teams &&
               players.map((p) => (
-                <li key={p.uid} className="animate-[pop-in_.35s_ease-out] rounded-full bg-neutral-800 px-3 py-1.5 font-medium">
+                <li key={p.uid} className="animate-[pop-in_.35s_var(--ease-out)] rounded-full bg-neutral-800 px-3 py-1.5 font-medium">
                   {p.name}
                 </li>
               ))}
@@ -369,7 +369,7 @@ function Board({quiz}: {quiz: LiveQuiz}) {
                     </p>
                     <ul className="mt-2 flex flex-wrap gap-1.5">
                       {members.map((p) => (
-                        <li key={p.uid} className="animate-[pop-in_.35s_ease-out] rounded-full bg-neutral-800 px-2.5 py-1 text-sm">
+                        <li key={p.uid} className="animate-[pop-in_.35s_var(--ease-out)] rounded-full bg-neutral-800 px-2.5 py-1 text-sm">
                           {p.name}
                         </li>
                       ))}

@@ -540,7 +540,7 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
 
       {/* Over the page only while there's something to save; saved, it keeps out of the way. */}
       {dirty || busy || error ? (
-        <div className="sticky bottom-3 z-20 flex flex-wrap items-center gap-3 rounded-2xl border border-neutral-800 bg-neutral-900/95 px-4 py-3 shadow-xl backdrop-blur">
+        <div className="sticky bottom-3 z-20 flex flex-wrap items-center gap-3 rounded-2xl border border-neutral-800 bg-neutral-900 px-4 py-3 shadow-xl">
           <span className={`min-w-0 flex-1 text-sm ${error ? 'text-red-400' : 'text-amber-300'}`}>
             {error ? `Хадгалж чадсангүй: ${error}` : busy ? 'Хадгалж байна…' : draft.title.trim() ? 'Удахгүй өөрөө хадгална…' : 'Сэдвийн нэрийг бичнэ үү'}
           </span>

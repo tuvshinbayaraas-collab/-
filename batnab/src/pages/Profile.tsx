@@ -245,7 +245,7 @@ function Identity({profile, onOpen, meter}: {profile: ProfileData; onOpen: (o: O
           <button
             type="button"
             onClick={() => onOpen('banner')}
-            className="absolute right-3 top-3 z-10 flex items-center gap-1.5 rounded-full bg-black/45 px-3 py-1.5 text-xs font-semibold text-white backdrop-blur-sm hover:bg-black/60"
+            className="absolute right-3 top-3 z-10 flex items-center gap-1.5 rounded-full bg-black/60 px-3 py-1.5 text-xs font-semibold text-white hover:bg-black/70"
           >
             <ImageIcon size={14} /> Баннер
           </button>

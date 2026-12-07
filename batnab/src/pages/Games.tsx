@@ -67,7 +67,7 @@ function Daily() {
   return (
     <Link
       href="/games/daily"
-      className="mt-4 flex items-center gap-3 rounded-2xl border border-amber-500/30 bg-gradient-to-br from-amber-500/15 to-transparent p-4 hover:brightness-110"
+      className="press mt-4 flex items-center gap-3 rounded-2xl border border-amber-500/30 bg-gradient-to-br from-amber-500/15 to-transparent p-4 hover:brightness-110"
       data-daily-card
     >
       <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-500/15 text-3xl" aria-hidden>
@@ -106,7 +106,7 @@ function Tile({game}: {game: GameInfo}) {
   const topClass = board ? classTotals(board)[0] : undefined;
   return (
     <li>
-      <Link href={`/games/${game.id}`} className={`flex h-full items-center gap-3 rounded-2xl bg-gradient-to-br p-4 hover:brightness-110 ${game.tone}`} data-game-tile={game.id}>
+      <Link href={`/games/${game.id}`} className={`press flex h-full items-center gap-3 rounded-2xl bg-gradient-to-br p-4 hover:brightness-110 ${game.tone}`} data-game-tile={game.id}>
         <span className="text-4xl" aria-hidden>
           {game.sign}
         </span>

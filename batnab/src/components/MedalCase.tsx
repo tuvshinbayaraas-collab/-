@@ -96,8 +96,8 @@ export function MedalCard({m, onClose}: {m: Medal; onClose: () => void}) {
     <Sheet title={medalName(m)} sub={KIND_NAMES[kindOf(m)]} onClose={onClose}>
       <div className="flex flex-col items-center pb-2 text-center" data-medal-card={m.key}>
         <span className="relative flex items-center justify-center">
-          <span className={`absolute h-28 w-28 rounded-full blur-2xl ${PLACES[m.place].block}`} aria-hidden />
-          <span className="relative motion-safe:animate-[medal-in_.45s_ease-out]">
+          <span className={`absolute h-36 w-36 rounded-full bg-[radial-gradient(closest-side,currentColor,transparent)] opacity-30 ${PLACES[m.place].text}`} aria-hidden />
+          <span className="relative motion-safe:animate-[medal-in_.45s_var(--ease-out)]">
             <Art m={m} size={112} />
           </span>
         </span>

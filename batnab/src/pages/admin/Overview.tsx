@@ -344,7 +344,7 @@ function TestDetail({report}: {report: TestReport}) {
 
   return (
     <div className="space-y-5">
-      <div className="sticky top-14 z-20 -mx-4 space-y-2 border-b border-neutral-800 bg-page/95 px-4 pb-2.5 pt-1.5 backdrop-blur sm:-mx-6 sm:px-6">
+      <div className="sticky top-14 z-20 -mx-4 space-y-2 border-b border-neutral-800 bg-page px-4 pb-2.5 pt-1.5 sm:-mx-6 sm:px-6">
         <div className="flex items-center gap-1.5">
           <Link href="/admin?tab=overview" aria-label="Бүх тест" title="Бүх тест" className="shrink-0 rounded-full p-1.5 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
             <ArrowLeft size={18} />

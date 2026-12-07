@@ -1,5 +1,6 @@
 import {Bell as BellIcon, BellRing, CalendarClock, ClipboardCheck, Megaphone, MessageCircleQuestion, MessageCircleReply, Sparkles, Swords, Trophy, X, Zap} from 'lucide-react';
 import {useEffect, useRef, useState, type ReactNode} from 'react';
+import {useListMotion} from '../lib/listMotion';
 import {clearNotes, showSystemNote, useNotes, type Note, type NoteKind} from '../lib/notifications';
 import {Link} from '../lib/router';
 import {timeAgo} from '../pages/admin/data';
@@ -27,6 +28,7 @@ export default function Bell() {
   const [error, setError] = useState('');
   const failed = (e: unknown) => setError(`Цэвэрлэж чадсангүй: ${(e as Error).message}`);
   const [open, setOpen] = useState(false);
+  const list = useListMotion<HTMLUListElement>();
   // What counted as new when the list was opened stays marked while it's open.
   const [shownSeen, setShownSeen] = useState(seen);
   // Notifications on the phone while the site is closed: kept as they are for this account on this device.
@@ -74,7 +76,7 @@ export default function Bell() {
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="fixed inset-x-2 top-14 z-50 max-h-[75dvh] overflow-y-auto rounded-xl bg-neutral-800 py-2 shadow-xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-96" role="dialog" aria-label="Мэдэгдэл">
+          <div className="menu-in fixed inset-x-2 top-14 z-50 max-h-[75dvh] origin-top overflow-y-auto rounded-xl bg-neutral-800 py-2 shadow-xl sm:absolute sm:origin-top-right sm:inset-x-auto sm:right-0 sm:top-11 sm:w-96" role="dialog" aria-label="Мэдэгдэл">
             <div className="flex items-center gap-2 px-4 pb-2 pt-1">
               <p className="flex-1 font-semibold">Мэдэгдэл</p>
               {canClear && !!notes?.length && (
@@ -89,7 +91,7 @@ export default function Bell() {
             ) : !notes.length ? (
               <p className="px-4 py-6 text-center text-sm text-neutral-400">Шинэ мэдэгдэл алга.</p>
             ) : (
-              <ul>
+              <ul ref={list}>
                 {notes.slice(0, 40).map((n) => {
                   const [icon, tone] = ICONS[n.kind];
                   const isNew = n.at > shownSeen;

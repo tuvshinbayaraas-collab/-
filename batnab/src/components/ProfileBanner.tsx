@@ -1,5 +1,5 @@
 import type {ReactNode} from 'react';
-import {bannerOf, NO_BANNER, ownBanner} from '../lib/banners';
+import {bannerOf, bannerParts, NO_BANNER, ownBanner} from '../lib/banners';
 
 /** A banner's shape, as on Discord: the card's full width, a little under three times as wide as it is tall. */
 export const BANNER_SHAPE = 'aspect-[17/6] w-full';
@@ -9,8 +9,11 @@ export default function ProfileBanner({id, seed, className = '', children}: {id?
   const b = bannerOf(id);
   // None picked: a soft one in a colour of the student's own (from `seed`, their name), so the profile isn't bare.
   const plain = seed ? ownBanner(seed) : NO_BANNER;
+  const parts = b ? bannerParts(b) : null;
   return (
-    <div className={`relative overflow-hidden ${b?.fx ? `banner-${b.fx}` : ''} ${className}`} style={{background: b?.bg ?? plain}} data-banner={b?.id ?? ''}>
+    <div className={`relative overflow-hidden ${className}`} style={{background: parts?.base ?? plain}} data-banner={b?.id ?? ''}>
+      {/* What moves, on a layer of its own (index.css): the pattern drifting, the light sweeping, the glow. */}
+      {b?.fx && <div aria-hidden className={`banner-${b.fx}-layer pointer-events-none`} style={parts?.moving ? {backgroundImage: parts.moving} : undefined} />}
       {children}
     </div>
   );

@@ -22,6 +22,7 @@ import {
 import {useEffect, useRef, useState, type PointerEvent, type ReactNode} from 'react';
 import appIcon from '../lib/appIcon';
 import {useBackdrop} from '../lib/backdrop';
+import {useSheetMotion} from '../lib/sheetMotion';
 import {closeGuide, guideHidden, type GuideRole} from '../lib/guide';
 import {navigate} from '../lib/router';
 import {shownName, useSession} from '../lib/session';
@@ -62,7 +63,9 @@ export default function GuideDialog({role}: {role: GuideRole}) {
   const nextRef = useRef<HTMLButtonElement>(null);
   const swipe = useRef<{x: number; y: number} | null>(null);
   const ok = () => closeGuide(role, never);
-  const backdrop = useBackdrop(ok);
+  // Closing slides it away first (lib/sheetMotion); going somewhere from a step closes it at once.
+  const motion = useSheetMotion(ok);
+  const backdrop = useBackdrop(motion.close);
 
   const trial = settings?.trial ? testInfo(settings.trial) : undefined;
   const getApp: Step | null = app.installed
@@ -214,7 +217,7 @@ export default function GuideDialog({role}: {role: GuideRole}) {
     setDir(i > at ? 'next' : 'back');
     setStep(i);
   };
-  const next = () => (last ? ok() : goTo(at + 1));
+  const next = () => (last ? motion.close() : goTo(at + 1));
   const back = () => goTo(at - 1);
 
   // On a computer Enter or → goes on straight away; a phone gets no focus ring on a button nobody touched yet.
@@ -223,7 +226,7 @@ export default function GuideDialog({role}: {role: GuideRole}) {
   }, []);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') ok();
+      if (e.key === 'Escape') motion.close();
       else if (e.key === 'ArrowRight') next();
       else if (e.key === 'ArrowLeft') back();
     };
@@ -244,20 +247,22 @@ export default function GuideDialog({role}: {role: GuideRole}) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 sm:items-center sm:p-4" {...backdrop} role="dialog" aria-modal="true" aria-label="Заавар">
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Заавар">
+      <div ref={motion.backdrop} className="backdrop-in absolute inset-0 bg-black/70" {...backdrop} />
       <div
-        className="flex max-h-[92dvh] w-full max-w-md animate-[sheet-up_.22s_ease-out] flex-col overflow-y-auto rounded-t-3xl bg-neutral-900 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 motion-reduce:animate-none sm:animate-none sm:rounded-3xl sm:pt-4"
+        ref={motion.panel}
         onClick={(e) => e.stopPropagation()}
+        className="sheet-in relative flex max-h-[92dvh] w-full max-w-md flex-col overflow-y-auto rounded-t-3xl bg-neutral-900 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:rounded-3xl sm:pt-4"
         onPointerDown={down}
         onPointerUp={up}
         onPointerCancel={() => (swipe.current = null)}
         style={{touchAction: 'pan-y'}}
       >
-        <div className="flex items-center justify-between">
+        <div {...motion.grab} className="-mx-5 -mt-3 flex touch-none items-center justify-between px-5 pt-3 sm:mt-0 sm:touch-auto sm:pt-0" data-sheet-grab>
           <span className="text-xs font-medium tabular-nums text-neutral-500">
             Заавар · {at + 1}/{steps.length}
           </span>
-          <button onClick={ok} aria-label="Хаах" className="-mr-1.5 rounded-full p-1.5 text-neutral-400 hover:bg-neutral-800">
+          <button onClick={motion.close} aria-label="Хаах" className="-mr-1.5 rounded-full p-1.5 text-neutral-400 hover:bg-neutral-800">
             <X size={18} />
           </button>
         </div>
@@ -269,7 +274,7 @@ export default function GuideDialog({role}: {role: GuideRole}) {
             <div
               key={x.title}
               aria-hidden={i !== at}
-              className={`col-start-1 row-start-1 flex flex-col items-center justify-center py-3 text-center ${i !== at ? 'invisible' : `motion-reduce:animate-none ${dir === 'next' ? 'animate-[guide-next_.22s_ease-out]' : 'animate-[guide-back_.22s_ease-out]'}`}`}
+              className={`col-start-1 row-start-1 flex flex-col items-center justify-center py-3 text-center ${i !== at ? 'invisible' : `motion-reduce:animate-none ${dir === 'next' ? 'animate-[guide-next_.22s_var(--ease-out)]' : 'animate-[guide-back_.22s_var(--ease-out)]'}`}`}
             >
               {x.icon ? (
                 <span className={`flex h-20 w-20 items-center justify-center rounded-3xl ${TONES[x.tone ?? 'blue']}`}>{x.icon}</span>
@@ -303,14 +308,14 @@ export default function GuideDialog({role}: {role: GuideRole}) {
         <div className="flex justify-center gap-1" aria-label="Алхмууд">
           {steps.map((x, i) => (
             <button key={x.title} aria-current={i === at ? 'step' : undefined} aria-label={`${i + 1}-р алхам: ${x.title}`} onClick={() => goTo(i)} className="p-1">
-              <span className={`block h-2 rounded-full transition-all ${i === at ? 'w-6 bg-blue-400' : i < at ? 'w-2 bg-blue-400/40' : 'w-2 bg-neutral-700'}`} />
+              <span className={`block h-2 rounded-full transition-[width,background-color] duration-200 ${i === at ? 'w-6 bg-blue-400' : i < at ? 'w-2 bg-blue-400/40' : 'w-2 bg-neutral-700'}`} />
             </button>
           ))}
         </div>
 
         <div className="mt-4 grid grid-cols-2 gap-2">
           {at === 0 ? (
-            <button onClick={ok} className="rounded-full bg-neutral-800 py-3 text-sm font-semibold text-neutral-300 hover:bg-neutral-700">
+            <button onClick={motion.close} className="rounded-full bg-neutral-800 py-3 text-sm font-semibold text-neutral-300 hover:bg-neutral-700">
               Алгасах
             </button>
           ) : (
