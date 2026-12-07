@@ -520,7 +520,7 @@ function TeamBars({teams}: {teams: ReturnType<typeof teamRanking>}) {
           <span className="w-5 text-right font-bold tabular-nums">{t.place}</span>
           <span className="w-24 truncate text-left font-semibold">{t.name}</span>
           <span className="h-5 flex-1 overflow-hidden rounded-full bg-neutral-800">
-            <span className={`block h-full rounded-full ${TEAM_COLORS[t.color]}`} style={{width: `${(t.avg / max) * 100}%`}} />
+            <span className={`bar block h-full rounded-full ${TEAM_COLORS[t.color]}`} style={{transform: `translateX(${((t.avg / max) * 100) - 100}%)`}} />
           </span>
           <span className="w-24 text-right text-sm tabular-nums" title={`${t.members} гишүүн, нийт ${t.total}`}>
             <b>{t.avg}</b> <span className="text-neutral-400">({t.members})</span>

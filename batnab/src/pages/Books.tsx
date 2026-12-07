@@ -773,7 +773,7 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
     return got ? (
       <CenterNote title="Ном татаж байна">
         <div className="mx-auto mt-2 h-2 w-56 max-w-full overflow-hidden rounded-full bg-neutral-800" role="progressbar" aria-valuenow={Math.round(got.done * 100)} aria-valuemin={0} aria-valuemax={100} aria-label="Татаж байна">
-          <div className="h-full rounded-full bg-amber-400 transition-[width]" style={{width: `${Math.round(got.done * 100)}%`}} />
+          <div className="bar h-full rounded-full bg-amber-400" style={{transform: `translateX(${Math.round(got.done * 100) - 100}%)`}} />
         </div>
         <p className="mt-2 text-sm text-neutral-400" data-book-getting>
           {Math.round(got.done * 100)}% · {mb(got.size)}. Нэг удаа татна.

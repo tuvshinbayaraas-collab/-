@@ -274,7 +274,7 @@ function Card({poll, uid, votes, onDeclined}: {poll: ClassPoll; uid: string; vot
                     </span>
                   </div>
                   <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-neutral-800">
-                    <div className={`h-full rounded-full ${me ? 'bg-sky-300' : 'bg-sky-500/70'}`} style={{width: `${pct}%`}} />
+                    <div className={`bar h-full rounded-full ${me ? 'bg-sky-300' : 'bg-sky-500/70'}`} style={{transform: `translateX(${pct - 100}%)`}} />
                   </div>
                 </li>
               );

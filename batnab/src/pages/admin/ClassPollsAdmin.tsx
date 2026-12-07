@@ -113,7 +113,7 @@ function Row({poll, votes, data}: {poll: ClassPoll; votes: ClassVotes | undefine
                 </span>
               </div>
               <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-neutral-800">
-                <div className="h-full rounded-full bg-sky-400" style={{width: `${pct}%`}} />
+                <div className="bar h-full rounded-full bg-sky-400" style={{transform: `translateX(${pct - 100}%)`}} />
               </div>
             </li>
           );

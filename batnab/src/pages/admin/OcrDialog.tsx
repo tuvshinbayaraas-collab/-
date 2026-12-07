@@ -69,7 +69,7 @@ export default function OcrDialog({image, actions, onClose}: {image: string | Bl
                 <Loader2 size={16} className="animate-spin" /> {progress.stage}… {Math.round(progress.p * 100)}%
               </p>
               <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-neutral-800">
-                <div className="h-full rounded-full bg-violet-400 transition-[width]" style={{width: `${Math.round(progress.p * 100)}%`}} />
+                <div className="bar h-full rounded-full bg-violet-400" style={{transform: `translateX(${Math.round(progress.p * 100) - 100}%)`}} />
               </div>
               <p className="mt-3 text-xs text-neutral-500">Анх удаа хэлний өгөгдлийг (≈4 MB) татна, дараагийн удаа шууд эхэлнэ.</p>
             </div>

@@ -1775,7 +1775,7 @@ function PlayBar({back, at, of, children}: {back: string; at: number; of: number
         <X size={20} />
       </Link>
       <div className="h-2 flex-1 overflow-hidden rounded-full bg-neutral-800" role="progressbar" aria-label="Явц" aria-valuemin={0} aria-valuemax={of} aria-valuenow={at}>
-        <div className="h-full rounded-full bg-sky-400 transition-[width]" style={{width: `${of ? (at / of) * 100 : 0}%`}} />
+        <div className="bar h-full rounded-full bg-sky-400" style={{transform: `translateX(${(of ? (at / of) * 100 : 0) - 100}%)`}} />
       </div>
       <span className="shrink-0 text-sm tabular-nums text-neutral-400" data-play-count>
         {Math.min(at + 1, of)} / {of}

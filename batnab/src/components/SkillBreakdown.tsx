@@ -43,7 +43,7 @@ export default function SkillBreakdown({
                 </span>
               </span>
               <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-neutral-800">
-                <span className={`block h-full rounded-full ${tone}`} style={{width: `${share}%`}} />
+                <span className={`bar block h-full rounded-full ${tone}`} style={{transform: `translateX(${share - 100}%)`}} />
               </span>
             </>
           );

@@ -130,7 +130,7 @@ export default function Daily() {
         <>
           <div className="mt-5 flex items-center gap-3">
             <div className="h-2 flex-1 overflow-hidden rounded-full bg-neutral-800">
-              <div className="h-full rounded-full bg-orange-400 transition-[width]" style={{width: `${(saved.done.length / saved.items.length) * 100}%`}} />
+              <div className="bar h-full rounded-full bg-orange-400" style={{transform: `translateX(${((saved.done.length / saved.items.length) * 100) - 100}%)`}} />
             </div>
             <span className="text-sm tabular-nums text-neutral-400">
               {saved.done.length}/{saved.items.length}

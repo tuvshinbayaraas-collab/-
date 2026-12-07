@@ -204,7 +204,7 @@ function Daily({uid, folders, problems, answers}: {uid: string; folders: BankFol
         </p>
         {!!today.length && (
           <span className="mt-2 block h-2 overflow-hidden rounded-full bg-neutral-800" aria-hidden>
-            <span className="block h-full rounded-full bg-blue-500 transition-[width]" style={{width: `${(done.length / today.length) * 100}%`}} />
+            <span className="bar block h-full rounded-full bg-blue-500" style={{transform: `translateX(${((done.length / today.length) * 100) - 100}%)`}} />
           </span>
         )}
         {all && (

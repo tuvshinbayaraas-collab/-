@@ -194,7 +194,7 @@ export default function Home() {
                             <span className="tabular-nums text-neutral-300">{p === null ? '—' : `${p}%`}</span>
                           </p>
                           <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-neutral-800">
-                            <span className="block h-full rounded-full bg-blue-500" style={{width: `${p ?? 0}%`}} />
+                            <span className="bar block h-full rounded-full bg-blue-500" style={{transform: `translateX(${(p ?? 0) - 100}%)`}} />
                           </span>
                         </li>
                       );
@@ -339,7 +339,7 @@ function TopicsSection({classId, uid}: {classId?: string; uid: string}) {
                   </p>
                   {done > 0 && done < total && (
                     <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-neutral-800">
-                      <div className="h-full rounded-full bg-violet-400" style={{width: `${(done / total) * 100}%`}} />
+                      <div className="bar h-full rounded-full bg-violet-400" style={{transform: `translateX(${((done / total) * 100) - 100}%)`}} />
                     </div>
                   )}
                 </div>
