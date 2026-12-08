@@ -18,17 +18,24 @@
 //   sampling among the lines of its tone: each line's rate of going well is Beta(g+1, s−g+1), one draw each, the
 //   highest is said. So the lines (and the faces) that help a group come up more often for it, and a new line still
 //   gets its turns. Counts only, nothing about who.
+// - On a topic's page (/topics/{id}, Brain with `topic`): the same Бодоо sits in a corner while the student solves.
+//   The first answer counts and stays (the solution shows), so a wrong one gets a line that points at the solution,
+//   and the tries after it («Дахин бодох») are practice. An answer is not taken as rushed there (it may have been
+//   worked out on paper before). It can be picked up with a long press and carried (it looks down, says so), shaken
+//   while carried (it gets dizzy, and shaken again in a sitting it is cross after), and left alone a while it dozes off
+//   and wakes when the student is back (components/FloatBuddy).
 // A right answer's line starts with «Зөв», a wrong one's with «Яг биш», so the line itself is the verdict. «{n}» is
-// where the student's nickname goes (with a comma before it), or nothing; «{d}» days in a row.
+// where the student's nickname goes (with a comma before it), or nothing; «{d}» a number (days in a row, problems
+// left).
 
-export type Mood = 'idle' | 'wave' | 'happy' | 'cheer' | 'proud' | 'wow' | 'oops' | 'think' | 'sad' | 'frown' | 'sulk';
+export type Mood = 'idle' | 'wave' | 'happy' | 'cheer' | 'proud' | 'wow' | 'oops' | 'think' | 'sad' | 'frown' | 'sulk' | 'sleep' | 'dizzy';
 export type Group = 'new' | 'low' | 'mid' | 'high';
 export const GROUPS: readonly Group[] = ['new', 'low', 'mid', 'high'];
 /** The groups as the teacher sees them. */
 export const GROUP_NAMES: Record<Group, string> = {new: 'Шинэ сурагч', low: 'Шууд зөв нь талаас бага', mid: 'Шууд зөв нь 50–80%', high: 'Шууд зөв нь 80%-иас дээш'};
 
 /** The moods as the teacher sees them. */
-export const MOOD_NAMES: Record<Mood, string> = {idle: 'тайван', wave: 'гар даллана', happy: 'баярласан', cheer: 'их баярласан', proud: 'бахархсан', wow: 'гайхсан', oops: 'алдчихлаа', think: 'бодолхийлсэн', sad: 'гунигласан', frown: 'уурласан', sulk: 'гомдсон'};
+export const MOOD_NAMES: Record<Mood, string> = {idle: 'тайван', wave: 'гар даллана', happy: 'баярласан', cheer: 'их баярласан', proud: 'бахархсан', wow: 'гайхсан', oops: 'алдчихлаа', think: 'бодолхийлсэн', sad: 'гунигласан', frown: 'уурласан', sulk: 'гомдсон', sleep: 'нойрмог', dizzy: 'толгой нь эргэсэн'};
 
 /** How a line sounds: cool (cross, or not quite over it), turned away (a word at most), close (a friend of long);
  * none: as usual. */
@@ -64,6 +71,8 @@ export const KINDS = kinds({
       ['wave', 'Сайн уу{n}! Намайг Бодоо гэдэг. Хамт эхэлье.'],
       ['wow', 'Өө, шинэ хүн! Сайн уу{n}, би Бодоо.'],
       ['happy', 'Сайн уу{n}! Би Бодоо. Намайг хөндөж болно, гэхдээ асуултаа мартуузай.'],
+      ['wave', 'Сайн уу{n}! Би Бодоо. Тоо тоолох миний ажил.'],
+      ['happy', 'Сайн уу{n}! Би Бодоо. Хоёулаа бодвол хурдан.'],
     ],
   },
   hello: {
@@ -82,6 +91,11 @@ export const KINDS = kinds({
       ['cheer', 'Сайн уу{n}! Хөөх, чи ирлээ. Эхэлье!', 'w'],
       ['happy', 'Өө{n}! Чамайг ирэх болов уу гээд хаалга руу харж байлаа.', 'w'],
       ['wave', 'Сайн уу{n}! Чамтай дахиад нэг хичээл. Явъя!', 'w'],
+      ['wave', 'Сайн уу{n}! Өнөөдрийн нэг алхмыг хамт хийе.'],
+      ['idle', 'Ирлээ юу{n}. Би бэлэн, чи бэлэн үү?'],
+      ['happy', 'Сайн уу{n}! Тархиа халаая.'],
+      ['wave', 'Сайн уу{n}! Нэг аяга цай уучихаад эхэлье.'],
+      ['cheer', 'Сайн уу{n}! Чамайг харангуут антенн минь гэрэлтчихлээ.', 'w'],
     ],
     new: [
       ['wave', 'Сайн уу{n}! Алдвал дахиад оролдож болно.'],
@@ -153,6 +167,8 @@ export const KINDS = kinds({
       ['happy', 'Буцаад ирлээ{n}! Өмнөхөө үргэлжлүүлье.'],
       ['idle', 'Хаана зогссоныг чинь тэмдэглээд авсан. Үргэлжлүүлье{n}.'],
       ['wave', 'Дутуу орхисон хичээл чинь хүлээж байна{n}. Явъя.'],
+      ['think', 'Өнгөрсөн удаа хаана зогссоныг тэмдэглэчихсэн{n}. Үргэлжлүүлье.'],
+      ['wave', 'Үлдсэн хэдийг нь хамт дуусгая{n}.'],
     ],
     low: [
       ['proud', 'Буцаад ирсэн чинь сайн{n}. Үлдсэнийг хамт хийе.'],
@@ -169,6 +185,8 @@ export const KINDS = kinds({
       ['happy', 'Ирлээ{n}! Их удсан шүү. Хамтдаа эхэлье.'],
       ['wow', 'Өө{n}! Намайг мартчихсан гэж бодлоо. Эхэлье.'],
       ['idle', 'Хэд хоног болжээ{n}. Эхнээс нь нэг сэргээе.'],
+      ['think', 'Сайн уу{n}. Хэд хоногт юу мартсаныг нэг шалгая.'],
+      ['wave', 'Буцаад ирлээ{n}. Эхний асуултаас аажуухан.'],
     ],
     low: [['happy', 'Эргээд ирсэн чинь сайн{n}. Аажуухан эхэлье.']],
     high: [
@@ -202,6 +220,14 @@ export const KINDS = kinds({
       ['happy', 'Зөв! Чи намайг ажилгүй болгох нь{n}.', 'w'],
       ['wow', 'Зөв! Чамаас өөр юм хүлээгээгүй.', 'w'],
       ['cheer', 'Зөв! Чамтай баг болсон маань азтай.', 'w'],
+      ['happy', 'Зөв! Цэвэрхэн бодлоо.'],
+      ['happy', 'Зөв! Алхам бүр нь таарсан.'],
+      ['cheer', 'Зөв! Антенн минь эргэчихлээ.'],
+      ['proud', 'Зөв! Энийг чи өөрөө оллоо.'],
+      ['happy', 'Зөв! Нэг оноо нэмлээ.'],
+      ['idle', 'Зөв. Ингээд л болох байсан юм.', 'c'],
+      ['cheer', 'Зөв! Тав өгөөч{n}.', 'w'],
+      ['happy', 'Зөв! Чамаас өөр хариу гарахгүй гэдгийг мэдэж байсан.', 'w'],
     ],
     new: [
       ['proud', 'Зөв! Чи хурдан сурч байна.'],
@@ -239,6 +265,10 @@ export const KINDS = kinds({
       ['cheer', 'Зөв! Би бүжиглэж эхэллээ{n}.', 'w'],
       ['cheer', 'Зөв! Алга ташиж байна шүү{n}.', 'w'],
       ['cheer', 'Зөв! Хоёулаа нэг хэмнэлтэй байна{n}.', 'w'],
+      ['cheer', 'Зөв! Ингээд л цувуулаад бай.'],
+      ['wow', 'Зөв! Би тоолохоо болилоо.'],
+      ['cheer', 'Зөв! Хойноос чинь гүйж амжихгүй нь.'],
+      ['cheer', 'Зөв! Тав өгөөч, дахиад нэг тав.', 'w'],
     ],
     low: [
       ['proud', 'Зөв! Дараалаад зөв байна. Чи чадаж байна.'],
@@ -275,6 +305,8 @@ export const KINDS = kinds({
       ['idle', 'Зөв.', 'c'],
       ['sulk', 'Зөв.', 's'],
       ['happy', 'Зөв! Хоёр дахь удаадаа ч гэсэн олсон нь олсон{n}.', 'w'],
+      ['happy', 'Зөв. Хоёр дахь оролдлого ч оролдлого.'],
+      ['think', 'Зөв. Одоо яагаад гэдгийг нь чи мэдэж байна.'],
     ],
     low: [
       ['proud', 'Зөв! Оролдсоор байгаад оллоо.'],
@@ -294,6 +326,8 @@ export const KINDS = kinds({
       ['idle', 'Зөв. За, давлаа.', 'c'],
       ['sulk', 'Зөв.', 's'],
       ['cheer', 'Зөв! Тэврэх гээд гараа дэлгэчихлээ{n}.', 'w'],
+      ['proud', 'Зөв! Хэцүү хэсгийг ард нь орхилоо.'],
+      ['wow', 'Зөв! Ингэж эргэж ирдэг юм уу?'],
     ],
     low: [['proud', 'Зөв! Харав уу, хэцүү ч гэсэн чадлаа.']],
   },
@@ -305,6 +339,8 @@ export const KINDS = kinds({
       ['sulk', 'Зөв. Тийм л байна.'],
       ['idle', 'Зөв. Нүднийхээ булангаар харлаа шүү.'],
       ['idle', 'Зөв. Дахиад нэг зөв хариулбал эргэж харна.'],
+      ['idle', 'Зөв. Харлаа, харлаа.'],
+      ['sulk', 'Зөв. Тэгсэн ч гараа задлаагүй шүү.'],
     ],
   },
   forgive: {
@@ -316,6 +352,8 @@ export const KINDS = kinds({
       ['cheer', 'Зөв! За, эргээд харлаа.'],
       ['wave', 'Зөв! За, гараа өгье.'],
       ['happy', 'Зөв! Тэгвэл эвлэрье.'],
+      ['wave', 'Зөв! За, гараа задаллаа. Цааш.'],
+      ['happy', 'Зөв! Болсон юм болсон. Цааш явъя.'],
     ],
   },
   wrong: {
@@ -338,6 +376,10 @@ export const KINDS = kinds({
       ['sulk', 'Яг биш. Хм.', 's'],
       ['oops', 'Яг биш. Санаа зоволтгүй{n}, би энд байна.', 'w'],
       ['think', 'Яг биш. Чи үүнийг олно гэдгийг би мэдэж байна.', 'w'],
+      ['think', 'Яг биш. Нэг хэсгээ цаасан дээр бичээд үз.'],
+      ['oops', 'Яг биш. Ойрхон байна шүү.'],
+      ['think', 'Яг биш. Нөхцөлд юу өгөгдсөнийг тоолоод үз.'],
+      ['think', 'Яг биш. Хамт нэг харъя{n}, хаана нь мухардав?', 'w'],
     ],
     new: [
       ['oops', 'Яг биш. Дахиад оролдож болно.'],
@@ -394,6 +436,8 @@ export const KINDS = kinds({
       ['frown', 'Яг биш. Уншаач.', 'c'],
       ['frown', 'Яг биш. Би гараа зөрүүлчихлээ шүү.', 'c'],
       ['sulk', 'Яг биш.', 's'],
+      ['frown', 'Яг биш. Хуруу чинь тархинаас түрүүлчихлээ.'],
+      ['think', 'Яг биш. Нэг, хоёр, гурав гэж тоолоод дараарай.'],
     ],
     high: [['frown', 'Яг биш. Хурдан ч гэлээ уншаад дар.']],
   },
@@ -408,6 +452,8 @@ export const KINDS = kinds({
       ['think', 'Яг биш. Түр завсарлаад ус уучихвал ч болно.'],
       ['sad', 'Яг биш. Ийм өдөр байдаг. Нэг нэгээр нь явъя.'],
       ['think', 'Яг биш. Энэ асуултыг дараа нь давтаад үзье.'],
+      ['think', 'Яг биш. Хамгийн энгийн жишээнээс эхэлье.'],
+      ['sad', 'Яг биш. Би ч бас толгойгоо маажиж байна. Хамт бодъё.'],
     ],
     low: [['sad', 'Яг биш. Би хажууд чинь байна. Хамт явъя.']],
   },
@@ -433,6 +479,8 @@ export const KINDS = kinds({
       ['think', 'Мэдэх хэсгээсээ эхлээд бод.'],
       ['think', 'Асуултын гол үгийг олоод үз.'],
       ['idle', 'Хм.', 'c'],
+      ['think', 'Жижиг жишээ сонгоод туршаад үз.'],
+      ['idle', 'Би энд сууж байна. Яаравчлах хэрэггүй.'],
     ],
     high: [['wow', 'Чамайг ингэж удаан бодохыг ховор хардаг.']],
   },
@@ -447,6 +495,8 @@ export const KINDS = kinds({
       ['think', 'Дараагийн удаа үүнийг санаарай.'],
       ['idle', 'За. Цааш.', 'c'],
       ['sulk', 'Хм.', 's'],
+      ['think', 'Хариу ба бодолтыг харьцуулаад, аль алхамд зөрснийг ол.'],
+      ['idle', 'Дараагийнх дээр энэ санаа хэрэг болно.'],
     ],
     low: [['think', 'Хариуг харах бас сурах арга. Цааш явъя.']],
   },
@@ -465,6 +515,11 @@ export const KINDS = kinds({
       ['frown', 'Юу вэ.', 'c'],
       ['happy', 'Чи намайг хөндөх дуртай юм аа{n}.', 'w'],
       ['cheer', 'Хи хи! Чамтай байхад уйдах завгүй.', 'w'],
+      ['wow', 'Ай! Антенн минь эргэлдчихлээ.'],
+      ['happy', 'Хи хи. Тэр миний гижигтэй газар.'],
+      ['idle', 'Тийм ээ? Би сонсож байна.'],
+      ['wave', 'Тав өгөх үү?'],
+      ['cheer', 'Хөөе{n}! Чи л намайг ингэж хөндөж зүрхэлдэг.', 'w'],
     ],
   },
   pokeMore: {
@@ -477,6 +532,8 @@ export const KINDS = kinds({
       ['frown', 'Би гараа зөрүүллээ шүү.'],
       ['frown', 'Дахиад хөндвөл нүүрээ буруулна шүү.'],
       ['frown', 'Хичээлээ хийгээч.'],
+      ['frown', 'Би хэврэг шүү.'],
+      ['frown', 'Антенн минь гэмтэчихнэ.'],
     ],
   },
   pokeSulk: {
@@ -486,6 +543,7 @@ export const KINDS = kinds({
       ['sulk', 'Хм.'],
       ['sulk', 'За, би ярихгүй.'],
       ['sulk', 'Зөв хариулахаас нааш ярихгүй.'],
+      ['sulk', 'Би одоо хана руу харна.'],
     ],
   },
   pokeIgnore: {
@@ -504,6 +562,8 @@ export const KINDS = kinds({
       ['wow', 'Алдаагүй дуусгалаа. Дараагийнх руу шууд оръё.'],
       ['idle', 'Бүгд шууд зөв. За, хүлээн зөвшөөрье.', 'c'],
       ['cheer', 'Бүгд шууд зөв{n}! Хоёулаа бүжиглэе.', 'w'],
+      ['cheer', 'Нэг ч алдаагүй! Антенн минь гялалзаж байна.'],
+      ['wow', 'Бүгд шууд зөв. Би тоолж амжсангүй.'],
     ],
     high: [['wow', 'Дахиад л алдаагүй. Чамд илүү хэцүү хичээл хэрэгтэй юм шиг.']],
   },
@@ -518,6 +578,8 @@ export const KINDS = kinds({
       ['happy', 'Дуусгалаа. Алдсанаа давтвал дараагийнх амар болно.'],
       ['idle', 'Дууслаа. Алдсанаа давт.', 'c'],
       ['happy', 'Сайн явлаа{n}. Алдсанаа хамт давтъя, би туслана.', 'w'],
+      ['think', 'Дуусгалаа. Алдсан хэд чинь дараагийн удаад хамгийн амар нь болно.'],
+      ['happy', 'Дууслаа. Алдсанаа нэг давтъя, тэгээд л болно.'],
     ],
     low: [
       ['proud', 'Дуусгалаа! Алдсанаа давтвал бүр амархан болно.'],
@@ -535,6 +597,8 @@ export const KINDS = kinds({
       ['proud', 'Хэцүү байсан ч орхиогүй.'],
       ['idle', 'Дууслаа. Алдсанаа давтъя.', 'c'],
       ['proud', 'Хэцүү байсан ч хамт дуусгалаа{n}. Гараа өг.', 'w'],
+      ['proud', 'Хэцүү хичээл байсан. Эцэст нь хүрсэн нь чухал.'],
+      ['think', 'Энэ хичээл дээр хоёулаа дахиад нэг ирэх хэрэгтэй.'],
     ],
     low: [['proud', 'Дуусгасан чинь өөрөө ахиц. Алдсанаа давтъя.']],
   },
@@ -556,8 +620,198 @@ export const KINDS = kinds({
       ['proud', 'Алдсанаа засчихлаа.'],
       ['happy', 'Давтлага дууслаа. Эдгээр чинь одоо чамд амар.'],
       ['happy', 'Давтсан чинь дэмий биш.'],
+      ['happy', 'Алдсан бүхэн одоо ойлгомжтой боллоо.'],
+      ['proud', 'Давтаж дуусгалаа. Одоо эдгээр чинь чиний мэддэг юм.'],
     ],
     low: [['proud', 'Давтаж дуусгалаа. Энэ чинь жинхэнэ ахиц.']],
+  },
+  // A right answer at the first try after thinking long (as long as Бодоо's patience, NUDGE): the thinking paid.
+  rightSlow: {
+    name: 'Удаан бодож байгаад шууд зөв хариулахад',
+    test: 'first',
+    all: [
+      ['proud', 'Зөв! Удаан бодсон нь дэмий байсангүй.'],
+      ['proud', 'Зөв! Яараагүй нь зөв байжээ.'],
+      ['happy', 'Зөв! Сайн бодоход ийм л үр дүн гардаг.'],
+      ['wow', 'Зөв! Би хүлээгээд л байсан, чи олчихлоо.'],
+      ['think', 'Зөв! Бодолт чинь цаасан дээр ч сайхан харагдаж байгаа байх.'],
+      ['idle', 'Зөв. Удсан ч оллоо.', 'c'],
+      ['sulk', 'Зөв.', 's'],
+      ['proud', 'Зөв! Чамайг бодож байхад би чимээгүй л суусан{n}.', 'w'],
+    ],
+    low: [['proud', 'Зөв! Удаан бодоод олох бол жинхэнэ сурах.']],
+  },
+  // On a topic's page (/topics/{id}): Бодоо sits in a corner, the student can move it (lib/buddy Brain.topic…).
+  topicIntro: {
+    name: 'Сэдэв дээр анх гарахдаа',
+    test: null,
+    all: [
+      ['wave', 'Сайн уу{n}! Би Бодоо. Энд ч хажууд чинь сууна. Намайг удаан дараад зөөж болно.'],
+      ['wave', 'Би энд суугаад харж байя{n}. Саад болбол намайг удаан дараад зөөчих.'],
+    ],
+  },
+  topicHello: {
+    name: 'Сэдэв нээхэд',
+    test: null,
+    all: [
+      ['wave', 'Сайн уу{n}! Энэ сэдвийн бодлогуудыг хамт бодъё.'],
+      ['think', 'Эхлээд хичээлийг нь уншаад, дараа нь бодлого руу оръё{n}.'],
+      ['idle', 'Цаас, харандаа бэлэн үү{n}? Бодлогууд доор байна.'],
+      ['wave', 'Нэг нэгээр нь бодъё{n}. Яарах хэрэггүй.'],
+      ['happy', 'Шинэ сэдэв{n}! Нэгдүгээр бодлогоос эхэлье.'],
+      ['idle', 'Би энд сууж байя. Эхэл{n}.'],
+      ['idle', 'За. Бодлогоо бод.', 'c'],
+      ['cheer', 'Хоёулаа энэ сэдвийг ч бас давна{n}.', 'w'],
+    ],
+    low: [['think', 'Хичээлийг нь эхлээд сайн уншвал бодлого амар болдог{n}.']],
+    high: [['wow', 'Энэ сэдвийг хэр хурдан бодох бол{n}? Харъя.']],
+  },
+  topicBack: {
+    name: 'Дутуу сэдэвтээ буцаж ирэхэд',
+    test: null,
+    all: [
+      ['wave', 'Буцаад ирлээ{n}! {d} бодлого үлдсэн.'],
+      ['idle', 'Үргэлжлүүлье{n}. Үлдсэн {d} бодлого чамайг хүлээж байна.'],
+      ['think', 'Хаана зогссоноо задаргаанаас харж болно{n}. {d} үлдсэн.'],
+      ['idle', '{d} бодлого үлдсэн.', 'c'],
+      ['happy', 'Чи эргээд ирнэ гэдгийг мэдэж байсан{n}. {d} үлдлээ.', 'w'],
+    ],
+  },
+  topicDone: {
+    name: 'Бодож дуусгасан сэдвээ нээхэд',
+    test: null,
+    all: [
+      ['proud', 'Энэ сэдвийг бүгдийг нь бодчихсон байна{n}.'],
+      ['think', 'Бодоод дууссан сэдэв. Алдсанаа «Дахин бодох»-оор бодоод үзэх үү?'],
+      ['idle', 'Энд бүх бодлого бодогдсон. Дахин эхнээс нь бодвол улам бат болно.'],
+      ['idle', 'Энэ сэдэв дууссан.', 'c'],
+    ],
+  },
+  // The first answer counts and stays: the right answer and the solution show under the problem.
+  topicWrong: {
+    name: 'Сэдвийн бодлогыг анх алдахад',
+    test: 'first',
+    all: [
+      ['oops', 'Яг биш. Доор бодолт нь байна, нэг хараарай.'],
+      ['think', 'Яг биш. Бодолтыг нь хараад «Дахин бодох»-оор дахиад бодоод үз.'],
+      ['think', 'Яг биш. Алдаа хаана байгааг олбол хагас нь болсон.'],
+      ['think', 'Яг биш. Аль алхамдаа андуурснаа бодолттой харьцуулаарай.'],
+      ['oops', 'Яг биш. Нэг алдаа бол дараагийнхыг зөв бодох шалтгаан.'],
+      ['frown', 'Яг биш. Бодолтыг нь хар.', 'c'],
+      ['sulk', 'Яг биш.', 's'],
+      ['oops', 'Яг биш. Санаа зоволтгүй{n}, бодолтыг нь хамт харъя.', 'w'],
+    ],
+    low: [['think', 'Яг биш. Бодолтыг нь мөр мөрөөр нь уншаарай, тэгээд дахин бод.']],
+    high: [['wow', 'Яг биш. Чамд ховор. Бодолтоос юу өөр байгааг хар.']],
+  },
+  topicWait: {
+    name: 'Багш шалгах хариулт илгээхэд',
+    test: null,
+    all: [
+      ['idle', 'Илгээлээ. Багш шалгаад хэлнэ.'],
+      ['think', 'Багш хараад дүгнэнэ. Дараагийнх руу явъя.'],
+      ['idle', 'Илгээчихлээ. Бодолтын зураг тод гарсан бол багшид амар.'],
+      ['idle', 'Илгээлээ.', 'c'],
+    ],
+  },
+  practiceRight: {
+    name: 'Дахин бодоод зөв гаргахад',
+    test: null,
+    all: [
+      ['happy', 'Зөв. Энэ удаа оллоо.'],
+      ['proud', 'Зөв! Одоо ойлгосон байна.'],
+      ['proud', 'Зөв! Алдаанаасаа сурсан нь энэ.'],
+      ['happy', 'Зөв! Дүнд нь орохгүй ч толгойд чинь орлоо.'],
+      ['idle', 'Зөв.', 'c'],
+      ['sulk', 'Зөв.', 's'],
+    ],
+  },
+  practiceWrong: {
+    name: 'Дахин бодоод алдахад',
+    test: null,
+    all: [
+      ['think', 'Яг биш. Бодолтыг нь дахин нэг хараарай.'],
+      ['think', 'Яг биш. Бодолтын эхний мөрийг дагаад бодоод үз.'],
+      ['oops', 'Яг биш. Хатуухан бодлого юм аа.'],
+      ['idle', 'Яг биш.', 'c'],
+      ['sulk', 'Яг биш.', 's'],
+    ],
+  },
+  topicAll: {
+    name: 'Сэдвийн бүх бодлогыг зөв бодоход',
+    test: null,
+    all: [
+      ['cheer', 'Бүгдийг нь зөв бодлоо. Гайхалтай!'],
+      ['cheer', 'Нэг ч алдаагүй сэдэв. Гайхалтай!'],
+      ['wow', 'Бүгд зөв! Антенн минь гялалзаж байна.'],
+      ['idle', 'Бүгд зөв. За, хүлээн зөвшөөрье.', 'c'],
+      ['cheer', 'Бүгд зөв{n}! Хоёулаа бүжиглэе.', 'w'],
+    ],
+  },
+  topicEnd: {
+    name: 'Сэдвийн бүх бодлогыг бодож дуусахад',
+    test: null,
+    all: [
+      ['happy', 'Бүгдийг нь бодлоо. Алдсанаа «Дахин бодох»-оор нэг давтаарай.'],
+      ['think', 'Сэдэв дууслаа. Алдсан бодлогуудаа дахин нэг бодоод үзээрэй.'],
+      ['proud', 'Бодож дуусгалаа. Бодолтуудыг нь нэг гүйлгээд харчих.'],
+      ['idle', 'Дууслаа. Алдсанаа давт.', 'c'],
+      ['proud', 'Бүгдийг нь хамт бодлоо{n}. Алдсанаа давтвал бүрэн.', 'w'],
+    ],
+  },
+  topicEndWait: {
+    name: 'Сэдвийг дуусгахад багш шалгах нь үлдвэл',
+    test: null,
+    all: [
+      ['happy', 'Бүгдийг нь бодлоо. Үлдсэнийг нь багш шалгана.'],
+      ['idle', 'Дууслаа. Багш шалгаад дүнг чинь хэлнэ.'],
+    ],
+  },
+  // Picked up and carried (a long press), put down, shaken while carried, woken.
+  lift: {
+    name: 'Өргөж зөөхөд',
+    test: null,
+    all: [
+      ['wow', 'Өө! Өндөр юм аа.'],
+      ['wow', 'Хаашаа явах вэ?'],
+      ['wow', 'Болгоомжтой!'],
+      ['wow', 'Ий, нисэж байна!'],
+      ['wow', 'Хөлөө татчихлаа.'],
+      ['idle', 'Хм.', 'c'],
+    ],
+  },
+  drop: {
+    name: 'Тавихад',
+    test: null,
+    all: [
+      ['idle', 'За, эндээс харъя.'],
+      ['happy', 'Ингээд суучихлаа.'],
+      ['idle', 'Энд чамд саад болохгүй.'],
+      ['wave', 'Шинэ газар. Эндээс бүх юм харагдаж байна.'],
+      ['happy', 'Буулаа! Хөл минь газар хүрлээ.'],
+      ['idle', 'За.', 'c'],
+    ],
+  },
+  dizzy: {
+    name: 'Сэгсрэхэд',
+    test: null,
+    all: [
+      ['dizzy', 'Толгой эргэлээ…'],
+      ['dizzy', 'Ай ай, бүх юм эргэлдэж байна.'],
+      ['dizzy', 'Зогсоо, зогсоо… Од харагдаж байна.'],
+      ['dizzy', 'Би одоо тоогоо ч тоолж чадахгүй нь…'],
+    ],
+  },
+  wake: {
+    name: 'Нойрноос сэрэхдээ',
+    test: null,
+    all: [
+      ['wow', 'Аа! Би нүдээ аниагүй шүү.'],
+      ['think', 'Хм? Би унтаагүй ээ, бодож байсан.'],
+      ['wave', 'Аа-аа… За, сэрлээ. Хаана хүрсэн билээ?'],
+      ['wow', 'Өө, эргээд ирлээ юу? Үргэлжлүүлье.'],
+      ['idle', 'Хм. Сэрлээ.', 'c'],
+    ],
   },
 });
 export type Kind = keyof typeof KINDS;
@@ -830,8 +1084,12 @@ export class Brain {
   private best0: number;
   private noticed = false;
   private told: number[] = [];
+  private topic: boolean;
+  private shakes = 0;
+  private wakes = 0;
 
-  constructor(o: {group: Group; name?: string; stats?: Stats; write?: Write; mem?: Mem; remember?: Remember; now?: () => number; rand?: () => number}) {
+  constructor(o: {group: Group; name?: string; stats?: Stats; write?: Write; mem?: Mem; remember?: Remember; now?: () => number; rand?: () => number; topic?: boolean}) {
+    this.topic = !!o.topic;
     this.group = o.group;
     this.name = o.name ?? '';
     this.stats = o.stats ?? {};
@@ -842,6 +1100,7 @@ export class Brain {
     this.rand = o.rand ?? Math.random;
     this.warm = this.mem.bond >= BOND_CLOSE ? WARM : this.mem.bond >= BOND_NEAR ? 1 : 0;
     this.best0 = this.mem.best;
+    this.stepAt = this.now();
   }
 
   /** Turned away (until a right answer). */
@@ -911,13 +1170,7 @@ export class Brain {
   hello(o: {back: boolean; away: number; fresh: boolean}): Talk {
     const now = this.now();
     const m = this.mem;
-    const today = localDay(now);
-    if (this.remember && m.day !== today) {
-      m.days = m.day === today - 1 ? m.days + 1 : 1;
-      m.day = today;
-      m.bond += 1;
-      this.remember({day: m.day, days: m.days, bond: m.bond});
-    }
+    this.meet();
     let kind: Kind;
     if (o.fresh) kind = 'intro';
     else if (m.sulk) {
@@ -936,6 +1189,33 @@ export class Brain {
       kind = may[Math.min(may.length - 1, Math.floor(this.rand() * may.length))];
     }
     const t = this.say(kind, {d: m.days}, kind === 'helloCool' ? null : this.tone());
+    if (t.mood === 'sulk' && kind !== 'helloCool') this.setChill(3);
+    return t;
+  }
+
+  /** A day met for the first time is remembered: days in a row, and a step closer. */
+  private meet() {
+    const m = this.mem;
+    const today = localDay(this.now());
+    if (this.remember && m.day !== today) {
+      m.days = m.day === today - 1 ? m.days + 1 : 1;
+      m.day = today;
+      m.bond += 1;
+      this.remember({day: m.day, days: m.days, bond: m.bond});
+    }
+  }
+
+  /** The first words on a topic's page: `left` problems of `total` not answered yet (this time); `first`: Бодоо was
+   * never on a topic's page on this device (it says it can be moved). */
+  topicStart(o: {left: number; total: number; first: boolean}): Talk {
+    this.meet();
+    let kind: Kind;
+    if (this.mem.sulk) {
+      kind = 'helloCool';
+      this.keepSulk(false);
+      this.chill = 1;
+    } else kind = o.first ? 'topicIntro' : o.left === 0 ? 'topicDone' : o.left < o.total ? 'topicBack' : 'topicHello';
+    const t = this.say(kind, {d: o.left}, kind === 'helloCool' ? null : this.tone());
     if (t.mood === 'sulk' && kind !== 'helloCool') this.setChill(3);
     return t;
   }
@@ -989,9 +1269,14 @@ export class Brain {
         this.noticed = true;
         return this.say('record', {}, null);
       }
-      return this.say(tries >= 2 || (tries === 0 && run >= 2) ? 'comeback' : tries ? 'rightLate' : streak + 1 >= 3 ? 'streak' : 'right', {}, tone);
+      // A try after the answer that counts, on a topic: practice.
+      if (this.topic && tries) return this.say('practiceRight', {}, tone);
+      // Long on it (as long as Бодоо waits before it says something) and then right at once: the thinking paid.
+      const slow = tries === 0 && t - this.stepAt >= NUDGE[this.group];
+      return this.say(tries >= 2 || (tries === 0 && run >= 2) ? 'comeback' : tries ? 'rightLate' : streak + 1 >= 3 ? 'streak' : slow ? 'rightSlow' : 'right', {}, tone);
     }
-    const rush = tries === 0 ? t - this.stepAt < RUSH_FIRST : t - this.wrongAt < RUSH_AGAIN;
+    // On a topic the first answer may have been worked out on paper long before it is put in: not taken as rushed.
+    const rush = tries === 0 ? !this.topic && t - this.stepAt < RUSH_FIRST : t - this.wrongAt < RUSH_AGAIN;
     this.wrongAt = t;
     if (rush) {
       if (this.chill < 2) this.chill = 2;
@@ -1003,7 +1288,57 @@ export class Brain {
       if (this.chill > 1) this.setChill(1);
       return this.say('frustrated', {}, null);
     }
+    if (this.topic) return this.say(tries === 0 ? 'topicWrong' : 'practiceWrong', {}, tone);
     return this.say(tries === 0 ? 'wrong' : hint ? 'wrongHint' : 'wrongShow', {}, tone);
+  }
+
+  /** On a topic: an answer sent for the teacher to check (no right answer to tell it by). */
+  sent(): Talk {
+    return this.say('topicWait');
+  }
+
+  /** On a topic: every problem answered (this time): all right, or not, or some wait for the teacher. A step closer. */
+  topicEnd(all: boolean, wait: boolean): Talk {
+    // No next question to tell how the last lines went.
+    this.waiting = this.waiting.filter((w) => w.test !== 'try' && w.test !== 'first');
+    if (this.remember) {
+      this.mem.bond += 1;
+      this.remember({bond: this.mem.bond});
+    }
+    return this.say(wait ? 'topicEndWait' : all ? 'topicAll' : 'topicEnd');
+  }
+
+  /** Turned away: no word for being picked up, put down or woken, only what it does. */
+  private away(act: string): Talk {
+    return {...this.say('pokeIgnore', {}, null), act};
+  }
+
+  /** Picked up with a long press. */
+  lift(): Talk {
+    return this.sulking ? this.away('Бодоо нүүрээ буруулав.') : this.say('lift');
+  }
+
+  /** Put down where the student carried it. */
+  drop(): Talk {
+    return this.sulking ? this.away('Бодоо нүүрээ буруулав.') : this.say('drop');
+  }
+
+  /** Shaken while carried: dizzy (turned away or not). Shaken again in the same sitting, it is cross after. */
+  shake(): Talk {
+    this.shakes += 1;
+    if (this.shakes >= 2) {
+      if (this.chill < 2) this.chill = 2;
+      this.warm = Math.max(this.warm - 1, -2);
+    }
+    return this.say('dizzy', {}, null);
+  }
+
+  /** Woken from a doze (the student back after a while away from the page): a word the first two times in a sitting,
+   * then only its face (a student who works long on paper would hear it too often). */
+  wake(): Talk {
+    this.wakes += 1;
+    if (this.sulking) return this.away('Бодоо нүдээ нээгээд нүүрээ буруулав.');
+    return this.wakes > 2 ? quiet('wow') : this.say('wake');
   }
 
   /** The answer was looked at: what was said at the wrong try did not help. */

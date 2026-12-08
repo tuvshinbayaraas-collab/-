@@ -1,8 +1,10 @@
 // «Бодоо»: the step lessons' companion, drawn here (no picture files, nothing to download) in the site's own colours,
 // the logo's blue square with its yellow dot. It moves by CSS (index.css, «.bd»): blinks and breathes while waiting,
 // jumps at a right answer, shakes its head at a wrong one, droops when sad, crosses its arms when annoyed and puffs its
-// cheeks and turns away when it sulks (lib/buddy says when). With reduced motion it only changes its face. It can wear
-// what the student has earned (lib/buddy WEARS): a cap, a scarf, glasses, a flower or a crown.
+// cheeks and turns away when it sulks (lib/buddy says when), shuts its eyes and breathes slow with z's rising when it
+// dozes, and sways with spinning eyes and stars when it is dizzy (shaken while carried, components/FloatBuddy). With
+// reduced motion it only changes its face. It can wear what the student has earned (lib/buddy WEARS): a cap, a scarf,
+// glasses, a flower or a crown.
 import {useId, type ReactNode} from 'react';
 import type {Mood, Wear} from '../lib/buddy';
 
@@ -47,6 +49,15 @@ export default function Buddy({mood, size, play, still, wear}: {mood: Mood; size
               <circle cx="49" cy="56.5" r="1.7" fill="#fff" />
               <circle cx="77" cy="56.5" r="1.7" fill="#fff" />
             </g>
+          </g>
+          {/* Shut, dozing; spinning, dizzy. */}
+          <g className="bd-sleep" fill="none" stroke="#161a45" strokeWidth="3" strokeLinecap="round">
+            <path d="M38 58 Q46 64.5 54 58" />
+            <path d="M66 58 Q74 64.5 82 58" />
+          </g>
+          <g className="bd-spin" fill="none" stroke="#161a45" strokeWidth="2.2" strokeLinecap="round">
+            <path d="M46 57 a1.5 1.5 0 0 1 3 0 a3 3 0 0 1 -6 0 a4.5 4.5 0 0 1 9 0 a6 6 0 0 1 -12 0" />
+            <path d="M74 57 a1.5 1.5 0 0 1 3 0 a3 3 0 0 1 -6 0 a4.5 4.5 0 0 1 9 0 a6 6 0 0 1 -12 0" />
           </g>
           {wear === 'glasses' && (
             <g fill="none" stroke="#161a45" strokeWidth="2.5" strokeLinecap="round">
@@ -129,10 +140,21 @@ export default function Buddy({mood, size, play, still, wear}: {mood: Mood; size
         <Star x={106} y={22} r={5} />
         <Star x={104} y={54} r={4} />
       </g>
+      <g className="bd-daze" fill="#ffbf2e">
+        <Star x={36} y={19} r={4.5} />
+        <Star x={88} y={13} r={4} />
+        <Star x={50} y={8} r={3} />
+      </g>
+      <g className="bd-zz" fill="none" stroke="#6b86ff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+        <Zed x={86} y={26} s={6} />
+        <Zed x={96} y={12} s={8} />
+        <Zed x={107} y={-4} s={10} />
+      </g>
     </svg>
   );
 }
 
+const Zed = ({x, y, s}: {x: number; y: number; s: number}) => <path d={`M${x} ${y} h${s} l${-s} ${s} h${s}`} />;
 const Star = ({x, y, r}: {x: number; y: number; r: number}) => <path d={`M${x} ${y - r} Q${x} ${y} ${x + r} ${y} Q${x} ${y} ${x} ${y + r} Q${x} ${y} ${x - r} ${y} Q${x} ${y} ${x} ${y - r} Z`} />;
 
 /** Бодоо to tap: it answers (glad, then cross, then it turns away: lib/buddy). */

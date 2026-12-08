@@ -161,6 +161,9 @@
           "buddyOff": {
             ".validate": "newData.isBoolean()"
           },
+          "buddyTopicOff": {
+            ".validate": "newData.isBoolean()"
+          },
           "unlocked": {
             "$k": {
               ".validate": "$k.matches(/^[a-z0-9]{1,20}$/) && newData.isNumber() && newData.val() <= now"

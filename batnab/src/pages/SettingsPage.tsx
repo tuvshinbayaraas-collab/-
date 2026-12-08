@@ -1,4 +1,4 @@
-import {Bell, BellOff, ChevronRight, CircleHelp, Clock, Forward, LayoutList, Medal, Monitor, Moon, PanelTop, Settings2, Smile, Sun, Trophy, Type, UserRound} from 'lucide-react';
+import {Bell, BellOff, ChevronRight, CircleHelp, Clock, Forward, LayoutList, Medal, Monitor, Moon, Move, PanelTop, Settings2, Smile, Sun, Trophy, Type, UserRound} from 'lucide-react';
 import {useState, type ReactNode} from 'react';
 import {useGuideRole} from '../components/Guide';
 import {InactiveNote, LockedNote} from '../components/Notices';
@@ -142,8 +142,9 @@ export default function SettingsPage() {
         {toggle('autoNext', 'green', <Forward size={18} />, 'Дараагийн бодлого руу шилжих', 'Хариултаа сонгомогц дараагийн бодлого руу өөрөө гүйлгэнэ.')}
       </Group>
 
-      <Group title="Алхамт хичээл">
-        {toggle('buddyOff', 'blue', <Smile size={18} />, 'Бодоог харуулах', 'Хичээл дээр хариулт бүрт Бодоо үг хэлж, хөдөлнө, чамайг санана. Аль үг нь тусалдгийг нэргүй тоолно.', true)}
+      <Group title="Бодоо">
+        {toggle('buddyOff', 'blue', <Smile size={18} />, 'Бодоог харуулах', 'Хичээл, сэдэв дээр хариулт бүрт Бодоо үг хэлж, хөдөлнө, чамайг санана. Аль үг нь тусалдгийг нэргүй тоолно.', true)}
+        {!prefs.buddyOff && toggle('buddyTopicOff', 'blue', <Move size={18} />, 'Сэдэв дээр ч харуулах', 'Бодлого бодох үед буланд сууна. Удаан дараад хүссэн газраа зөөнө.', true)}
       </Group>
 
       <Group title="Харагдац">

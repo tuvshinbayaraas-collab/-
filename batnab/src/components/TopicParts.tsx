@@ -210,6 +210,9 @@ export function ProblemView(props: {
   mark?: Mark | null;
   teacher?: boolean;
   onOutcome?: (o: Outcome) => void;
+  /** An answer put in just now (not one shown from before): right by the key or not (null: no key, the teacher
+   * checks it), and whether it was practice (a try after the one that counts). Not for the teacher. */
+  onTry?: (t: {ok: boolean | null; practice: boolean}) => void;
   review?: (right: boolean) => void;
   ask?: string;
   heading?: string;
@@ -224,7 +227,7 @@ export function ProblemView(props: {
   /** A line under the problem (the teacher's «алдаатай нь» view: how many got it wrong). */
   note?: ReactNode;
 }) {
-  const {tid, p, num, teacher, onOutcome, review, ask, heading, mark, stepped, round, note} = props;
+  const {tid, p, num, teacher, onOutcome, onTry, review, ask, heading, mark, stepped, round, note} = props;
   const again2 = !!round && round > 1;
   const [help, setHelp] = useState(0);
   const first = review ? undefined : props.first;
@@ -288,6 +291,7 @@ export function ProblemView(props: {
       if (practice || teacher || first) {
         const key = await readKey(tid, p.id);
         setOutcome({a: value, key});
+        if (!teacher) onTry?.({ok: key === null ? null : verdict(value, key, null) === true, practice: true});
         if (review && !reported && key !== null) {
           setReported(true);
           setRec({a: value, key});
@@ -301,6 +305,7 @@ export function ProblemView(props: {
         setOutcome(o);
         setRec(o);
         onOutcome?.(o);
+        onTry?.({ok: key === null ? null : verdict(value, key, null) === true, practice: false});
       }
     } catch (err) {
       setError(/permission/i.test((err as Error).message) ? 'Хариултыг илгээж чадсангүй. Сэдэв хаагдсан эсэхийг багшаасаа асууна уу.' : (err as Error).message);

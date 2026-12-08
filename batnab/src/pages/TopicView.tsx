@@ -3,6 +3,8 @@ import {useEffect, useRef, useState, type MouseEvent} from 'react';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import {isPerfect, PerfectTitle, ResultCard} from '../components/Perfect';
 import {ProblemView, Rich, TopicPicture} from '../components/TopicParts';
+import {TopicBuddy, type TopicTalk} from '../components/FloatBuddy';
+import {usePrefs} from '../lib/prefs';
 import VideoEmbed from '../components/VideoEmbed';
 import {addMistakes, useMistakes} from '../lib/mistakes';
 import {focusOn} from '../lib/focus';
@@ -38,6 +40,9 @@ export default function TopicView({id}: {id: string}) {
   const [view, setView] = useState<number | null>(null);
   const mistakes = useMistakes(uid);
   const list = useRef<HTMLOListElement>(null);
+  // Бодоо in a corner while a student solves (not the teacher): unless turned off (everywhere, or on topics).
+  const prefs = usePrefs();
+  const buddy = useRef<TopicTalk | null>(null);
   const t0 = topics?.find((x) => x.id === id);
   const last = Math.max(1, ...Object.keys(rounds ?? {}).map(Number).filter((n) => n > 1));
   const current = view ?? Math.max(last, next ?? 1);
@@ -130,6 +135,7 @@ export default function TopicView({id}: {id: string}) {
   };
   const jump = (i: number) => (list.current?.children[i] as HTMLElement | undefined)?.scrollIntoView({behavior: 'smooth', block: 'start'});
   const map = !session.admin && total > 0;
+  const buddyOn = student && !!uid && !prefs.buddyOff && !prefs.buddyTopicOff && total > 0;
   // The teacher came from the topic's results to show this problem to the class: back there, to the same problem.
   const back = session.admin && query.get('from') === 'results' ? `/admin/topic/${t.id}?results${focus ? `=${encodeURIComponent(focus)}` : ''}` : null;
   const shown = misses ? misses.shown.map((x) => ({p: x.stat.p, i: x.i, miss: x})) : t.problems.map((p, i) => ({p, i, miss: null}));
@@ -258,6 +264,15 @@ export default function TopicView({id}: {id: string}) {
                     // A wrong first answer goes into the mistakes notebook (once): wrong by the teacher's mark, else the key.
                     if (current === 1 && !session.admin && mistakes && o.key !== null && verdict(o.a, o.key, marked[p.id]) === false) addMistakes([{s: 'p', t: t.id, q: p.id}], mistakes).catch(() => {});
                   }}
+                  onTry={
+                    buddyOn
+                      ? (r) => {
+                          // `now` is from before this answer: the last problem answered ends this time at the topic.
+                          const end = !r.practice && now.done + 1 >= total ? {all: now.right + (r.ok ? 1 : 0) === total, wait: current === 1 && now.wait + (r.ok === null ? 1 : 0) > 0} : null;
+                          buddy.current?.tried(p.id, r.ok, r.practice, end, current > 1);
+                        }
+                      : undefined
+                  }
                 />
               ))}
             </ol>
@@ -265,6 +280,7 @@ export default function TopicView({id}: {id: string}) {
         )}
         {!t.lesson.length && !t.problems.length && <p className="mt-8 rounded-2xl bg-neutral-900 p-6 text-center text-neutral-400">Энэ сэдэвт одоогоор агуулга алга.</p>}
       </div>
+      {buddyOn && <TopicBuddy key={t.id} uid={uid} left={total - now.done} total={total} api={buddy} />}
     </div>
   );
 }
