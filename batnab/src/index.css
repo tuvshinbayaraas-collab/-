@@ -567,32 +567,58 @@
 .bd .bd-fig,
 .bd .bd-shade { transform-box: view-box; transform-origin: 60px 110px; }
 .bd .bd-eyes { transform-box: view-box; transform-origin: 60px 57px; }
+.bd .bd-face { transform-box: view-box; transform-origin: 60px 62px; }
 .bd .bd-arm-l { transform-box: view-box; transform-origin: 25px 68px; }
 .bd .bd-arm-r { transform-box: view-box; transform-origin: 95px 68px; }
 .bd .bd-dot { transform-box: view-box; transform-origin: 60px 31px; }
+.bd :is(.bd-cheek, .bd-tear, .bd-m-o) { transform-box: fill-box; transform-origin: center; }
 .bd .bd-shade { fill: currentColor; opacity: 0.12; }
-.bd .bd-joy,
-.bd .bd-brow,
-.bd .bd-m-open,
-.bd .bd-m-wavy,
-.bd .bd-m-o,
-.bd .bd-spark { display: none; }
-.bd:is([data-mood='happy'], [data-mood='cheer']) .bd-eyes,
-.bd:is([data-mood='happy'], [data-mood='cheer'], [data-mood='oops'], [data-mood='think']) .bd-m-smile { display: none; }
-.bd:is([data-mood='happy'], [data-mood='cheer']) :is(.bd-joy, .bd-m-open) { display: inline; }
-.bd[data-mood='cheer'] .bd-spark { display: inline; }
-.bd:is([data-mood='oops'], [data-mood='think']) .bd-brow { display: inline; }
+/* Shown only by the moods below. */
+.bd :is(.bd-joy, .bd-lid, .bd-tear, .bd-brow, .bd-brow-x, .bd-brow-up, .bd-m-open, .bd-m-wavy, .bd-m-o, .bd-m-frown, .bd-m-flat, .bd-m-pout, .bd-spark) { display: none; }
+/* Eyes: shut in a smile when glad or proud, half shut in a sulk. */
+.bd:is([data-mood='happy'], [data-mood='cheer'], [data-mood='proud']) .bd-eyes { display: none; }
+.bd:is([data-mood='happy'], [data-mood='cheer'], [data-mood='proud']) .bd-joy { display: inline; }
+.bd[data-mood='sulk'] .bd-lid { display: inline; }
+/* Brows: worried, cross, raised. */
+.bd:is([data-mood='oops'], [data-mood='think'], [data-mood='sad']) .bd-brow { display: inline; }
+.bd:is([data-mood='frown'], [data-mood='sulk']) .bd-brow-x { display: inline; }
+.bd[data-mood='wow'] .bd-brow-up { display: inline; }
+/* Mouths: the smile unless the mood has its own. */
+.bd:not([data-mood='idle'], [data-mood='wave'], [data-mood='proud']) .bd-m-smile { display: none; }
+.bd:is([data-mood='happy'], [data-mood='cheer']) .bd-m-open { display: inline; }
 .bd[data-mood='oops'] .bd-m-wavy { display: inline; }
-.bd[data-mood='think'] .bd-m-o { display: inline; }
+.bd:is([data-mood='think'], [data-mood='wow']) .bd-m-o { display: inline; }
+.bd[data-mood='wow'] .bd-m-o { transform: scale(1.35); }
+.bd[data-mood='sad'] :is(.bd-m-frown, .bd-tear) { display: inline; }
+.bd[data-mood='frown'] .bd-m-flat { display: inline; }
+.bd[data-mood='sulk'] .bd-m-pout { display: inline; }
+.bd[data-mood='cheer'] .bd-spark { display: inline; }
+/* Puffed cheeks in a sulk. */
+.bd[data-mood='sulk'] .bd-cheek { transform: scale(1.45); opacity: 0.85; }
+/* Arms: up when glad (one when proud), out when surprised, down when sad, folded when annoyed or sulking. */
 .bd:is([data-mood='happy'], [data-mood='cheer']) .bd-arm-l { transform: rotate(122deg); }
 .bd:is([data-mood='happy'], [data-mood='cheer']) .bd-arm-r { transform: rotate(-122deg); }
 .bd[data-mood='wave'] .bd-arm-r { transform: rotate(-100deg); }
+.bd[data-mood='proud'] .bd-arm-r { transform: rotate(-108deg); }
+.bd[data-mood='wow'] .bd-arm-l { transform: rotate(62deg); }
+.bd[data-mood='wow'] .bd-arm-r { transform: rotate(-62deg); }
 .bd[data-mood='oops'] .bd-arm-l { transform: rotate(-18deg); }
 .bd[data-mood='oops'] .bd-arm-r { transform: rotate(18deg); }
+.bd[data-mood='sad'] .bd-arm-l { transform: rotate(-26deg); }
+.bd[data-mood='sad'] .bd-arm-r { transform: rotate(26deg); }
+.bd:is([data-mood='frown'], [data-mood='sulk']) .bd-arm { stroke: #26309e; }
+.bd:is([data-mood='frown'], [data-mood='sulk']) .bd-arm-l { transform: translate(5px, 13px) rotate(-128deg); }
+.bd:is([data-mood='frown'], [data-mood='sulk']) .bd-arm-r { transform: translate(-5px, 13px) rotate(128deg); }
+/* Where it looks, and the face turned. */
 .bd[data-mood='oops'] .bd-look { transform: translate(-2px, 2.5px); }
 .bd[data-mood='think'] .bd-look { transform: translate(2.5px, -3px); }
+.bd[data-mood='sad'] .bd-look { transform: translate(0, 3px); }
+.bd[data-mood='sulk'] .bd-look { transform: translate(-3.5px, 1px); }
 .bd[data-mood='think'] .bd-face { transform: translateX(1.5px); }
+.bd[data-mood='sulk'] .bd-face { transform: translateX(-3px); }
+.bd[data-mood='proud'] .bd-face { transform: translateY(-1.5px); }
 @media (prefers-reduced-motion: no-preference) {
+  .bd.bd-still :is(*, *::before) { animation: none !important; }
   .bd .bd-fig { animation: bd-breathe 3.2s ease-in-out infinite; }
   .bd .bd-eyes { animation: bd-blink 4.6s ease-in-out infinite; }
   .bd[data-mood='happy'] .bd-fig { animation: bd-jump 0.7s var(--ease-out), bd-breathe 3.2s ease-in-out 0.7s infinite; }
@@ -606,6 +632,15 @@
   .bd[data-mood='oops'] .bd-dot { animation: bd-wobble 0.8s ease-in-out; }
   .bd[data-mood='wave'] .bd-arm-r { animation: bd-wave 0.45s ease-in-out 4 alternate; }
   .bd[data-mood='think'] .bd-dot { animation: bd-wobble 2.4s ease-in-out infinite; }
+  .bd[data-mood='proud'] .bd-fig { animation: bd-puff 1s var(--ease-out), bd-breathe 3.2s ease-in-out 1s infinite; }
+  .bd[data-mood='wow'] .bd-fig { animation: bd-pop 0.5s var(--ease-out), bd-breathe 3.2s ease-in-out 0.5s infinite; }
+  .bd[data-mood='wow'] .bd-dot { animation: bd-wobble 0.6s ease-in-out; }
+  .bd[data-mood='sad'] .bd-fig { animation: bd-droop 1.2s ease-in-out, bd-breathe 4.4s ease-in-out 1.2s infinite; }
+  .bd[data-mood='sad'] .bd-tear { animation: bd-tear 2.6s ease-in infinite; }
+  .bd[data-mood='frown'] .bd-fig { animation: bd-stomp 0.5s ease-in-out, bd-breathe 3.2s ease-in-out 0.5s infinite; }
+  .bd[data-mood='frown'] .bd-dot { animation: bd-wobble 0.5s ease-in-out 2; }
+  .bd[data-mood='sulk'] .bd-fig { animation: bd-turn 0.6s var(--ease-out) both; }
+  .bd[data-mood='sulk'] .bd-cheek { animation: bd-cheek 1.8s ease-in-out infinite; }
 }
 @keyframes bd-breathe {
   0%, 100% { transform: translateY(0) scale(1, 1); }
@@ -650,6 +685,38 @@
 @keyframes bd-wave {
   from { transform: rotate(-80deg); }
   to { transform: rotate(-125deg); }
+}
+@keyframes bd-puff {
+  0%, 100% { transform: scale(1); }
+  35% { transform: translateY(-4px) scale(1.06); }
+  65% { transform: translateY(-2px) scale(1.03); }
+}
+@keyframes bd-pop {
+  0% { transform: scale(1); }
+  30% { transform: translateY(-8px) scale(1.08, 1.1); }
+  100% { transform: scale(1); }
+}
+@keyframes bd-droop {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  45% { transform: translateY(3px) scale(1.03, 0.95); }
+}
+@keyframes bd-tear {
+  0% { transform: translateY(0) scale(0.6); opacity: 0; }
+  20% { transform: translateY(0) scale(1); opacity: 1; }
+  80% { transform: translateY(9px) scale(1); opacity: 1; }
+  100% { transform: translateY(12px) scale(0.8); opacity: 0; }
+}
+@keyframes bd-stomp {
+  0%, 50%, 100% { transform: translateY(0) scale(1, 1); }
+  20%, 70% { transform: translateY(1.5px) scale(1.05, 0.93); }
+}
+@keyframes bd-turn {
+  from { transform: rotate(0); }
+  to { transform: rotate(-4deg); }
+}
+@keyframes bd-cheek {
+  0%, 100% { transform: scale(1.45); }
+  50% { transform: scale(1.65); }
 }
 @keyframes bd-spark {
   0% { transform: scale(0); opacity: 0; }

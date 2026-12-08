@@ -1,5 +1,6 @@
-import {ArrowDown, ArrowUp, ChevronRight, Eye, EyeOff, FileUp, Footprints, Plus, RotateCcw, Trash2, X} from 'lucide-react';
+import {ArrowDown, ArrowUp, ChevronRight, Eye, EyeOff, FileUp, Footprints, Plus, RotateCcw, Smile, Trash2, X} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
+import Buddy from '../../components/Buddy';
 import LessonGraph, {spoken} from '../../components/LessonGraph';
 import Loading from '../../components/Loading';
 import {Rich} from '../../components/TopicParts';
@@ -39,6 +40,8 @@ import {
   type Step,
   type StepKind,
 } from '../../lib/lessons';
+import {GROUP_NAMES, GROUPS, idOf, KINDS as SAYS, linesOf, MOOD_NAMES, TEST_NAMES, type Group, type Kind, type Stats} from '../../lib/buddy';
+import {useBuddyStats} from '../../lib/buddyStats';
 import {navigate, useLocation} from '../../lib/router';
 import {useTopics, type Topic} from '../../lib/topics';
 import type {AdminData} from './data';
@@ -266,7 +269,87 @@ function LessonList({list, data, done}: {list: LessonInfo[]; data: AdminData; do
         </div>
       )}
       {error && <p className="text-sm text-red-300">Болсонгүй: {error}</p>}
+      <BuddyLearns />
     </section>
+  );
+}
+
+/** How often a group's line was said, in all. */
+const saidIn = (st: Stats | undefined) => Object.values(st ?? {}).reduce((n, ls) => n + Object.values(ls ?? {}).reduce((m, c) => m + c.s, 0), 0);
+
+/**
+ * What «Бодоо» has learnt from students (lib/buddy, buddyStats): for each group, each kind of moment, each line with the
+ * feeling it shows, how often it was said and how often what came after went well. Read only when opened.
+ */
+function BuddyLearns() {
+  const [open, setOpen] = useState(false);
+  const [picked, setGroup] = useState<Group | null>(null);
+  const all = useBuddyStats(open);
+  // At first the group Бодоо has spoken with most.
+  const group = picked ?? (all ? GROUPS.reduce((x, g) => (saidIn(all[g]) > saidIn(all[x]) ? g : x), 'mid') : 'mid');
+  const st = all?.[group];
+  const kinds = (Object.keys(SAYS) as Kind[]).flatMap((kind) => {
+    const test = SAYS[kind].test;
+    if (!test) return [];
+    const lines = linesOf(kind, group).map((l) => ({id: idOf(l), mood: l[0], text: l[1].replace('{n}', ''), c: st?.[kind]?.[idOf(l)] ?? {s: 0, g: 0}}));
+    if (!lines.some((l) => l.c.s)) return [];
+    // Best first, by the rate with one good and one bad added (so 1 of 1 is not taken for sure).
+    lines.sort((a, b) => (b.c.g + 1) / (b.c.s + 2) - (a.c.g + 1) / (a.c.s + 2) || b.c.s - a.c.s);
+    return [{kind, test, lines}];
+  });
+  return (
+    <details className="rounded-2xl bg-neutral-900" onToggle={(e) => setOpen(e.currentTarget.open)} data-buddy-learns>
+      <summary className="flex min-h-11 cursor-pointer items-center gap-2 p-4">
+        <Smile size={18} className="shrink-0 text-blue-300" aria-hidden />
+        <h2 className="font-semibold">Бодоо юу сурч байна</h2>
+      </summary>
+      {open && (
+      <div className="space-y-4 px-4 pb-4">
+        <p className="text-sm text-neutral-400">Бодоо хэлсэн үг бүрийнхээ дараа юу болсныг сурагчдын бүлэг тус бүрээр тоолно. Тусалсан үг, сэтгэл хөдлөлөө тэр бүлэгт илүү олон хэлнэ, шинэ үгээ ч бас үе үе хэлж үзнэ. Хэн гэдгийг хадгалахгүй, зөвхөн тоо.</p>
+        {!all ? (
+          <Loading small />
+        ) : (
+          <>
+            <div role="group" aria-label="Сурагчдын бүлэг" className="flex flex-wrap gap-2">
+              {GROUPS.map((g) => (
+                <button key={g} type="button" aria-pressed={g === group} onClick={() => setGroup(g)} className={`min-h-11 rounded-full px-4 py-2 text-sm font-medium ${g === group ? 'bg-blue-500 text-black' : 'bg-neutral-800 hover:bg-neutral-700'}`} data-buddy-group={g}>
+                  {GROUP_NAMES[g]} · {saidIn(all[g])}
+                </button>
+              ))}
+            </div>
+            {kinds.length === 0 ? (
+              <p className="text-sm text-neutral-400">Энэ бүлгийн сурагчидтай Бодоо одоохондоо ярьж амжаагүй байна.</p>
+            ) : (
+              kinds.map(({kind, test, lines}) => (
+                <div key={kind} className="space-y-1.5" data-buddy-kind={kind}>
+                  <h3 className="text-sm font-semibold">{SAYS[kind].name}</h3>
+                  <p className="text-xs text-neutral-400">Сайн гэж тооцох нь: {TEST_NAMES[test]}</p>
+                  <ul className="space-y-1">
+                    {lines.map((l, k) => (
+                      <li key={l.id} className="flex items-center gap-3 rounded-xl bg-neutral-950/40 px-3 py-2" data-buddy-line={l.id}>
+                        <Buddy mood={l.mood} size={32} still />
+                        <span className="min-w-0 flex-1 text-sm">
+                          <span className="block [overflow-wrap:anywhere]">{l.text}</span>
+                          <span className="text-xs text-neutral-400">
+                            {MOOD_NAMES[l.mood]}
+                            {k === 0 && l.c.s > 0 && lines.length > 1 && <span className="text-green-300"> · одоо түлхүү хэлдэг</span>}
+                          </span>
+                        </span>
+                        <span className="shrink-0 text-right text-xs tabular-nums text-neutral-300">
+                          <span className="block font-semibold">{l.c.s ? `${Math.round((l.c.g / l.c.s) * 100)}%` : 'хэлээгүй'}</span>
+                          {l.c.s > 0 && <span className="text-neutral-400">{l.c.s} удаа</span>}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))
+            )}
+          </>
+        )}
+      </div>
+      )}
+    </details>
   );
 }
 

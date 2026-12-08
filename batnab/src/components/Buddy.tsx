@@ -1,14 +1,15 @@
 // «Бодоо»: the step lessons' companion, drawn here (no picture files, nothing to download) in the site's own colours,
 // the logo's blue square with its yellow dot. It moves by CSS (index.css, «.bd»): blinks and breathes while waiting,
-// jumps at a right answer, shakes its head at a wrong one. With reduced motion it only changes its face.
+// jumps at a right answer, shakes its head at a wrong one, droops when sad, crosses its arms when annoyed and puffs its
+// cheeks when it sulks (lib/buddy says when). With reduced motion it only changes its face.
 import {useId, type ReactNode} from 'react';
 import type {Mood} from '../lib/buddy';
 
-/** `play` changes with every new reaction, so the movement plays again. */
-export default function Buddy({mood, size, play}: {mood: Mood; size: number; play?: number}) {
+/** `play` changes with every new reaction, so the movement plays again; `still`: the face only (a list of them). */
+export default function Buddy({mood, size, play, still}: {mood: Mood; size: number; play?: number; still?: boolean}) {
   const g = `bd${useId().replace(/:/g, '')}`;
   return (
-    <svg key={play} viewBox="0 0 120 120" width={size} height={size} className="bd shrink-0 overflow-visible" data-mood={mood} aria-hidden="true" focusable="false" data-buddy={mood}>
+    <svg key={play} viewBox="0 0 120 120" width={size} height={size} className={`bd shrink-0 overflow-visible ${still ? 'bd-still' : ''}`} data-mood={mood} aria-hidden="true" focusable="false" data-buddy={mood}>
       <defs>
         <linearGradient id={g} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#6b86ff" />
@@ -39,16 +40,32 @@ export default function Buddy({mood, size, play}: {mood: Mood; size: number; pla
               <circle cx="77" cy="56.5" r="1.7" fill="#fff" />
             </g>
           </g>
+          {/* Half shut, for a sulk. */}
+          <g className="bd-lid">
+            <path d="M36 57.5 A10 11 0 0 1 56 57.5 Z" fill={`url(#${g})`} />
+            <path d="M66 57.5 A10 11 0 0 1 86 57.5 Z" fill={`url(#${g})`} />
+            <path d="M36.5 57.5 H55.5 M66.5 57.5 H85.5" stroke="#161a45" strokeWidth="2.5" strokeLinecap="round" />
+          </g>
+          <path className="bd-tear" d="M38 67 Q34.5 72.5 38 75 Q41.5 72.5 38 67 Z" fill="#8fd3ff" />
           <g className="bd-joy" fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round">
             <path d="M37 60 Q46 49 55 60" />
             <path d="M65 60 Q74 49 83 60" />
           </g>
+          {/* Brows: worried (inner ends up), cross (inner ends down), raised. */}
           <g className="bd-brow" fill="none" stroke="#161a45" strokeWidth="3" strokeLinecap="round">
             <path d="M37 45 L52 41" />
             <path d="M68 41 L83 45" />
           </g>
-          <circle cx="34" cy="72" r="5" fill="#ff8fb1" opacity=".5" />
-          <circle cx="86" cy="72" r="5" fill="#ff8fb1" opacity=".5" />
+          <g className="bd-brow-x" fill="none" stroke="#161a45" strokeWidth="3.5" strokeLinecap="round">
+            <path d="M37 40 L53 46" />
+            <path d="M67 46 L83 40" />
+          </g>
+          <g className="bd-brow-up" fill="none" stroke="#161a45" strokeWidth="3" strokeLinecap="round">
+            <path d="M37 41 Q45 34.5 53 39" />
+            <path d="M67 39 Q75 34.5 83 41" />
+          </g>
+          <circle className="bd-cheek" cx="34" cy="72" r="5" fill="#ff8fb1" opacity=".5" />
+          <circle className="bd-cheek" cx="86" cy="72" r="5" fill="#ff8fb1" opacity=".5" />
           <path className="bd-m bd-m-smile" d="M52 73 Q60 80 68 73" fill="none" stroke="#161a45" strokeWidth="3" strokeLinecap="round" />
           <g className="bd-m bd-m-open">
             <path d="M50 71 H70 Q69 84 60 84.5 Q51 84 50 71 Z" fill="#161a45" />
@@ -56,6 +73,9 @@ export default function Buddy({mood, size, play}: {mood: Mood; size: number; pla
           </g>
           <path className="bd-m bd-m-wavy" d="M51 77 Q55.5 73 60 77 Q64.5 81 69 77" fill="none" stroke="#161a45" strokeWidth="3" strokeLinecap="round" />
           <ellipse className="bd-m bd-m-o" cx="62" cy="76" rx="3.6" ry="4.2" fill="#161a45" />
+          <path className="bd-m bd-m-frown" d="M52 79 Q60 71.5 68 79" fill="none" stroke="#161a45" strokeWidth="3" strokeLinecap="round" />
+          <path className="bd-m bd-m-flat" d="M53 77 H67" fill="none" stroke="#161a45" strokeWidth="3" strokeLinecap="round" />
+          <path className="bd-m bd-m-pout" d="M55 78.5 Q60 74.5 65 78.5" fill="none" stroke="#161a45" strokeWidth="3" strokeLinecap="round" />
         </g>
       </g>
       <g className="bd-spark" fill="#ffbf2e">
@@ -68,6 +88,15 @@ export default function Buddy({mood, size, play}: {mood: Mood; size: number; pla
 }
 
 const Star = ({x, y, r}: {x: number; y: number; r: number}) => <path d={`M${x} ${y - r} Q${x} ${y} ${x + r} ${y} Q${x} ${y} ${x} ${y + r} Q${x} ${y} ${x - r} ${y} Q${x} ${y} ${x} ${y - r} Z`} />;
+
+/** Бодоо to tap: it answers (glad, then annoyed, then it sulks: lib/buddy). */
+export function PokeBuddy({mood, size, play, onPoke, className = ''}: {mood: Mood; size: number; play?: number; onPoke: () => void; className?: string}) {
+  return (
+    <button type="button" onClick={onPoke} aria-label="Бодоог хөндөх" className={`hit pointer-events-auto shrink-0 rounded-full ${className}`} data-poke>
+      <Buddy mood={mood} size={size} play={play} />
+    </button>
+  );
+}
 
 /** What Бодоо says, in a bubble pointing up at it. */
 export function Bubble({children, className = ''}: {children: ReactNode; className?: string}) {
