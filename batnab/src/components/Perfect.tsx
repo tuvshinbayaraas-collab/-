@@ -65,7 +65,7 @@ export function PerfectTitle({kind}: {kind: PerfectKind}) {
 /** A small "Төгс" chip for lists of results. */
 export function PerfectBadge({kind}: {kind: PerfectKind}) {
   return (
-    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide ${LOOK[kind].chip}`}>
+    <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold ${LOOK[kind].chip}`}>
       {kind === 'exam' ? <Crown size={12} /> : <Sparkles size={12} />} Төгс
     </span>
   );

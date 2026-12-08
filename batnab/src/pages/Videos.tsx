@@ -121,7 +121,7 @@ export default function Videos() {
           )}
           {lessonVideos.length > 0 && (
             <section className="space-y-2" aria-label="Сэдвийн видео" data-lesson-videos>
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-neutral-400">Сэдвийн хичээлийн видео</h2>
+              <h2 className="text-sm font-semibold text-neutral-300">Сэдвийн хичээлийн видео</h2>
               <ul className="space-y-2">
                 {lessonVideos.map((x) => (
                   <li key={x.key}>

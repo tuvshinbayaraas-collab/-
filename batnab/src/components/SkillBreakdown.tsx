@@ -28,7 +28,7 @@ export default function SkillBreakdown({
         <Lightbulb size={18} className="mt-0.5 shrink-0 text-amber-300" />
         <span>{verdict(percent, review)}</span>
       </p>
-      <h3 className="mt-4 text-xs font-semibold uppercase tracking-wide text-neutral-400">Сэдвээр</h3>
+      <h2 className="mt-4 text-xs font-semibold text-neutral-300">Сэдвээр</h2>
       <ul className="mt-2 grid gap-x-6 gap-y-2.5 sm:grid-cols-2">
         {stats.map((s) => {
           const share = Math.round((s.right / s.total) * 100);

@@ -68,10 +68,10 @@ export default function TopicsTab({data}: {data: AdminData}) {
             return (
               <li key={t.id} className="flex items-center gap-2 pr-2">
                 <div className="flex flex-col py-1 pl-2">
-                  <button onClick={() => move(i, -1)} disabled={i === 0} aria-label="Дээш" className="rounded p-1 text-neutral-500 hover:bg-neutral-800 hover:text-neutral-200 disabled:opacity-20">
+                  <button onClick={() => move(i, -1)} disabled={i === 0} aria-label="Дээш" className="rounded p-1.5 text-neutral-500 hover:bg-neutral-800 hover:text-neutral-200 disabled:opacity-20">
                     <ArrowUp size={15} />
                   </button>
-                  <button onClick={() => move(i, 1)} disabled={i === topics.length - 1} aria-label="Доош" className="rounded p-1 text-neutral-500 hover:bg-neutral-800 hover:text-neutral-200 disabled:opacity-20">
+                  <button onClick={() => move(i, 1)} disabled={i === topics.length - 1} aria-label="Доош" className="rounded p-1.5 text-neutral-500 hover:bg-neutral-800 hover:text-neutral-200 disabled:opacity-20">
                     <ArrowDown size={15} />
                   </button>
                 </div>

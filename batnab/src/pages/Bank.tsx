@@ -264,7 +264,7 @@ function Progress({folders, problems, answers}: {folders: BankFolder[]; problems
       </p>
       {recent.length > 0 && (
         <ul className="mt-3 space-y-2">
-          <li className="text-xs font-semibold uppercase tracking-wide text-neutral-400">Сүүлд бодсон</li>
+          <li className="text-xs font-semibold text-neutral-300">Сүүлд бодсон</li>
           {recent.map((f) => (
             <RecentFolder key={f.fid} name={label(folders, f.fid)} fid={f.fid} problems={f.problems} answers={answers} />
           ))}

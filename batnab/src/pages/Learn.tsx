@@ -139,7 +139,7 @@ function TestSolutions({id}: {id: string}) {
   if (!info) return <CenterNote title="Ийм тест алга" />;
   if (solutions === null || !test) return <Loading />;
   const back = (
-    <Link href="/learn" className="inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
+    <Link href="/learn" className="hit inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
       <ArrowLeft size={16} /> Сурах
     </Link>
   );
@@ -189,7 +189,7 @@ function TestSolutions({id}: {id: string}) {
     <div className="mx-auto max-w-3xl py-4 sm:py-6">
       {back}
       <div className="mt-2 rounded-2xl bg-neutral-900 p-5">
-        <p className="text-xs font-semibold uppercase tracking-wider text-emerald-300">Сурах</p>
+        <p className="text-xs font-semibold text-emerald-300">Сурах</p>
         <h1 className="text-xl font-bold">{info.title}</h1>
         <p className="mt-1 text-sm text-neutral-400">
           {numbers.length} бодлогын бодолт. Эхлээд өөрөө бод, гацвал сануулга ав.
@@ -454,7 +454,7 @@ function SolutionPanel(props: {
         <div className="mt-3 space-y-4 text-[15px] leading-relaxed text-neutral-200">
           {ruleShown && (
             <section className="rounded-xl bg-neutral-800/60 px-4 py-3">
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-sky-300">Сануулга</h3>
+              <h3 className="text-xs font-semibold text-sky-300">Сануулга</h3>
               <div className="mt-1 space-y-1">
                 <Lines text={s.rule!} />
               </div>
@@ -462,7 +462,7 @@ function SolutionPanel(props: {
           )}
           {stepsShown > 0 && (
             <section>
-              <h3 className="text-xs font-semibold uppercase tracking-wider text-emerald-300">Бодолт</h3>
+              <h3 className="text-xs font-semibold text-emerald-300">Бодолт</h3>
               <ol className="mt-2 space-y-3">
                 {s.steps.slice(0, stepsShown).map((step, i) => (
                   <li key={i} className="flex gap-3">
@@ -491,7 +491,7 @@ function SolutionPanel(props: {
             <>
               {s.check && (
                 <section>
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-violet-300">Шалгах</h3>
+                  <h3 className="text-xs font-semibold text-violet-300">Шалгах</h3>
                   <div className="mt-1 space-y-1">
                     <Lines text={s.check} />
                   </div>
@@ -499,7 +499,7 @@ function SolutionPanel(props: {
               )}
               {s.note && (
                 <section className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3">
-                  <h3 className="text-xs font-semibold uppercase tracking-wider text-amber-300">Санамж</h3>
+                  <h3 className="text-xs font-semibold text-amber-300">Санамж</h3>
                   <div className="mt-1 space-y-1 text-amber-100">
                     <Lines text={s.note} />
                   </div>
@@ -512,7 +512,7 @@ function SolutionPanel(props: {
               </p>
               {s.try && (
                 <section className="rounded-xl border border-violet-500/30 bg-violet-500/10 px-4 py-3" data-try>
-                  <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-violet-300">
+                  <h3 className="flex items-center gap-1.5 text-xs font-semibold text-violet-300">
                     <PencilLine size={14} /> Өөрөө бодоод үз
                   </h3>
                   <div className="mt-1 space-y-1">

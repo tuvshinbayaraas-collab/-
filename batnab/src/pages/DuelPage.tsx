@@ -230,11 +230,11 @@ function DuelView({d, me, name, now}: {d: Duel; me: string | null; name: Name; n
   const [again, setAgain] = useState(false);
   return (
     <div className="mx-auto max-w-xl py-4 sm:py-6" data-duel={d.id}>
-      <Link href="/games" className="inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
+      <Link href="/games" className="hit inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
         <ArrowLeft size={16} /> Тоглоомууд
       </Link>
       <section className="mt-3 rounded-2xl bg-neutral-900 p-4 text-center">
-        <p className="text-xs font-semibold uppercase tracking-wider text-rose-300">Тулаан</p>
+        <p className="text-xs font-semibold text-rose-300">Тулаан</p>
         <h1 className="mt-0.5 text-xl font-bold">
           <span aria-hidden>{game.sign}</span> {game.title}
         </h1>

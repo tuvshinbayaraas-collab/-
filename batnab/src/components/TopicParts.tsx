@@ -272,9 +272,16 @@ export function ProblemView(props: {
   }, [tid, p.id, first?.a, p.k]);
 
   const value = p.kind === 'choice' ? pick : byTeacher ? pick.trim().slice(0, 300) : normalize(pick);
+  // Nothing to send yet: the button looks quiet, and pressed it says what's missing (it isn't greyed out unexplained).
+  const empty = !value && !(photoAlone && photo && !first);
+  const [need, setNeed] = useState(false);
   const check = async (e?: FormEvent) => {
     e?.preventDefault();
-    if (!value && !(photoAlone && photo && !first)) return;
+    if (empty) {
+      setNeed(true);
+      if (p.kind !== 'choice') (e?.currentTarget as HTMLFormElement | undefined)?.querySelector<HTMLElement>('input, textarea')?.focus();
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -419,6 +426,7 @@ export function ProblemView(props: {
               onChange={(e) => setPick(e.target.value)}
               maxLength={40}
               placeholder="Хариултаа бичнэ үү"
+              aria-label="Хариулт"
               className={`w-full rounded-xl border bg-neutral-950 px-3 py-2.5 outline-none focus:border-blue-500 sm:w-64 ${done ? (ok ? 'border-green-500' : v === false ? 'border-red-500' : 'border-violet-400') : 'border-neutral-700'}`}
             />
           )}
@@ -430,12 +438,17 @@ export function ProblemView(props: {
           {!done && (
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <button
-                disabled={busy || (!value && !(photoAlone && photo && !first))}
-                className="rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:bg-neutral-800 disabled:text-neutral-500"
+                disabled={busy}
+                aria-disabled={empty || undefined}
+                className={`rounded-full px-5 py-2 text-sm font-semibold disabled:bg-neutral-800 disabled:text-neutral-500 ${empty ? 'bg-neutral-800 text-neutral-500' : 'bg-blue-500 text-black hover:bg-blue-400'}`}
               >
                 {busy ? (byTeacher ? 'Илгээж байна…' : 'Шалгаж байна…') : byTeacher ? 'Багшид илгээх' : 'Шалгах'}
               </button>
-              {!practice && !first && !teacher && (
+              {need && empty ? (
+                <span role="status" className="text-sm text-amber-300">
+                  {p.kind === 'choice' ? 'Эхлээд хариултаа сонгоорой.' : 'Эхлээд хариултаа бичээрэй.'}
+                </span>
+              ) : !practice && !first && !teacher && (
                 <span className="text-xs text-neutral-500">
                   {byTeacher ? 'Хариулт, бодолтын зураг багшид очно. Багш шалгаад зөв, бурууг хэлнэ.' : again2 ? `${round} дахь удаагийн хариулт хадгалагдана.` : 'Эхний хариулт багшид харагдана.'}
                 </span>
@@ -501,7 +514,7 @@ export function ProblemView(props: {
           )}
           {solution && !ladder && (
             <details open={v === false} className="rounded-xl bg-neutral-800/50 p-3">
-              <summary className="flex cursor-pointer items-center gap-2 text-sm font-medium text-amber-200">
+              <summary className="hit flex cursor-pointer items-center gap-2 text-sm font-medium text-amber-200">
                 <Lightbulb size={16} /> {p.sol || p.solImg ? `Бодолт${p.vid ? ' · видео' : ''}` : 'Видео тайлбар'}
               </summary>
               {solution}

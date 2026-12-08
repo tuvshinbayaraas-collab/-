@@ -277,7 +277,7 @@ type Tone = keyof typeof TONES;
 function Group({title, children}: {title: string; children: ReactNode}) {
   return (
     <section>
-      <h2 className="mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-neutral-500">{title}</h2>
+      <h2 className="mb-2 px-1 text-xs font-semibold text-neutral-400">{title}</h2>
       <div className="divide-y divide-neutral-800 overflow-hidden rounded-2xl bg-neutral-900">{children}</div>
     </section>
   );

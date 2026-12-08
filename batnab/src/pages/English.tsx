@@ -2536,7 +2536,7 @@ function GrowthChart({points, unit}: {points: [number, number, number][]; unit: 
         )}
       </div>
       <details className="mt-2 text-sm">
-        <summary className="cursor-pointer text-neutral-400 hover:text-neutral-200">Хүснэгтээр харах</summary>
+        <summary className="hit cursor-pointer text-neutral-400 hover:text-neutral-200">Хүснэгтээр харах</summary>
         <div className="mt-2 max-h-56 overflow-y-auto" tabIndex={0} role="region" aria-label="Үгийн тооны өсөлтийн хүснэгт">
           <table className="w-full text-left">
             <thead className="text-xs text-neutral-400">

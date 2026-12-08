@@ -202,7 +202,7 @@ export function MistakeItem({
           : `Энэ бодлогыг давтсан. Дараагийн давталт: ${dayLabel(m.next)}.`);
   const heading = other ? `Төстэй бодлого · ${mistakeLabel(it, topics)}` : label;
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" role="group" aria-label={heading}>
       {was ? (
         <p className="flex items-start gap-2 rounded-xl bg-neutral-800/70 px-3 py-2 text-sm text-neutral-200">
           <CheckCheck size={16} className="mt-0.5 shrink-0 text-neutral-400" />
@@ -280,6 +280,8 @@ function TestQuestion({
   const [counted, setCounted] = useState(false);
   const [help, setHelp] = useState(0);
   const learn = useLearnIndex();
+  // Pressed before picking: says what's missing instead of being greyed out unexplained.
+  const [need, setNeed] = useState(false);
   if (test === undefined || testKey === undefined) return <div className="h-40 animate-pulse rounded-2xl bg-neutral-900" />;
   const q = test?.questions[qi];
   if (!q) return null;
@@ -287,6 +289,7 @@ function TestQuestion({
   const ok = checked && pick === right;
   const hint = hintOf(tid, qi);
   const check = () => {
+    if (pick === null) return setNeed(true);
     setChecked(true);
     if (!counted) {
       setCounted(true);
@@ -318,12 +321,19 @@ function TestQuestion({
                 {!checked ? (
                   <>
                     <button
-                      disabled={pick === null || right === null}
+                      disabled={right === null}
+                      aria-disabled={pick === null || undefined}
+                      aria-label={`Шалгах: ${label}`}
                       onClick={check}
-                      className="rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:bg-neutral-800 disabled:text-neutral-500"
+                      className={`rounded-full px-5 py-2 text-sm font-semibold disabled:bg-neutral-800 disabled:text-neutral-500 ${pick === null ? 'bg-neutral-800 text-neutral-500' : 'bg-blue-500 text-black hover:bg-blue-400'}`}
                     >
                       Шалгах
                     </button>
+                    {need && pick === null && right !== null && (
+                      <span role="status" className="text-sm text-amber-300">
+                        Эхлээд хариултаа сонгоорой.
+                      </span>
+                    )}
                     {counted && <span className="rounded-full bg-neutral-800 px-2 py-0.5 text-[11px] text-neutral-400">дасгал</span>}
                     {right === null ? (
                       <span className="text-sm text-neutral-500">Энэ тестийн хариултыг одоо шалгах боломжгүй.</span>

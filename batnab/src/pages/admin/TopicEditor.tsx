@@ -265,7 +265,7 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
 
   return (
     <div className="space-y-5 pb-24">
-      <button onClick={() => leave('/admin?tab=topics')} className="inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
+      <button onClick={() => leave('/admin?tab=topics')} className="hit inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
         <ArrowLeft size={16} /> Сэдвүүд
       </button>
 
@@ -528,10 +528,10 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
             }}
           />
           <div className="flex flex-wrap gap-4">
-            <button onClick={copy} className="flex items-center gap-1.5 text-sm text-neutral-300 hover:underline">
+            <button onClick={copy} className="hit flex items-center gap-1.5 text-sm text-neutral-300 hover:underline">
               <Copy size={15} /> Сэдвийг хуулбарлах (өөр ангид)
             </button>
-            <button onClick={remove} className="flex items-center gap-1.5 text-sm text-red-400 hover:underline">
+            <button onClick={remove} className="hit flex items-center gap-1.5 text-sm text-red-400 hover:underline">
               <Trash2 size={15} /> Сэдвийг устгах
             </button>
           </div>
@@ -664,7 +664,7 @@ function Lesson({topic, onChange, onAdd, onUploaded}: {topic: Topic; onChange: (
             </span>
           </div>
           {b.t === 'text' ? (
-            <MathArea value={b.text} onChange={(text) => set(i, {t: 'text', text})} rows={4} max={LESSON_MAX} placeholder="Хичээлийн бичвэр…" />
+            <MathArea value={b.text} onChange={(text) => set(i, {t: 'text', text})} rows={4} max={LESSON_MAX} placeholder="Хичээлийн бичвэр…" label="Хичээлийн бичвэр" />
           ) : b.t === 'vid' ? (
             <VideoLink value={b.url} onChange={(url) => set(i, {t: 'vid', url})} />
           ) : (
@@ -1003,7 +1003,7 @@ function ProblemEditor(props: {
       {!open ? (
         <div className="mt-2 space-y-3">
           {p.text && (
-            <button type="button" onClick={onToggle} className="block w-full text-left" aria-label="Засах">
+            <button type="button" onClick={onToggle} className="hit block w-full text-left" aria-label="Засах">
               <Rich text={p.text} className="line-clamp-3 text-sm text-neutral-300" />
             </button>
           )}

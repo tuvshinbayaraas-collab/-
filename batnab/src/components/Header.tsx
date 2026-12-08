@@ -187,7 +187,7 @@ export default function Header() {
                       <div className="border-b border-neutral-700 px-2 py-1" data-menu-groups>
                         {groups.map((g) => (
                           <section key={g.label} aria-label={g.label} className="py-1">
-                            <h3 className="px-2 pb-0.5 pt-1 text-[11px] font-semibold uppercase tracking-wide text-neutral-500">{g.label}</h3>
+                            <h3 className="px-2 pb-0.5 pt-1 text-xs font-semibold text-neutral-400">{g.label}</h3>
                             <div className="grid grid-cols-3 gap-0.5">
                               {g.places.map((p) => (
                                 <Fragment key={p.href}>{item(p.href, <p.icon size={20} />, p.label)}</Fragment>

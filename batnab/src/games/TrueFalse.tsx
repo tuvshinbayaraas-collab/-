@@ -66,7 +66,7 @@ export default function TrueFalse({play}: {play: Play}) {
   return (
     <div className="space-y-4">
       <div className={`rounded-2xl p-6 text-center transition-colors ${shown ? (shown.good ? 'bg-green-500/15' : 'bg-red-500/15') : 'bg-neutral-900'}`} aria-live="polite">
-        <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+        <p className="text-xs font-semibold text-neutral-400">
           {cur.level}-р түвшин · Дараалан зөв: {streak}
           {bonus(streak) > 1 && <span className="ml-1.5 rounded-full bg-amber-500/20 px-1.5 py-px text-amber-200">×2</span>}
         </p>

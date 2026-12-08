@@ -38,7 +38,7 @@ export default function AskedProblem({ctx, href, children}: {ctx: About; href?: 
         <Link
           href={href}
           onClick={(e) => e.stopPropagation()}
-          className="mt-2 inline-flex items-center gap-0.5 text-xs font-semibold text-sky-300 hover:underline"
+          className="hit mt-2 inline-flex items-center gap-0.5 text-xs font-semibold text-sky-300 hover:underline"
         >
           Бодлого руу очих <ChevronRight size={14} />
         </Link>

@@ -56,7 +56,7 @@ export default function Ees({play}: {play: Play}) {
   return (
     <div className="space-y-3">
       <div className="rounded-2xl bg-neutral-900 p-5" aria-live="polite">
-        <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">{it.level}-р түвшин</p>
+        <p className="text-xs font-semibold text-neutral-400">{it.level}-р түвшин</p>
         <div key={n} className="mt-2 min-h-[3.75rem] animate-[q-in_.18s_var(--ease-out)] text-lg leading-relaxed" data-ees-q>
           <MathText text={it.q} />
         </div>

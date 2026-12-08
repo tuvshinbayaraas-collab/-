@@ -74,7 +74,7 @@ function Daily() {
         {game.sign}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-300">
+        <span className="flex items-center gap-1.5 text-xs font-semibold text-amber-300">
           <CalendarDays size={13} /> Өнөөдрийн сорил
         </span>
         <span className="block text-lg font-bold text-neutral-50">{game.title}</span>

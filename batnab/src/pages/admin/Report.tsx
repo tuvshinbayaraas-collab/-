@@ -54,7 +54,7 @@ export default function Report({data, picked}: {data: AdminData; picked: string}
   return (
     <div className="space-y-5 print:space-y-3 print:text-black">
       <div className="flex flex-wrap items-center gap-3 print:hidden">
-        <Link href="/admin?tab=students" className="inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
+        <Link href="/admin?tab=students" className="hit inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
           <ArrowLeft size={16} /> Самбар
         </Link>
         <button onClick={() => print()} className="ml-auto flex items-center gap-2 rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400">

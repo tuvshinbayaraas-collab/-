@@ -51,7 +51,7 @@ export default function GraphGuess({play}: {play: Play}) {
 
   return (
     <div className="space-y-4">
-      <p className="text-center text-xs font-semibold uppercase tracking-wider text-neutral-500">{STAGE[round.curve.kind]}-р түвшин</p>
+      <p className="text-center text-xs font-semibold text-neutral-400">{STAGE[round.curve.kind]}-р түвшин</p>
       <div className="flex justify-center rounded-2xl bg-neutral-900 p-3 text-neutral-200">
         <div key={n} className="animate-[q-in_.18s_var(--ease-out)]">
           <Graph c={round.curve} />

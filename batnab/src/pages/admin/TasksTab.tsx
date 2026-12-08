@@ -418,16 +418,16 @@ function Polls({data, picked}: {data: AdminData; picked: string}) {
             </button>
           )}
         </div>
-        <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-          <label className="flex cursor-pointer items-center gap-2">
+        <div className="flex flex-wrap gap-x-5 text-sm">
+          <label className="flex cursor-pointer items-center gap-2 py-1">
             <input type="checkbox" checked={ideas} onChange={(e) => setIdeas(e.target.checked)} className={check} /> Сурагчид санаа нэмж, бүгд санал өгнө
           </label>
           {!ideas && (
-            <label className="flex cursor-pointer items-center gap-2">
+            <label className="flex cursor-pointer items-center gap-2 py-1">
               <input type="checkbox" checked={multi} onChange={(e) => setMulti(e.target.checked)} className={check} /> Хэд хэдийг сонгож болно
             </label>
           )}
-          <label className="flex cursor-pointer items-center gap-2">
+          <label className="flex cursor-pointer items-center gap-2 py-1">
             <input type="checkbox" checked={comment} onChange={(e) => setComment(e.target.checked)} className={check} /> Сурагч санаагаа бичиж болно
           </label>
         </div>

@@ -162,7 +162,7 @@ export default function App() {
               <span className="font-semibold text-neutral-300">Batnab</span>
               <span>· Ангийн математикийн тест, дасгал</span>
             </p>
-            <Link href="/credits" onPointerEnter={warmCredits} onTouchStart={warmCredits} onFocus={warmCredits} className="hover:text-neutral-300">
+            <Link href="/credits" onPointerEnter={warmCredits} onTouchStart={warmCredits} onFocus={warmCredits} className="hit hover:text-neutral-300">
               © {new Date().getFullYear()} Batnab · Бүтээсэн: Баттүшиг
             </Link>
           </div>

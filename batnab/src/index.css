@@ -549,3 +549,16 @@
   --heat-3: #2370cd;
   --heat-4: #0f4a96;
 }
+
+/* A small text button or link that is easy to hit: a finger reaches it within at least 44px each way around its
+   middle (Apple's 44pt; WCAG 2.5.8), while it takes only the room of its text, so nothing moves. Not for an element
+   that clips its content (truncate): the reach would be cut off with it. */
+@utility hit {
+  position: relative;
+  &::after {
+    content: '';
+    position: absolute;
+    inset-block: min(0px, calc(50% - 22px));
+    inset-inline: min(0px, calc(50% - 22px));
+  }
+}

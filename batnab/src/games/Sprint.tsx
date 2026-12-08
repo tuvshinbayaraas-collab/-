@@ -81,7 +81,7 @@ export default function Sprint({play}: {play: Play}) {
         className={`rounded-2xl p-5 text-center transition-colors ${shown ? (shown.good ? 'bg-green-500/15' : 'bg-red-500/15') : 'bg-neutral-900'}`}
         aria-live="polite"
       >
-        <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">{sum.level}-р түвшин</p>
+        <p className="text-xs font-semibold text-neutral-400">{sum.level}-р түвшин</p>
         {/* A fixed box: a long sum gets smaller, the keypad stays where it is. */}
         <div key={i} className="mt-1 animate-[q-in_.18s_var(--ease-out)]">
           <Fit nowrap className="h-10 text-3xl font-bold sm:h-12 sm:text-4xl" data-sum>

@@ -242,7 +242,7 @@ function Podium({top, sum, me, badge}: {top: Entry[]; sum: boolean; me: string; 
             <p className="text-xs text-neutral-400">{e ? (sum ? `${e.score} оноо` : `${e.score}/${e.total} · ${percentOf(e)}%`) : ' '}</p>
             {sum && e && <p className="w-full truncate text-[11px] text-neutral-500">{e.tests?.length ?? 1} тест</p>}
             {e && (
-              <Link href={`/u/${e.uid}`} className="mt-1 text-[11px] font-medium text-blue-400 hover:underline">
+              <Link href={`/u/${e.uid}`} className="hit mt-1 text-xs font-medium text-blue-400 hover:underline">
                 Профайл харах
               </Link>
             )}

@@ -55,7 +55,7 @@ export default function PrintTopic({id}: {id: string}) {
     <div className="mx-auto max-w-[210mm] space-y-4">
       <div className="space-y-3 rounded-2xl bg-neutral-900 p-4 text-sm print:hidden">
         <div className="flex flex-wrap items-center gap-3">
-          <Link href={`/admin/topic/${id}`} className="flex items-center gap-1 text-neutral-400 hover:text-neutral-200">
+          <Link href={`/admin/topic/${id}`} className="hit flex items-center gap-1 text-neutral-400 hover:text-neutral-200">
             <ArrowLeft size={16} /> Сэдэв
           </Link>
           <h1 className="mr-auto font-semibold">Дасгалын хуудас хэвлэх</h1>

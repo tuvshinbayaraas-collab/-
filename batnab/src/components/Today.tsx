@@ -149,7 +149,7 @@ export default function Today({uid, classId}: {uid: string; classId?: string}) {
 
       {tasks.length > 0 && (
         <section className="rounded-2xl bg-neutral-900 p-4">
-          <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-neutral-400">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-neutral-300">
             <ClipboardList size={16} /> Даалгавар
           </h2>
           <ul className="mt-2 divide-y divide-neutral-800">

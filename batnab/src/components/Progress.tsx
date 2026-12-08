@@ -123,7 +123,7 @@ export function ProgressChart({points}: {points: WeekPoint[]}) {
             ))}
           </div>
           <details className="mt-3 text-sm">
-            <summary className="cursor-pointer text-neutral-400 hover:text-neutral-200">Хүснэгтээр харах</summary>
+            <summary className="hit cursor-pointer text-neutral-400 hover:text-neutral-200">Хүснэгтээр харах</summary>
             <table className="mt-2 w-full text-left">
               <thead className="text-xs text-neutral-500">
                 <tr>

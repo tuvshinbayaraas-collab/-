@@ -144,7 +144,7 @@ export default function TopicView({id}: {id: string}) {
   return (
     <div className={`mx-auto max-w-3xl py-4 sm:py-6 ${map ? 'lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start lg:gap-x-8' : ''}`}>
       <div className="min-w-0 lg:col-start-1">
-        <Link href={back ?? '/topics'} onClick={back ? backOne : undefined} className="inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
+        <Link href={back ?? '/topics'} onClick={back ? backOne : undefined} className="hit inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
           <ArrowLeft size={16} /> {back ? 'Үр дүн рүү буцах' : 'Сэдвүүд'}
         </Link>
         {back && (
@@ -172,7 +172,7 @@ export default function TopicView({id}: {id: string}) {
 
         {t.lesson.length > 0 && !misses && (
           <section className="mt-6 rounded-2xl bg-neutral-900 p-4 sm:p-6">
-            <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-violet-300">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-violet-300">
               <BookOpen size={16} /> Хичээл
             </h2>
             <div className="mt-3 space-y-4">
@@ -302,7 +302,7 @@ function TopicMap(props: {
     <div className="rounded-2xl bg-neutral-900 p-4">
       <button type="button" onClick={() => setShut(!shut)} aria-expanded={!shut} className="flex w-full items-center gap-2 text-left">
         <span className="min-w-0 flex-1">
-          <span className="block text-xs font-semibold uppercase tracking-wide text-neutral-400">Задаргаа · {title}</span>
+          <span className="block text-xs font-semibold text-neutral-300">Задаргаа · {title}</span>
           <span className="mt-0.5 block font-semibold">
             {complete ? (
               <>

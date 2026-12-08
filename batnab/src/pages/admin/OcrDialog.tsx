@@ -86,7 +86,7 @@ export default function OcrDialog({image, actions, onClose}: {image: string | Bl
               <p className="mt-1 text-xs text-amber-200/80">Үсэг, тоо, томьёог зурагтай тулгаж засна уу. Томьёог $…$ дотор бичнэ: $x^2$, $\frac{"{1}{2}"}$.</p>
               {text.includes('$') && (
                 <div className="mt-2 rounded-xl border border-dashed border-neutral-700 p-3">
-                  <p className="mb-1 text-[11px] uppercase tracking-wider text-neutral-500">Ингэж харагдана</p>
+                  <p className="mb-1 text-xs text-neutral-400">Ингэж харагдана</p>
                   <Rich text={text} className="text-sm" />
                 </div>
               )}

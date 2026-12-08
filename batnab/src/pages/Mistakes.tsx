@@ -139,7 +139,7 @@ export default function Mistakes() {
 
       {whys.length > 0 && (
         <div className="mt-4 rounded-2xl bg-neutral-900 p-4 text-sm">
-          <p className="text-xs font-semibold uppercase tracking-wide text-neutral-400">Миний алдааны шалтгаан</p>
+          <p className="text-xs font-semibold text-neutral-300">Миний алдааны шалтгаан</p>
           <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
             {whys.map((w) => (
               <span key={w.id}>

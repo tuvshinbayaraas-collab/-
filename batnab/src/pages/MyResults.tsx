@@ -63,13 +63,13 @@ export default function MyResults() {
 
           {latest.length > 0 && (
             <div className="mt-4 rounded-2xl bg-neutral-900 p-5">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-neutral-400">Юуг давтах вэ</h2>
+              <h2 className="text-sm font-semibold text-neutral-300">Юуг давтах вэ</h2>
               <p className="mt-1 text-xs text-neutral-500">Тест бүрийн сүүлийн оролдлогоор сэдэв тус бүрт хэдийг зөв бодсоныг харуулна.</p>
               <SkillBreakdown stats={skillStats(latest)} percent={Math.round((latestScore.score / Math.max(1, latestScore.total)) * 100)} notebook />
             </div>
           )}
 
-          <h2 className="mb-2 mt-8 text-sm font-semibold uppercase tracking-wide text-neutral-400">Бүх оролдлого</h2>
+          <h2 className="mb-2 mt-8 text-sm font-semibold text-neutral-300">Бүх оролдлого</h2>
           <ul className="divide-y divide-neutral-800 rounded-2xl bg-neutral-900">
             {graded.map(({r, g}) => (
               <li key={r.id}>

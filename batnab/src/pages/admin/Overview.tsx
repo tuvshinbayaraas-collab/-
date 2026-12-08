@@ -269,8 +269,8 @@ function ClassTable({data}: {data: AdminData}) {
             <tr className="text-xs text-neutral-400">
               <th className="sticky left-0 z-10 bg-neutral-900 px-2 py-2 text-left font-medium">Сурагч</th>
               {all.map((r) => (
-                <th key={r.info.id} className="min-w-10 px-1 py-2 font-medium">
-                  <Link href={`/admin?tab=overview&test=${r.info.id}`} className="hover:text-neutral-100">
+                <th key={r.info.id} className="min-w-10 p-0 font-medium">
+                  <Link href={`/admin?tab=overview&test=${r.info.id}`} className="block px-1 py-2 hover:text-neutral-100">
                     {short(r.info)}
                   </Link>
                 </th>
@@ -284,8 +284,8 @@ function ClassTable({data}: {data: AdminData}) {
           <tbody className="tabular-nums">
             {rows.map(({s, cells, avg}) => (
               <tr key={s.uid}>
-                <th className="sticky left-0 z-10 max-w-28 bg-neutral-900 px-2 py-1 text-left font-normal sm:max-w-64">
-                  <Link href={`/admin/student/${s.uid}`} className="block truncate hover:underline" title={s.profile.name}>
+                <th className="sticky left-0 z-10 max-w-28 bg-neutral-900 p-0 text-left font-normal sm:max-w-64">
+                  <Link href={`/admin/student/${s.uid}`} className="block truncate px-2 py-1.5 hover:underline" title={s.profile.name}>
                     <span className="sm:hidden">{shortName(s.profile.name)}</span>
                     <span className="hidden sm:inline">{s.profile.name}</span>
                   </Link>

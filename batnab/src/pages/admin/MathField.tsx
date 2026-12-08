@@ -116,7 +116,7 @@ export function MathArea({value, onChange, rows = 3, max, placeholder, onImage, 
       </div>
       {value.includes('$') && (
         <div className="mt-2 rounded-xl border border-dashed border-neutral-700 p-3">
-          <p className="mb-1 text-[11px] uppercase tracking-wider text-neutral-500">Ингэж харагдана</p>
+          <p className="mb-1 text-xs text-neutral-400">Ингэж харагдана</p>
           <Rich text={value} className="text-sm" />
         </div>
       )}

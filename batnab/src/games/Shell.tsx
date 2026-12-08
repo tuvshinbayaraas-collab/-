@@ -247,7 +247,7 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
   return (
     <div className="mx-auto max-w-xl py-4 sm:py-6" data-game={game.id}>
       <div className="flex items-center gap-2">
-        <Link href="/games" className="inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
+        <Link href="/games" className="hit inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
           <ArrowLeft size={16} /> Тоглоомууд
         </Link>
         <button
@@ -305,8 +305,8 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
           <span className={duel ? 'text-3xl' : 'text-5xl'} aria-hidden>
             {game.sign}
           </span>
-          {daily && <p className="mt-2 text-xs font-semibold uppercase tracking-wider text-amber-300">Өнөөдрийн сорил</p>}
-          {duel && <p className="mt-2 text-xs font-semibold uppercase tracking-wider text-rose-300">Тулаан</p>}
+          {daily && <p className="mt-2 text-xs font-semibold text-amber-300">Өнөөдрийн сорил</p>}
+          {duel && <p className="mt-2 text-xs font-semibold text-rose-300">Тулаан</p>}
           <h1 className="mt-1 text-2xl font-bold">{game.title}</h1>
           {phase === 'done' ? (
             <>

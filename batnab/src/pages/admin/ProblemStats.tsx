@@ -298,7 +298,7 @@ export function StatBody({x, keyed, asked, go, fold}: {x: ProblemStat; keyed?: s
       )}
       {p.kind === 'answer' && wrongs.length > 0 && (
         <div>
-          <p className="mb-1 text-xs font-medium uppercase tracking-wider text-neutral-500">Түгээмэл буруу хариулт</p>
+          <p className="mb-1 text-xs font-medium text-neutral-400">Түгээмэл буруу хариулт</p>
           <ul className="flex flex-wrap gap-1.5 text-sm">
             {wrongs.slice(0, 6).map((g) => (
               <li key={g.shown} className="rounded-full bg-red-500/10 px-2.5 py-1 text-red-200" title={names(g.who.map((a) => a.s)).join(', ')}>

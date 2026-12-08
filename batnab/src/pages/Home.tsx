@@ -153,7 +153,7 @@ export default function Home() {
 
             {student && myExams.length > 0 && (
               <section className="mt-8">
-                <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-neutral-400">Шалгалт</h2>
+                <h2 className="mb-2 text-sm font-semibold text-neutral-300">Шалгалт</h2>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {myExams.map(([test, e]) => (
                     <ExamCard key={test} test={test} exam={e} uid={session.user!.uid} now={now} />
@@ -166,7 +166,7 @@ export default function Home() {
             <div className={`mt-8 space-y-6 ${student ? '' : 'lg:grid lg:grid-cols-3 lg:gap-6 lg:space-y-0'}`}>
               {groups.map((g) => (
                 <section key={g}>
-                  <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-neutral-400">Тест {g}</h2>
+                  <h2 className="mb-2 text-sm font-semibold text-neutral-300">Тест {g}</h2>
                   {/* Its A and B side by side, on a phone too: the list half as long. */}
                   <div className={`grid grid-cols-2 gap-2 sm:gap-3 ${student ? '' : 'lg:grid-cols-1'}`}>{TESTS.filter((t) => t.group === g).map(testCards)}</div>
                 </section>
@@ -185,7 +185,7 @@ export default function Home() {
             <aside className="sticky top-20 mt-5 space-y-3" aria-label="Миний долоо хоног">
               {(!session.admin || week.length > 0) && (
                 <section className="rounded-2xl bg-neutral-900 p-4">
-                  <h2 className="flex items-center justify-between text-sm font-semibold uppercase tracking-wide text-neutral-400">
+                  <h2 className="flex items-center justify-between text-sm font-semibold text-neutral-300">
                     Энэ долоо хоног
                     <Link href="/results" className="text-xs font-medium normal-case tracking-normal text-blue-400 hover:underline">
                       Миний дүн
@@ -320,7 +320,7 @@ function TopicsSection({classId, uid}: {classId?: string; uid: string}) {
   return (
     <section>
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-neutral-400">Сэдвүүд</h2>
+        <h2 className="text-sm font-semibold text-neutral-300">Сэдвүүд</h2>
         {shown.length > 4 && (
           <Link href="/topics" className="text-sm text-blue-400 hover:underline">
             Бүгд ({shown.length})
@@ -342,8 +342,8 @@ function TopicsSection({classId, uid}: {classId?: string; uid: string}) {
                   <BookOpen size={20} />
                 </span>
                 <div className="min-w-0 flex-1">
-                  {/* A long title takes two lines (then «…»), the whole card's width. */}
-                  <p className="line-clamp-2 text-lg font-semibold leading-snug [overflow-wrap:anywhere]">{t.title}</p>
+                  {/* A long title wraps onto more lines, the whole card's width: never cut short with «…». */}
+                  <p className="text-lg font-semibold leading-snug [overflow-wrap:anywhere]">{t.title}</p>
                   <p className="text-sm text-neutral-400">
                     {t.problems.length} бодлого{done > 0 && ` • ${done} бодсон`}
                   </p>
@@ -387,7 +387,7 @@ function BankSection({uid}: {uid: string | null}) {
   return (
     <section className="mt-6" data-home-bank>
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-neutral-400">Бодлогын сан</h2>
+        <h2 className="text-sm font-semibold text-neutral-300">Бодлогын сан</h2>
         {top.length > 4 && (
           <Link href="/bank" className="text-sm text-blue-400 hover:underline">
             Бүгд ({top.length})
@@ -434,7 +434,7 @@ function VideoSection() {
   return (
     <section className="mt-6" data-home-videos>
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-neutral-400">Видео хичээл</h2>
+        <h2 className="text-sm font-semibold text-neutral-300">Видео хичээл</h2>
         {folders.length > 4 && (
           <Link href="/videos" className="text-sm text-blue-400 hover:underline">
             Бүгд ({folders.length})

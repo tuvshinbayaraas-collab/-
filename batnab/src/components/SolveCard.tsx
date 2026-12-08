@@ -62,7 +62,10 @@ export default function SolveCard({
         : 'grid-cols-1 sm:grid-cols-2';
   const boxes = p.kind === 'boxes';
   const ready = boxes ? cellsFull(pick) : !!pick.trim();
+  // Pressed with nothing picked or written: says what's missing instead of being greyed out unexplained.
+  const [need, setNeed] = useState(false);
   const send = async () => {
+    if (uid && !ready) return setNeed(true);
     if (!uid || !ready) return;
     setBusy(true);
     setError('');
@@ -152,9 +155,22 @@ export default function SolveCard({
       </div>
       {mine === undefined ? (
         uid ? (
-          <button type="button" onClick={() => void send()} disabled={busy || !ready || (boxes && !p.boxes)} className="mt-3 rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50">
-            {busy ? 'Шалгаж байна…' : 'Шалгах'}
-          </button>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => void send()}
+              disabled={busy || (boxes && !p.boxes)}
+              aria-disabled={!ready || undefined}
+              className={`rounded-full px-5 py-2 text-sm font-semibold disabled:opacity-50 ${ready ? 'bg-blue-500 text-black hover:bg-blue-400' : 'bg-neutral-800 text-neutral-500'}`}
+            >
+              {busy ? 'Шалгаж байна…' : 'Шалгах'}
+            </button>
+            {need && !ready && (
+              <span role="status" className="text-sm text-amber-300">
+                {boxes ? 'Нүд бүрийг бөглөөрэй.' : p.kind === 'choice' ? 'Эхлээд хариултаа сонгоорой.' : 'Эхлээд хариултаа бичээрэй.'}
+              </span>
+            )}
+          </div>
         ) : (
           <p className="mt-3 text-xs text-neutral-500">{boxes ? 'Сурагч нүд бүрт цифр эсвэл «−» бичээд «Шалгах» дарна.' : 'Сурагч энд хариултаа сонгоод «Шалгах» дарна.'}</p>
         )

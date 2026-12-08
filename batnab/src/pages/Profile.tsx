@@ -203,7 +203,7 @@ function Row({icon, label, value, onClick}: {icon: ReactNode; label: string; val
     <button onClick={onClick} className="flex w-full items-center gap-3 px-4 py-4 text-left hover:bg-neutral-800/60">
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-500/15 text-blue-300">{icon}</span>
       <span className="min-w-0 flex-1">
-        <span className="block text-xs font-medium uppercase tracking-wider text-neutral-500">{label}</span>
+        <span className="block text-xs font-medium text-neutral-400">{label}</span>
         <span className="block truncate">{value}</span>
       </span>
       <ChevronRight size={18} className="shrink-0 text-neutral-500" />
@@ -287,7 +287,7 @@ function Identity({profile, onOpen, meter}: {profile: ProfileData; onOpen: (o: O
         {profile.nickname?.trim() && <p className="mt-1 text-sm text-neutral-500">Жинхэнэ нэр: {profile.name}</p>}
         {about && (
           <div className="on-card mt-3 rounded-xl px-3 py-2.5">
-            <p className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Миний тухай</p>
+            <p className="text-xs font-semibold text-neutral-300">Миний тухай</p>
             <p className="mt-1 whitespace-pre-wrap break-words text-[15px]">{about}</p>
           </div>
         )}
@@ -610,7 +610,7 @@ function StyleSheet({uid, profile, onClose}: {uid: string; profile: ProfileData;
       setBusy(false);
     }
   };
-  const head = 'mt-4 text-xs font-semibold uppercase tracking-wider text-neutral-500';
+  const head = 'mt-4 text-xs font-semibold text-neutral-400';
   const tick = (
     <span className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full bg-blue-500 text-black">
       <Check size={12} strokeWidth={3} />
@@ -640,7 +640,7 @@ function StyleSheet({uid, profile, onClose}: {uid: string; profile: ProfileData;
             </p>
             <p className="text-sm text-neutral-400">@{profile.username}</p>
             <div className="on-card mt-2 rounded-xl px-3 py-2">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">Миний тухай</p>
+              <p className="text-xs font-semibold text-neutral-300">Миний тухай</p>
               <p className="mt-0.5 truncate text-sm">{profile.about?.trim() || 'Энд таны тухай бичвэр гарна.'}</p>
             </div>
           </div>
@@ -748,7 +748,7 @@ function LooksSheet({uid, profile, onClose}: {uid: string; profile: ProfileData;
     }
   };
   const chip = (on: boolean) => `rounded-full border px-3 py-1.5 text-sm ${on ? 'border-blue-400 bg-blue-500/15 text-neutral-50' : 'border-neutral-700 text-neutral-300 hover:border-neutral-500'}`;
-  const head = 'mt-4 text-xs font-semibold uppercase tracking-wider text-neutral-500';
+  const head = 'mt-4 text-xs font-semibold text-neutral-400';
   return (
     <Sheet title="Нэрийн өнгө, тэмдэг, цол" sub="Профайл дээр нэр ингэж харагдана." onClose={onClose}>
       <div className="flex flex-col items-center rounded-2xl bg-neutral-800/50 px-4 py-4 text-center" data-looks-preview>

@@ -94,7 +94,7 @@ export default function Review({test: testId, id, uid: other}: {test: string; id
 
   return (
     <div className="mx-auto max-w-4xl">
-      <Link href={back} className="inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
+      <Link href={back} className="hit inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
         <ArrowLeft size={16} /> Буцах
       </Link>
       <div className="mt-2 rounded-2xl bg-neutral-900 p-5">

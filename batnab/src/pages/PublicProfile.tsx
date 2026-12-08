@@ -78,7 +78,7 @@ export default function PublicProfile({uid}: {uid: string}) {
 
   return (
     <div className="mx-auto max-w-xl space-y-4 py-4 sm:py-6">
-      <button type="button" onClick={() => history.back()} className="inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
+      <button type="button" onClick={() => history.back()} className="hit inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
         <ArrowLeft size={16} /> Буцах
       </button>
       {/* One card, as on Discord: the banner whole, the picture over its edge, the name, «Миний тухай», the badges and
@@ -125,7 +125,7 @@ export default function PublicProfile({uid}: {uid: string}) {
           )}
           {person?.about && (
             <div className="on-card mt-3 rounded-xl px-3 py-2.5">
-              <p className="text-xs font-semibold uppercase tracking-wider text-neutral-400">Миний тухай</p>
+              <p className="text-xs font-semibold text-neutral-300">Миний тухай</p>
               <p className="mt-1 whitespace-pre-wrap break-words text-[15px]">{person.about}</p>
             </div>
           )}
