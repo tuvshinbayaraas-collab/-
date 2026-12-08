@@ -16,9 +16,10 @@ export interface PoolWord extends Word {
   set: string;
 }
 /**
- * How well a word is known (spaced repetition, as Anki does it): the days until it's asked again (`i`, 0 while being
- * learned), how easily it comes (`e`: the interval is multiplied by e/100 each time it's known, 130–300), the day
- * it's due (`today()`), times right and wrong, the day it was first asked (`f`).
+ * How well a word is known (spaced repetition, FSRS as Anki does it): the days until it's asked again (`i`, 0 while
+ * being learned again after a miss; it is also the word's stability, see `after`), how easily it comes (`e`, 130–300:
+ * the FSRS difficulty 10…1 on the scale the older ease used, so records from before read the same way), the day it's
+ * due (`today()`), times right and wrong, the day it was first asked (`f`).
  */
 export interface Seen {
   i: number;
@@ -72,31 +73,53 @@ export const today = (now = Date.now()) => Math.floor((now - new Date(now).getTi
 /** A day number as a date ("2026-12-01"). */
 export const dateOf = (day: number) => new Date(day * 86400000).toISOString().slice(0, 10);
 
+/*
+ * FSRS-6 with its default weights (open-spaced-repetition/ts-fsrs, MIT). A word's memory is its stability S (the days
+ * until the chance to recall it falls to 90%) and its difficulty D (1–10). Words come back when that chance falls to
+ * 90%, so the wait equals S: the saved wait `i` is the stability, and `e` holds D. Nothing else needs saving.
+ */
+const W = [0.212, 1.2931, 2.3065, 8.2956, 6.4133, 0.8334, 3.0194, 0.001, 1.8722, 0.1666, 0.796, 1.4835, 0.0614, 0.2629, 1.6483, 0.6014, 1.8729, 0.5425, 0.0912, 0.0658, 0.1542];
+const DECAY = -W[20];
+const FACTOR = Math.pow(0.9, 1 / DECAY) - 1;
+const RATING: Record<Grade, number> = {again: 1, hard: 2, good: 3, easy: 4};
+/** The chance to recall a word `t` days after it was last gone over, at stability `s`. */
+export const recall = (t: number, s: number) => Math.pow(1 + (FACTOR * t) / s, DECAY);
+const clampD = (d: number) => Math.min(10, Math.max(1, d));
+const firstD = (g: number) => W[4] - Math.exp((g - 1) * W[5]) + 1;
+const nextD = (d: number, g: number) => clampD(W[7] * firstD(4) + (1 - W[7]) * (d - (W[6] * (g - 3) * (10 - d)) / 9));
+/** Stability after a word is recalled with chance `r` (a word recalled late, when harder, grows more). */
+const grow = (d: number, s: number, r: number, g: number) =>
+  s * (1 + Math.exp(W[8]) * (11 - d) * Math.pow(s, -W[9]) * (Math.exp((1 - r) * W[10]) - 1) * (g === 2 ? W[15] : 1) * (g === 4 ? W[16] : 1));
+const dOf = (e: number) => 1 + ((MAX_EASE - clampEase(e)) * 9) / (MAX_EASE - MIN_EASE);
+const eOf = (d: number) => clampEase(MAX_EASE - ((clampD(d) - 1) * (MAX_EASE - MIN_EASE)) / 9);
+
 /**
  * How well a word is known after an answer on `day`. Missed: learned again from the start (asked again today), and
- * it comes a little harder from then on. Known before it's due: only counted. Known when due: asked again after
- * 1 day, then 3, then the interval times its ease (8, 20, 50, 125 days… for a word that keeps coming easily),
- * less when it took effort, more when it came at once; a little spread so words learned together don't all come
- * back on one day.
+ * it comes harder from then on. Known before it's due: only counted. New and known: asked again tomorrow (once
+ * more before it's left longer), at once known: after FSRS's first stability. Known when due: the stability grows
+ * by FSRS from how long it really waited (a word known after days away grows more), less when it took effort, more
+ * when it came at once; a little spread so words learned together don't all come back on one day.
  */
 export function after(s: Seen | undefined, grade: Grade, day: number, rng: () => number = Math.random): Seen {
   const f = s?.f ?? day;
   const r = (s?.r ?? 0) + (grade === 'again' ? 0 : 1);
   const w = (s?.w ?? 0) + (grade === 'again' ? 1 : 0);
-  const e0 = s?.e ?? EASE;
-  if (grade === 'again') return {i: 0, e: clampEase(e0 - 20), d: day, r, w, f};
+  const g = RATING[grade];
+  const d = s ? nextD(dOf(s.e), g) : clampD(firstD(g));
+  if (grade === 'again') return {i: 0, e: eOf(d), d: day, r, w, f};
   if (s && s.d > day) return {...s, r, w, f};
-  const e = clampEase(e0 + (grade === 'hard' ? -15 : grade === 'easy' ? 15 : 0));
-  const i0 = s?.i ?? 0;
   let i: number;
-  if (i0 === 0) i = grade === 'easy' ? 3 : 1;
-  else if (i0 < 3) i = grade === 'hard' ? 2 : grade === 'easy' ? 6 : 3;
+  if (!s) i = grade === 'easy' ? Math.round(W[3]) : 1;
+  else if (s.i === 0) i = Math.round(W[g - 1]);
   else {
-    const grow = grade === 'hard' ? 1.2 : (e / 100) * (grade === 'easy' ? 1.3 : 1);
-    i = Math.max(i0 + 1, Math.round(i0 * grow * (0.95 + rng() * 0.1)));
+    const waited = Math.max(s.i, day - (s.d - s.i));
+    i = Math.round(grow(dOf(s.e), s.i, recall(waited, s.i), g));
   }
-  i = Math.min(MAX_INTERVAL, i);
-  return {i, e, d: day + i, r, w, f};
+  if (i >= 3) i = Math.round(i * (0.95 + rng() * 0.1));
+  // Known on time never comes back sooner than last time.
+  if (s && s.i > 0) i = Math.max(i, s.i + 1);
+  i = Math.min(MAX_INTERVAL, Math.max(1, i));
+  return {i, e: eOf(d), d: day + i, r, w, f};
 }
 
 export type Level = 'new' | 'learning' | 'learned' | 'mastered';
