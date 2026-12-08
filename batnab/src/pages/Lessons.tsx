@@ -300,7 +300,8 @@ function Hint({rule}: {rule: Step}) {
 /** The foot of a step: what came of the answer, and the one button to press. Stays at the screen's foot (and takes no
  * room while it has nothing to show). */
 function Foot({bare, children, at}: {bare?: boolean; children: ReactNode; at: Ref<HTMLDivElement>}) {
-  return <div ref={at} className={bare ? 'mt-auto' : 'sticky bottom-0 z-10 -mx-4 mt-auto border-t border-neutral-800 bg-page px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:mx-0 sm:rounded-t-2xl sm:border-x sm:px-5'} data-foot>{children}</div>;
+  // On a phone the foot reaches the screen's bottom edge (over main's padding); on a computer it is a card.
+  return <div ref={at} className={bare ? 'mt-auto' : 'sticky bottom-0 z-10 -mx-4 -mb-6 mt-auto border-t border-neutral-800 bg-page px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:bottom-4 sm:mx-0 sm:mb-0 sm:rounded-2xl sm:border sm:px-5 sm:pb-3'} data-foot>{children}</div>;
 }
 
 /** A long why scrolls inside the foot, so the button under it stays in sight. */
