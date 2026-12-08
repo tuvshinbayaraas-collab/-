@@ -1,4 +1,4 @@
-import {Bell, BellOff, ChevronRight, CircleHelp, Clock, Forward, LayoutList, Medal, Monitor, Moon, PanelTop, Settings2, Sun, Trophy, Type, UserRound} from 'lucide-react';
+import {Bell, BellOff, ChevronRight, CircleHelp, Clock, Forward, LayoutList, Medal, Monitor, Moon, PanelTop, Settings2, Smile, Sun, Trophy, Type, UserRound} from 'lucide-react';
 import {useState, type ReactNode} from 'react';
 import {useGuideRole} from '../components/Guide';
 import {InactiveNote, LockedNote} from '../components/Notices';
@@ -142,6 +142,10 @@ export default function SettingsPage() {
         {toggle('autoNext', 'green', <Forward size={18} />, 'Дараагийн бодлого руу шилжих', 'Хариултаа сонгомогц дараагийн бодлого руу өөрөө гүйлгэнэ.')}
       </Group>
 
+      <Group title="Алхамт хичээл">
+        {toggle('buddyOff', 'blue', <Smile size={18} />, 'Бодоог харуулах', 'Хичээл дээр хариулт бүрт Бодоо үг хэлж, хөдөлнө.', true)}
+      </Group>
+
       <Group title="Харагдац">
         <div className="flex flex-wrap items-center gap-3 px-4 py-4">
           <Icon tone="violet">{theme === 'light' ? <Sun size={18} /> : theme === 'auto' ? <Monitor size={18} /> : <Moon size={18} />}</Icon>
@@ -161,7 +165,7 @@ export default function SettingsPage() {
                 disabled={t !== 'dark' && !lightSupported}
                 onClick={() => setTheme(t)}
                 title={t === 'auto' ? 'Төхөөрөмжийн өдөр/шөнийн тохиргоог дагана' : undefined}
-                className={`flex min-w-0 items-center justify-center gap-1.5 rounded-full px-2 py-1.5 font-medium disabled:opacity-40 sm:px-3 ${theme === t ? 'bg-neutral-600 text-neutral-50' : 'text-neutral-400 hover:text-neutral-200'}`}
+                className={`hit flex min-w-0 items-center justify-center gap-1.5 rounded-full px-2 py-1.5 font-medium disabled:opacity-40 sm:px-3 ${theme === t ? 'bg-neutral-600 text-neutral-50' : 'text-neutral-400 hover:text-neutral-200'}`}
               >
                 {icon} {label}
               </button>

@@ -562,3 +562,98 @@
     inset-inline: min(0px, calc(50% - 22px));
   }
 }
+
+/* «Бодоо» (components/Buddy.tsx): which face goes with which mood, then how it moves. Moves only by transform. */
+.bd .bd-fig,
+.bd .bd-shade { transform-box: view-box; transform-origin: 60px 110px; }
+.bd .bd-eyes { transform-box: view-box; transform-origin: 60px 57px; }
+.bd .bd-arm-l { transform-box: view-box; transform-origin: 25px 68px; }
+.bd .bd-arm-r { transform-box: view-box; transform-origin: 95px 68px; }
+.bd .bd-dot { transform-box: view-box; transform-origin: 60px 31px; }
+.bd .bd-shade { fill: currentColor; opacity: 0.12; }
+.bd .bd-joy,
+.bd .bd-brow,
+.bd .bd-m-open,
+.bd .bd-m-wavy,
+.bd .bd-m-o,
+.bd .bd-spark { display: none; }
+.bd:is([data-mood='happy'], [data-mood='cheer']) .bd-eyes,
+.bd:is([data-mood='happy'], [data-mood='cheer'], [data-mood='oops'], [data-mood='think']) .bd-m-smile { display: none; }
+.bd:is([data-mood='happy'], [data-mood='cheer']) :is(.bd-joy, .bd-m-open) { display: inline; }
+.bd[data-mood='cheer'] .bd-spark { display: inline; }
+.bd:is([data-mood='oops'], [data-mood='think']) .bd-brow { display: inline; }
+.bd[data-mood='oops'] .bd-m-wavy { display: inline; }
+.bd[data-mood='think'] .bd-m-o { display: inline; }
+.bd:is([data-mood='happy'], [data-mood='cheer']) .bd-arm-l { transform: rotate(122deg); }
+.bd:is([data-mood='happy'], [data-mood='cheer']) .bd-arm-r { transform: rotate(-122deg); }
+.bd[data-mood='wave'] .bd-arm-r { transform: rotate(-100deg); }
+.bd[data-mood='oops'] .bd-arm-l { transform: rotate(-18deg); }
+.bd[data-mood='oops'] .bd-arm-r { transform: rotate(18deg); }
+.bd[data-mood='oops'] .bd-look { transform: translate(-2px, 2.5px); }
+.bd[data-mood='think'] .bd-look { transform: translate(2.5px, -3px); }
+.bd[data-mood='think'] .bd-face { transform: translateX(1.5px); }
+@media (prefers-reduced-motion: no-preference) {
+  .bd .bd-fig { animation: bd-breathe 3.2s ease-in-out infinite; }
+  .bd .bd-eyes { animation: bd-blink 4.6s ease-in-out infinite; }
+  .bd[data-mood='happy'] .bd-fig { animation: bd-jump 0.7s var(--ease-out), bd-breathe 3.2s ease-in-out 0.7s infinite; }
+  .bd[data-mood='happy'] .bd-shade { animation: bd-shade 0.7s var(--ease-out); }
+  .bd[data-mood='cheer'] .bd-fig { animation: bd-hop 1.1s var(--ease-out), bd-breathe 3.2s ease-in-out 1.1s infinite; }
+  .bd[data-mood='cheer'] .bd-shade { animation: bd-shade 0.55s var(--ease-out) 2; }
+  .bd[data-mood='cheer'] .bd-spark path { transform-box: fill-box; transform-origin: center; animation: bd-spark 1.4s var(--ease-out) both; }
+  .bd[data-mood='cheer'] .bd-spark path:nth-child(2) { animation-delay: 0.15s; }
+  .bd[data-mood='cheer'] .bd-spark path:nth-child(3) { animation-delay: 0.3s; }
+  .bd[data-mood='oops'] .bd-fig { animation: bd-shake 0.6s ease-in-out, bd-breathe 3.2s ease-in-out 0.6s infinite; }
+  .bd[data-mood='oops'] .bd-dot { animation: bd-wobble 0.8s ease-in-out; }
+  .bd[data-mood='wave'] .bd-arm-r { animation: bd-wave 0.45s ease-in-out 4 alternate; }
+  .bd[data-mood='think'] .bd-dot { animation: bd-wobble 2.4s ease-in-out infinite; }
+}
+@keyframes bd-breathe {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  50% { transform: translateY(-1.5px) scale(1.012, 0.988); }
+}
+@keyframes bd-blink {
+  0%, 93%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.1); }
+}
+@keyframes bd-jump {
+  0% { transform: translateY(0) scale(1, 1); }
+  15% { transform: translateY(0) scale(1.08, 0.9); }
+  45% { transform: translateY(-18px) scale(0.95, 1.06); }
+  72% { transform: translateY(0) scale(1.06, 0.94); }
+  86% { transform: translateY(-3px) scale(1, 1); }
+  100% { transform: translateY(0); }
+}
+@keyframes bd-hop {
+  0% { transform: translateY(0) rotate(0); }
+  12% { transform: translateY(0) scale(1.08, 0.9); }
+  30% { transform: translateY(-20px) rotate(-7deg); }
+  48% { transform: translateY(0) scale(1.05, 0.95); }
+  66% { transform: translateY(-14px) rotate(7deg); }
+  84% { transform: translateY(0) scale(1.03, 0.97); }
+  100% { transform: translateY(0) rotate(0); }
+}
+@keyframes bd-shade {
+  45% { transform: scale(0.7); opacity: 0.06; }
+}
+@keyframes bd-shake {
+  0%, 100% { transform: rotate(0); }
+  20% { transform: rotate(-7deg); }
+  40% { transform: rotate(6deg); }
+  60% { transform: rotate(-4deg); }
+  80% { transform: rotate(2deg); }
+}
+@keyframes bd-wobble {
+  0%, 100% { transform: rotate(0); }
+  30% { transform: rotate(-14deg); }
+  65% { transform: rotate(10deg); }
+}
+@keyframes bd-wave {
+  from { transform: rotate(-80deg); }
+  to { transform: rotate(-125deg); }
+}
+@keyframes bd-spark {
+  0% { transform: scale(0); opacity: 0; }
+  35% { transform: scale(1.3); opacity: 1; }
+  70% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.8); opacity: 0; }
+}

@@ -4,9 +4,12 @@
 // not, the why shows at once at the foot. A wrong try can be tried again, the last reading step looked at again
 // («Сануулга»), or the answer seen. Where they are is kept, so a lesson left halfway goes on from there. At the end:
 // how it went, the missed questions to do again (not kept), and the next lesson.
+// «Бодоо» (components/Buddy) goes along and says a word at every answer: on a phone in the answer's note, on a
+// computer beside the lesson in a bubble. A student can turn it off in Тохиргоо.
 // The teacher sees every lesson here too (unpublished ones marked) and goes through it without anything being kept.
 import {ArrowRight, Check, ChevronRight, Flame, Footprints, Lightbulb, RotateCcw, Trophy, X} from 'lucide-react';
 import {Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type Ref} from 'react';
+import Buddy, {Bubble} from '../components/Buddy';
 import LessonGraph, {spoken} from '../components/LessonGraph';
 import Loading from '../components/Loading';
 import MathText from '../components/MathText';
@@ -16,7 +19,10 @@ import {Rich} from '../components/TopicParts';
 import {formula, isRight, offParts, PARTS, saveDone, sameShape, stepReady, useLessonList, useLessonSteps, useMyLessons, usePublishedLessons, type Done, type LessonInfo, type Shape, type Step} from '../lib/lessons';
 import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
+import {line, talk, type Talk} from '../lib/buddy';
+import {usePrefs} from '../lib/prefs';
 import {sfx} from '../lib/sfx';
+import {useWide} from '../lib/wide';
 
 export default function Lessons({id}: {id?: string}) {
   const session = useSession();
@@ -125,6 +131,11 @@ function Run({info, steps, prev, uid, admin, next}: {info: LessonInfo; steps: St
   const [pass, setPass] = useState<Pass>(() => ({order: every, pos: halfway ? prev!.step : 0, first: halfway ? prev!.first : 0, miss: halfway ? prev!.miss.filter((m) => m < steps.length) : [], review: false, end: false}));
   const [streak, setStreak] = useState(0);
   const [resumed, setResumed] = useState(halfway);
+  // Бодоо: in the answer's note on a phone, beside the lesson on a computer (where it also says hello).
+  const buddy = !usePrefs().buddyOff;
+  const wide = useWide();
+  const mode = !buddy ? null : wide ? 'side' : 'inline';
+  const [said, setSaid] = useState<Talk | null>(() => talk('wave', halfway ? 'back' : 'hello'));
   const view = useRef<HTMLDivElement>(null);
   const {order, pos, review, end} = pass;
   const j = order[pos];
@@ -144,6 +155,7 @@ function Run({info, steps, prev, uid, admin, next}: {info: LessonInfo; steps: St
     setPass({...pass, pos: finished ? pos : k, first, miss, end: finished});
     setStreak((n) => (ok ? n + 1 : ok === false ? 0 : n));
     setResumed(false);
+    setSaid(null);
     if (finished && !review && total > 0 && first === total) celebrate(['#2dd4bf', '#60a5fa', '#fbbf24', '#f472b6']);
     toTop();
   };
@@ -151,11 +163,13 @@ function Run({info, steps, prev, uid, admin, next}: {info: LessonInfo; steps: St
     setPass({order: every, pos: 0, first: 0, miss: [], review: false, end: false});
     setStreak(0);
     setResumed(false);
+    setSaid(null);
     toTop();
   };
   const redo = () => {
     setPass({order: [...pass.miss], pos: 0, first: 0, miss: [], review: true, end: false});
     setStreak(0);
+    setSaid(null);
     toTop();
   };
   // The reading step a question builds on, to look at again.
@@ -168,9 +182,16 @@ function Run({info, steps, prev, uid, admin, next}: {info: LessonInfo; steps: St
   return (
     // As tall as the screen (the site's header is left out on a phone), so the step's button sits at its foot.
     <div
-      className="mx-auto flex min-h-[calc(100vh-2.5rem)] max-w-2xl flex-col supports-[min-height:100dvh]:min-h-[calc(100dvh-2.5rem)] lg:min-h-[calc(100vh-6rem-1px)] lg:supports-[min-height:100dvh]:min-h-[calc(100dvh-6rem-1px)]"
+      className="relative mx-auto flex min-h-[calc(100vh-2.5rem)] max-w-2xl flex-col supports-[min-height:100dvh]:min-h-[calc(100dvh-2.5rem)] lg:min-h-[calc(100vh-6rem-1px)] lg:supports-[min-height:100dvh]:min-h-[calc(100dvh-6rem-1px)]"
       data-lesson={info.id}
     >
+      {mode === 'side' && !end && (
+        // Beside the lesson, in the room left of it (the column is 42rem; from 64rem wide there are 11rem each side).
+        <div aria-hidden="true" className="pointer-events-none absolute right-full top-14 mr-6 flex w-36 flex-col items-center gap-3 xl:mr-10 xl:w-48" data-buddy-side>
+          <Buddy mood={said?.mood ?? 'idle'} size={104} play={said?.n} />
+          {said && <Bubble key={said.n}>{said.text}</Bubble>}
+        </div>
+      )}
       <div className="space-y-1 pb-4">
         <div className="flex items-center gap-3">
           <Link href="/lessons" aria-label="Хичээлээс гарах" className="hit -ml-1 shrink-0 rounded-full p-1 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200" data-leave>
@@ -202,24 +223,32 @@ function Run({info, steps, prev, uid, admin, next}: {info: LessonInfo; steps: St
       </div>
       <div ref={view} tabIndex={-1} className="flex flex-1 flex-col outline-none">
         {end ? (
-          <End info={info} steps={steps} pass={pass} total={total} next={next} onRedo={redo} onRestart={restart} />
+          <End info={info} steps={steps} pass={pass} total={total} next={next} buddy={buddy} onRedo={redo} onRestart={restart} />
         ) : (
-          <StepView key={`${review}-${pos}`} s={steps[j]} last={pos === order.length - 1} streak={streak} onDone={go} />
+          <StepView key={`${review}-${pos}`} s={steps[j]} last={pos === order.length - 1} streak={streak} buddy={mode} hint={!!rule} onTalk={setSaid} onDone={go} />
         )}
       </div>
     </div>
   );
 }
 
-function End({info, steps, pass, total, next, onRedo, onRestart}: {info: LessonInfo; steps: Step[]; pass: Pass; total: number; next?: LessonInfo; onRedo: () => void; onRestart: () => void}) {
+function End({info, steps, pass, total, next, buddy, onRedo, onRestart}: {info: LessonInfo; steps: Step[]; pass: Pass; total: number; next?: LessonInfo; buddy: boolean; onRedo: () => void; onRestart: () => void}) {
   const {first, miss, review, order} = pass;
   const all = total > 0 && first === total;
+  const [words] = useState(() => line(review ? 'review' : total === 0 ? 'endDone' : all ? 'endAll' : 'end'));
   const main = 'press inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 font-semibold';
   const lead = `${main} bg-teal-500 text-black hover:bg-teal-400`;
   const other = `${main} bg-neutral-800 hover:bg-neutral-700`;
   return (
     <section className="flex flex-1 flex-col items-center justify-center gap-4 py-6 text-center animate-[rise-in_.3s_var(--ease-out)]" data-lesson-end>
-      <span className={`flex h-16 w-16 items-center justify-center rounded-full ${all ? 'bg-amber-500/15 text-amber-300' : 'bg-green-500/15 text-green-300'}`}>{all ? <Trophy size={30} /> : <Check size={30} />}</span>
+      {buddy ? (
+        <div className="flex flex-col items-center gap-3" data-buddy-end>
+          <Buddy mood={all && !review ? 'cheer' : 'happy'} size={112} play={1} />
+          <Bubble className="max-w-xs text-base">{words}</Bubble>
+        </div>
+      ) : (
+        <span className={`flex h-16 w-16 items-center justify-center rounded-full ${all ? 'bg-amber-500/15 text-amber-300' : 'bg-green-500/15 text-green-300'}`}>{all ? <Trophy size={30} /> : <Check size={30} />}</span>
+      )}
       <h2 className="text-2xl font-bold">{review ? 'Давтаж дууслаа' : 'Хичээл дууслаа'}</h2>
       {total > 0 && (
         <>
@@ -321,7 +350,8 @@ function Said({children}: {children: ReactNode}) {
 
 type State = 'ask' | 'wrong' | 'right' | 'shown';
 
-function StepView({s, last, streak, onDone}: {s: Step; last: boolean; streak: number; onDone: (firstTry: boolean | null) => void}) {
+/** buddy: where Бодоо speaks (in the note here, beside the lesson, or not at all); hint: a «Сануулга» is there to open. */
+function StepView({s, last, streak, buddy, hint, onTalk, onDone}: {s: Step; last: boolean; streak: number; buddy: 'side' | 'inline' | null; hint: boolean; onTalk: (t: Talk) => void; onDone: (firstTry: boolean | null) => void}) {
   const [picked, setPicked] = useState<number | null>(null);
   const [tried, setTried] = useState<number[]>([]);
   const [typed, setTyped] = useState('');
@@ -330,6 +360,7 @@ function StepView({s, last, streak, onDone}: {s: Step; last: boolean; streak: nu
   const [state, setState] = useState<State>('ask');
   const [why, setWhy] = useState('');
   const [need, setNeed] = useState(false);
+  const [words, setWords] = useState<Talk | null>(null);
   const next = useRef<HTMLButtonElement>(null);
   const answer = useRef<HTMLDivElement>(null);
   const foot = useRef<HTMLDivElement>(null);
@@ -349,6 +380,17 @@ function StepView({s, last, streak, onDone}: {s: Step; last: boolean; streak: nu
     });
     return () => cancelAnimationFrame(id);
   }, [state, tries]);
+  const say = (t: Talk) => {
+    setWords(t);
+    onTalk(t);
+  };
+  // Long on a question with no answer: beside the lesson, Бодоо points at «Сануулга» (or says to take it easy).
+  useEffect(() => {
+    if (buddy !== 'side' || state !== 'ask' || s.kind === 'read') return;
+    const t = setTimeout(() => say(talk('think', hint ? 'stuck' : 'stuckPlain')), 45000);
+    return () => clearTimeout(t);
+  }, [state, tries]);
+  const inline = buddy === 'inline' && words ? words : null;
 
   const nextButton = (onClick: () => void) => (
     <button ref={next} type="button" onClick={onClick} className="press w-full rounded-xl bg-teal-500 px-4 py-3 text-lg font-semibold text-black hover:bg-teal-400" data-next>
@@ -375,6 +417,7 @@ function StepView({s, last, streak, onDone}: {s: Step; last: boolean; streak: nu
     setTries((n) => n + 1);
     setWhy(note);
     setState(ok ? 'right' : 'wrong');
+    if (buddy) say(ok ? (tries ? talk('happy', 'rightLate') : streak + 1 >= 3 ? talk('cheer', 'streak') : talk('happy', 'right')) : !tries ? talk('oops', 'wrong') : hint ? talk('think', 'wrongHint') : talk('oops', 'wrongShow'));
     if (ok) sfx.right();
     else sfx.wrong();
   };
@@ -406,6 +449,7 @@ function StepView({s, last, streak, onDone}: {s: Step; last: boolean; streak: nu
   };
   const show = () => {
     setState('shown');
+    if (buddy) say(talk('idle', 'shown'));
     if (s.kind === 'choice') setPicked(s.choices!.findIndex((c) => c.ok));
     if (s.kind === 'slide' && s.goal) setShape(s.goal);
   };
@@ -413,9 +457,15 @@ function StepView({s, last, streak, onDone}: {s: Step; last: boolean; streak: nu
   // A wrong try: why, and the answer for the asking. A choice's shows under the choice tapped; the rest at the foot.
   const wrongNote = (
     <div className={`space-y-1.5 animate-[q-in_.18s_var(--ease-out)] ${s.kind === 'choice' ? 'rounded-xl bg-red-500/10 px-4 py-3' : ''}`} data-feedback="wrong">
-      <p className="flex items-center gap-1.5 text-lg font-bold text-red-300">
-        <X size={20} /> Яг биш.
-      </p>
+      {inline ? (
+        <p className="flex items-center gap-2 text-lg font-bold text-red-300">
+          <Buddy mood={inline.mood} size={40} play={inline.n} /> <span className="min-w-0">{inline.text}</span>
+        </p>
+      ) : (
+        <p className="flex items-center gap-1.5 text-lg font-bold text-red-300">
+          <X size={20} /> Яг биш.
+        </p>
+      )}
       {why ? <Rich text={why} className="text-neutral-200" /> : <p className="text-neutral-300">{again}</p>}
       <button type="button" onClick={show} className="hit text-sm font-medium text-blue-300 underline" data-show>
         Хариуг харах
@@ -427,10 +477,27 @@ function StepView({s, last, streak, onDone}: {s: Step; last: boolean; streak: nu
     state === 'right' ? (
       <div className="space-y-1.5 animate-[q-in_.18s_var(--ease-out)]" data-feedback="right">
         <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-bold text-green-300">
-          <span className="inline-flex items-center gap-1.5">
-            <Check size={20} /> {tries === 1 ? 'Зөв!' : 'Зөв.'}
-          </span>
-          {tries === 1 && streak + 1 >= 3 && (
+          {inline ? (
+            // On a phone the run of right answers goes into Бодоо's line, to keep the note one line high.
+            <span className="inline-flex min-w-0 items-center gap-2">
+              <Buddy mood={inline.mood} size={44} play={inline.n} />
+              {tries === 1 && streak + 1 >= 3 ? (
+                <span className="min-w-0">
+                  Зөв!{' '}
+                  <span className="whitespace-nowrap text-amber-300" data-streak>
+                    <Flame size={16} className="-mt-1 inline" /> {streak + 1} дараалан
+                  </span>
+                </span>
+              ) : (
+                <span className="min-w-0">{inline.text}</span>
+              )}
+            </span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5">
+              <Check size={20} /> {tries === 1 ? 'Зөв!' : 'Зөв.'}
+            </span>
+          )}
+          {!inline && tries === 1 && streak + 1 >= 3 && (
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-sm font-semibold text-amber-300" data-streak>
               <Flame size={14} /> {streak + 1} дараалан
             </span>
@@ -442,8 +509,11 @@ function StepView({s, last, streak, onDone}: {s: Step; last: boolean; streak: nu
       wrongNote
     ) : state === 'shown' ? (
       <div className="space-y-1.5 animate-[q-in_.18s_var(--ease-out)]" data-feedback="shown">
-        <p className="font-semibold text-neutral-200">
-          Зөв хариулт: {s.kind === 'choice' ? <MathText text={s.choices!.find((c) => c.ok)?.t ?? ''} /> : s.kind === 'number' ? <MathText text={s.answer ?? ''} /> : s.goal ? <MathText text={formula(s.goal)} /> : null}
+        <p className="flex items-center gap-2 font-semibold text-neutral-200">
+          {inline && <Buddy mood={inline.mood} size={40} play={inline.n} />}
+          <span className="min-w-0">
+            Зөв хариулт: {s.kind === 'choice' ? <MathText text={s.choices!.find((c) => c.ok)?.t ?? ''} /> : s.kind === 'number' ? <MathText text={s.answer ?? ''} /> : s.goal ? <MathText text={formula(s.goal)} /> : null}
+          </span>
         </p>
         {s.why && <Rich text={s.why} className="text-neutral-200" />}
       </div>
