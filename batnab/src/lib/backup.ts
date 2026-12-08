@@ -64,6 +64,7 @@ const NODES: [string, number][] = [
   ['videoWatched', 0],
   ['lessonDone', 0],
   ['buddyStats', 0],
+  ['buddyMine', 0],
   ['codeSubs', 0],
   ['englishMine', 0],
   ['englishWords', 0],

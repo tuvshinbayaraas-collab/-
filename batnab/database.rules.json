@@ -2241,6 +2241,25 @@
         }
       }
     },
+    "buddyMine": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && newData.exists() && root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true",
+        "bond": {".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= 0 && newData.val() <= (data.exists() ? data.val() : 0) + 3"},
+        "day": {".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= (data.exists() ? data.val() : 0) && newData.val() <= now / 86400000 + 1"},
+        "days": {".validate": "newData.isNumber() && newData.val() % 1 === 0 && (newData.val() === 1 || newData.val() === data.val() || (newData.val() === data.val() + 1 && newData.parent().child('day').val() > data.parent().child('day').val()))"},
+        "run": {".validate": "newData.isNumber() && newData.val() % 1 === 0 && (newData.val() === 0 || (newData.val() > 0 && newData.val() <= (data.exists() ? data.val() : 0) + 1))"},
+        "best": {".validate": "newData.isNumber() && newData.val() % 1 === 0 && newData.val() >= (data.exists() ? data.val() : 0) && (newData.val() === data.val() || newData.val() <= newData.parent().child('run').val())"},
+        "sulk": {".validate": "newData.isBoolean()"},
+        "wear": {".validate": "newData.isString() && newData.val().matches(/^(cap|scarf|glasses|flower|crown)$/)"},
+        "got": {
+          "$w": {".validate": "$w.matches(/^(cap|scarf|glasses|flower|crown)$/) && newData.val() === true"}
+        },
+        "$other": {".validate": false}
+      }
+    },
     "buddyStats": {
       ".read": "auth != null",
       ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",

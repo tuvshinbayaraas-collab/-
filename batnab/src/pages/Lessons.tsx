@@ -5,13 +5,15 @@
 // («Сануулга»), or the answer seen. Where they are is kept, so a lesson left halfway goes on from there. At the end:
 // how it went, the missed questions to do again (not kept), and the next lesson.
 // «Бодоо» (components/Buddy) goes along and says a word at every answer: on a phone in the answer's note, on a
-// computer beside the lesson in a bubble. How it feels and what it says fits the student (lib/buddy: their group,
-// rushing, a run of misses, a struggle won, pokes, days away) and gets better with every student (buddyStats). A
-// student can turn it off in Тохиргоо.
+// computer beside the lesson in a bubble. How it feels shows in its face and in how it answers next, never in words
+// about it, and fits the student (lib/buddy: their group, rushing, a run of misses, a struggle won, pokes, days away,
+// what it remembers of them in buddyMine); its lines get better with every student (buddyStats). It wears what the
+// student has earned (picked on the list, «Бодоо» card), and tells a strong student something at the end. A student can
+// turn it off in Тохиргоо.
 // The teacher sees every lesson here too (unpublished ones marked) and goes through it without anything being kept.
 import {ArrowRight, Check, ChevronRight, Flame, Footprints, Lightbulb, RotateCcw, Trophy, X} from 'lucide-react';
 import {Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type Ref} from 'react';
-import {Bubble, PokeBuddy} from '../components/Buddy';
+import Buddy, {Bubble, PokeBuddy} from '../components/Buddy';
 import LessonGraph, {spoken} from '../components/LessonGraph';
 import Loading from '../components/Loading';
 import MathText from '../components/MathText';
@@ -21,8 +23,8 @@ import {Rich} from '../components/TopicParts';
 import {formula, isRight, offParts, PARTS, saveDone, sameShape, stepReady, useLessonList, useLessonSteps, useMyLessons, usePublishedLessons, type Done, type LessonInfo, type Shape, type Step} from '../lib/lessons';
 import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
-import {Brain, daysAway, endKind, groupOf, nameOf, NUDGE, type Talk} from '../lib/buddy';
-import {bump, loadStats, peekStats} from '../lib/buddyStats';
+import {Brain, daysAway, endKind, groupOf, hasWear, localDay, nameOf, newWears, NUDGE, progressOf, WEARS, type Mem, type Talk, type Wear} from '../lib/buddy';
+import {bump, loadStats, peekStats, rememberer, useBuddyMine} from '../lib/buddyStats';
 import {usePrefs} from '../lib/prefs';
 import {sfx} from '../lib/sfx';
 import {useWide} from '../lib/wide';
@@ -47,6 +49,7 @@ function List({uid, admin}: {uid: string | null; admin: boolean}) {
   const mine = useMyLessons(uid);
   // The one to do next: one left halfway, else the first not done.
   const up = uid && lessons ? (lessons.find((l) => halfDone(mine?.[l.id], l.n)) ?? lessons.find((l) => !mine?.[l.id]?.done)) : undefined;
+  const buddyOn = !usePrefs().buddyOff;
   return (
     <div className="mx-auto max-w-3xl space-y-5 py-4 sm:py-6" data-lessons>
       <header className="flex items-center gap-3">
@@ -58,6 +61,7 @@ function List({uid, admin}: {uid: string | null; admin: boolean}) {
           <p className="text-sm text-neutral-400">{admin ? 'Сурагчид зөвхөн нийтэлсэн хичээлийг харна. Засах бол багшийн самбарын «Хичээл» хэсэгт орно.' : 'Асуулт бүрт хариулаад, яагаад гэдгийг нь шууд харна.'}</p>
         </div>
       </header>
+      {uid && mine && buddyOn && <BuddyCard uid={uid} mine={mine} />}
       {!lessons || (uid && !mine) ? (
         <Loading small />
       ) : lessons.length === 0 ? (
@@ -108,6 +112,8 @@ function Player({id, uid, admin}: {id: string; uid: string | null; admin: boolea
   // for longer than a moment.
   const buddyOn = !usePrefs().buddyOff;
   const group = admin ? 'mid' : mine ? groupOf(mine) : null;
+  // What Бодоо remembers of the student (the teacher has none).
+  const mem = useBuddyMine(buddyOn && !admin ? uid : null);
   const [counts, setCounts] = useState(false);
   useEffect(() => {
     if (!group) return;
@@ -119,7 +125,7 @@ function Player({id, uid, admin}: {id: string; uid: string | null; admin: boolea
       clearTimeout(t);
     };
   }, [group]);
-  if (!list || !steps || (uid && !mine) || (buddyOn && !counts)) return <Loading />;
+  if (!list || !steps || (uid && !mine) || (buddyOn && (!counts || (uid && !mem)))) return <Loading />;
   const at = list.findIndex((l) => l.id === id);
   if (at < 0 || steps.length === 0)
     return (
@@ -129,7 +135,85 @@ function Player({id, uid, admin}: {id: string; uid: string | null; admin: boolea
         </Link>
       </CenterNote>
     );
-  return <Run key={id} info={list[at]} steps={steps} mine={mine} uid={uid} admin={admin} next={list[at + 1]} />;
+  return <Run key={id} info={list[at]} steps={steps} mine={mine} mem={mem} uid={uid} admin={admin} next={list[at + 1]} />;
+}
+
+/** Бодоо as the student knows it: what they have done together, and what it wears (those earned to pick, the rest
+ * with what they need). */
+function BuddyCard({uid, mine}: {uid: string; mine: Record<string, Done>}) {
+  const mem = useBuddyMine(uid);
+  const [why, setWhy] = useState<Wear | null>(null);
+  if (!mem) return null;
+  const p = progressOf(mine, mem);
+  const earned = WEARS.filter((w) => hasWear(w, p, mem)).length;
+  const put = (w: Wear | null) => {
+    setWhy(null);
+    // Put on here: not «new» at a lesson's end later.
+    rememberer(uid)(w ? {wear: w, [`got/${w}`]: true} : {wear: null});
+  };
+  const today = localDay(Date.now());
+  const days = mem.day >= today - 1 ? mem.days : 0;
+  const lock = why && WEARS.find((w) => w.id === why);
+  const tile = 'press flex min-h-11 flex-col items-center gap-1 rounded-xl border-2 p-2 text-center text-sm';
+  return (
+    <section className="rounded-2xl bg-neutral-900 p-4" data-buddy-card>
+      <div className="flex items-center gap-3">
+        <Buddy mood={mem.sulk ? 'sulk' : 'wave'} size={64} wear={mem.wear} />
+        <div className="min-w-0 flex-1 space-y-1">
+          <h2 className="font-semibold">Бодоо</h2>
+          {mem.bond ? (
+            <p className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-neutral-400" data-buddy-known>
+              <span>{p.done} хичээл хамт</span>
+              {days > 1 && <span>{days} өдөр дараалан</span>}
+              {mem.best > 0 && <span>Дээд амжилт: {mem.best} дараалан шууд зөв</span>}
+            </p>
+          ) : (
+            <p className="text-sm text-neutral-400">Хичээл эхлэхэд хажууд чинь гарч ирнэ.</p>
+          )}
+        </div>
+      </div>
+      <details className="mt-2" data-buddy-wears>
+        <summary className="hit flex min-h-11 cursor-pointer items-center gap-2 rounded-lg text-sm font-medium text-teal-300">
+          Чимэглэл · {earned}/{WEARS.length}
+        </summary>
+        <div role="group" aria-label="Бодоод зүүлгэх чимэглэл" className="grid grid-cols-2 gap-2 pt-2 sm:grid-cols-3">
+          <button type="button" aria-pressed={!mem.wear} onClick={() => put(null)} className={`${tile} ${!mem.wear ? 'border-teal-400 bg-teal-500/10' : 'border-neutral-800 hover:border-neutral-600'}`} data-wear="none">
+            <Buddy mood="idle" size={44} still />
+            Юу ч үгүй
+          </button>
+          {WEARS.map((w) => {
+            const has = hasWear(w, p, mem);
+            const on = mem.wear === w.id;
+            return (
+              <button
+                key={w.id}
+                type="button"
+                aria-pressed={has ? on : undefined}
+                onClick={() => (has ? put(w.id) : setWhy(w.id))}
+                className={`${tile} ${on ? 'border-teal-400 bg-teal-500/10' : has ? 'border-neutral-800 hover:border-neutral-600' : 'border-dashed border-neutral-800 text-neutral-400'}`}
+                data-wear={w.id}
+                data-locked={has ? undefined : ''}
+              >
+                <span className={has ? '' : 'opacity-40 grayscale'}>
+                  <Buddy mood="idle" size={44} wear={w.id} still />
+                </span>
+                <span className={has ? 'font-medium' : ''}>{w.name}</span>
+                {!has && (
+                  <span className="text-xs">
+                    {Math.min(p[w.of], w.goal)}/{w.goal}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+        <p role="status" className="pt-2 text-sm text-amber-300 empty:hidden" data-wear-why>
+          {lock ? `${lock.name}: ${lock.goal} ${lock.need} хэрэгтэй, одоо ${Math.min(p[lock.of], lock.goal)}.` : ''}
+        </p>
+        <p className="pt-2 text-sm text-neutral-400">Хичээлийг алдаагүй дуусгавал Бодоо нэг сонин юм хэлж өгнө.</p>
+      </details>
+    </section>
+  );
 }
 
 /** One way through: the lesson (every step, kept), or its missed questions again (not kept). */
@@ -142,7 +226,7 @@ interface Pass {
   end: boolean;
 }
 
-function Run({info, steps, mine, uid, admin, next}: {info: LessonInfo; steps: Step[]; mine: Record<string, Done> | null; uid: string | null; admin: boolean; next?: LessonInfo}) {
+function Run({info, steps, mine, mem, uid, admin, next}: {info: LessonInfo; steps: Step[]; mine: Record<string, Done> | null; mem: Mem | null; uid: string | null; admin: boolean; next?: LessonInfo}) {
   const prev = mine?.[info.id];
   // Left halfway the first time through: on from there, with what was got right so far.
   const halfway = halfDone(prev, steps.length);
@@ -156,10 +240,15 @@ function Run({info, steps, mine, uid, admin, next}: {info: LessonInfo; steps: St
   const wide = useWide();
   const mode = !buddy ? null : wide ? 'side' : 'inline';
   const nickname = useSession().profile?.nickname;
+  const student = !admin && !!uid;
   const [brain] = useState(() => {
-    const group = admin || !uid ? 'mid' : groupOf(mine);
-    return new Brain({group, name: nameOf(nickname), stats: peekStats(group), write: admin || !uid ? undefined : (kind, id, add) => bump(group, kind, id, add)});
+    const group = student ? groupOf(mine) : 'mid';
+    return new Brain({group, name: nameOf(nickname), stats: peekStats(group), write: student ? (kind, id, add) => bump(group, kind, id, add) : undefined, mem: mem ?? undefined, remember: student ? rememberer(uid) : undefined});
   });
+  const wear = mem?.wear ?? null;
+  // At the end: something Бодоо tells (a lesson with no miss, or a strong student), and wears newly earned.
+  const [fact, setFact] = useState<string | null>(null);
+  const [won, setWon] = useState<Wear[]>([]);
   useEffect(() => {
     let on = true;
     void loadStats(brain.group).then((s) => on && (brain.stats = s));
@@ -167,11 +256,19 @@ function Run({info, steps, mine, uid, admin, next}: {info: LessonInfo; steps: St
       on = false;
     };
   }, [brain]);
-  const [said, setSaid] = useState<Talk | null>(() => (buddy ? brain.hello({back: halfway, away: daysAway(mine, Date.now()), fresh: !admin && !!uid && !Object.keys(mine ?? {}).length}) : null));
+  const [said, setSaid] = useState<Talk | null>(() => (buddy ? brain.hello({back: halfway, away: daysAway(mine, Date.now()), fresh: student && !Object.keys(mine ?? {}).length}) : null));
   const hello = useRef(said);
   const poke = () => buddy && setSaid(brain.poke());
   const view = useRef<HTMLDivElement>(null);
   const {order, pos, review, end} = pass;
+  // Earned now (the lesson just finished counts once it is saved): shown at the end, and kept as shown.
+  useEffect(() => {
+    if (!end || !buddy || !student || !mem) return;
+    const fresh = newWears(progressOf(mine, mem), mem).map((w) => w.id);
+    if (!fresh.length) return;
+    setWon((was) => [...was, ...fresh.filter((w) => !was.includes(w))]);
+    rememberer(uid)(Object.fromEntries(fresh.map((w) => [`got/${w}`, true])));
+  }, [end, mine, mem]);
   const j = order[pos];
   const total = asks(order.map((k) => steps[k]));
 
@@ -190,6 +287,7 @@ function Run({info, steps, mine, uid, admin, next}: {info: LessonInfo; steps: St
     setStreak((n) => (ok ? n + 1 : ok === false ? 0 : n));
     setResumed(false);
     setSaid(finished && buddy ? brain.end(endKind(review, total, first)) : null);
+    setFact(finished && buddy && !review && total > 0 && (first === total || brain.group === 'high') ? brain.fact() : null);
     if (finished && !review && total > 0 && first === total) celebrate(['#2dd4bf', '#60a5fa', '#fbbf24', '#f472b6']);
     toTop();
   };
@@ -252,9 +350,9 @@ function Run({info, steps, mine, uid, admin, next}: {info: LessonInfo; steps: St
       </div>
       <div ref={view} tabIndex={-1} className="flex flex-1 flex-col outline-none">
         {end ? (
-          <End info={info} steps={steps} pass={pass} total={total} next={next} said={buddy ? said : null} onPoke={poke} onGo={() => brain.went()} onRedo={redo} onRestart={restart} />
+          <End info={info} steps={steps} pass={pass} total={total} next={next} said={buddy ? said : null} wear={wear} fact={fact} won={won} onWear={student ? (w) => rememberer(uid)({wear: w}) : undefined} onPoke={poke} onGo={() => brain.went()} onRedo={redo} onRestart={restart} />
         ) : (
-          <StepView key={`${review}-${pos}`} s={steps[j]} last={pos === order.length - 1} streak={streak} buddy={mode} brain={brain} greet={said && said === hello.current ? said : null} hint={!!rule} onTalk={setSaid} onDone={go} />
+          <StepView key={`${review}-${pos}`} s={steps[j]} last={pos === order.length - 1} streak={streak} buddy={mode} brain={brain} wear={wear} greet={said && said === hello.current ? said : null} hint={!!rule} onTalk={setSaid} onDone={go} />
         )}
       </div>
       {mode === 'side' && !end && (
@@ -262,10 +360,10 @@ function Run({info, steps, mine, uid, admin, next}: {info: LessonInfo; steps: St
         // After the lesson in the page's order, so the keyboard reaches the lesson first. The bubble is for the eyes:
         // the answer's note says the same at the foot, and a poke's answer is read out here.
         <div className="pointer-events-none absolute right-full top-14 mr-6 flex w-36 flex-col items-center gap-3 xl:mr-10 xl:w-48" data-buddy-side>
-          <PokeBuddy mood={said?.mood ?? (brain.sulking ? 'sulk' : 'idle')} size={104} play={said?.n} onPoke={poke} />
+          <PokeBuddy mood={said?.mood ?? (brain.sulking ? 'sulk' : 'idle')} size={104} play={said?.n} wear={wear} onPoke={poke} />
           <div aria-hidden="true">{said?.text && <Bubble key={said.n}>{said.text}</Bubble>}</div>
           <p className="sr-only" aria-live="polite">
-            {said?.kind?.startsWith('poke') ? said.text : ''}
+            {said?.kind?.startsWith('poke') ? (said.act ?? said.text) : ''}
           </p>
         </div>
       )}
@@ -273,8 +371,11 @@ function Run({info, steps, mine, uid, admin, next}: {info: LessonInfo; steps: St
   );
 }
 
-/** said: what Бодоо says at the end (null: Бодоо is off); onGo: the student goes on from here. */
-function End({info, steps, pass, total, next, said, onPoke, onGo, onRedo, onRestart}: {info: LessonInfo; steps: Step[]; pass: Pass; total: number; next?: LessonInfo; said: Talk | null; onPoke: () => void; onGo: () => void; onRedo: () => void; onRestart: () => void}) {
+/**
+ * said: what Бодоо says at the end (null: Бодоо is off); fact: something it tells besides; won: wears just earned, and
+ * onWear to put one on (a student); onGo: the student goes on from here.
+ */
+function End({info, steps, pass, total, next, said, wear, fact, won, onWear, onPoke, onGo, onRedo, onRestart}: {info: LessonInfo; steps: Step[]; pass: Pass; total: number; next?: LessonInfo; said: Talk | null; wear: Wear | null; fact: string | null; won: Wear[]; onWear?: (w: Wear) => void; onPoke: () => void; onGo: () => void; onRedo: () => void; onRestart: () => void}) {
   const {first, miss, review, order} = pass;
   const all = total > 0 && first === total;
   const main = 'press inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 font-semibold';
@@ -284,10 +385,18 @@ function End({info, steps, pass, total, next, said, onPoke, onGo, onRedo, onRest
     <section className="flex flex-1 flex-col items-center justify-center gap-4 py-6 text-center animate-[rise-in_.3s_var(--ease-out)]" data-lesson-end>
       {said ? (
         <div className="flex flex-col items-center gap-3" data-buddy-end>
-          <PokeBuddy mood={said.mood} size={112} play={said.n} onPoke={onPoke} />
+          <PokeBuddy mood={said.mood} size={112} play={said.n} wear={wear} onPoke={onPoke} />
           <div aria-live="polite">
-            <Bubble className="max-w-xs text-base">{said.text}</Bubble>
+            <Bubble className="max-w-xs text-base">
+              <Words t={said} />
+            </Bubble>
           </div>
+          {fact && (
+            <p className="max-w-sm rounded-xl border border-amber-400/30 bg-amber-500/5 px-3 py-2 text-left text-sm text-neutral-200" data-buddy-fact>
+              <span className="font-semibold text-amber-300">Мэдэх үү? </span>
+              {fact}
+            </p>
+          )}
         </div>
       ) : (
         <span className={`flex h-16 w-16 items-center justify-center rounded-full ${all ? 'bg-amber-500/15 text-amber-300' : 'bg-green-500/15 text-green-300'}`}>{all ? <Trophy size={30} /> : <Check size={30} />}</span>
@@ -307,6 +416,33 @@ function End({info, steps, pass, total, next, said, onPoke, onGo, onRedo, onRest
               ))}
           </div>
         </>
+      )}
+      {said && won.length > 0 && (
+        <section className="w-full max-w-sm space-y-2 rounded-2xl border border-teal-400/30 bg-neutral-900 p-3 text-left animate-[rise-in_.3s_var(--ease-out)]" data-buddy-won>
+          <h3 className="font-semibold text-teal-300">Бодоод шинэ чимэглэл</h3>
+          {won.map((w) => {
+            const d = WEARS.find((x) => x.id === w)!;
+            return (
+              <div key={w} className="flex items-center gap-3">
+                <Buddy mood="happy" size={52} wear={w} still />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-medium">{d.name}</span>
+                  <span className="block text-xs text-neutral-400">
+                    {d.goal} {d.need}
+                  </span>
+                </span>
+                {onWear &&
+                  (wear === w ? (
+                    <span className="text-sm text-green-300">Зүүсэн</span>
+                  ) : (
+                    <button type="button" onClick={() => onWear(w)} className="hit press shrink-0 rounded-lg bg-teal-500 px-3 py-2 text-sm font-semibold text-black hover:bg-teal-400" data-wear-on={w}>
+                      Зүүлгэх
+                    </button>
+                  ))}
+              </div>
+            );
+          })}
+        </section>
       )}
       <div className="flex w-full max-w-sm flex-col gap-2 pt-2">
         {miss.length > 0 && (
@@ -376,6 +512,17 @@ function Foot({bare, children, at}: {bare?: boolean; children: ReactNode; at: Re
   return <div ref={at} className={bare ? 'mt-auto' : 'sticky bottom-0 z-10 -mx-4 -mb-6 mt-auto border-t border-neutral-800 bg-page px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:bottom-4 sm:mx-0 sm:mb-0 sm:rounded-2xl sm:border sm:px-5 sm:pb-3'} data-foot>{children}</div>;
 }
 
+/** Бодоо's words; when it did something instead («…»), that is what is read out. */
+const Words = ({t}: {t: Talk}) =>
+  t.act ? (
+    <>
+      <span aria-hidden="true">{t.text}</span>
+      <span className="sr-only">{t.act}</span>
+    </>
+  ) : (
+    <>{t.text}</>
+  );
+
 /** A long why scrolls inside the foot, so the button under it stays in sight. */
 function Said({children}: {children: ReactNode}) {
   const box = useRef<HTMLDivElement>(null);
@@ -397,7 +544,7 @@ type State = 'ask' | 'wrong' | 'right' | 'shown';
  * buddy: where Бодоо speaks (in the note here, beside the lesson, or not at all); brain: what it says; greet: its hello,
  * shown at this step's foot on a phone; hint: a «Сануулга» is there to open.
  */
-function StepView({s, last, streak, buddy, brain, greet, hint, onTalk, onDone}: {s: Step; last: boolean; streak: number; buddy: 'side' | 'inline' | null; brain: Brain; greet: Talk | null; hint: boolean; onTalk: (t: Talk) => void; onDone: (firstTry: boolean | null) => void}) {
+function StepView({s, last, streak, buddy, brain, wear, greet, hint, onTalk, onDone}: {s: Step; last: boolean; streak: number; buddy: 'side' | 'inline' | null; brain: Brain; wear: Wear | null; greet: Talk | null; hint: boolean; onTalk: (t: Talk) => void; onDone: (firstTry: boolean | null) => void}) {
   const [picked, setPicked] = useState<number | null>(null);
   const [tried, setTried] = useState<number[]>([]);
   const [typed, setTyped] = useState('');
@@ -452,8 +599,10 @@ function StepView({s, last, streak, buddy, brain, greet, hint, onTalk, onDone}: 
   const greeting =
     inline && state === 'ask' ? (
       <p className="flex items-center gap-2 font-medium text-neutral-200" data-buddy-hello>
-        <PokeBuddy mood={inline.mood} size={44} play={inline.n} onPoke={poke} />
-        <span className="min-w-0">{inline.text}</span>
+        <PokeBuddy mood={inline.mood} size={44} play={inline.n} wear={wear} onPoke={poke} />
+        <span className="min-w-0">
+          <Words t={inline} />
+        </span>
       </p>
     ) : null;
 
@@ -527,7 +676,10 @@ function StepView({s, last, streak, buddy, brain, greet, hint, onTalk, onDone}: 
     <div className={`space-y-1.5 animate-[q-in_.18s_var(--ease-out)] ${s.kind === 'choice' ? 'rounded-xl bg-red-500/10 px-4 py-3' : ''}`} data-feedback="wrong">
       {inline ? (
         <p className="flex items-center gap-2 text-lg font-bold text-red-300">
-          <PokeBuddy mood={inline.mood} size={44} play={inline.n} onPoke={poke} /> <span className="min-w-0">{inline.text}</span>
+          <PokeBuddy mood={inline.mood} size={44} play={inline.n} wear={wear} onPoke={poke} />{' '}
+          <span className="min-w-0">
+            <Words t={inline} />
+          </span>
         </p>
       ) : (
         <p className="flex items-center gap-1.5 text-lg font-bold text-red-300">
@@ -548,7 +700,7 @@ function StepView({s, last, streak, buddy, brain, greet, hint, onTalk, onDone}: 
           {inline ? (
             // On a phone the run of right answers goes into Бодоо's line, to keep the note one line high.
             <span className="inline-flex min-w-0 items-center gap-2">
-              <PokeBuddy mood={inline.mood} size={44} play={inline.n} onPoke={poke} />
+              <PokeBuddy mood={inline.mood} size={44} play={inline.n} wear={wear} onPoke={poke} />
               {inline.kind === 'streak' ? (
                 <span className="min-w-0">
                   Зөв!{' '}
@@ -557,7 +709,9 @@ function StepView({s, last, streak, buddy, brain, greet, hint, onTalk, onDone}: 
                   </span>
                 </span>
               ) : (
-                <span className="min-w-0">{inline.text}</span>
+                <span className="min-w-0">
+                  <Words t={inline} />
+                </span>
               )}
             </span>
           ) : (
@@ -578,7 +732,7 @@ function StepView({s, last, streak, buddy, brain, greet, hint, onTalk, onDone}: 
     ) : state === 'shown' ? (
       <div className="space-y-1.5 animate-[q-in_.18s_var(--ease-out)]" data-feedback="shown">
         <p className="flex items-center gap-2 font-semibold text-neutral-200">
-          {inline && <PokeBuddy mood={inline.mood} size={44} play={inline.n} onPoke={poke} />}
+          {inline && <PokeBuddy mood={inline.mood} size={44} play={inline.n} wear={wear} onPoke={poke} />}
           <span className="min-w-0">
             Зөв хариулт: {s.kind === 'choice' ? <MathText text={s.choices!.find((c) => c.ok)?.t ?? ''} /> : s.kind === 'number' ? <MathText text={s.answer ?? ''} /> : s.goal ? <MathText text={formula(s.goal)} /> : null}
           </span>

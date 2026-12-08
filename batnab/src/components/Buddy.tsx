@@ -1,15 +1,16 @@
 // «Бодоо»: the step lessons' companion, drawn here (no picture files, nothing to download) in the site's own colours,
 // the logo's blue square with its yellow dot. It moves by CSS (index.css, «.bd»): blinks and breathes while waiting,
 // jumps at a right answer, shakes its head at a wrong one, droops when sad, crosses its arms when annoyed and puffs its
-// cheeks when it sulks (lib/buddy says when). With reduced motion it only changes its face.
+// cheeks and turns away when it sulks (lib/buddy says when). With reduced motion it only changes its face. It can wear
+// what the student has earned (lib/buddy WEARS): a cap, a scarf, glasses, a flower or a crown.
 import {useId, type ReactNode} from 'react';
-import type {Mood} from '../lib/buddy';
+import type {Mood, Wear} from '../lib/buddy';
 
 /** `play` changes with every new reaction, so the movement plays again; `still`: the face only (a list of them). */
-export default function Buddy({mood, size, play, still}: {mood: Mood; size: number; play?: number; still?: boolean}) {
+export default function Buddy({mood, size, play, still, wear}: {mood: Mood; size: number; play?: number; still?: boolean; wear?: Wear | null}) {
   const g = `bd${useId().replace(/:/g, '')}`;
   return (
-    <svg key={play} viewBox="0 0 120 120" width={size} height={size} className={`bd shrink-0 overflow-visible ${still ? 'bd-still' : ''}`} data-mood={mood} aria-hidden="true" focusable="false" data-buddy={mood}>
+    <svg key={play} viewBox="0 0 120 120" width={size} height={size} className={`bd shrink-0 overflow-visible ${still ? 'bd-still' : ''}`} data-mood={mood} aria-hidden="true" focusable="false" data-buddy={mood} data-wear={wear || undefined}>
       <defs>
         <linearGradient id={g} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#6b86ff" />
@@ -29,6 +30,13 @@ export default function Buddy({mood, size, play, still}: {mood: Mood; size: numb
         <path d="M47 89.5 51 87.8 55 95 60.5 80.5H69" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" opacity=".45" />
         <line className="bd-arm bd-arm-l" x1="25" y1="68" x2="13" y2="81" stroke="#3a4fde" strokeWidth="9" strokeLinecap="round" />
         <line className="bd-arm bd-arm-r" x1="95" y1="68" x2="107" y2="81" stroke="#3a4fde" strokeWidth="9" strokeLinecap="round" />
+        {wear === 'scarf' && (
+          <g>
+            <path d="M21 85 Q60 93 99 85 L99 94 Q60 102 21 94 Z" fill="#f59e0b" />
+            <path d="M70 93 L74 111 L84 109 L80 92 Z" fill="#f59e0b" />
+            <path d="M33 90 V97 M47 92 V99 M61 92.5 V99.5 M75 104 L83 102.5" stroke="#b45309" strokeWidth="2.5" strokeLinecap="round" />
+          </g>
+        )}
         <g className="bd-face">
           <g className="bd-eyes">
             <ellipse cx="46" cy="57" rx="9.5" ry="10.5" fill="#fff" />
@@ -40,6 +48,13 @@ export default function Buddy({mood, size, play, still}: {mood: Mood; size: numb
               <circle cx="77" cy="56.5" r="1.7" fill="#fff" />
             </g>
           </g>
+          {wear === 'glasses' && (
+            <g fill="none" stroke="#161a45" strokeWidth="2.5" strokeLinecap="round">
+              <circle cx="46" cy="57" r="12.5" fill="#fff" fillOpacity=".08" />
+              <circle cx="74" cy="57" r="12.5" fill="#fff" fillOpacity=".08" />
+              <path d="M58.5 55 Q60 53 61.5 55 M33.5 55 L24 51 M86.5 55 L96 51" />
+            </g>
+          )}
           {/* Half shut, for a sulk. */}
           <g className="bd-lid">
             <path d="M36 57.5 A10 11 0 0 1 56 57.5 Z" fill={`url(#${g})`} />
@@ -77,6 +92,37 @@ export default function Buddy({mood, size, play, still}: {mood: Mood; size: numb
           <path className="bd-m bd-m-flat" d="M53 77 H67" fill="none" stroke="#161a45" strokeWidth="3" strokeLinecap="round" />
           <path className="bd-m bd-m-pout" d="M55 78.5 Q60 74.5 65 78.5" fill="none" stroke="#161a45" strokeWidth="3" strokeLinecap="round" />
         </g>
+        {wear === 'cap' && (
+          <g>
+            <path d="M31 36 Q31 17 60 17 Q89 17 89 36 Z" fill="#ef4444" />
+            <path d="M84 34 Q101 32 108 38 Q98 41 84 39 Z" fill="#dc2626" />
+            <path d="M31 36 H89" stroke="#b91c1c" strokeWidth="3" strokeLinecap="round" />
+            <circle cx="60" cy="18" r="2.5" fill="#fff" />
+          </g>
+        )}
+        {wear === 'flower' && (
+          <g>
+            {[
+              [30, 25],
+              [35.2, 28.8],
+              [33.2, 34.9],
+              [26.8, 34.9],
+              [24.8, 28.8],
+            ].map(([x, y]) => (
+              <circle key={x} cx={x} cy={y} r="4.6" fill="#f472b6" />
+            ))}
+            <circle cx="30" cy="30.5" r="3.2" fill="#ffbf2e" />
+          </g>
+        )}
+        {wear === 'crown' && (
+          <g transform="rotate(-6 52 25)">
+            <path d="M36 33 L35 17 L44 25 L52 12 L60 25 L68 17 L67 33 Z" fill="#ffbf2e" stroke="#d97706" strokeWidth="1.5" strokeLinejoin="round" />
+            <circle cx="52" cy="28" r="2.6" fill="#f472b6" />
+            <circle cx="35" cy="17" r="2" fill="#fde68a" />
+            <circle cx="52" cy="12" r="2" fill="#fde68a" />
+            <circle cx="68" cy="17" r="2" fill="#fde68a" />
+          </g>
+        )}
       </g>
       <g className="bd-spark" fill="#ffbf2e">
         <Star x={14} y={30} r={6} />
@@ -89,11 +135,11 @@ export default function Buddy({mood, size, play, still}: {mood: Mood; size: numb
 
 const Star = ({x, y, r}: {x: number; y: number; r: number}) => <path d={`M${x} ${y - r} Q${x} ${y} ${x + r} ${y} Q${x} ${y} ${x} ${y + r} Q${x} ${y} ${x - r} ${y} Q${x} ${y} ${x} ${y - r} Z`} />;
 
-/** Бодоо to tap: it answers (glad, then annoyed, then it sulks: lib/buddy). */
-export function PokeBuddy({mood, size, play, onPoke, className = ''}: {mood: Mood; size: number; play?: number; onPoke: () => void; className?: string}) {
+/** Бодоо to tap: it answers (glad, then cross, then it turns away: lib/buddy). */
+export function PokeBuddy({mood, size, play, wear, onPoke, className = ''}: {mood: Mood; size: number; play?: number; wear?: Wear | null; onPoke: () => void; className?: string}) {
   return (
     <button type="button" onClick={onPoke} aria-label="Бодоог хөндөх" className={`hit pointer-events-auto shrink-0 rounded-full ${className}`} data-poke>
-      <Buddy mood={mood} size={size} play={play} />
+      <Buddy mood={mood} size={size} play={play} wear={wear} />
     </button>
   );
 }

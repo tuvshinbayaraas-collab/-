@@ -40,7 +40,7 @@ import {
   type Step,
   type StepKind,
 } from '../../lib/lessons';
-import {GROUP_NAMES, GROUPS, idOf, KINDS as SAYS, linesOf, MOOD_NAMES, TEST_NAMES, type Group, type Kind, type Stats} from '../../lib/buddy';
+import {GROUP_NAMES, GROUPS, idOf, KINDS as SAYS, linesOf, MOOD_NAMES, TEST_NAMES, TONE_NAMES, type Group, type Kind, type Stats} from '../../lib/buddy';
 import {useBuddyStats} from '../../lib/buddyStats';
 import {navigate, useLocation} from '../../lib/router';
 import {useTopics, type Topic} from '../../lib/topics';
@@ -291,7 +291,7 @@ function BuddyLearns() {
   const kinds = (Object.keys(SAYS) as Kind[]).flatMap((kind) => {
     const test = SAYS[kind].test;
     if (!test) return [];
-    const lines = linesOf(kind, group).map((l) => ({id: idOf(l), mood: l[0], text: l[1].replace('{n}', ''), c: st?.[kind]?.[idOf(l)] ?? {s: 0, g: 0}}));
+    const lines = linesOf(kind, group).map((l) => ({id: idOf(l), mood: l[0], tone: l[2], text: l[1].replace('{n}', '').replace(/\{[dk]\}/g, 'N'), c: st?.[kind]?.[idOf(l)] ?? {s: 0, g: 0}}));
     if (!lines.some((l) => l.c.s)) return [];
     // Best first, by the rate with one good and one bad added (so 1 of 1 is not taken for sure).
     lines.sort((a, b) => (b.c.g + 1) / (b.c.s + 2) - (a.c.g + 1) / (a.c.s + 2) || b.c.s - a.c.s);
@@ -305,7 +305,7 @@ function BuddyLearns() {
       </summary>
       {open && (
       <div className="space-y-4 px-4 pb-4">
-        <p className="text-sm text-neutral-400">Бодоо хэлсэн үг бүрийнхээ дараа юу болсныг сурагчдын бүлэг тус бүрээр тоолно. Тусалсан үг, сэтгэл хөдлөлөө тэр бүлэгт илүү олон хэлнэ, шинэ үгээ ч бас үе үе хэлж үзнэ. Хэн гэдгийг хадгалахгүй, зөвхөн тоо.</p>
+        <p className="text-sm text-neutral-400">Бодоо хэлсэн үг бүрийнхээ дараа юу болсныг сурагчдын бүлэг тус бүрээр тоолно. Тусалсан үг, сэтгэл хөдлөлөө тэр бүлэгт илүү олон хэлнэ, шинэ үгээ ч бас үе үе хэлж үзнэ. Хэн гэдгийг хадгалахгүй, зөвхөн тоо. Сэтгэл хөдлөлөө үгээр хэлэхгүй, царай, хөдөлгөөн, дараагийн хариултаараа харуулна.</p>
         {!all ? (
           <Loading small />
         ) : (
@@ -332,6 +332,7 @@ function BuddyLearns() {
                           <span className="block [overflow-wrap:anywhere]">{l.text}</span>
                           <span className="text-xs text-neutral-400">
                             {MOOD_NAMES[l.mood]}
+                            {l.tone && ` · ${TONE_NAMES[l.tone]}`}
                             {k === 0 && l.c.s > 0 && lines.length > 1 && <span className="text-green-300"> · одоо түлхүү хэлдэг</span>}
                           </span>
                         </span>

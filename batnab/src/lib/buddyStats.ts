@@ -2,7 +2,7 @@
 // (lib/buddy says what counts as going well). Counts only, nothing about who. A student adds 1 at a time (rules);
 // everyone signed in reads them, so Бодоо picks the lines that help their group.
 import {get, increment, ref, update} from 'firebase/database';
-import {GROUPS, parseStats, type Group, type Kind, type Stats} from './buddy';
+import {GROUPS, parseMem, parseStats, type Group, type Kind, type Remember, type Stats} from './buddy';
 import {db} from './firebase';
 import {useLive} from './live';
 
@@ -38,3 +38,14 @@ export function bump(g: Group, kind: Kind, id: string, add: {s?: true; g?: true}
 
 /** All groups' counts (the teacher's view). */
 export const useBuddyStats = (on = true) => useLive(on ? 'buddyStats' : null, (v) => Object.fromEntries(GROUPS.map((g) => [g, parseStats((v as Record<string, unknown> | null)?.[g])])) as Record<Group, Stats>);
+
+// buddyMine/{uid}: what Бодоо remembers of one student (lib/buddy Mem). Only they (and the teacher) read it.
+
+/** The student's, live (null while loading; nothing for the teacher). */
+export const useBuddyMine = (uid: string | null) => useLive(uid ? `buddyMine/${uid}` : null, parseMem);
+
+/** Writes to it (a failed write is let go: Бодоо forgets that one thing). */
+export const rememberer =
+  (uid: string): Remember =>
+  (patch) =>
+    void update(ref(db, `buddyMine/${uid}`), patch).catch(() => {});

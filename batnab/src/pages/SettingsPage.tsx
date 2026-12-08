@@ -143,7 +143,7 @@ export default function SettingsPage() {
       </Group>
 
       <Group title="Алхамт хичээл">
-        {toggle('buddyOff', 'blue', <Smile size={18} />, 'Бодоог харуулах', 'Хичээл дээр хариулт бүрт Бодоо үг хэлж, хөдөлнө. Аль үг нь тусалдгийг нэргүй тоолно.', true)}
+        {toggle('buddyOff', 'blue', <Smile size={18} />, 'Бодоог харуулах', 'Хичээл дээр хариулт бүрт Бодоо үг хэлж, хөдөлнө, чамайг санана. Аль үг нь тусалдгийг нэргүй тоолно.', true)}
       </Group>
 
       <Group title="Харагдац">
