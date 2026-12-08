@@ -66,6 +66,7 @@ const DuelPage = lazy(() => import('./pages/DuelPage'));
 const NewMedal = lazy(() => import('./components/NewMedal'));
 const AgentKick = lazy(() => import('./components/AgentKick'));
 const Learn = lazy(() => import('./pages/Learn'));
+const Lessons = lazy(() => import('./pages/Lessons'));
 
 export default function App() {
   const {path, query} = useLocation();
@@ -123,7 +124,9 @@ export default function App() {
   else if (path === '/live') page = <Live />;
   else if (path === '/games') page = <Games />;
   else if (path === '/learn') page = <Learn />;
+  else if (path === '/lessons') page = <Lessons />;
   else if (parts[0] === 'learn' && parts.length === 2) page = <Learn test={parts[1]} />;
+  else if (parts[0] === 'lessons' && parts.length === 2) page = <Lessons id={parts[1]} />;
   else if (parts[0] === 'games' && parts[1] === 'duel' && parts.length === 3) page = <DuelPage id={parts[2]} />;
   else if (parts[0] === 'games' && parts.length === 2) page = <GamePage id={parts[1]} />;
   else if (parts[0] === 'print' && parts[1] === 'topic' && parts.length === 3) page = <PrintTopic id={parts[2]} />;

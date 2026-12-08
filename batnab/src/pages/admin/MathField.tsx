@@ -49,7 +49,7 @@ const inMath = (text: string) => (text.replace(/\\\$/g, '').split('$').length & 
  * A text box for text with $math$: formula buttons put the piece at the caret (inside $…$ when it isn't already),
  * and it shows how it will look. A pasted picture goes to `onImage`.
  */
-export function MathArea({value, onChange, rows = 3, max, placeholder, onImage, label}: {value: string; onChange: (v: string) => void; rows?: number; max: number; placeholder: string; onImage?: (f: File) => void; label?: string}) {
+export function MathArea({value, onChange, rows = 3, max, placeholder, onImage, label, id}: {value: string; onChange: (v: string) => void; rows?: number; max: number; placeholder: string; onImage?: (f: File) => void; label?: string; id?: string}) {
   const area = useRef<HTMLTextAreaElement>(null);
   const [open, setOpen] = useState(readOpen);
   const paste = (e: ClipboardEvent) => {
@@ -93,9 +93,9 @@ export function MathArea({value, onChange, rows = 3, max, placeholder, onImage, 
   };
   return (
     <div>
-      <textarea ref={area} value={value} maxLength={max} rows={rows} onChange={(e) => onChange(e.target.value)} onPaste={paste} placeholder={placeholder} aria-label={label} className={`${field} resize-y`} />
+      <textarea ref={area} id={id} value={value} maxLength={max} rows={rows} onChange={(e) => onChange(e.target.value)} onPaste={paste} placeholder={placeholder} aria-label={label} className={`${field} resize-y`} />
       <div className="mt-1 flex flex-wrap items-center gap-1">
-        <button type="button" onClick={toggle} aria-expanded={open} className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${open ? 'bg-blue-500/15 text-blue-200' : 'text-neutral-400 hover:bg-neutral-800'}`}>
+        <button type="button" onClick={toggle} aria-expanded={open} className={`hit flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${open ? 'bg-blue-500/15 text-blue-200' : 'text-neutral-400 hover:bg-neutral-800'}`}>
           <Sigma size={13} /> Томьёо
         </button>
         {open &&

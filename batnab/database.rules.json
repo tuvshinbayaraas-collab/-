@@ -2067,6 +2067,177 @@
         }
       }
     },
+    "lessonList": {
+      ".read": "auth != null && (root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true && query.orderByChild === 'published' && query.equalTo === true))",
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      ".indexOn": [
+        "published"
+      ],
+      "$lid": {
+        ".validate": "$lid.matches(/^[A-Za-z0-9_-]{1,40}$/) && newData.hasChildren(['title', 'at', 'n'])",
+        "title": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 80"
+        },
+        "note": {
+          ".validate": "newData.isString() && newData.val().length <= 300"
+        },
+        "topic": {
+          ".validate": "newData.isString() && newData.val().matches(/^[A-Za-z0-9_-]{1,40}$/)"
+        },
+        "at": {
+          ".validate": "newData.isNumber()"
+        },
+        "order": {
+          ".validate": "newData.isNumber()"
+        },
+        "n": {
+          ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 30 && newData.val() % 1 === 0"
+        },
+        "published": {
+          ".validate": "newData.val() === true"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "lessons": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$lid": {
+        ".read": "auth != null && root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true && root.child('lessonList').child($lid).child('published').val() === true",
+        ".validate": "$lid.matches(/^[A-Za-z0-9_-]{1,40}$/) && (root.child('lessonList').child($lid).exists() || newData.parent().parent().child('lessonList').child($lid).exists())",
+        "steps": {
+          "$k": {
+            ".validate": "$k.matches(/^([0-9]|[12][0-9])$/) && newData.hasChildren(['kind'])",
+            "kind": {
+              ".validate": "newData.isString() && newData.val().matches(/^(read|choice|number|slide)$/)"
+            },
+            "text": {
+              ".validate": "newData.isString() && newData.val().length <= 3000"
+            },
+            "ask": {
+              ".validate": "newData.isString() && newData.val().length <= 600"
+            },
+            "why": {
+              ".validate": "newData.isString() && newData.val().length <= 2000"
+            },
+            "fig": {
+              ".validate": "newData.hasChildren(['kind', 'a', 'h', 'k'])",
+              "kind": {
+                ".validate": "newData.isString() && newData.val().matches(/^(line|parabola|abs)$/)"
+              },
+              "a": {
+                ".validate": "newData.isNumber() && newData.val() >= -100 && newData.val() <= 100"
+              },
+              "h": {
+                ".validate": "newData.isNumber() && newData.val() >= -100 && newData.val() <= 100"
+              },
+              "k": {
+                ".validate": "newData.isNumber() && newData.val() >= -100 && newData.val() <= 100"
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
+            "start": {
+              ".validate": "newData.hasChildren(['kind', 'a', 'h', 'k'])",
+              "kind": {
+                ".validate": "newData.isString() && newData.val().matches(/^(line|parabola|abs)$/)"
+              },
+              "a": {
+                ".validate": "newData.isNumber() && newData.val() >= -100 && newData.val() <= 100"
+              },
+              "h": {
+                ".validate": "newData.isNumber() && newData.val() >= -100 && newData.val() <= 100"
+              },
+              "k": {
+                ".validate": "newData.isNumber() && newData.val() >= -100 && newData.val() <= 100"
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
+            "goal": {
+              ".validate": "newData.hasChildren(['kind', 'a', 'h', 'k'])",
+              "kind": {
+                ".validate": "newData.isString() && newData.val().matches(/^(line|parabola|abs)$/)"
+              },
+              "a": {
+                ".validate": "newData.isNumber() && newData.val() >= -100 && newData.val() <= 100"
+              },
+              "h": {
+                ".validate": "newData.isNumber() && newData.val() >= -100 && newData.val() <= 100"
+              },
+              "k": {
+                ".validate": "newData.isNumber() && newData.val() >= -100 && newData.val() <= 100"
+              },
+              "$other": {
+                ".validate": false
+              }
+            },
+            "vary": {
+              ".validate": "newData.isString() && newData.val().matches(/^[ahk]{0,3}$/)"
+            },
+            "answer": {
+              ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 40"
+            },
+            "choices": {
+              "$c": {
+                ".validate": "$c.matches(/^[0-5]$/) && newData.hasChildren(['t'])",
+                "t": {
+                  ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 300"
+                },
+                "ok": {
+                  ".validate": "newData.val() === true"
+                },
+                "why": {
+                  ".validate": "newData.isString() && newData.val().length <= 1000"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "lessonDone": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$lid": {
+          ".write": "auth != null && auth.uid === $uid && root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true && root.child('lessonList').child($lid).child('published').val() === true",
+          ".validate": "$lid.matches(/^[A-Za-z0-9_-]{1,40}$/) && newData.hasChildren(['step', 'first', 'at'])",
+          "step": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 30 && newData.val() % 1 === 0"
+          },
+          "first": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 30 && newData.val() % 1 === 0"
+          },
+          "miss": {
+            ".validate": "newData.isString() && newData.val().matches(/^([0-9]|[12][0-9])(,([0-9]|[12][0-9])){0,29}$/)"
+          },
+          "done": {
+            ".validate": "newData.isNumber() && (newData.val() === now || (data.exists() && newData.val() === data.val()) || (auth != null && root.child('admins').child(auth.uid).val() === true))"
+          },
+          "at": {
+            ".validate": "newData.isNumber() && (newData.val() === now || (auth != null && root.child('admins').child(auth.uid).val() === true))"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
     "videoWatched": {
       ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
       ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",

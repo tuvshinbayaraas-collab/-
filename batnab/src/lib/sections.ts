@@ -3,7 +3,7 @@
 // shows them along its top (components/SectionBar). One list for the top bar, the phone's menu and the section bars.
 import {useLearnIndex} from './learn';
 import {useSettings} from './settings';
-import {BookMarked, BookOpen, BookOpenCheck, Code2, Flame, Gamepad2, Home, Languages, Library, ListChecks, MessageCircleQuestion, NotebookPen, PlayCircle, Trophy, Users, Zap, type LucideIcon} from 'lucide-react';
+import {BookMarked, BookOpen, BookOpenCheck, Code2, Flame, Footprints, Gamepad2, Home, Languages, Library, ListChecks, MessageCircleQuestion, NotebookPen, PlayCircle, Trophy, Users, Zap, type LucideIcon} from 'lucide-react';
 
 export interface Place {
   href: string;
@@ -36,6 +36,7 @@ export function sectionsFor(on: Turned): Section[] {
       icon: BookOpen,
       places: [
         {href: '/topics', label: 'Сэдвүүд', icon: BookOpen},
+        {href: '/lessons', label: 'Алхамт хичээл', short: 'Хичээл', icon: Footprints},
         {href: '/bank', label: 'Бодлогын сан', icon: Library},
         {href: '/videos', label: 'Видео хичээл', short: 'Видео', icon: PlayCircle},
         {href: '/daily', label: 'Өдрийн дасгал', icon: Flame},

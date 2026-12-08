@@ -126,6 +126,12 @@
 :root[data-theme='light'] .hover\:bg-rose-400:hover {
   background-color: oklch(71.2% 0.194 13.428);
 }
+:root[data-theme='light'] .hover\:bg-green-400:hover {
+  background-color: oklch(79.2% 0.209 151.711);
+}
+:root[data-theme='light'] .hover\:bg-teal-400:hover {
+  background-color: oklch(77.7% 0.152 181.912);
+}
 
 /* Silver stays silver (a medal, the podium's second step): its light shade, under black digits. */
 :root[data-theme='light'] .bg-slate-300 {
