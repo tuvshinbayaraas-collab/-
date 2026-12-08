@@ -9,8 +9,8 @@ import Sheet from './Sheet';
 /** The bar's height (and the room left for it at the foot of the page). */
 const BAR = 56;
 
-/** Where the bar stays out of the way: a test, a game being played, the live contest, a print, a quiz or cards, a book being read. */
-const busy = (path: string, query: URLSearchParams) => (/^\/(test|games|print|live)(\/|$)/.test(path) && path !== '/games') || (path === '/english' && query.has('play')) || (path === '/books' && query.has('read'));
+/** Where the bar stays out of the way: a test, a game being played, the live contest, a print, a quiz or cards, a book being read, a lesson being gone through. */
+const busy = (path: string, query: URLSearchParams) => (/^\/(test|games|print|live)(\/|$)/.test(path) && path !== '/games') || /^\/lessons\/./.test(path) || (path === '/english' && query.has('play')) || (path === '/books' && query.has('read'));
 
 /**
  * On a phone, a student's sections along the foot of the screen, as in an app: Нүүр, Математик, Англи, C++, Бусад.

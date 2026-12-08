@@ -124,6 +124,9 @@ export default function Header() {
   const here = (href: string) =>
     href === '/' ? path === '/' : path === href || (href !== '/admin' && path.startsWith(href + '/')) || (href === '/admin' && path.startsWith('/admin') && !path.startsWith('/admin/report'));
 
+  // A lesson on a phone takes the whole screen, as in an app: its own bar leaves it.
+  if (!wide && /^\/lessons\/./.test(path)) return null;
+
   return (
     <header className="sticky top-0 z-30 border-b border-neutral-800/80 bg-page px-4 sm:px-6">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4">
