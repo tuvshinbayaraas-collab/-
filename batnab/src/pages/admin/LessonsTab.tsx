@@ -1,4 +1,4 @@
-import {ArrowDown, ArrowUp, ChevronRight, Eye, EyeOff, Footprints, Plus, RotateCcw, Trash2, X} from 'lucide-react';
+import {ArrowDown, ArrowUp, ChevronRight, Eye, EyeOff, FileUp, Footprints, Plus, RotateCcw, Trash2, X} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
 import LessonGraph, {spoken} from '../../components/LessonGraph';
 import Loading from '../../components/Loading';
@@ -10,6 +10,7 @@ import {
   fitShape,
   formula,
   GRAPH_NAMES,
+  importLessons,
   MAX_ANSWER,
   MAX_ASK,
   MAX_CHOICE,
@@ -20,6 +21,7 @@ import {
   MAX_TEXT,
   MAX_TITLE,
   MAX_WHY,
+  parseLessonFile,
   PARTS,
   publishLesson,
   saveLesson,
@@ -30,6 +32,7 @@ import {
   useLessonList,
   useLessonSteps,
   type Done,
+  type FileLesson,
   type GraphKind,
   type LessonInfo,
   type Shape,
@@ -37,7 +40,7 @@ import {
   type StepKind,
 } from '../../lib/lessons';
 import {navigate, useLocation} from '../../lib/router';
-import {useTopics} from '../../lib/topics';
+import {useTopics, type Topic} from '../../lib/topics';
 import type {AdminData} from './data';
 import {field, MathArea} from './MathField';
 
@@ -91,6 +94,101 @@ export default function LessonsTab({data}: {data: AdminData}) {
         <LessonList list={list} data={data} done={done} />
       )}
     </div>
+  );
+}
+
+/** The topic a file names («Нэгж 3»): one whose title has those words (not «Нэгж 30»), open ones and originals first. */
+function topicFor(words: string, topics: Topic[]) {
+  if (!words) return '';
+  const re = new RegExp(`${words.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![0-9])`, 'i');
+  const hits = topics.filter((t) => re.test(t.title)).sort((a, b) => +b.published - +a.published || +/хуулбар/.test(a.title) - +/хуулбар/.test(b.title) || a.title.length - b.title.length);
+  return hits[0]?.id ?? '';
+}
+
+/** «Файлаас оруулах»: lessons from a file, shown first (how many, which are already here), then added in one write. */
+function LessonImport({list}: {list: LessonInfo[]}) {
+  const topics = useTopics();
+  const [file, setFile] = useState<{name: string; items: FileLesson[]} | null>(null);
+  const [status, setStatus] = useState<{ok: boolean; text: string} | null>(null);
+  const [busy, setBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const have = new Set(list.map((l) => l.title.trim()));
+  const fresh = file?.items.filter((l) => !have.has(l.title)) ?? [];
+  const linked = fresh.map((l) => topicFor(l.topicTitle, topics ?? []));
+  const read = async (f: File | undefined) => {
+    if (!f) return;
+    setStatus(null);
+    setFile(null);
+    try {
+      setFile({name: f.name, items: parseLessonFile(await f.text())});
+    } catch (e) {
+      setStatus({ok: false, text: (e as Error).message});
+    }
+  };
+  const add = async () => {
+    if (!fresh.length || busy) return;
+    setBusy(true);
+    try {
+      await importLessons(fresh, Object.fromEntries(linked.map((t, i) => [i, t])), Math.max(Date.now(), ...list.map((l) => l.order)));
+      setStatus({ok: true, text: `${fresh.length} хичээл нэмлээ.`});
+      setFile(null);
+    } catch (e) {
+      setStatus({ok: false, text: `Болсонгүй: ${(e as Error).message}`});
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <button type="button" onClick={() => fileRef.current?.click()} className={pill} data-lesson-import>
+        <FileUp size={16} /> Файлаас оруулах
+      </button>
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".json,application/json"
+        aria-label="Хичээлийн файл"
+        className="hidden"
+        onChange={(e) => {
+          void read(e.target.files?.[0]);
+          e.target.value = '';
+        }}
+        data-lesson-file
+      />
+      {status && (
+        <p className={`basis-full text-sm ${status.ok ? 'text-green-300' : 'text-red-300'}`} role="status">
+          {status.text}
+        </p>
+      )}
+      {file && (
+        <div className="basis-full rounded-2xl bg-neutral-900 p-4 text-sm" data-lesson-loaded>
+          <p className="[overflow-wrap:anywhere]">
+            <b>{file.name}</b>: {file.items.length} хичээл, {file.items.reduce((n, l) => n + l.steps.length, 0)} алхам.
+          </p>
+          {fresh.length < file.items.length && <p className="mt-1 text-amber-300">Ийм нэртэй {file.items.length - fresh.length} хичээл аль хэдийн байгаа тул алгасна.</p>}
+          {fresh.length > 0 && (
+            <ul className="mt-2 space-y-1 text-neutral-300">
+              {fresh.map((l, i) => (
+                <li key={l.title} className="[overflow-wrap:anywhere]">
+                  {l.title} · {l.steps.length} алхам{l.published ? ', нийтэлнэ' : ''}
+                  {l.topicTitle && !linked[i] && <span className="text-neutral-500"> · «{l.topicTitle}» сэдэв олдсонгүй</span>}
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="mt-3 flex flex-wrap gap-2">
+            {fresh.length > 0 && (
+              <button type="button" onClick={() => void add()} aria-disabled={busy} className="min-h-11 rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400" data-lesson-import-go>
+                {busy ? 'Нэмж байна…' : `${fresh.length} хичээл нэмэх`}
+              </button>
+            )}
+            <button type="button" onClick={() => setFile(null)} className={pill}>
+              Болих
+            </button>
+          </div>
+        </div>
+      )}
+    </>
   );
 }
 
@@ -150,9 +248,12 @@ function LessonList({list, data, done}: {list: LessonInfo[]; data: AdminData; do
       )}
       {!list.length && <p className="text-sm text-neutral-400">Одоогоор хичээл алга. Жишээ нь «Шугаман функцийн график» гэж нэмээд үзээрэй.</p>}
       {name === null ? (
-        <button type="button" onClick={() => setName('')} className={pill} data-lesson-add>
-          <Plus size={16} /> Хичээл нэмэх
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={() => setName('')} className={pill} data-lesson-add>
+            <Plus size={16} /> Хичээл нэмэх
+          </button>
+          <LessonImport list={list} />
+        </div>
       ) : (
         <div className="flex flex-wrap gap-2">
           <input autoFocus value={name} onChange={(e) => setName(e.target.value.slice(0, MAX_TITLE))} onKeyDown={(e) => e.key === 'Enter' && create()} placeholder="Шугаман функцийн график" aria-label="Хичээлийн нэр" className={`${box} max-w-xs text-sm`} data-lesson-name />

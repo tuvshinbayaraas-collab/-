@@ -302,3 +302,63 @@ export async function deleteLesson(lid: string) {
 
 /** Clears one student's place in a lesson (the teacher lets them start over as if new). */
 export const clearDone = (uid: string, lid: string) => remove(ref(db, `lessonDone/${uid}/${lid}`));
+
+/** A lesson read from a file (the teacher's «Файлаас оруулах»): ready to add as it is. */
+export interface FileLesson {
+  title: string;
+  note: string;
+  /** Words to find the topic by (in its title: «Нэгж 3»), or ''. */
+  topicTitle: string;
+  published: boolean;
+  steps: Step[];
+}
+
+/**
+ * Reads a lessons file: {app: 'batnab-lessons', lessons: [{title, note?, topicTitle?, published?, steps: [Step…]}]}.
+ * Throws with what is wrong (which lesson, which step), so nothing half-made is added.
+ */
+export function parseLessonFile(text: string): FileLesson[] {
+  let v: unknown;
+  try {
+    v = JSON.parse(text);
+  } catch {
+    throw new Error('Файл JSON биш байна.');
+  }
+  const x = v as Record<string, unknown> | null;
+  if (!x || x.app !== 'batnab-lessons' || !Array.isArray(x.lessons)) throw new Error('Энэ файл алхамт хичээлийн файл биш байна.');
+  if (!x.lessons.length) throw new Error('Файлд хичээл алга.');
+  return x.lessons.map((l: unknown, i: number) => {
+    const o = l as Record<string, unknown> | null;
+    const title = str(o?.title, MAX_TITLE).trim();
+    if (!title) throw new Error(`${i + 1}-р хичээлд нэр алга.`);
+    const raw = asList(o?.steps);
+    if (!raw.length) throw new Error(`«${title}»: алхам алга.`);
+    if (raw.length > MAX_STEPS) throw new Error(`«${title}»: ${MAX_STEPS}-аас олон алхамтай.`);
+    const steps = raw.map((r, k) => {
+      const s = parseStep(r);
+      const bad = s ? stepReady(s) : 'Алхмын төрөл буруу.';
+      if (bad || !s) throw new Error(`«${title}», ${k + 1}-р алхам: ${bad}`);
+      return s;
+    });
+    return {title, note: str(o?.note, MAX_NOTE).trim(), topicTitle: str(o?.topicTitle, MAX_TITLE).trim(), published: o?.published === true, steps};
+  });
+}
+
+/** Adds the lessons at the end of the list, each with its steps, all in one write. `topics`: lesson index → topic id. */
+export async function importLessons(items: FileLesson[], topics: Record<number, string>, after: number) {
+  const all: Record<string, unknown> = {};
+  items.forEach((l, i) => {
+    const id = push(ref(db, 'lessonList')).key!;
+    all[`lessonList/${id}`] = {
+      title: l.title,
+      ...(l.note ? {note: l.note} : {}),
+      ...(topics[i] && ID.test(topics[i]) ? {topic: topics[i]} : {}),
+      at: serverTimestamp(),
+      order: after + i + 1,
+      n: l.steps.length,
+      ...(l.published ? {published: true} : {}),
+    };
+    all[`lessons/${id}/steps`] = l.steps.map(stepRow);
+  });
+  await update(ref(db), all);
+}
