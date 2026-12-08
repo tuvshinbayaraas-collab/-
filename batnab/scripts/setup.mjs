@@ -5,12 +5,14 @@
 //  - while OWNER_PASSWORD is set, the same for a second teacher account "Owner";
 //  - makes these the site's only admins;
 //  - fills in default settings;
+//  - adds the step lessons in lessons/*.json once each (scripts/lessons.mjs), and reads them back as a student;
 //  - keeps only the last KEEP_VERSIONS versions of each Hosting site (every deploy stores a full copy of the site,
 //    and the Spark plan's Hosting storage is 10 GB); older ones are deleted by Firebase, the code stays in git.
 // Against the emulators (FIREBASE_AUTH_EMULATOR_HOST / FIREBASE_DATABASE_EMULATOR_HOST) it needs no credentials.
 import {applicationDefault, initializeApp} from 'firebase-admin/app';
 import {getAuth} from 'firebase-admin/auth';
 import {getDatabase} from 'firebase-admin/database';
+import {importLessons} from './lessons.mjs';
 
 const PROJECT = 'rgtbn-bb94f';
 const ADMIN = 'admin';
@@ -28,11 +30,12 @@ const SITES = ['batnab', '11-6'];
 const KEEP_VERSIONS = 20;
 const warn = (msg) => console.log(process.env.GITHUB_ACTIONS ? `::warning::${msg}` : `WARNING: ${msg}`);
 
-initializeApp({
+const options = {
   projectId: PROJECT,
   databaseURL: emulated ? `http://${process.env.FIREBASE_DATABASE_EMULATOR_HOST}?ns=${PROJECT}-default-rtdb` : `https://${PROJECT}-default-rtdb.firebaseio.com`,
   ...(emulated ? {} : {credential: applicationDefault()}),
-});
+};
+initializeApp(options);
 const auth = getAuth();
 const db = getDatabase();
 
@@ -157,5 +160,6 @@ const admin = await teacher();
 const second = await owner();
 if (admin) await db.ref('admins').set({[admin]: true, ...(second ? {[second]: true} : {})});
 await settings();
+await importLessons(db, options).catch((e) => warn(`Lessons not added: ${e.message}`));
 await keepVersions().catch((e) => warn(`Hosting versions: ${e.message}`));
 process.exit(0);
