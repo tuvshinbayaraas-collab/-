@@ -1,0 +1,768 @@
+@import "tailwindcss";
+/* Inter comes with the site (not from Google Fonts), so a slow or blocked font server never holds the page back. */
+@import "@fontsource-variable/inter";
+@import "./theme-light.css";
+
+/* The page behind everything (bg-page); charts' track and muted bars. The light look sets its own (theme-light.css). */
+@theme {
+  --color-page: #0f0f0f;
+  /* Batnab's own blue (the logo's): an indigo-leaning royal blue in place of the stock one, everywhere "blue-" is
+     used for the main actions, links and the picked answer. Things that mean the colour blue itself (a live quiz's
+     Б tile, the Цэнхэр team) are sky. Kept apart from violet, which means "the teacher checks it". */
+  --color-blue-50: oklch(97% 0.014 270);
+  --color-blue-100: oklch(93.6% 0.03 270);
+  --color-blue-200: oklch(88.4% 0.056 270);
+  --color-blue-300: oklch(80.5% 0.096 270);
+  --color-blue-400: oklch(71.5% 0.142 270);
+  --color-blue-500: oklch(62.5% 0.2 270);
+  --color-blue-600: oklch(54.5% 0.225 270);
+  --color-blue-700: oklch(48% 0.22 270);
+  --color-blue-800: oklch(41% 0.185 270);
+  --color-blue-900: oklch(36% 0.14 270);
+  --color-blue-950: oklch(27% 0.1 270);
+  /* Grey text a little lighter than the stock greys on the dark page, so hints, handles and dates read easily: the
+     secondary grey about 9:1, the small grey (dates, hints) about 6:1 rather than 4:1. (The light look sets its own.) */
+  --color-neutral-400: oklch(75% 0 0);
+  --color-neutral-500: oklch(66% 0 0);
+  /* The logo's gold dot, and the odd golden touch next to it. */
+  --color-gold: #ffbf2e;
+  /* Motion. Things that come in slow down at the end, fast at first (the stock ease-out is too soft to feel quick);
+     sheets use the iOS sheet's curve. Only transform and opacity move, so the phone's GPU does the work. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+:root {
+  --chart-track: #1a2766;
+  --chart-muted: #525252;
+}
+
+/* Sheets slide up from the bottom on a phone; on a wider screen they grow a little out of the middle. The dark
+   backdrop fades in. Menus drop a few pixels from their button. (components/Sheet) */
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes sheet-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+.sheet-in {
+  animation: sheet-up 0.45s var(--ease-drawer);
+}
+.backdrop-in {
+  animation: fade-in 0.3s var(--ease-out);
+}
+.menu-in {
+  animation: menu-in 0.18s var(--ease-out);
+}
+@media (min-width: 40rem) {
+  .sheet-in {
+    animation: sheet-pop 0.2s var(--ease-out);
+  }
+}
+/* Asked for less motion: nothing moves or slides, changes just happen (fades and colours too, being that short). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+/* A medal comes out: small and turned, then a little past its size. */
+@keyframes medal-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.4) rotate(-12deg);
+  }
+  70% {
+    opacity: 1;
+    transform: scale(1.08) rotate(3deg);
+  }
+  100% {
+    transform: none;
+  }
+}
+@keyframes guide-next {
+  from {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+@keyframes guide-back {
+  from {
+    opacity: 0;
+    transform: translateX(-28px);
+  }
+}
+@keyframes shimmer {
+  to {
+    background-position: 200% center;
+  }
+}
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  20%, 60% { transform: translateX(-8px); }
+  40%, 80% { transform: translateX(8px); }
+}
+@keyframes pop-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+@keyframes saved-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+/* A screen or a card comes in: up a little from faded. A new problem in a game: the same, shorter. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes q-in {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+}
+/* «+3» or «−5 с» by the score: comes up, stays a moment, fades. */
+@keyframes float-up {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.9);
+  }
+  20% {
+    opacity: 1;
+    transform: none;
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+}
+/* The perfect frame's colours: a band twice as wide as the card, slid by half, over and over (components/Perfect). */
+@keyframes slide-half {
+  to {
+    transform: translateX(-50%);
+  }
+}
+/* A button gives a little under the finger: every button (index.css base, below), and `.press` for a link or a
+   wide button that should too. */
+.press {
+  transition-property: scale, background-color, color, box-shadow, opacity;
+  transition-duration: 0.16s;
+  transition-timing-function: var(--ease-out);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .press:active:not(:disabled) {
+    scale: 0.97;
+  }
+}
+/* A progress bar: a full-width bar slid in from the left by transform (its track clips it), so it glides. */
+.bar {
+  transition: transform 0.5s var(--ease-out);
+}
+
+/* The special frames' ornaments and banners move a little (components/FrameOrnament, lib/banners): only where motion
+   is welcome, and only on the big pictures (lists stay still). */
+@keyframes fx-flicker {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  35% { transform: scale(1.07, 1.12) rotate(-2deg); }
+  70% { transform: scale(0.96, 1.04) rotate(2deg); }
+}
+@keyframes fx-twinkle {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(0.55); opacity: 0.55; }
+}
+@keyframes fx-sway {
+  0%, 100% { transform: rotate(-2.5deg); }
+  50% { transform: rotate(2.5deg); }
+}
+@keyframes fx-glint {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+@keyframes fx-orbit {
+  to { transform: rotate(360deg); }
+}
+/* A banner's moving part is a layer of its own (components/ProfileBanner) moved by transform or opacity alone, so the
+   phone's GPU slides it and nothing is repainted. The pattern's tile is 160px wide: the layer starts a tile to the
+   left and slides one tile, over and over. The light is a band 2.2 times the banner's width, swept across. The glow
+   is a pale veil that comes and goes. */
+.banner-drift-layer { position: absolute; top: 0; bottom: 0; left: -160px; right: 0; }
+.banner-shine-layer { position: absolute; top: 0; bottom: 0; left: 0; width: 220%; background-repeat: no-repeat; transform: translateX(-87.27%); }
+.banner-glow-layer { position: absolute; inset: 0; background: rgb(255 255 255 / 0.1); opacity: 0; }
+@keyframes banner-slide {
+  to { transform: translateX(160px); }
+}
+@keyframes banner-sweep {
+  from { transform: translateX(-87.27%); }
+  to { transform: translateX(32.73%); }
+}
+@keyframes banner-pulse {
+  50% { opacity: 1; }
+}
+.fx { transform-box: fill-box; transform-origin: center; }
+.fx-base { transform-origin: 50% 100%; }
+.fx-hub { transform-box: view-box; transform-origin: 50px 50px; }
+@media (prefers-reduced-motion: no-preference) {
+  .fx-live .fx-flicker { animation: fx-flicker 1.6s ease-in-out infinite; }
+  .fx-live .fx-twinkle { animation: fx-twinkle 2.4s ease-in-out infinite; }
+  .fx-live .fx-twinkle.fx-late { animation-delay: -1.2s; }
+  .fx-live .fx-sway { animation: fx-sway 4s ease-in-out infinite; }
+  .fx-live .fx-glint { animation: fx-glint 2.8s ease-in-out infinite; }
+  .fx-live .fx-orbit { animation: fx-orbit 9s linear infinite; }
+  .banner-drift-layer { animation: banner-slide 28s linear infinite; }
+  .banner-shine-layer { animation: banner-sweep 5s ease-in-out infinite; }
+  .banner-glow-layer { animation: banner-pulse 7s ease-in-out infinite; }
+}
+
+/* A profile in its theme's colours (lib/themes, components/ProfileCard): one at the top (behind the picture) going into
+   the other at the bottom. The ring around the picture and the panels on the card take them too. */
+.profile-theme {
+  background: linear-gradient(180deg, var(--t1) 0%, var(--t1) 30%, var(--t2) 100%);
+}
+:root[data-theme='light'] .profile-theme {
+  background: linear-gradient(180deg, var(--t1l) 0%, var(--t1l) 30%, var(--t2l) 100%);
+}
+.profile-ring {
+  background: var(--color-neutral-900);
+}
+.profile-theme .profile-ring {
+  background: var(--t1);
+}
+:root[data-theme='light'] .profile-theme .profile-ring {
+  background: var(--t1l);
+}
+.on-card {
+  background: rgb(0 0 0 / 0.28);
+}
+:root[data-theme='light'] .on-card {
+  background: rgb(0 0 0 / 0.045);
+}
+:root[data-theme='light'] .profile-theme .on-card {
+  background: rgb(255 255 255 / 0.6);
+}
+
+/* A profile's effect (lib/themes): bits drifting over the card. Each bit is a column as tall as the card, so moving it
+   by its own height moves it top to bottom; still (spread over the card) where less motion is asked for. */
+.pe-p {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  width: var(--s);
+  transform: translateY(var(--y));
+}
+.pe-twinkle .pe-p,
+.pe-shoot .pe-p {
+  top: var(--y);
+  height: auto;
+  transform: none;
+}
+.pe-g {
+  display: block;
+  width: var(--s);
+  height: var(--s);
+  font-size: var(--s);
+  font-style: normal;
+  font-family: ui-serif, Georgia, serif;
+  line-height: 1;
+  text-align: center;
+  opacity: 0.75;
+}
+.pe-dot {
+  border-radius: 9999px;
+  background: currentColor;
+}
+.pe-ring {
+  border-radius: 9999px;
+  border: 1.5px solid currentColor;
+}
+.pe-rect {
+  height: calc(var(--s) * 0.45);
+  border-radius: 1px;
+  background: currentColor;
+}
+.pe-streak {
+  width: calc(var(--s) * 5);
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, currentColor);
+  transform: rotate(22deg);
+}
+.pe-glow {
+  filter: drop-shadow(0 0 3px currentColor);
+}
+:root[data-theme='light'] .pe-g {
+  opacity: 0.9;
+  filter: brightness(0.72) saturate(1.5);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pe-fall .pe-p { animation: pe-fall var(--d) linear var(--dl) infinite; }
+  .pe-rise .pe-p { animation: pe-rise var(--d) linear var(--dl) infinite; }
+  .pe-twinkle .pe-g { animation: pe-twinkle var(--d) ease-in-out var(--dl) infinite; }
+  .pe-shoot .pe-p { animation: pe-shoot var(--d) ease-in var(--dl) infinite; }
+  .pe-sway .pe-g { animation: pe-sway 3.2s ease-in-out var(--dl) infinite; }
+  .pe-spin .pe-g { animation: pe-spin 2.4s linear var(--dl) infinite; }
+}
+@keyframes pe-fall {
+  from { transform: translateY(-6%); }
+  to { transform: translateY(100%); }
+}
+@keyframes pe-rise {
+  from { transform: translateY(100%); }
+  to { transform: translateY(-6%); }
+}
+@keyframes pe-twinkle {
+  0%, 100% { opacity: 0.15; transform: scale(0.6); }
+  50% { opacity: 0.95; transform: scale(1); }
+}
+@keyframes pe-shoot {
+  0% { transform: translate(-40px, -16px); opacity: 0; }
+  8% { opacity: 1; }
+  35% { transform: translate(220px, 80px); opacity: 0; }
+  100% { transform: translate(220px, 80px); opacity: 0; }
+}
+@keyframes pe-sway {
+  0%, 100% { transform: translateX(-5px); }
+  50% { transform: translateX(5px); }
+}
+@keyframes pe-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* A name in its owner's colour (lib/looks); on the light look the same hue, deep enough to read on white. */
+.accent-name {
+  color: var(--accent);
+}
+:root[data-theme='light'] .accent-name {
+  color: var(--accent-light);
+}
+/* Its swatch in the picker, the same as the name will be. */
+.accent-swatch {
+  background: var(--accent);
+}
+:root[data-theme='light'] .accent-swatch {
+  background: var(--accent-light);
+}
+
+/* KaTeX's invisible spacing boxes reach well outside a formula. A tap there has to land on the answer button that is
+   actually under the finger, not on the neighbouring answer the formula belongs to. */
+.katex,
+.katex * {
+  pointer-events: none;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+  /* Buttons change colour softly and give a little when pressed (not wide rows, tabs or switches, where shrinking
+     looks odd). A button's own classes win over these. */
+  button {
+    transition-property: color, background-color, border-color, box-shadow, opacity, scale;
+    transition-duration: 0.15s;
+    transition-timing-function: var(--ease-out);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    button:not(:disabled, .w-full, [role='tab'], [role='switch'], [role='menuitem'], [role='option']):active {
+      scale: 0.97;
+    }
+    /* A page fades in, and so does its content when it replaces the spinner: opacity only, so fixed parts inside
+       stay where they are. A part with its own animation keeps it. */
+    main > * {
+      animation: fade-in 0.2s var(--ease-out);
+    }
+  }
+  body {
+    font-family: 'Inter Variable', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: var(--color-page);
+    color: #f1f1f1;
+    -webkit-font-smoothing: antialiased;
+  }
+  :root[data-theme='light'] body {
+    color: #161616;
+  }
+  /* Squared paper, as in a maths exercise book, very faint behind every page (cards and the header sit on it),
+     strongest at the top. */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image: linear-gradient(to right, var(--paper-line) 1px, transparent 1px), linear-gradient(to bottom, var(--paper-line) 1px, transparent 1px);
+    background-size: 28px 28px;
+    background-position: center top;
+    mask-image: linear-gradient(to bottom, #000, rgb(0 0 0 / 0.35));
+  }
+  :root {
+    /* A profile without a banner picked (lib/banners). */
+    --banner-none: linear-gradient(135deg, #1f2937, #111827);
+    --paper-line: rgb(255 255 255 / 0.012);
+    /* Test figures (graphs, geometry): a third larger on a computer, where there's room. */
+    --fig-scale: 1;
+  }
+  @media (min-width: 640px) {
+    :root {
+      --fig-scale: 1.35;
+    }
+  }
+  :root[data-theme='light'] {
+    --banner-none: linear-gradient(135deg, #dbe3f4, #c5cfe6);
+    --paper-line: rgb(20 30 80 / 0.03);
+  }
+  /* A link in running text is underlined, not only blue, so it stands apart from the grey words around it without its
+     colour (WCAG 1.4.1). Not a link made to look like a button (it has a background). */
+  p a:is(.text-blue-300, .text-blue-400):not([class*='bg-']) {
+    text-decoration-line: underline;
+    text-underline-offset: 2px;
+    text-decoration-color: color-mix(in oklab, currentColor 55%, transparent);
+  }
+}
+
+/* Printing (the teacher's class report): the page on white, without the site's header, footer and menus. */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+  }
+  body > #root > div > header,
+  body > #root > div > footer,
+  body::before {
+    display: none !important;
+  }
+  main {
+    padding: 0 !important;
+  }
+}
+
+/* C++ coloured as VSCodium's dark look (components/CodeEditor, lib/cppHighlight); the light look its own. */
+.code-hl {
+  --tok-pp: #c678dd;
+  --tok-hdr: #e5c07b;
+  --tok-kw: #c678dd;
+  --tok-type: #3fd6a4;
+  --tok-std: #98c379;
+  --tok-fn: #61afef;
+  --tok-id: #9cdcfe;
+  --tok-num: #d19aff;
+  --tok-str: #e5a26b;
+  --tok-com: #7f9f7a;
+  --tok-op: #d4d4d8;
+  --tok-br: #e5e7eb;
+  --tok-guide: rgb(255 255 255 / 0.09);
+  --tok-guide-on: rgb(229 192 123 / 0.55);
+  --tok-match: #3fd6a4;
+  --tok-line: rgb(63 214 164 / 0.11);
+  color: var(--tok-op);
+}
+:root[data-theme='light'] .code-hl {
+  --tok-pp: #a626a4;
+  --tok-hdr: #a36a00;
+  --tok-kw: #a626a4;
+  --tok-type: #0b7f6b;
+  --tok-std: #3d7a1f;
+  --tok-fn: #2563c9;
+  --tok-id: #1f4e79;
+  --tok-num: #8a3fd1;
+  --tok-str: #b4500b;
+  --tok-com: #5c7a55;
+  --tok-op: #3f3f46;
+  --tok-br: #18181b;
+  --tok-guide: rgb(0 0 0 / 0.1);
+  --tok-guide-on: rgb(163 106 0 / 0.6);
+  --tok-match: #0b7f6b;
+  --tok-line: rgb(11 127 107 / 0.09);
+}
+.code-hl .t-pp { color: var(--tok-pp); }
+.code-hl .t-hdr { color: var(--tok-hdr); text-decoration: underline; text-underline-offset: 3px; }
+.code-hl .t-kw { color: var(--tok-kw); }
+.code-hl .t-type { color: var(--tok-type); }
+.code-hl .t-std { color: var(--tok-std); }
+.code-hl .t-fn { color: var(--tok-fn); }
+.code-hl .t-id { color: var(--tok-id); }
+.code-hl .t-num { color: var(--tok-num); }
+.code-hl .t-str { color: var(--tok-str); }
+.code-hl .t-com { color: var(--tok-com); font-style: italic; }
+.code-hl .t-br { color: var(--tok-br); }
+/* A bracket and its partner: boxed (an outline takes no room, so the letters stay over the box's text). */
+.code-hl .t-match { outline: 1px solid var(--tok-match); outline-offset: -1px; border-radius: 2px; }
+/* The indent guides: a line at the start of each indent (a shadow takes no room either). */
+.code-hl .t-guide { box-shadow: inset 1px 0 0 var(--tok-guide); }
+.code-hl .t-guide-on { box-shadow: inset 1px 0 0 var(--tok-guide-on); }
+
+/* «Англи хэл» progress charts (pages/English.tsx): the two series (words started, learned) and the year map's steps
+   (one blue, light to dark by how many answers that day), each look with its own steps (checked for colour-blind
+   reading against its card). */
+.en-viz {
+  --viz-1: #338ced;
+  --viz-2: #e76624;
+  --viz-grid: #2a2a2a;
+  --heat-0: #262626;
+  --heat-1: #1757ac;
+  --heat-2: #257de0;
+  --heat-3: #519ced;
+  --heat-4: #9dc8f7;
+}
+:root[data-theme='light'] .en-viz {
+  --viz-1: #257de0;
+  --viz-2: #f47230;
+  --viz-grid: #e5e5e5;
+  --heat-0: #ebebeb;
+  --heat-1: #b6d5f8;
+  --heat-2: #6aabf1;
+  --heat-3: #2370cd;
+  --heat-4: #0f4a96;
+}
+
+/* A small text button or link that is easy to hit: a finger reaches it within at least 44px each way around its
+   middle (Apple's 44pt; WCAG 2.5.8), while it takes only the room of its text, so nothing moves. Not for an element
+   that clips its content (truncate): the reach would be cut off with it. */
+@utility hit {
+  position: relative;
+  &::after {
+    content: '';
+    position: absolute;
+    inset-block: min(0px, calc(50% - 22px));
+    inset-inline: min(0px, calc(50% - 22px));
+  }
+}
+
+/* «Бодоо» (components/Buddy.tsx): which face goes with which mood, then how it moves. Moves only by transform. */
+.bd .bd-fig,
+.bd .bd-shade { transform-box: view-box; transform-origin: 60px 110px; }
+.bd .bd-eyes { transform-box: view-box; transform-origin: 60px 57px; }
+.bd .bd-face { transform-box: view-box; transform-origin: 60px 62px; }
+.bd .bd-arm-l { transform-box: view-box; transform-origin: 25px 68px; }
+.bd .bd-arm-r { transform-box: view-box; transform-origin: 95px 68px; }
+.bd .bd-dot { transform-box: view-box; transform-origin: 60px 31px; }
+.bd :is(.bd-cheek, .bd-tear, .bd-m-o, .bd-spin path, .bd-daze path, .bd-zz path) { transform-box: fill-box; transform-origin: center; }
+.bd .bd-shade { fill: currentColor; opacity: 0.12; }
+/* Shown only by the moods below. */
+.bd :is(.bd-joy, .bd-lid, .bd-tear, .bd-brow, .bd-brow-x, .bd-brow-up, .bd-m-open, .bd-m-wavy, .bd-m-o, .bd-m-frown, .bd-m-flat, .bd-m-pout, .bd-spark, .bd-sleep, .bd-spin, .bd-daze, .bd-zz) { display: none; }
+.bd[data-mood='sleep'] .bd-eyes,
+.bd[data-mood='dizzy'] .bd-look { display: none; }
+.bd[data-mood='sleep'] :is(.bd-sleep, .bd-zz, .bd-m-o) { display: inline; }
+.bd[data-mood='sleep'] .bd-m-o { transform: scale(0.65); }
+.bd[data-mood='dizzy'] :is(.bd-spin, .bd-daze, .bd-m-wavy) { display: inline; }
+.bd[data-mood='sleep'] .bd-dot { transform: rotate(26deg); }
+.bd[data-mood='sleep'] .bd-arm-l { transform: rotate(-26deg); }
+.bd[data-mood='sleep'] .bd-arm-r { transform: rotate(26deg); }
+.bd[data-mood='dizzy'] .bd-arm-l { transform: rotate(40deg); }
+.bd[data-mood='dizzy'] .bd-arm-r { transform: rotate(-40deg); }
+/* Picked up (components/FloatBuddy): a little bigger, tilted, its shadow left on the ground. */
+.bd-float { -webkit-tap-highlight-color: transparent; transition: transform 0.18s var(--ease-out); }
+.bd-float[data-up] { transform: scale(1.12) rotate(-5deg); filter: drop-shadow(0 10px 8px rgb(0 0 0 / 0.35)); }
+.bd-float[data-up] .bd-shade { opacity: 0; }
+/* Eyes: shut in a smile when glad or proud, half shut in a sulk. */
+.bd:is([data-mood='happy'], [data-mood='cheer'], [data-mood='proud']) .bd-eyes { display: none; }
+.bd:is([data-mood='happy'], [data-mood='cheer'], [data-mood='proud']) .bd-joy { display: inline; }
+.bd[data-mood='sulk'] .bd-lid { display: inline; }
+/* Brows: worried, cross, raised. */
+.bd:is([data-mood='oops'], [data-mood='think'], [data-mood='sad']) .bd-brow { display: inline; }
+.bd:is([data-mood='frown'], [data-mood='sulk']) .bd-brow-x { display: inline; }
+.bd[data-mood='wow'] .bd-brow-up { display: inline; }
+/* Mouths: the smile unless the mood has its own. */
+.bd:not([data-mood='idle'], [data-mood='wave'], [data-mood='proud']) .bd-m-smile { display: none; }
+.bd:is([data-mood='happy'], [data-mood='cheer']) .bd-m-open { display: inline; }
+.bd[data-mood='oops'] .bd-m-wavy { display: inline; }
+.bd:is([data-mood='think'], [data-mood='wow']) .bd-m-o { display: inline; }
+.bd[data-mood='wow'] .bd-m-o { transform: scale(1.35); }
+.bd[data-mood='sad'] :is(.bd-m-frown, .bd-tear) { display: inline; }
+.bd[data-mood='frown'] .bd-m-flat { display: inline; }
+.bd[data-mood='sulk'] .bd-m-pout { display: inline; }
+.bd[data-mood='cheer'] .bd-spark { display: inline; }
+/* Puffed cheeks in a sulk. */
+.bd[data-mood='sulk'] .bd-cheek { transform: scale(1.45); opacity: 0.85; }
+/* Arms: up when glad (one when proud), out when surprised, down when sad, folded when annoyed or sulking. */
+.bd:is([data-mood='happy'], [data-mood='cheer']) .bd-arm-l { transform: rotate(122deg); }
+.bd:is([data-mood='happy'], [data-mood='cheer']) .bd-arm-r { transform: rotate(-122deg); }
+.bd[data-mood='wave'] .bd-arm-r { transform: rotate(-100deg); }
+.bd[data-mood='proud'] .bd-arm-r { transform: rotate(-108deg); }
+.bd[data-mood='wow'] .bd-arm-l { transform: rotate(62deg); }
+.bd[data-mood='wow'] .bd-arm-r { transform: rotate(-62deg); }
+.bd[data-mood='oops'] .bd-arm-l { transform: rotate(-18deg); }
+.bd[data-mood='oops'] .bd-arm-r { transform: rotate(18deg); }
+.bd[data-mood='sad'] .bd-arm-l { transform: rotate(-26deg); }
+.bd[data-mood='sad'] .bd-arm-r { transform: rotate(26deg); }
+.bd:is([data-mood='frown'], [data-mood='sulk']) .bd-arm { stroke: #26309e; }
+.bd:is([data-mood='frown'], [data-mood='sulk']) .bd-arm-l { transform: translate(5px, 13px) rotate(-128deg); }
+.bd:is([data-mood='frown'], [data-mood='sulk']) .bd-arm-r { transform: translate(-5px, 13px) rotate(128deg); }
+/* Where it looks, and the face turned. */
+.bd[data-mood='oops'] .bd-look { transform: translate(-2px, 2.5px); }
+.bd[data-mood='think'] .bd-look { transform: translate(2.5px, -3px); }
+.bd[data-mood='sad'] .bd-look { transform: translate(0, 3px); }
+.bd[data-mood='sulk'] .bd-look { transform: translate(-3.5px, 1px); }
+.bd[data-mood='think'] .bd-face { transform: translateX(1.5px); }
+.bd[data-mood='sulk'] .bd-face { transform: translateX(-3px); }
+.bd[data-mood='proud'] .bd-face { transform: translateY(-1.5px); }
+@media (prefers-reduced-motion: no-preference) {
+  .bd.bd-still :is(*, *::before) { animation: none !important; }
+  .bd .bd-fig { animation: bd-breathe 3.2s ease-in-out infinite; }
+  .bd .bd-eyes { animation: bd-blink 4.6s ease-in-out infinite; }
+  .bd[data-mood='happy'] .bd-fig { animation: bd-jump 0.7s var(--ease-out), bd-breathe 3.2s ease-in-out 0.7s infinite; }
+  .bd[data-mood='happy'] .bd-shade { animation: bd-shade 0.7s var(--ease-out); }
+  .bd[data-mood='cheer'] .bd-fig { animation: bd-hop 1.1s var(--ease-out), bd-breathe 3.2s ease-in-out 1.1s infinite; }
+  .bd[data-mood='cheer'] .bd-shade { animation: bd-shade 0.55s var(--ease-out) 2; }
+  .bd[data-mood='cheer'] .bd-spark path { transform-box: fill-box; transform-origin: center; animation: bd-spark 1.4s var(--ease-out) both; }
+  .bd[data-mood='cheer'] .bd-spark path:nth-child(2) { animation-delay: 0.15s; }
+  .bd[data-mood='cheer'] .bd-spark path:nth-child(3) { animation-delay: 0.3s; }
+  .bd[data-mood='oops'] .bd-fig { animation: bd-shake 0.6s ease-in-out, bd-breathe 3.2s ease-in-out 0.6s infinite; }
+  .bd[data-mood='oops'] .bd-dot { animation: bd-wobble 0.8s ease-in-out; }
+  .bd[data-mood='wave'] .bd-arm-r { animation: bd-wave 0.45s ease-in-out 4 alternate; }
+  .bd[data-mood='think'] .bd-dot { animation: bd-wobble 2.4s ease-in-out infinite; }
+  .bd[data-mood='proud'] .bd-fig { animation: bd-puff 1s var(--ease-out), bd-breathe 3.2s ease-in-out 1s infinite; }
+  .bd[data-mood='wow'] .bd-fig { animation: bd-pop 0.5s var(--ease-out), bd-breathe 3.2s ease-in-out 0.5s infinite; }
+  .bd[data-mood='wow'] .bd-dot { animation: bd-wobble 0.6s ease-in-out; }
+  .bd[data-mood='sad'] .bd-fig { animation: bd-droop 1.2s ease-in-out, bd-breathe 4.4s ease-in-out 1.2s infinite; }
+  .bd[data-mood='sad'] .bd-tear { animation: bd-tear 2.6s ease-in infinite; }
+  .bd[data-mood='frown'] .bd-fig { animation: bd-stomp 0.5s ease-in-out, bd-breathe 3.2s ease-in-out 0.5s infinite; }
+  .bd[data-mood='frown'] .bd-dot { animation: bd-wobble 0.5s ease-in-out 2; }
+  .bd[data-mood='sulk'] .bd-fig { animation: bd-turn 0.6s var(--ease-out) both; }
+  .bd[data-mood='sulk'] .bd-cheek { animation: bd-cheek 1.8s ease-in-out infinite; }
+  .bd[data-mood='sleep'] .bd-fig { animation: bd-breathe 4.8s ease-in-out infinite; }
+  .bd[data-mood='sleep'] .bd-zz path { animation: bd-zz 3s ease-in-out infinite both; }
+  .bd[data-mood='sleep'] .bd-zz path:nth-child(2) { animation-delay: 1s; }
+  .bd[data-mood='sleep'] .bd-zz path:nth-child(3) { animation-delay: 2s; }
+  .bd[data-mood='dizzy'] .bd-eyes { animation: none; }
+  .bd[data-mood='dizzy'] .bd-fig { animation: bd-dizzy 0.9s ease-in-out 3, bd-breathe 3.2s ease-in-out 2.7s infinite; }
+  .bd[data-mood='dizzy'] .bd-dot { animation: bd-wobble 0.9s ease-in-out 3; }
+  .bd[data-mood='dizzy'] .bd-spin path { animation: bd-spin 1.1s linear infinite; }
+  .bd[data-mood='dizzy'] .bd-daze path { animation: bd-twinkle 1s ease-in-out infinite both; }
+  .bd[data-mood='dizzy'] .bd-daze path:nth-child(2) { animation-delay: 0.33s; }
+  .bd[data-mood='dizzy'] .bd-daze path:nth-child(3) { animation-delay: 0.66s; }
+}
+@keyframes bd-zz {
+  0% { transform: translate(-3px, 5px) scale(0.5); opacity: 0; }
+  30% { opacity: 1; }
+  100% { transform: translate(4px, -7px) scale(1.1); opacity: 0; }
+}
+@keyframes bd-spin {
+  to { transform: rotate(360deg); }
+}
+@keyframes bd-dizzy {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: translateX(-2px) rotate(-7deg); }
+  75% { transform: translateX(2px) rotate(7deg); }
+}
+@keyframes bd-twinkle {
+  0%, 100% { transform: scale(0.5); opacity: 0.5; }
+  50% { transform: scale(1.15); opacity: 1; }
+}
+@keyframes bd-breathe {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  50% { transform: translateY(-1.5px) scale(1.012, 0.988); }
+}
+@keyframes bd-blink {
+  0%, 93%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.1); }
+}
+@keyframes bd-jump {
+  0% { transform: translateY(0) scale(1, 1); }
+  15% { transform: translateY(0) scale(1.08, 0.9); }
+  45% { transform: translateY(-18px) scale(0.95, 1.06); }
+  72% { transform: translateY(0) scale(1.06, 0.94); }
+  86% { transform: translateY(-3px) scale(1, 1); }
+  100% { transform: translateY(0); }
+}
+@keyframes bd-hop {
+  0% { transform: translateY(0) rotate(0); }
+  12% { transform: translateY(0) scale(1.08, 0.9); }
+  30% { transform: translateY(-20px) rotate(-7deg); }
+  48% { transform: translateY(0) scale(1.05, 0.95); }
+  66% { transform: translateY(-14px) rotate(7deg); }
+  84% { transform: translateY(0) scale(1.03, 0.97); }
+  100% { transform: translateY(0) rotate(0); }
+}
+@keyframes bd-shade {
+  45% { transform: scale(0.7); opacity: 0.06; }
+}
+@keyframes bd-shake {
+  0%, 100% { transform: rotate(0); }
+  20% { transform: rotate(-7deg); }
+  40% { transform: rotate(6deg); }
+  60% { transform: rotate(-4deg); }
+  80% { transform: rotate(2deg); }
+}
+@keyframes bd-wobble {
+  0%, 100% { transform: rotate(0); }
+  30% { transform: rotate(-14deg); }
+  65% { transform: rotate(10deg); }
+}
+@keyframes bd-wave {
+  from { transform: rotate(-80deg); }
+  to { transform: rotate(-125deg); }
+}
+@keyframes bd-puff {
+  0%, 100% { transform: scale(1); }
+  35% { transform: translateY(-4px) scale(1.06); }
+  65% { transform: translateY(-2px) scale(1.03); }
+}
+@keyframes bd-pop {
+  0% { transform: scale(1); }
+  30% { transform: translateY(-8px) scale(1.08, 1.1); }
+  100% { transform: scale(1); }
+}
+@keyframes bd-droop {
+  0%, 100% { transform: translateY(0) scale(1, 1); }
+  45% { transform: translateY(3px) scale(1.03, 0.95); }
+}
+@keyframes bd-tear {
+  0% { transform: translateY(0) scale(0.6); opacity: 0; }
+  20% { transform: translateY(0) scale(1); opacity: 1; }
+  80% { transform: translateY(9px) scale(1); opacity: 1; }
+  100% { transform: translateY(12px) scale(0.8); opacity: 0; }
+}
+@keyframes bd-stomp {
+  0%, 50%, 100% { transform: translateY(0) scale(1, 1); }
+  20%, 70% { transform: translateY(1.5px) scale(1.05, 0.93); }
+}
+@keyframes bd-turn {
+  from { transform: rotate(0); }
+  to { transform: rotate(-4deg); }
+}
+@keyframes bd-cheek {
+  0%, 100% { transform: scale(1.45); }
+  50% { transform: scale(1.65); }
+}
+@keyframes bd-spark {
+  0% { transform: scale(0); opacity: 0; }
+  35% { transform: scale(1.3); opacity: 1; }
+  70% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.8); opacity: 0; }
+}
