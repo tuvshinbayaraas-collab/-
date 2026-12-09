@@ -3,7 +3,7 @@ import {useEffect, useRef, useState} from 'react';
 import {InactiveNote, LockedNote} from '../components/Notices';
 import {MistakeItem, mistakeExists, mistakeLabel, mistakeTopic, NotebookTools, useLastSeen} from '../components/Practice';
 import {choiceAt, useKeys} from '../lib/keys';
-import {addMistakes, isDue, LAST_BOX, reopen, useMistakes, WHYS, type Mistake} from '../lib/mistakes';
+import {addMistakes, isDue, LAST_BOX, reopen, STEPS, useMistakes, whenNext, WHYS, type Mistake} from '../lib/mistakes';
 import {useMyResults} from '../lib/results';
 import {Link} from '../lib/router';
 import {isStudent, useSession} from '../lib/session';
@@ -12,12 +12,8 @@ import {dayLabel, serverNow} from '../lib/time';
 import {forClassOf, readKey, useMarks, useProgress, useTopics, verdict} from '../lib/topics';
 import Loading from '../components/Loading';
 
-const DAY = 86_400_000;
 const PAGE = 10;
-const when = (next: number, now: number) => {
-  const d = Math.ceil((next - now) / DAY);
-  return next <= now ? 'одоо' : d <= 1 ? 'маргааш' : `${d} өдрийн дараа`;
-};
+const when = whenNext;
 
 type Tab = 'due' | 'all' | 'learned' | 'notes';
 
@@ -101,7 +97,7 @@ export default function Mistakes() {
         <div className="min-w-0">
           <h1 className="text-2xl font-bold">Алдааны дэвтэр</h1>
           <p className="text-sm text-neutral-400">
-            Алдсан бодлого энд цуглаж, 1, 3, 7 хоногийн дараа дахин гарна.
+            Алдсан бодлого энд цуглана. Маргааш, 3, 7 хоногийн дараа дахин гарна. {STEPS} удаа зөв бодвол «Сурсан»-д орно.
           </p>
         </div>
       </header>
@@ -131,7 +127,7 @@ export default function Mistakes() {
               aria-pressed={topic === key}
               className={`shrink-0 rounded-full px-3 py-1.5 text-sm ${topic === key ? 'bg-rose-500/20 text-rose-100 ring-1 ring-rose-400/60' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
             >
-              {c.name} — <b className="tabular-nums">{c.n}</b> алдаа
+              {c.name} · <b className="tabular-nums">{c.n}</b>
             </button>
           ))}
         </div>
@@ -182,17 +178,22 @@ export default function Mistakes() {
           {list.map((m) => (
             <li key={m.id} className="flex items-center gap-3 px-4 py-3">
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-medium">{mistakeLabel(m, topics)}</span>
+                <span className="block font-medium [overflow-wrap:anywhere]">{mistakeLabel(m, topics)}</span>
                 <span className="block text-xs text-neutral-500">
                   {mistakeTopic(m, topics).name} · Дараагийн давталт: {when(m.next, now)}
                   {m.why && ` · ${whyName(m)}`}
                 </span>
                 {m.note && <span className="mt-1 block text-xs text-amber-100/90 [overflow-wrap:anywhere]">📝 {m.note}</span>}
               </span>
-              <span className="flex gap-0.5" aria-label={`${m.box} шат давсан`}>
-                {Array.from({length: LAST_BOX + 1}, (_, i) => (
-                  <span key={i} className={`h-1.5 w-4 rounded-full ${i < m.box ? 'bg-violet-400' : 'bg-neutral-700'}`} />
-                ))}
+              <span className="flex shrink-0 flex-col items-end gap-1">
+                <span className="flex gap-0.5" aria-hidden>
+                  {Array.from({length: LAST_BOX + 1}, (_, i) => (
+                    <span key={i} className={`h-1.5 w-4 rounded-full ${i < m.box ? 'bg-violet-400' : 'bg-neutral-700'}`} />
+                  ))}
+                </span>
+                <span className="text-xs tabular-nums text-neutral-400">
+                  {m.box}/{STEPS} шат
+                </span>
               </span>
             </li>
           ))}
@@ -215,7 +216,7 @@ export default function Mistakes() {
               >
                 {m.done ? <CheckCircle2 size={18} className="shrink-0 text-green-400" /> : <NotebookPen size={18} className="shrink-0 text-rose-300" />}
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{mistakeLabel(m, topics)}</span>
+                  <span className="block font-medium [overflow-wrap:anywhere]">{mistakeLabel(m, topics)}</span>
                   <span className="block text-xs text-neutral-500">
                     {mistakeTopic(m, topics).name}
                     {m.done ? ` · сурсан ${dayLabel(m.done)}` : ` · давтах ${when(m.next, now)}`}
@@ -246,7 +247,9 @@ export default function Mistakes() {
           ))}
           {!(tab === 'learned' ? learned : notes).length && (
             <p className="rounded-2xl bg-neutral-900 px-4 py-6 text-center text-sm text-neutral-400">
-              {tab === 'learned' ? 'Сурсан бодлого энд гарна.' : 'Бодлогын доорх «Тэмдэглэл нэмэх» товчоор өөртөө тэмдэглэл үлдээж болно.'}
+              {tab === 'learned'
+                ? `${STEPS} шатаа давсан бодлого энд орно.${list.length ? ` Дэвтэрт ${list.length} бодлого замдаа явж байна, хамгийн ахисан нь ${Math.max(...list.map((m) => m.box))}/${STEPS} шат.` : ''}`
+                : 'Бодлогын доорх «Тэмдэглэл нэмэх» товчоор өөртөө тэмдэглэл үлдээж болно.'}
             </p>
           )}
         </div>

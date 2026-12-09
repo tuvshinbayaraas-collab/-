@@ -88,6 +88,20 @@ export default function Daily() {
       return next;
     });
 
+  // Done somewhere else since today's set was picked (on the notebook's page, the topic's, another device): counted
+  // here too, so the set can still be finished.
+  useEffect(() => {
+    if (!saved || !mistakes || !progress) return;
+    for (const item of saved.items) {
+      if (saved.done.includes(item)) continue;
+      const rest = item.slice(2);
+      const [tid, pid] = rest.split('/');
+      const m = item[0] === 'm' ? mistakes.find((x) => x.id === rest) : undefined;
+      if ((m && !isDue(m)) || (item[0] === 'n' && progress[tid]?.[pid])) markDone(item);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saved, mistakes, progress]);
+
   // All done: the streak moves on (once a day).
   const counted = useRef(false);
   const finished = !!saved && saved.items.length > 0 && saved.items.every((i) => saved.done.includes(i));

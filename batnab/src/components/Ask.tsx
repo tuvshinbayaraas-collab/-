@@ -39,7 +39,7 @@ export default function AskButton({ctx}: {ctx: Question['ctx']}) {
   };
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label={`Багшаас асуух: ${ctx.label}`} className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
+      <button type="button" onClick={() => setOpen(true)} aria-label={`Багшаас асуух: ${ctx.label}`} className="hit flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
         <MessageCircleQuestion size={16} /> Багшаас асуух
       </button>
       {open && (

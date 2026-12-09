@@ -34,7 +34,7 @@ export default function Sheet({title, sub, onClose, children, wide}: {title: str
               </h2>
               {sub && <p className="mt-0.5 text-sm text-neutral-400">{sub}</p>}
             </div>
-            <button onClick={close} aria-label="Хаах" className="rounded-full p-1.5 text-neutral-400 hover:bg-neutral-800">
+            <button onClick={close} aria-label="Хаах" className="hit rounded-full p-1.5 text-neutral-400 hover:bg-neutral-800">
               <X size={18} />
             </button>
           </div>

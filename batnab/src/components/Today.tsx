@@ -4,7 +4,7 @@ import {useAnnouncements, useAssignments, useMyQuestions, type Assignment} from 
 import {NOTE_DAYS, useClassNotes, useHelpQueue, waitingHelp} from '../lib/lead';
 import {forClass} from '../lib/live';
 import {liveOn, useLiveQuiz} from '../lib/liveQuiz';
-import {isDue, useMistakes} from '../lib/mistakes';
+import {dueCount, useMistakes} from '../lib/mistakes';
 import {usePrefs} from '../lib/prefs';
 import {useWide} from '../lib/wide';
 import ClassPolls from './ClassPolls';
@@ -193,8 +193,10 @@ export default function Today({uid, classId}: {uid: string; classId?: string}) {
 function useShortcuts(uid: string) {
   const stats = useStats(uid);
   const mistakes = useMistakes(uid);
+  const topics = useTopics();
   const questions = useMyQuestions(uid);
-  const due = (mistakes ?? []).filter((m) => isDue(m, serverNow())).length;
+  // As many as the notebook lists today (one taken off by the teacher since isn't counted).
+  const due = dueCount(mistakes, topics);
   const replies = (questions ?? []).filter((q) => q.reply && !q.seen).length;
   const streak = liveStreak(stats);
   const today = doneToday(stats);

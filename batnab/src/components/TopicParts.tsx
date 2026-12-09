@@ -221,6 +221,8 @@ export function ProblemView(props: {
    * the whole solution, with a try again first.
    */
   stepped?: boolean;
+  /** With `review`: the first check counts (it isn't marked «дасгал» until it is done). */
+  counts?: boolean;
   /** The topic done again from the start (2, 3…): `first` is this time's answer, and answering records it for this
    * time only (the first time's answers still count); nothing goes to the teacher to check. */
   round?: number;
@@ -348,7 +350,7 @@ export function ProblemView(props: {
     <li className={`rounded-2xl bg-neutral-900 p-4 sm:p-5 ${ring}`}>
       <div className="flex items-center gap-2">
         <span className="font-bold">{heading ?? `${num}-р бодлого`}</span>
-        {practice && <span className="rounded-full bg-neutral-800 px-2 py-0.5 text-[11px] text-neutral-400">дасгал</span>}
+        {practice && !(review && props.counts && !reported) && <span className="rounded-full bg-neutral-800 px-2 py-0.5 text-[11px] text-neutral-400">дасгал</span>}
         {!p.k && !first && !practice && !again2 && <span className="rounded-full bg-violet-500/15 px-2 py-0.5 text-[11px] text-violet-200">багш шалгана</span>}
         {first && !practice && (
           <span
@@ -445,7 +447,7 @@ export function ProblemView(props: {
               <button
                 disabled={busy}
                 aria-disabled={empty || undefined}
-                className={`rounded-full px-5 py-2 text-sm font-semibold disabled:bg-neutral-800 disabled:text-neutral-500 ${empty ? 'bg-neutral-800 text-neutral-500' : 'bg-blue-500 text-black hover:bg-blue-400'}`}
+                className={`hit rounded-full px-5 py-2 text-sm font-semibold disabled:bg-neutral-800 disabled:text-neutral-500 ${empty ? 'bg-neutral-800 text-neutral-500' : 'bg-blue-500 text-black hover:bg-blue-400'}`}
               >
                 {busy ? (byTeacher ? 'Илгээж байна…' : 'Шалгаж байна…') : byTeacher ? 'Багшид илгээх' : 'Шалгах'}
               </button>
