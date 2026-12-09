@@ -8,8 +8,8 @@
 // computer beside the lesson in a bubble. How it feels shows in its face and in how it answers next, never in words
 // about it, and fits the student (lib/buddy: their group, rushing, a run of misses, a struggle won, pokes, days away,
 // what it remembers of them in buddyMine); its lines get better with every student (buddyStats). It wears what the
-// student has earned (picked on the list, «Бодоо» card), and tells a strong student something at the end. A student can
-// turn it off in Тохиргоо.
+// student has earned (picked on the list, «Бодоо» card), and tells a strong student something at the end. For now only
+// the teacher and a few students see it (lib/prefs buddyFor); they can turn it off in Тохиргоо.
 // The teacher sees every lesson here too (unpublished ones marked) and goes through it without anything being kept.
 import {ArrowRight, Check, ChevronRight, Flame, Footprints, Lightbulb, RotateCcw, Trophy, X} from 'lucide-react';
 import {Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type Ref} from 'react';
@@ -25,7 +25,7 @@ import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
 import {Brain, daysAway, endKind, groupOf, hasWear, localDay, nameOf, newWears, NUDGE, progressOf, WEARS, type Mem, type Talk, type Wear} from '../lib/buddy';
 import {bump, loadStats, peekStats, rememberer, useBuddyMine} from '../lib/buddyStats';
-import {usePrefs} from '../lib/prefs';
+import {useBuddyOn} from '../lib/prefs';
 import {sfx} from '../lib/sfx';
 import {useWide} from '../lib/wide';
 
@@ -49,7 +49,7 @@ function List({uid, admin}: {uid: string | null; admin: boolean}) {
   const mine = useMyLessons(uid);
   // The one to do next: one left halfway, else the first not done.
   const up = uid && lessons ? (lessons.find((l) => halfDone(mine?.[l.id], l.n)) ?? lessons.find((l) => !mine?.[l.id]?.done)) : undefined;
-  const buddyOn = !usePrefs().buddyOff;
+  const buddyOn = useBuddyOn();
   return (
     <div className="mx-auto max-w-3xl space-y-5 py-4 sm:py-6" data-lessons>
       <header className="flex items-center gap-3">
@@ -110,7 +110,7 @@ function Player({id, uid, admin}: {id: string; uid: string | null; admin: boolea
   const mine = useMyLessons(uid);
   // Бодоо's counts for the student's group, read while the lesson loads (its hello is drawn from them), but not waited
   // for longer than a moment.
-  const buddyOn = !usePrefs().buddyOff;
+  const buddyOn = useBuddyOn();
   const group = admin ? 'mid' : mine ? groupOf(mine) : null;
   // What Бодоо remembers of the student (the teacher has none).
   const mem = useBuddyMine(buddyOn && !admin ? uid : null);
@@ -236,7 +236,7 @@ function Run({info, steps, mine, mem, uid, admin, next}: {info: LessonInfo; step
   const [resumed, setResumed] = useState(halfway);
   // Бодоо: in the answer's note on a phone, beside the lesson on a computer. It says hello either way (on a phone at
   // the first step's foot). What it says is drawn for the student's group; only a student's sittings are counted.
-  const buddy = !usePrefs().buddyOff;
+  const buddy = useBuddyOn();
   const wide = useWide();
   const mode = !buddy ? null : wide ? 'side' : 'inline';
   const nickname = useSession().profile?.nickname;

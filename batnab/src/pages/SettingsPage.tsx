@@ -9,7 +9,7 @@ import {withdrawGames} from '../lib/games';
 import {grade, useKeys} from '../lib/keys';
 import {compare, refreshMine, submitScore, withdraw, type Entry} from '../lib/leaderboard';
 import {syncMine} from '../lib/people';
-import {savePref, usePrefs, type PrefKey} from '../lib/prefs';
+import {buddyFor, savePref, usePrefs, type PrefKey} from '../lib/prefs';
 import {pushSupport, turnOnPush} from '../lib/push';
 import {hidePushBar, usePushBarHidden} from '../lib/pushBar';
 import {useMyResults} from '../lib/results';
@@ -142,10 +142,12 @@ export default function SettingsPage() {
         {toggle('autoNext', 'green', <Forward size={18} />, 'Дараагийн бодлого руу шилжих', 'Хариултаа сонгомогц дараагийн бодлого руу өөрөө гүйлгэнэ.')}
       </Group>
 
-      <Group title="Бодоо">
-        {toggle('buddyOff', 'blue', <Smile size={18} />, 'Бодоог харуулах', 'Хичээл, сэдэв дээр хариулт бүрт Бодоо үг хэлж, хөдөлнө, чамайг санана. Аль үг нь тусалдгийг нэргүй тоолно.', true)}
-        {!prefs.buddyOff && toggle('buddyTopicOff', 'blue', <Move size={18} />, 'Сэдэв дээр ч харуулах', 'Бодлого бодох үед буланд сууна. Удаан дараад хүссэн газраа зөөнө.', true)}
-      </Group>
+      {buddyFor(session) && (
+        <Group title="Бодоо">
+          {toggle('buddyOff', 'blue', <Smile size={18} />, 'Бодоог харуулах', 'Хичээл, сэдэв дээр хариулт бүрт Бодоо үг хэлж, хөдөлнө, чамайг санана. Аль үг нь тусалдгийг нэргүй тоолно.', true)}
+          {!prefs.buddyOff && toggle('buddyTopicOff', 'blue', <Move size={18} />, 'Сэдэв дээр ч харуулах', 'Бодлого бодох үед буланд сууна. Удаан дараад хүссэн газраа зөөнө.', true)}
+        </Group>
+      )}
 
       <Group title="Харагдац">
         <div className="flex flex-wrap items-center gap-3 px-4 py-4">

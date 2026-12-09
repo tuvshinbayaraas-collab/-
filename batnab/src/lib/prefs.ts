@@ -2,7 +2,7 @@
 // device. Every one is off by default and stored only while on.
 import {ref, set} from 'firebase/database';
 import {auth, db} from './firebase';
-import {useSession} from './session';
+import {useSession, type Session} from './session';
 
 export type PrefKey = 'lbOff' | 'lbHideRank' | 'hideTimer' | 'autoNext' | 'bigText' | 'fullCards' | 'profileHidden' | 'buddyOff' | 'buddyTopicOff';
 
@@ -18,6 +18,17 @@ export type Prefs = Record<PrefKey, boolean>;
 export function usePrefs(): Prefs {
   const p = useSession().profile?.prefs ?? {};
   return {lbOff: !!p.lbOff, lbHideRank: !!p.lbHideRank, hideTimer: !!p.hideTimer, autoNext: !!p.autoNext, bigText: !!p.bigText, fullCards: !!p.fullCards, profileHidden: !!p.profileHidden, buddyOff: !!p.buddyOff, buddyTopicOff: !!p.buddyTopicOff};
+}
+
+/** Who sees «Бодоо» for now, while it is tried out: the teacher and these students (login names). The rest don't see
+ * it anywhere, nor its switches in Тохиргоо. */
+const BUDDY_FOR = ['battushig04'];
+export const buddyFor = (s: Session) => s.admin || BUDDY_FOR.includes(s.profile?.username ?? '');
+
+/** Бодоо shows: to those it is open to (buddyFor), unless they turned it off. */
+export function useBuddyOn(): boolean {
+  const s = useSession();
+  return buddyFor(s) && !s.profile?.prefs?.buddyOff;
 }
 
 export const savePref = (key: PrefKey, on: boolean) => set(ref(db, `users/${auth.currentUser!.uid}/prefs/${key}`), on || null);

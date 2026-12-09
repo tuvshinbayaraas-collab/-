@@ -4,7 +4,7 @@ import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import {isPerfect, PerfectTitle, ResultCard} from '../components/Perfect';
 import {ProblemView, Rich, TopicPicture} from '../components/TopicParts';
 import {TopicBuddy, type TopicTalk} from '../components/FloatBuddy';
-import {usePrefs} from '../lib/prefs';
+import {buddyFor, usePrefs} from '../lib/prefs';
 import VideoEmbed from '../components/VideoEmbed';
 import {addMistakes, useMistakes} from '../lib/mistakes';
 import {focusOn} from '../lib/focus';
@@ -40,7 +40,8 @@ export default function TopicView({id}: {id: string}) {
   const [view, setView] = useState<number | null>(null);
   const mistakes = useMistakes(uid);
   const list = useRef<HTMLOListElement>(null);
-  // Бодоо in a corner while a student solves (not the teacher): unless turned off (everywhere, or on topics).
+  // Бодоо in a corner while a student solves (not the teacher): if it is open to them, unless turned off (everywhere, or
+  // on topics).
   const prefs = usePrefs();
   const buddy = useRef<TopicTalk | null>(null);
   const t0 = topics?.find((x) => x.id === id);
@@ -135,7 +136,7 @@ export default function TopicView({id}: {id: string}) {
   };
   const jump = (i: number) => (list.current?.children[i] as HTMLElement | undefined)?.scrollIntoView({behavior: 'smooth', block: 'start'});
   const map = !session.admin && total > 0;
-  const buddyOn = student && !!uid && !prefs.buddyOff && !prefs.buddyTopicOff && total > 0;
+  const buddyOn = student && !!uid && buddyFor(session) && !prefs.buddyOff && !prefs.buddyTopicOff && total > 0;
   // The teacher came from the topic's results to show this problem to the class: back there, to the same problem.
   const back = session.admin && query.get('from') === 'results' ? `/admin/topic/${t.id}?results${focus ? `=${encodeURIComponent(focus)}` : ''}` : null;
   const shown = misses ? misses.shown.map((x) => ({p: x.stat.p, i: x.i, miss: x})) : t.problems.map((p, i) => ({p, i, miss: null}));
