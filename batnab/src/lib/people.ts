@@ -59,6 +59,9 @@ export const entryOf = (p: Profile) => ({
   about: p.about?.trim() || null,
 });
 
+/** A student's own entry as the directory would have it, from their profile now (their own page shows it without waiting). */
+export const personOf = (uid: string, p: Profile, badges: string[]): Person => parse(uid, {...entryOf(p), badges: badges.join(',')})!;
+
 /** The same fields read back from an entry, to compare with entryOf. */
 export const fieldsOf = (p: Person) => ({
   name: p.name,

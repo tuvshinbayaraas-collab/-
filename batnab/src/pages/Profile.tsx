@@ -10,15 +10,13 @@ import {
   KeyRound,
   Palette,
   Lock,
-  Medal as MedalIcon,
   MessageSquareText,
   RotateCcw,
   Sparkles,
-  UserRound,
   WandSparkles,
   X,
 } from 'lucide-react';
-import {useState, type CSSProperties, type FormEvent, type ReactNode} from 'react';
+import {useEffect, useState, type CSSProperties, type FormEvent, type ReactNode} from 'react';
 import Avatar from '../components/Avatar';
 import {ORNAMENTED} from '../components/FrameOrnament';
 import {LooksName, TitleChip} from '../components/Looks';
@@ -38,15 +36,13 @@ import {FRAMES, frameOf, isOpen, type Frame} from '../lib/frames';
 import {useClasses} from '../lib/classes';
 import {useKeys} from '../lib/keys';
 import {publicName, refreshMine} from '../lib/leaderboard';
-import {useMedals} from '../lib/medals';
 import {ABOUT_MAX, saveAbout, syncMine} from '../lib/people';
 import {keepPrev, loadPrev, type PrevPart, type PrevValues} from '../lib/profilePrev';
 import {useMyResults} from '../lib/results';
-import {Link} from '../lib/router';
+import {navigate, useLocation} from '../lib/router';
 import {authError, changePassword, shownName, useSession, type Profile as ProfileData} from '../lib/session';
-import {useSettings} from '../lib/settings';
 import Loading from '../components/Loading';
-import MedalCase from '../components/MedalCase';
+import PublicProfile from './PublicProfile';
 
 const field = 'w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 outline-none focus:border-blue-500';
 const card = 'rounded-2xl bg-neutral-900';
@@ -58,59 +54,106 @@ type Status = {ok: boolean; text: string} | null;
 type Saved = (text: string, undo: () => Promise<unknown>) => void;
 type Open = 'nickname' | 'password' | 'frame' | 'banner' | 'looks' | 'style' | 'about' | null;
 
+// «Профайл засах» pressed on the profile as others see it: «Болсон» goes back to it (else it is opened).
+let fromView = false;
+
 /**
- * The student's profile: photo and names up top, then one row per setting. A row opens its own sheet (from the bottom
- * on a phone), so the page fits on one screen instead of a long form.
+ * /profile: a student first sees their profile as others see it (PublicProfile), «Профайл засах» on top. That opens
+ * /profile?edit=1: the card to change, then one row per setting, each opening its own sheet (from the bottom on a
+ * phone). The teacher's is only that.
  */
 export default function Profile() {
   const session = useSession();
   const {profile} = session;
+  const editing = useLocation().query.has('edit');
   const [open, setOpen] = useState<Open>(null);
   // The last change, with «Буцаах» to put back what was there before.
   const [changed, setChanged] = useState<{text: string; undo: () => Promise<unknown>} | null>(null);
   const [undoing, setUndoing] = useState(false);
   const [undoErr, setUndoErr] = useState('');
   const saved: Saved = (text, undo) => (setChanged({text, undo}), setUndoErr(''));
+  // Back to the view (or the browser's back): no sheet left open for next time.
+  useEffect(() => {
+    if (!editing) setOpen(null);
+  }, [editing]);
   if (!session.ready) return <Loading />;
   if (!session.user) return <LockedNote />;
   if (!profile || profile.disabled) return <InactiveNote blocked={!!profile?.disabled} />;
 
   const nickname = profile.nickname?.trim();
+  const undoBar = changed && (
+    <div role="status" className={`${card} flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 text-sm`} data-profile-undo>
+      <Check size={18} className="shrink-0 text-green-400" />
+      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{changed.text}</span>
+      <span className="flex items-center gap-1">
+        <button
+          type="button"
+          disabled={undoing}
+          onClick={async () => {
+            setUndoing(true);
+            setUndoErr('');
+            try {
+              await changed.undo();
+              setChanged(null);
+            } catch (e) {
+              // Kept, so it can be tried again.
+              setUndoErr((e as Error).message);
+            }
+            setUndoing(false);
+          }}
+          className="hit flex items-center gap-1.5 rounded-full bg-neutral-800 px-3.5 py-1.5 font-semibold hover:bg-neutral-700"
+        >
+          <RotateCcw size={15} /> {undoing ? 'Буцааж байна…' : 'Буцаах'}
+        </button>
+        <button type="button" onClick={() => setChanged(null)} aria-label="Хаах" className="flex h-11 w-11 items-center justify-center rounded-full text-neutral-400 hover:bg-neutral-800">
+          <X size={18} />
+        </button>
+      </span>
+      {undoErr && <p className="w-full text-xs text-red-400 [overflow-wrap:anywhere]">Буцааж чадсангүй: {undoErr}</p>}
+    </div>
+  );
+  if (!session.admin && !editing)
+    return (
+      <PublicProfile
+        uid={session.user.uid}
+        self={{
+          profile,
+          onEdit: () => {
+            fromView = true;
+            navigate('/profile?edit=1');
+          },
+          top: undoBar,
+          below: (
+            <>
+              <p className="pt-2 text-sm text-neutral-400">Доорх нь зөвхөн танд харагдана.</p>
+              <Growth uid={session.user.uid} />
+            </>
+          ),
+        }}
+      />
+    );
   return (
     <div className="mx-auto max-w-xl space-y-4 py-4 sm:py-6">
-      <h1 className="sr-only">Миний профайл</h1>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <h1 className="text-xl font-bold">{session.admin ? 'Миний профайл' : 'Профайл засах'}</h1>
+        {!session.admin && (
+          <button
+            type="button"
+            onClick={() => {
+              if (fromView) {
+                fromView = false;
+                history.back();
+              } else navigate('/profile');
+            }}
+            className="hit flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black hover:bg-blue-400"
+            data-profile-done
+          >
+            <Check size={16} /> Болсон
+          </button>
+        )}
+      </div>
+      {undoBar}
       <Identity profile={profile} onOpen={setOpen} meter={!session.admin} onSaved={saved} />
-      {changed && (
-        <div role="status" className={`${card} flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 text-sm`} data-profile-undo>
-          <Check size={18} className="shrink-0 text-green-400" />
-          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{changed.text}</span>
-          <span className="flex items-center gap-1">
-            <button
-              type="button"
-              disabled={undoing}
-              onClick={async () => {
-                setUndoing(true);
-                setUndoErr('');
-                try {
-                  await changed.undo();
-                  setChanged(null);
-                } catch (e) {
-                  // Kept, so it can be tried again.
-                  setUndoErr((e as Error).message);
-                }
-                setUndoing(false);
-              }}
-              className="hit flex items-center gap-1.5 rounded-full bg-neutral-800 px-3.5 py-1.5 font-semibold hover:bg-neutral-700"
-            >
-              <RotateCcw size={15} /> {undoing ? 'Буцааж байна…' : 'Буцаах'}
-            </button>
-            <button type="button" onClick={() => setChanged(null)} aria-label="Хаах" className="flex h-11 w-11 items-center justify-center rounded-full text-neutral-400 hover:bg-neutral-800">
-              <X size={18} />
-            </button>
-          </span>
-          {undoErr && <p className="w-full text-xs text-red-400 [overflow-wrap:anywhere]">Буцааж чадсангүй: {undoErr}</p>}
-        </div>
-      )}
       <div className={`${card} divide-y divide-neutral-800 overflow-hidden`}>
         <Row
           icon={<AtSign size={18} />}
@@ -160,22 +203,6 @@ export default function Profile() {
         )}
         <Row icon={<KeyRound size={18} />} label="Нууц үг" value={<span className="tracking-widest">••••••</span>} onClick={() => setOpen('password')} />
       </div>
-      {!session.admin && (
-        <Link href={`/u/${session.user.uid}`} className={`${card} flex items-center gap-3 px-4 py-3.5 hover:bg-neutral-800/60`}>
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-500/15 text-blue-300">
-            <UserRound size={18} />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block font-medium">Бусдад хэрхэн харагдах вэ?</span>
-            <span className="block text-sm text-neutral-400">
-              {profile.prefs?.profileHidden ? 'Профайлаа нуусан байна' : 'Ангийнхан Сурагчид хэсгээс таныг олж харна'}
-            </span>
-          </span>
-          <ChevronRight size={18} className="shrink-0 text-neutral-500" />
-        </Link>
-      )}
-      {!session.admin && <Medals uid={session.user.uid} />}
-      {!session.admin && <Growth uid={session.user.uid} />}
       {open === 'nickname' && <NicknameSheet key={session.user.uid} uid={session.user.uid} profile={profile} onClose={() => setOpen(null)} onSaved={saved} />}
       {open === 'password' && <PasswordSheet onClose={() => setOpen(null)} />}
       {open === 'frame' && <FrameSheet uid={session.user.uid} profile={profile} onClose={() => setOpen(null)} onSaved={saved} />}
@@ -196,46 +223,9 @@ function Growth({uid}: {uid: string}) {
   return (
     <>
       {weeks && <ProgressChart points={weeks} />}
-      {facts && <BadgeGrid facts={facts} />}
+      {/* All of them, how each is earned (the card above has those earned). */}
+      {facts && <BadgeGrid facts={facts} title="Бүх амжилт" />}
     </>
-  );
-}
-
-/** The medals: each week's tests' gold, silver and bronze (its animal's), the «Шилдэг» orders, the games' every 14 days. */
-function Medals({uid}: {uid: string}) {
-  const settings = useSettings();
-  const medals = useMedals(uid, true);
-  if (!medals || (!medals.length && !settings?.leaderboard && !settings?.games)) return null;
-  return (
-    <section className={`${card} p-5`} data-medals>
-      <h2 className="flex items-center gap-2 font-semibold">
-        <MedalIcon size={18} className="text-amber-300" /> Медалиуд{' '}
-        {medals.length > 0 && <span className="text-sm font-normal text-neutral-500">{medals.length}</span>}
-      </h2>
-      {medals.length ? (
-        <MedalCase medals={medals} detail />
-      ) : (
-        <p className="mt-1 text-sm text-neutral-400">
-          {settings?.leaderboard && (
-            <>
-              <Link href="/leaderboard" className="text-blue-400 hover:underline">
-                leaderboard
-              </Link>
-              -д долоо хоногийн эхний 3-т{settings.games ? ', ' : ' '}
-            </>
-          )}
-          {settings?.games && (
-            <>
-              <Link href="/games" className="text-blue-400 hover:underline">
-                {settings.leaderboard ? 'тоглоомд' : 'Тоглоомд'}
-              </Link>{' '}
-              14 хоногийн эхний 3-т{' '}
-            </>
-          )}
-          орж авсан медаль энд гарна.
-        </p>
-      )}
-    </section>
   );
 }
 

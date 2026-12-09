@@ -103,7 +103,7 @@ const OPEN_KEY = 'batnab.badges.open';
 const PREVIEW = 4;
 
 /** The badges, folded by default (the earned ones peek out): earned ones in colour, the rest grey with what it takes. */
-export function BadgeGrid({facts}: {facts: BadgeFacts}) {
+export function BadgeGrid({facts, title = 'Амжилтууд'}: {facts: BadgeFacts; title?: string}) {
   const [open, setOpen] = useState(() => {
     try {
       return localStorage.getItem(OPEN_KEY) === '1';
@@ -125,7 +125,7 @@ export function BadgeGrid({facts}: {facts: BadgeFacts}) {
     <section className="rounded-2xl bg-neutral-900">
       <h2>
         <button onClick={toggle} aria-expanded={open} className="flex w-full items-center gap-2 rounded-2xl p-5 text-left font-semibold hover:bg-neutral-800/40">
-          <Award size={18} className="shrink-0 text-amber-300" /> Амжилтууд
+          <Award size={18} className="shrink-0 text-amber-300" /> {title}
           <span className="text-sm font-normal text-neutral-500">
             {earned.length}/{list.length}
           </span>

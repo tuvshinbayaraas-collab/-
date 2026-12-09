@@ -1,4 +1,5 @@
-import {ArrowLeft, Award, Crown, Medal as MedalIcon, Pencil, Trophy} from 'lucide-react';
+import type {ReactNode} from 'react';
+import {ArrowLeft, Award, Crown, EyeOff, Medal as MedalIcon, Pencil, Trophy} from 'lucide-react';
 import Avatar from '../components/Avatar';
 import ProfileBanner, {BANNER_SHAPE} from '../components/ProfileBanner';
 import {ProfileCard} from '../components/ProfileCard';
@@ -11,10 +12,10 @@ import {formatDuration} from '../lib/attempt';
 import {useClasses} from '../lib/classes';
 import {useRoster} from '../lib/lead';
 import {useLive} from '../lib/live';
-import {usePerson} from '../lib/people';
+import {personOf, usePerson} from '../lib/people';
 import {Link} from '../lib/router';
 import {dayLabel} from '../lib/time';
-import {useSession} from '../lib/session';
+import {useSession, type Profile} from '../lib/session';
 import {useSettings} from '../lib/settings';
 import {BADGES} from '../lib/stats';
 import {TESTS, testInfo} from '../tests';
@@ -26,21 +27,33 @@ import Loading from '../components/Loading';
  * the badges they earned, medals; then this week's places on the leaderboard. Open to every signed-in student, unless they hide it (then only what the leaderboard
  * shows).
  */
-export default function PublicProfile({uid}: {uid: string}) {
+/** The student's own profile page (/profile) showing it this way: from their profile as it is now, «Профайл засах» on top. */
+export interface Self {
+  profile: Profile;
+  onEdit: () => void;
+  /** Above the card (the last change, to undo). */
+  top?: ReactNode;
+  /** Under it, what only they see. */
+  below?: ReactNode;
+}
+
+export default function PublicProfile({uid, self}: {uid: string; self?: Self}) {
   const session = useSession();
   const settings = useSettings();
   const allowed = session.ready && !!session.user && (session.admin || (!!session.profile && !session.profile.disabled));
   const lb = allowed && !!settings?.leaderboard;
-  const person = usePerson(allowed ? uid : undefined);
+  const copy = usePerson(allowed ? uid : undefined);
+  // Their own: what they have now (the directory's copy may be a moment behind, or gone while it's hidden); its badges.
+  const person = self && copy !== null ? personOf(uid, self.profile, copy?.badges ?? []) : copy;
   const pics = usePics(allowed ? [uid] : []);
   const myClass = session.admin ? undefined : session.profile?.class;
   const roster = useRoster(allowed ? myClass : undefined);
   const everyone = useLive(allowed && session.admin ? 'classRoster' : null, (v) => (v ?? {}) as Record<string, Record<string, string>>);
   const classes = useClasses();
   const board = useWeekBoard(lb);
-  // The games' medals while the games are open.
-  const gm = allowed && !!settings?.games;
-  const medals = useMedals(uid, lb, gm);
+  // The games' medals while the games are open (their own, always).
+  const gm = allowed && (!!settings?.games || !!self);
+  const medals = useMedals(uid, lb || !!self, gm);
 
   if (session.ready && !session.user) return <LockedNote />;
   if (!allowed || person === null || !settings || (lb && !board) || ((lb || gm) && !medals)) return <Loading />;
@@ -78,9 +91,27 @@ export default function PublicProfile({uid}: {uid: string}) {
 
   return (
     <div className="mx-auto max-w-xl space-y-4 py-4 sm:py-6">
-      <button type="button" onClick={() => history.back()} className="hit inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
-        <ArrowLeft size={16} /> Буцах
-      </button>
+      {self ? (
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2" data-profile-view>
+          <p className="min-w-0 text-sm text-neutral-400">
+            {self.profile.prefs?.profileHidden ? (
+              <span className="flex items-center gap-1.5">
+                <EyeOff size={15} className="shrink-0" /> Профайлаа нуусан тул бусад харахгүй.
+              </span>
+            ) : (
+              'Бусдад таны профайл ингэж харагдана.'
+            )}
+          </p>
+          <button type="button" onClick={self.onEdit} className="hit flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black hover:bg-blue-400">
+            <Pencil size={15} /> Профайл засах
+          </button>
+        </div>
+      ) : (
+        <button type="button" onClick={() => history.back()} className="hit inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
+          <ArrowLeft size={16} /> Буцах
+        </button>
+      )}
+      {self?.top}
       {/* One card, as on Discord: the banner whole, the picture over its edge, the name, «Миний тухай», the badges and
           medals; in the student's colours, their effect over it. */}
       <ProfileCard
@@ -96,7 +127,12 @@ export default function PublicProfile({uid}: {uid: string}) {
         <div className="relative px-4 pb-5 sm:px-5">
           <div className="flex items-start justify-between gap-3">
             <span className={`profile-ring relative -mt-14 shrink-0 rounded-full p-1.5 sm:-mt-16 ${leader ? 'ring-4 ring-amber-400' : ''}`}>
-              <Avatar name={publicName.replace(/^@/, '')} photo={pics[uid]?.photo} frame={pics[uid]?.frame ?? person?.frame} size={104} />
+              <Avatar
+                name={publicName.replace(/^@/, '')}
+                photo={self ? self.profile.photo : pics[uid]?.photo}
+                frame={self ? self.profile.frame : (pics[uid]?.frame ?? person?.frame)}
+                size={104}
+              />
             </span>
             {/* The badges in a row at the side, as Discord shows them; all of them, named, further down. */}
             {earned.length > 0 && (
@@ -150,7 +186,7 @@ export default function PublicProfile({uid}: {uid: string}) {
                   ))}
                 </ul>
               ) : (
-                <p className="mt-1 text-sm text-neutral-400">{mine ? 'Профайл хуудсаа нээхэд амжилтууд энд гарна.' : 'Одоогоор амжилт алга.'}</p>
+                <p className="mt-1 text-sm text-neutral-400">{mine && !self ? 'Профайл хуудсаа нээхэд амжилтууд энд гарна.' : 'Одоогоор амжилт алга.'}</p>
               )}
             </div>
           )}
@@ -162,17 +198,17 @@ export default function PublicProfile({uid}: {uid: string}) {
                 {medals!.length > 0 && <span className="text-sm font-normal text-neutral-400">{medals!.length}</span>}
               </h2>
               {medals!.length ? (
-                <MedalCase medals={medals!} />
+                <MedalCase medals={medals!} detail={!!self} />
               ) : (
                 <p className="mt-1 text-sm text-neutral-400">Одоогоор медаль аваагүй байна.</p>
               )}
             </div>
           )}
 
-          {mine && (
+          {mine && !self && (
             <p className="mt-5 flex flex-wrap items-center gap-2 text-sm text-neutral-400">
               Бусдад таны профайл ингэж харагдана.
-              <Link href="/profile" className="on-card inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium text-neutral-200 hover:brightness-125">
+              <Link href="/profile?edit=1" className="on-card inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium text-neutral-200 hover:brightness-125">
                 <Pencil size={14} /> Засах
               </Link>
             </p>
@@ -211,6 +247,7 @@ export default function PublicProfile({uid}: {uid: string}) {
           </ul>
         </section>
       )}
+      {self?.below}
     </div>
   );
 }

@@ -164,7 +164,7 @@ function useStudentNotes(uid: string | undefined, classId: string | undefined, o
   }
   for (const g of groups) {
     const what = opened(g.keys);
-    if (what.length) notes.push({id: `ul:${g.keys.join('+')}`, kind: 'unlock', at: g.at, text: `Шинэ зүйл нээгдлээ: ${what.join(', ')}`, href: '/profile'});
+    if (what.length) notes.push({id: `ul:${g.keys.join('+')}`, kind: 'unlock', at: g.at, text: `Шинэ зүйл нээгдлээ: ${what.join(', ')}`, href: '/profile?edit=1'});
   }
   for (const m of medals ?? [])
     notes.push({
