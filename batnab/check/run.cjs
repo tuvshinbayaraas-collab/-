@@ -1,0 +1,357 @@
+// The site's own check, on local emulators with made-up data (never the live site or its data).
+//   npm run check            small: typecheck, build, every page as a student (phone, dark) and the teacher (computer,
+//                            light): no page errors or error screens, axe (serious and critical), no sideways scroll at 320px.
+//   npm run check -- --big   also both looks for both, 200% text, the database rules' main locks, the page counts
+//                            (lib/usage) and a few flows (answer a problem, the notebook, change the profile and undo).
+// Needs firebase-tools (npx fetches it) and Playwright with its Chromium. Exit code 1 when anything failed.
+const {spawn, execSync} = require('child_process');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const {chromium, devices} = require('playwright');
+
+const ROOT = path.resolve(__dirname, '..');
+const BIG = process.argv.includes('--big');
+const B = 'http://localhost:3458';
+const DB = 'http://127.0.0.1:9000';
+const NS = 'ns=rgtbn-bb94f-default-rtdb';
+const AUTH = 'http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/accounts';
+const PASS = 'check-only-1';
+const DAY = 864e5;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+let fails = 0;
+const failed = [];
+const check = (name, ok, more = '') => {
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok || !more ? '' : ' :: ' + String(more).slice(0, 600)}`);
+  if (!ok) (fails++, failed.push(name));
+};
+const note = (text) => console.log(`     ${text}`);
+
+// ---- servers: the emulators and the site (started here unless already up), stopped at the end
+const started = [];
+const up = async (url) => {
+  try {
+    await fetch(url);
+    return true;
+  } catch {
+    return false;
+  }
+};
+async function serve(name, url, cmd, args, env = {}) {
+  if (await up(url)) return note(`${name}: already running`);
+  const p = spawn(cmd, args, {cwd: ROOT, env: {...process.env, ...env}, detached: true, stdio: ['ignore', 'pipe', 'pipe']});
+  let log = '';
+  p.stdout.on('data', (d) => (log += d));
+  p.stderr.on('data', (d) => (log += d));
+  started.push(p);
+  for (let i = 0; i < 120; i++) {
+    if (await up(url)) return note(`${name}: started`);
+    if (p.exitCode !== null) break;
+    await sleep(1000);
+  }
+  throw new Error(`${name} did not start:\n${log.slice(-2000)}`);
+}
+function stop() {
+  for (const p of started)
+    try {
+      process.kill(-p.pid, 'SIGTERM');
+    } catch {
+      // already gone
+    }
+}
+
+// ---- the database, as its owner (the emulator only)
+const owner = (method, p, body) =>
+  fetch(`${DB}/${p}.json?${NS}`, {method, headers: {Authorization: 'Bearer owner'}, body: body === undefined ? undefined : JSON.stringify(body)}).then((r) => r.json());
+// As a signed-in person (their token) or no one: the status code (200 allowed, 401 refused).
+const as = (token, method, p, body) =>
+  fetch(`${DB}/${p}.json?${NS}${token ? `&auth=${token}` : ''}`, {method, body: body === undefined ? undefined : JSON.stringify(body)}).then((r) => r.status);
+async function account(u) {
+  const go = (what) =>
+    fetch(`${AUTH}:${what}?key=fake`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({email: `${u}@batnab.web.app`, password: PASS, returnSecureToken: true})}).then((x) => x.json());
+  const r = await go('signUp');
+  return r.localId ? r : go('signInWithPassword');
+}
+// The notebook's id for a problem (lib/mistakes mistakeId).
+const mid = (s, t, q) => {
+  let h = 0x811c9dc5;
+  for (const ch of `${t}/${q}`) h = Math.imul(h ^ ch.charCodeAt(0), 0x01000193) >>> 0;
+  return `${s}${h.toString(36)}`;
+};
+
+async function seed() {
+  const [T, A, C] = await Promise.all(['chkt', 'chk1', 'chk2'].map(account));
+  const now = Date.now();
+  for (const p of ['topics/CHK', 'topicKeys/CHK', 'assignments/chkA', 'announcements/chkN', `questions/${A.localId}`, `topicProgress/${A.localId}`, `mistakes/${A.localId}`, `results/${A.localId}`, `people/${A.localId}`])
+    await owner('DELETE', p);
+  await owner('PUT', `admins/${T.localId}`, true);
+  await owner('PATCH', 'classes', {CA: {name: '11_1', createdAt: now}, CB: {name: '11_2', createdAt: now}});
+  await owner('PUT', `users/${T.localId}`, {username: 'chkt', name: 'Шалгах Багш'});
+  await owner('PUT', `users/${A.localId}`, {username: 'chk1', name: 'Нэг Сурагч', class: 'CA', nickname: 'Нэгээ', about: 'Шалгах бичвэр.'});
+  await owner('PUT', `users/${C.localId}`, {username: 'chk2', name: 'Хоёр Сурагч', class: 'CB'});
+  await owner('PATCH', 'settings', {leaderboard: true, games: true});
+  // A topic of made-up problems, and its (made-up) answers.
+  await owner('PUT', 'topics/CHK', {
+    title: 'Шалгах сэдэв',
+    published: true,
+    order: now,
+    createdAt: now,
+    lesson: [{t: 'text', text: 'Хичээл $a^2+b^2=c^2$'}],
+    problems: [
+      {id: 'c1', kind: 'choice', k: true, text: 'Нэгдүгээр: $2+2=?$', choices: {A: '3', B: '4', C: '5'}},
+      {id: 'c2', kind: 'answer', k: true, text: 'Хоёрдугаар: $5\\cdot 5=?$'},
+      {id: 'c3', kind: 'choice', k: true, text: 'Гуравдугаар: $1+5=?$', choices: {A: '6', B: '7'}},
+    ],
+  });
+  await owner('PUT', 'topicKeys/CHK', {c1: 'B', c2: '25', c3: 'A'});
+  await owner('PUT', 'assignments/chkA', {kind: 'topic', ref: 'CHK', due: now + DAY, createdAt: now - 1000, classes: {CA: true}});
+  await owner('PUT', 'announcements/chkN', {text: 'Шалгах мэдэгдэл', at: now - 1000});
+  await owner('PUT', `questions/${A.localId}/chkQ`, {text: 'Яагаад?', at: now - 5000, ctx: {s: 'p', t: 'CHK', q: 'c1', label: 'Шалгах сэдэв · 1-р бодлого'}, reply: {text: 'Ингэнэ.', at: now - 1000}});
+  // One answered wrong days ago: in the notebook, due now.
+  await owner('PUT', `topicProgress/${A.localId}/CHK`, {c3: {a: 'B', at: now - 5 * DAY}});
+  await owner('PUT', `mistakes/${A.localId}/${mid('p', 'CHK', 'c3')}`, {s: 'p', t: 'CHK', q: 'c3', box: 0, next: now - 1000, at: now - 5 * DAY});
+  return {T, A, C};
+}
+
+// ---- the browser side
+const AXE = (() => {
+  let file;
+  try {
+    file = require.resolve('axe-core/axe.min.js', {paths: [ROOT]});
+  } catch {
+    const dir = path.join(os.tmpdir(), 'batnab-check');
+    file = path.join(dir, 'node_modules/axe-core/axe.min.js');
+    if (!fs.existsSync(file)) execSync(`npm i --prefix ${dir} --no-audit --no-fund axe-core@4.10.3`, {stdio: 'ignore'});
+  }
+  return fs.readFileSync(file, 'utf8');
+})();
+
+async function login(b, user, device, theme) {
+  const ctx = await b.newContext({...device, colorScheme: theme});
+  const page = await ctx.newPage();
+  page.errs = [];
+  page.on('pageerror', (e) => page.errs.push(e.message));
+  page.on('dialog', (d) => d.accept());
+  await page.addInitScript((t) => {
+    localStorage.setItem('batnab.theme', t);
+    for (const k of ['guest', 'student', 'teacher']) localStorage.setItem('batnab.guide.hidden.' + k, '1');
+    localStorage.setItem('batnab.push.asked', '1');
+    localStorage.setItem('batnab.push.hide', '1');
+    // The phone's first tap asks for the whole screen, which a resized window refuses.
+    Element.prototype.requestFullscreen = undefined;
+  }, theme);
+  await page.goto(`${B}/login`);
+  await page.fill('input[autocomplete=username]', user);
+  await page.fill('input[type=password]', PASS);
+  await page.click('form button:has-text("Нэвтрэх")');
+  await page.waitForURL((x) => !x.pathname.startsWith('/login'), {timeout: 30000});
+  return page;
+}
+
+const BROKEN = /Алдаа гарлаа|Хуудсыг ачаалж чадсангүй|Хуудас олдсонгүй/;
+async function sweep(page, url, label, {text200 = false} = {}) {
+  page.errs.length = 0;
+  await page.goto(B + url);
+  await page.locator('main').waitFor();
+  await sleep(2200);
+  const main = (await page.locator('main').innerText()).replace(/\s+/g, ' ');
+  check(`${label}: opens, no page errors`, !page.errs.length && !BROKEN.test(main), page.errs.join(' | ') || main.slice(0, 200));
+  await page.addScriptTag({content: AXE}).catch(() => {});
+  const ax = await page.evaluate(async () => {
+    const r = await window.axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']}, resultTypes: ['violations']});
+    return r.violations.map((v) => ({id: v.id, impact: v.impact, where: v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(', ')}));
+  });
+  const bad = ax.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+  check(`${label}: axe`, !bad.length, bad.map((v) => `${v.id}(${v.impact}) ${v.where}`).join(' ## '));
+  for (const v of ax.filter((v) => !bad.includes(v))) note(`${label}: axe ${v.impact}: ${v.id} ${v.where}`);
+  const vp = page.viewportSize();
+  const wide = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  // What sticks out past the right edge: boxes whose parent fits, and lines of text (a long word in a box that fits).
+  const why = () =>
+    page.evaluate(() => {
+      const W = document.documentElement.clientWidth;
+      const name = (e) => `${e.tagName.toLowerCase()}.${String(e.className.baseVal ?? e.className).split(' ').slice(0, 4).join('.')}`;
+      const held = (e) => {
+        for (let a = e.parentElement; a && a !== document.documentElement; a = a.parentElement) if (/(auto|scroll|hidden|clip)/.test(getComputedStyle(a).overflowX)) return true;
+        return false;
+      };
+      const out = new Set();
+      for (const e of document.querySelectorAll('body *')) {
+        const r = e.getBoundingClientRect();
+        if (r.width && r.right > W + 1 && e.parentElement.getBoundingClientRect().right <= W + 1 && getComputedStyle(e).position !== 'fixed' && !held(e)) out.add(`${name(e)} «${(e.innerText || '').slice(0, 24).replace(/\s+/g, ' ')}»`);
+      }
+      const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+      for (let n; (n = w.nextNode()); ) {
+        if (!n.textContent.trim() || held(n)) continue;
+        const g = document.createRange();
+        g.selectNodeContents(n);
+        if ([...g.getClientRects()].some((q) => q.right > W + 1)) out.add(`${name(n.parentElement)} «${n.textContent.trim().slice(0, 24)}»`);
+      }
+      return [...out].slice(0, 4).join(' ## ');
+    });
+  await page.setViewportSize({width: 320, height: 640});
+  await sleep(400);
+  const w320 = await wide();
+  let w200 = 0;
+  let where = w320 > 1 ? await why() : '';
+  if (text200) {
+    await page.setViewportSize({width: 390, height: 664});
+    await page.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+    await sleep(500);
+    w200 = await wide();
+    if (w200 > 1) where += ` 200%: ${await why()}`;
+    await page.evaluate(() => (document.documentElement.style.fontSize = ''));
+  }
+  await page.setViewportSize(vp);
+  await sleep(200);
+  check(`${label}: no sideways scroll at 320px${text200 ? ' / 200% text' : ''}`, w320 <= 1 && w200 <= 1, `${JSON.stringify({w320, w200})} ${where}`);
+}
+
+const STUDENT = (o) => [
+  '/',
+  '/topics',
+  '/topics/CHK',
+  '/daily',
+  '/mistakes',
+  '/results',
+  '/leaderboard',
+  '/people',
+  '/profile',
+  '/profile?edit=1',
+  `/u/${o.C.localId}`,
+  '/settings',
+  '/questions',
+  '/games',
+  '/english',
+  '/books',
+  '/code',
+  '/learn',
+  '/lessons',
+  '/videos',
+  '/bank',
+  '/live',
+  '/test/1A',
+  '/credits',
+];
+const TABS = ['overview', 'exams', 'students', 'topics', 'bank', 'video', 'lessons', 'code', 'tasks', 'questions', 'keys', 'agent', 'settings'];
+const TEACHER = (o) => [...TABS.map((t) => `/admin?tab=${t}`), `/admin/student/${o.A.localId}`, '/admin/topic/CHK', '/admin/report', '/topics', '/topics/CHK', '/profile', '/people', '/settings'];
+
+async function rules(o) {
+  const a = o.A.idToken;
+  check('rules: no one signed in reads no one\'s profile', (await as(null, 'GET', `users/${o.A.localId}`)) === 401);
+  check('rules: a student reads their own profile, not another\'s', (await as(a, 'GET', `users/${o.A.localId}`)) === 200 && (await as(a, 'GET', `users/${o.C.localId}`)) === 401);
+  check('rules: a student can\'t make themselves the teacher', (await as(a, 'PUT', `admins/${o.A.localId}`, true)) === 401 && (await owner('GET', `admins/${o.A.localId}`)) === null);
+  check('rules: a topic\'s answers: not all of them, only the one already answered', (await as(a, 'GET', 'topicKeys/CHK')) === 401 && (await as(a, 'GET', 'topicKeys/CHK/c1')) === 401 && (await as(a, 'GET', 'topicKeys/CHK/c3')) === 200);
+  check('rules: a student can\'t write another\'s results or the settings', (await as(a, 'PUT', `results/${o.C.localId}/1A/x`, {answers: 'A', seconds: 1, at: 1})) === 401 && (await as(a, 'PUT', 'settings/leaderboard', false)) === 401);
+  check('rules: a student reads another\'s notebook or answers: no', (await as(a, 'GET', `mistakes/${o.C.localId}`)) === 401 && (await as(a, 'GET', `topicProgress/${o.C.localId}`)) === 401);
+  // The page counts (lib/usage): anyone reads them, a student adds one at a time, no one signed out writes.
+  const n = `usage/${new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10)}/chk-rules/n`;
+  const was = (await owner('GET', n)) ?? 0;
+  check('rules: page counts: anyone reads, a student adds one, not more', (await as(null, 'GET', 'usage')) === 200 && (await as(a, 'PUT', n, was + 1)) === 200 && (await as(a, 'PUT', n, was + 5)) === 401 && (await as(null, 'PUT', n, was + 2)) === 401);
+}
+
+// The pages opened in the sweeps were counted for the student, not for the teacher, and check/usage.cjs reads them.
+async function usage() {
+  const s = await require('./usage.cjs').summary(7, `${DB}/?${NS}`);
+  const topics = s.rows.find((r) => r.place === 'topics');
+  check('usage: pages a student opened are counted, the teacher\'s not', !!topics && topics.u >= 1 && topics.n >= 1 && !s.rows.some((r) => r.place.startsWith('admin')), s.text.slice(0, 400));
+}
+
+async function flows(b, o) {
+  const p = await login(b, 'chk1', devices['Pixel 7'], 'dark');
+  // Answer a problem: saved, and right or wrong said.
+  await p.goto(`${B}/topics/CHK`);
+  await p.getByText('Нэгдүгээр').first().waitFor();
+  await sleep(1500);
+  const first = p.locator('main ol > li').first();
+  await first.getByRole('button', {name: /^B\b|4/}).first().click();
+  await first.getByRole('button', {name: 'Шалгах', exact: true}).click();
+  await sleep(1500);
+  const saved = await owner('GET', `topicProgress/${o.A.localId}/CHK/c1`);
+  check('flow: a problem answered is saved', saved && saved.a === 'B', JSON.stringify(saved));
+  // The notebook lists the one answered wrong.
+  await p.goto(`${B}/mistakes`);
+  await p.locator('main').waitFor();
+  await sleep(2000);
+  check('flow: the notebook lists the problem missed', /Гуравдугаар/.test(await p.locator('main').innerText()));
+  // The profile: as others see it; change the nickname, back to the view, undo.
+  await p.goto(`${B}/profile`);
+  await p.locator('[data-profile-view]').waitFor();
+  await p.getByRole('button', {name: 'Профайл засах'}).click();
+  await p.locator('[data-profile-done]').waitFor();
+  await p.locator('main button:has-text("Nickname")').first().click();
+  const sheet = p.locator('[role=dialog]').last();
+  await sheet.waitFor();
+  await sleep(700);
+  await sheet.getByLabel('Nickname').fill('Шинэ хоч');
+  await sheet.getByRole('button', {name: 'Хадгалах'}).click();
+  await p.locator('[data-profile-undo]').waitFor();
+  await p.locator('[data-profile-done]').click();
+  await p.locator('[data-profile-view]').waitFor();
+  await sleep(800);
+  check('flow: profile changed, shown at once on the view', (await owner('GET', `users/${o.A.localId}/nickname`)) === 'Шинэ хоч' && /Шинэ хоч/.test(await p.locator('main').innerText()));
+  await p.locator('[data-profile-undo]').getByRole('button', {name: /Буцаах/}).click();
+  await sleep(1500);
+  check('flow: «Буцаах» puts it back', (await owner('GET', `users/${o.A.localId}/nickname`)) === 'Нэгээ');
+  check('flow: no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+
+async function main() {
+  const t0 = Date.now();
+  const run = (name, cmd) => {
+    try {
+      execSync(cmd, {cwd: ROOT, stdio: 'pipe'});
+      check(name, true);
+    } catch (e) {
+      check(name, false, `${e.stdout ?? ''}${e.stderr ?? ''}`);
+    }
+  };
+  run('typecheck (npm run lint)', 'npm run lint');
+  run('build (npm run build)', 'npm run build');
+  const fb = (() => {
+    try {
+      execSync('firebase --version', {stdio: 'ignore'});
+      return ['firebase', []];
+    } catch {
+      return ['npx', ['-y', 'firebase-tools@14']];
+    }
+  })();
+  await serve('emulators', `${DB}/.json?${NS}`, fb[0], [...fb[1], 'emulators:start', '--project', 'rgtbn-bb94f', '--only', 'auth,database']);
+  // (The database answers before sign-in does.)
+  for (let i = 0; i < 60 && !(await up('http://127.0.0.1:9099/')); i++) await sleep(1000);
+  await serve('site', B, 'npx', ['vite', '--port', '3458', '--strictPort'], {VITE_FIREBASE_EMULATORS: 'true'});
+  const o = await seed();
+  const b = await chromium.launch();
+  try {
+    const looks = BIG ? ['dark', 'light'] : [null];
+    for (const look of looks) {
+      const s = await login(b, 'chk1', devices['Pixel 7'], look ?? 'dark');
+      for (const u of STUDENT(o)) await sweep(s, u, `student ${look ?? 'dark'} ${u}`, {text200: BIG});
+      await s.context().close();
+      const t = await login(b, 'chkt', {viewport: {width: 1280, height: 900}}, look ?? 'light');
+      for (const u of TEACHER(o)) await sweep(t, u, `teacher ${look ?? 'light'} ${u}`, {text200: BIG});
+      await t.context().close();
+    }
+    if (BIG) {
+      await rules(o);
+      await usage();
+      await flows(b, o);
+    }
+  } finally {
+    await b.close();
+    stop();
+  }
+  console.log(`\n${BIG ? 'big' : 'small'} check, ${Math.round((Date.now() - t0) / 1000)}s: ${fails ? `${fails} FAILED\n- ${failed.join('\n- ')}` : 'all ok'}`);
+  process.exit(fails ? 1 : 0);
+}
+
+if (require.main === module)
+  main().catch((e) => {
+    console.error(e);
+    stop();
+    process.exit(1);
+  });
+// (For a closer look at one page: the servers, the made-up data and signing in.)
+module.exports = {serve, stop, seed, login, sweep, STUDENT, TEACHER, sleep, B, DB, NS, up};
