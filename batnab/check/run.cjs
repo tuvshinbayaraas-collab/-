@@ -1,8 +1,8 @@
 // The site's own check, on local emulators with made-up data (never the live site or its data).
 //   npm run check            small: typecheck, build, every page as a student (phone, dark) and the teacher (computer,
 //                            light): no page errors or error screens, axe (serious and critical), no sideways scroll at 320px.
-//   npm run check -- --big   also both looks for both, 200% text, the database rules' main locks, and a few flows
-//                            (answer a problem, the notebook, change the profile and undo).
+//   npm run check -- --big   also both looks for both, 200% text, the database rules' main locks, the page counts
+//                            (lib/usage) and a few flows (answer a problem, the notebook, change the profile and undo).
 // Needs firebase-tools (npx fetches it) and Playwright with its Chromium. Exit code 1 when anything failed.
 const {spawn, execSync} = require('child_process');
 const fs = require('fs');
@@ -245,6 +245,17 @@ async function rules(o) {
   check('rules: a topic\'s answers: not all of them, only the one already answered', (await as(a, 'GET', 'topicKeys/CHK')) === 401 && (await as(a, 'GET', 'topicKeys/CHK/c1')) === 401 && (await as(a, 'GET', 'topicKeys/CHK/c3')) === 200);
   check('rules: a student can\'t write another\'s results or the settings', (await as(a, 'PUT', `results/${o.C.localId}/1A/x`, {answers: 'A', seconds: 1, at: 1})) === 401 && (await as(a, 'PUT', 'settings/leaderboard', false)) === 401);
   check('rules: a student reads another\'s notebook or answers: no', (await as(a, 'GET', `mistakes/${o.C.localId}`)) === 401 && (await as(a, 'GET', `topicProgress/${o.C.localId}`)) === 401);
+  // The page counts (lib/usage): anyone reads them, a student adds one at a time, no one signed out writes.
+  const n = `usage/${new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10)}/chk-rules/n`;
+  const was = (await owner('GET', n)) ?? 0;
+  check('rules: page counts: anyone reads, a student adds one, not more', (await as(null, 'GET', 'usage')) === 200 && (await as(a, 'PUT', n, was + 1)) === 200 && (await as(a, 'PUT', n, was + 5)) === 401 && (await as(null, 'PUT', n, was + 2)) === 401);
+}
+
+// The pages opened in the sweeps were counted for the student, not for the teacher, and check/usage.cjs reads them.
+async function usage() {
+  const s = await require('./usage.cjs').summary(7, `${DB}/?${NS}`);
+  const topics = s.rows.find((r) => r.place === 'topics');
+  check('usage: pages a student opened are counted, the teacher\'s not', !!topics && topics.u >= 1 && topics.n >= 1 && !s.rows.some((r) => r.place.startsWith('admin')), s.text.slice(0, 400));
 }
 
 async function flows(b, o) {
@@ -325,6 +336,7 @@ async function main() {
     }
     if (BIG) {
       await rules(o);
+      await usage();
       await flows(b, o);
     }
   } finally {

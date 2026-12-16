@@ -10,6 +10,7 @@ import {LogoMark} from './components/Logo';
 import {CenterNote} from './components/Notices';
 import Home from './pages/Home';
 import {Link, useLocation} from './lib/router';
+import {useUsage} from './lib/usage';
 import {useDbLost} from './lib/connection';
 import {safePage, useStale} from './lib/newVersion';
 import {useKept} from './lib/outbox';
@@ -98,6 +99,9 @@ export default function App() {
   useEffect(() => {
     document.documentElement.style.fontSize = bigText ? '112.5%' : '';
   }, [bigText]);
+
+  // Which places students open, counted for the site's upkeep (lib/usage).
+  useUsage(path, query);
 
   let page;
   if (path === '/') page = <Home />;
