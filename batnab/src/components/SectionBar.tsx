@@ -31,21 +31,22 @@ export default function SectionBar({path}: {path: string}) {
   if (!shown) return null;
   return (
     <div className="mx-auto -mt-1 mb-3 flex max-w-6xl items-center gap-2" data-section-bar={section.id}>
-      {/* The section's name stays put; its places scroll beside it, fading out at the edge while there are more. */}
+      {/* The section's name stays put; its places scroll beside it, fading out at the edge while there are more. Room
+          above and below them (the scroller clips) lets a finger reach each place 44px high. */}
       <span className="flex shrink-0 items-center gap-1.5 text-sm font-semibold text-neutral-300">
         <section.icon size={16} className="text-neutral-500" /> <span className="hidden min-[400px]:inline">{section.label}</span>
       </span>
       <nav
         ref={box}
         aria-label={section.label}
-        className="relative flex min-w-0 flex-1 gap-1 overflow-x-auto overscroll-x-contain pb-1 [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] [scrollbar-width:none]"
+        className="relative -mb-0.5 -mt-1.5 flex min-w-0 flex-1 gap-1 overflow-x-auto overscroll-x-contain py-1.5 [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] [scrollbar-width:none]"
       >
         {section.places.map((p) => (
           <Link
             key={p.href}
             href={p.href}
             aria-current={p.href === path ? 'page' : undefined}
-            className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm ${p.href === path ? 'bg-blue-500/15 font-medium text-blue-200' : 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100'}`}
+            className={`hit shrink-0 whitespace-nowrap rounded-full px-3 py-1.5 text-sm ${p.href === path ? 'bg-blue-500/15 font-medium text-blue-200' : 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100'}`}
           >
             {p.short ?? p.label}
           </Link>
