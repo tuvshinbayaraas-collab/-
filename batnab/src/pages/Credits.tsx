@@ -24,11 +24,11 @@ export default function Credits() {
         <p className="mt-1 text-3xl font-extrabold tracking-tight text-blue-300">Баттүшиг</p>
       </div>
 
-      <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+      <ul className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
         {CREDITS.map((c) => (
-          <li key={c.en} className="flex items-center gap-3 rounded-2xl bg-neutral-900 p-4">
+          <li key={c.en} className="flex flex-wrap items-center gap-3 rounded-2xl bg-neutral-900 p-4">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-500/15 text-blue-300">{c.icon}</span>
-            <div className="min-w-0 flex-1">
+            <div className="min-w-[7rem] flex-1">
               <p className="text-xs font-medium text-neutral-400">{c.en}</p>
               <p className="text-sm text-neutral-300">{c.role}</p>
             </div>

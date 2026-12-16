@@ -151,11 +151,11 @@ export default function Keys({data, initial}: {data: AdminData; initial?: string
             const chosen = choiceAt(draft, i);
             const edited = draft[i] !== saved[i];
             return (
-              <div key={i} className="flex items-center gap-1.5 border-b border-neutral-800/70 py-1.5">
+              <div key={i} className="flex flex-wrap items-center gap-1.5 border-b border-neutral-800/70 py-1.5">
                 <span className={`w-8 shrink-0 text-right text-sm font-semibold tabular-nums ${edited ? 'text-amber-300' : chosen === null ? 'text-neutral-500' : ''}`}>
                   {i + 1}.
                 </span>
-                <div className="flex gap-1" role="radiogroup" aria-label={`${i + 1}-р бодлогын зөв хариулт`}>
+                <div className="flex flex-wrap gap-1" role="radiogroup" aria-label={`${i + 1}-р бодлогын зөв хариулт`}>
                   {LETTERS.map((L, ci) => (
                     <button
                       key={L}

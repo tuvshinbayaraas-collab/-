@@ -74,8 +74,8 @@ export default function Admin({student, topic, report}: {student?: string; topic
   const tab = TABS.find((t) => t.id === query.get('tab'))?.id ?? 'overview';
   return (
     <div className="mx-auto max-w-5xl py-4">
-      <div className="flex items-center gap-3 print:hidden">
-        <h1 className="flex-1 text-xl font-bold sm:text-2xl">Багшийн самбар</h1>
+      <div className="flex flex-wrap items-center gap-3 print:hidden">
+        <h1 className="flex-auto text-xl font-bold sm:text-2xl">Багшийн самбар</h1>
         {!report && (
           <Link href="/admin/report" className="flex items-center gap-1.5 rounded-full bg-neutral-900 px-3.5 py-1.5 text-sm font-medium text-neutral-300 hover:bg-neutral-800">
             <Printer size={15} /> Тайлан

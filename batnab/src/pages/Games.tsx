@@ -43,7 +43,7 @@ export default function Games() {
           Тоглоом бүрийн эхний гурав 14 хоног тутам медаль авна. Медаль олгоход <b className="whitespace-nowrap text-neutral-100">{untilMedals()}</b> үлдлээ.
         </span>
       </p>
-      <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+      <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
         {GAMES.map((g) => (
           <Tile key={g.id} game={g} />
         ))}

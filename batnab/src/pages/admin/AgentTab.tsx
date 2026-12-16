@@ -222,7 +222,7 @@ function SetupHelp({open}: {open: boolean}) {
         </li>
         <li>
           GitHub дээр сайтын репо руу орно:{' '}
-          <a href={`${REPO}/settings/secrets/actions`} target="_blank" rel="noreferrer" className="text-blue-400 hover:underline">
+          <a href={`${REPO}/settings/secrets/actions`} target="_blank" rel="noreferrer" className="text-blue-400 underline">
             Settings → Secrets and variables → Actions
           </a>
           . «New repository secret» дарж нэрийг нь <code className={code}>CLAUDE_CODE_OAUTH_TOKEN</code>, утгыг нь тэр түлхүүр болгоно.
@@ -232,7 +232,7 @@ function SetupHelp({open}: {open: boolean}) {
       <p className="mt-3">Нэг хуудас уншихад таны захиалгын хэрэглээнээс бага зэрэг хасагдана. Хуудас бүрийн хэрэглээ жагсаалтад гарна.</p>
       <p className="mt-2">
         Өөр арга нь{' '}
-        <a href="https://console.anthropic.com" target="_blank" rel="noreferrer" className="text-blue-400 hover:underline">
+        <a href="https://console.anthropic.com" target="_blank" rel="noreferrer" className="text-blue-400 underline">
           console.anthropic.com
         </a>{' '}
         дээрх API түлхүүрийг <code className={code}>ANTHROPIC_API_KEY</code> нэрээр хадгалах. Тэр нь тусдаа төлбөртэй.

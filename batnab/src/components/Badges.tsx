@@ -125,13 +125,15 @@ export function BadgeGrid({facts, title = 'Амжилтууд'}: {facts: BadgeFa
     <section className="rounded-2xl bg-neutral-900">
       <h2>
         <button onClick={toggle} aria-expanded={open} className="flex w-full items-center gap-2 rounded-2xl p-5 text-left font-semibold hover:bg-neutral-800/40">
-          <Award size={18} className="shrink-0 text-amber-300" /> {title}
-          <span className="text-sm font-normal text-neutral-500">
-            {earned.length}/{list.length}
+          <Award size={18} className="shrink-0 text-amber-300" />
+          <span className="flex-auto">
+            {title}{' '}
+            <span className="text-sm font-normal text-neutral-500">
+              {earned.length}/{list.length}
+            </span>
           </span>
-          <span className="flex-1" />
           {!open && earned.length > 0 && (
-            <span className="flex items-center gap-0.5 text-lg" aria-hidden>
+            <span className="flex min-w-0 flex-wrap items-center justify-end gap-0.5 text-lg" aria-hidden>
               {earned.slice(0, PREVIEW).map((b) => (
                 <span key={b.id}>{b.icon}</span>
               ))}

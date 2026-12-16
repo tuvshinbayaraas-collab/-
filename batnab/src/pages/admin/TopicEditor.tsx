@@ -295,7 +295,7 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex rounded-full bg-neutral-900 p-1" role="tablist">
+        <div className="flex flex-wrap rounded-3xl bg-neutral-900 p-1" role="tablist">
           {(
             [
               ['edit', 'Засах', Pencil],
@@ -649,9 +649,9 @@ function Lesson({topic, onChange, onAdd, onUploaded}: {topic: Topic; onChange: (
       </div>
       {blocks.map((b, i) => (
         <div key={i} className="rounded-2xl bg-neutral-900 p-4">
-          <div className="mb-2 flex items-center gap-1 text-xs text-neutral-500">
+          <div className="mb-2 flex flex-wrap items-center gap-1 text-xs text-neutral-500">
             {b.t === 'text' ? <Type size={14} /> : b.t === 'img' ? <ImagePlus size={14} /> : <Video size={14} />} {b.t === 'text' ? 'Бичвэр' : b.t === 'img' ? 'Зураг' : 'Видео'}
-            <span className="ml-auto flex">
+            <span className="ml-auto flex flex-wrap justify-end">
               <button onClick={() => onChange(swap(blocks, i, i - 1))} disabled={i === 0} aria-label="Дээш" className={icon}>
                 <ArrowUp size={15} />
               </button>
@@ -978,10 +978,10 @@ function ProblemEditor(props: {
   const no = props.no;
   return (
     <div className={`rounded-2xl bg-neutral-900 p-4 sm:p-5 ${open ? 'ring-1 ring-neutral-700' : ''}`}>
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         <Place no={no} num={num} count={count} onMove={onMove} />
         {!answer && <span className="ml-1 rounded-full bg-violet-500/15 px-2 py-0.5 text-[11px] text-violet-200">багш шалгана</span>}
-        <span className="ml-auto flex">
+        <span className="ml-auto flex flex-wrap justify-end">
           <button onClick={() => onMove(num - 2)} disabled={num === 1} aria-label="Дээш" className={icon}>
             <ArrowUp size={15} />
           </button>

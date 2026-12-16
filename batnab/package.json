@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "lint": "tsc --noEmit",
+    "check": "node check/run.cjs",
     "deploy": "npm run build && npx firebase-tools deploy"
   },
   "dependencies": {
