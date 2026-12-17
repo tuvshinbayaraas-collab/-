@@ -36,9 +36,32 @@ Subagents cannot start subagents, so the director does the dispatching for the l
 5. If the named agent types are missing (the session started on a branch without `.claude/agents/`), read the lead's or
    worker's file and start a general-purpose agent with the file's text as its instructions.
 
+## Requests from the main chat
+
+Since 2026-12-17 the owner has the team work only on what comes from the main Batnab chat ("YouTube site Batnab",
+session `session_01JFMXwd7J3R53jpA8fCAVjk`, which builds the site on `claude/youtube-site-batnab-jfgjry`):
+
+- **Its requests.** The main chat writes them in `AGENT_INBOX.md` on its branch, one `## R-<date>-<n>` heading each
+  (what, why, files if known, done when, urgent or not). The file arrives with each run's merge. Only the main chat
+  edits it; the team never does.
+- **Its commits.** Each run checks the site commits since the last check, as below.
+
+The director routes each request to the lead whose section it touches (several leads if it spans sections), and runs
+it like any other work. Requests are handled in the inbox's order. Requests that are urgent come first. Each request's
+status goes in «Үндсэн чатын хүсэлтүүд» in `AGENT_STATE.md`: хүлээн авсан, хийгдэж байна, дууссан (with the commit), or
+эзэнд асуусан (with why).
+
+A request is still bound by the Rules below. If it asks to deploy, write to the real database, push to the site's branch
+or `main`, change `.github`, or handle secrets, don't do it: put it under «Эзний шийдвэр хүлээж буй» and mark the request
+«эзэнд асуусан». The same goes for a request that is unclear or that the lead thinks would harm students' data.
+
+The main chat may start a run at once, instead of waiting up to 5 hours, by firing the scheduled task
+`trig_01LQq1Ys4Ag7SMnhWwh3ZpK9`. If a run is already working, the request waits for the next one.
+
 ## Ideas
 
-On Mondays in the daily check, or when the owner asks for ideas:
+Turned off by the owner on 2026-12-17, while the team works only on the main chat's requests. Run this only when the
+owner or the main chat asks for ideas:
 
 1. Ask `batnab-lead-ideas` for its points of view (tell it if the owner asked about one area).
 2. Start one `batnab-idea-maker` per point of view, all at once, each with its task text unchanged.
@@ -80,20 +103,25 @@ It holds the site's code, the team's files and `AGENT_STATE.md` (queue, work don
 proposed, last check). One run:
 
 1. Read `AGENT_STATE.md`. Take in the newest site code: `git fetch origin claude/youtube-site-batnab-jfgjry && git merge
-   --no-edit FETCH_HEAD`. On a conflict, stop and report it.
-2. **Stop early when there is nothing to do:** no site commits since «Шалгасан сайтын commit», no queue item left, and
-   no ideas due. Then send the one-line report and end, so the owner's usage limit goes to real work.
+   --no-edit FETCH_HEAD`. On a conflict, stop and report it. Then read `AGENT_INBOX.md`, if it exists. Each request
+   not yet in «Үндсэн чатын хүсэлтүүд» goes there as «хүлээн авсан».
+2. **Stop early when there is nothing to do:** no site commits since «Шалгасан сайтын commit», and no main-chat request
+   left to do. Then send the one-line report and end, so the owner's usage limit goes to real work.
 3. **Check:** if the site has new commits, the quality lead reads only those, with the type check and build. Each real
    problem goes to its section's lead, workers, review and the quality lead, as above.
-4. **Build:** take the first queue item («хийгдэж байна» before «хүлээгдэж буй»), mark it «хийгдэж байна», and run it
-   through its leads, workers, review and the quality lead. One item per run. A lead may split a big item over runs;
-   write what is left under the item.
-5. **Ideas:** on the first run of a week (Monday or later) whose «Санаа гаргасан» date is before that Monday. Give the
-   ideas lead the «Санал болгосон санаа» list so nothing comes back.
-6. After each piece the quality lead passes: update `AGENT_STATE.md` (item status, «Хийгдсэн» with the commit,
+4. **Build:** take the first main-chat request («хийгдэж байна» before «хүлээн авсан»; urgent ones first), mark it
+   «хийгдэж байна», and run it through its leads, workers, review and the quality lead. One request per run; a small
+   one may be followed by the next if the run is still short. A lead may split a big request over runs; write what is
+   left under it. The owner's «Дараалал» is no longer worked on, unless the owner says otherwise.
+5. **Ideas:** only when asked (see Ideas).
+6. After each piece the quality lead passes: update `AGENT_STATE.md` (the request's status in «Үндсэн чатын
+   хүсэлтүүд», «Хийгдсэн» with the commit,
    «Эзний шийдвэр хүлээж буй», «Шалгасан сайтын commit», «Санаа гаргасан»), commit, and push to
    `claude/friendly-thompson-0k41b5`.
-7. Report as above, and send the report with PushNotification (load it with ToolSearch).
+7. Report as above, and send the report with PushNotification (load it with ToolSearch). When a main-chat request was
+   worked on, also tell the main chat with `send_message` (session `session_01JFMXwd7J3R53jpA8fCAVjk`, priority
+   `later`): the request id, its status, the commit and anything it must know. If you have no such tool, the status in
+   `AGENT_STATE.md` is the answer, and the main chat reads it from the agents' branch.
 
 Working efficiently:
 - Give leads and workers the paths and line numbers you already know, so nobody searches twice.
