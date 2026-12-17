@@ -49,20 +49,45 @@ export interface Profile {
 }
 
 export interface Session {
-  /** False until the sign-in state and the profile are known. */
+  /** False until the sign-in state and the profile are known (from the database, or as this device kept them). */
   ready: boolean;
+  /** The profile and the teacher's mark came from the database this time, not from what this device kept. */
+  live: boolean;
   user: User | null;
   profile: Profile | null;
   admin: boolean;
 }
 
-let state: Session = {ready: false, user: null, profile: null, admin: false};
+let state: Session = {ready: false, live: false, user: null, profile: null, admin: false};
 const listeners = new Set<() => void>();
 const emit = (s: Session) => {
   state = s;
   remember(s);
+  keep(s);
   listeners.forEach((l) => l());
 };
+
+// The profile and the teacher's mark as they last came, kept on this device: the next visit shows its pages at once
+// with them (the database takes a few seconds to answer on a phone) and puts them right when they come. What may be
+// done is still decided by the database's rules.
+const KEEP = 'batnab.session';
+function kept(uid: string): {profile: Profile; admin: boolean} | null {
+  try {
+    const k = JSON.parse(localStorage.getItem(KEEP) ?? 'null');
+    return k && k.uid === uid && k.profile && typeof k.profile === 'object' ? {profile: k.profile, admin: k.admin === true} : null;
+  } catch {
+    return null;
+  }
+}
+function keep(s: Session) {
+  if (!s.ready || (s.user && !s.live)) return;
+  try {
+    if (s.user && s.profile) localStorage.setItem(KEEP, JSON.stringify({uid: s.user.uid, profile: s.profile, admin: s.admin}));
+    else localStorage.removeItem(KEEP);
+  } catch {
+    // (Storage off or full: the next visit waits for the database.)
+  }
+}
 
 // Who was signed in on this device last time, so a page holds the room a student's bars and greeting take while the
 // account is still loading (nothing jumps when it comes). Only for the look: what may be done is read from the session.
@@ -90,11 +115,12 @@ let stop: (() => void)[] = [];
 onAuthStateChanged(auth, (user) => {
   stop.forEach((f) => f());
   stop = [];
-  if (!user) return emit({ready: true, user: null, profile: null, admin: false});
-  emit({ready: false, user, profile: null, admin: false});
+  if (!user) return emit({ready: true, live: false, user: null, profile: null, admin: false});
+  const was = kept(user.uid);
+  emit(was ? {ready: true, live: false, user, ...was} : {ready: false, live: false, user, profile: null, admin: false});
   let profile: Profile | null | undefined;
   let admin: boolean | undefined;
-  const update = () => profile !== undefined && admin !== undefined && emit({ready: true, user, profile, admin});
+  const update = () => profile !== undefined && admin !== undefined && emit({ready: true, live: true, user, profile, admin});
   stop.push(
     onValue(
       ref(db, `users/${user.uid}`),

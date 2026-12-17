@@ -1,15 +1,10 @@
-import {BookMarked, BookOpen, Check, ChevronRight, FlaskConical, GraduationCap, Library, Lock, LogIn, PlayCircle, School, Target, Timer, Trophy} from 'lucide-react';
-import {useEffect} from 'react';
+import {BookMarked, BookOpen, Check, ChevronRight, FlaskConical, GraduationCap, Lock, LogIn, School, Timer, Trophy} from 'lucide-react';
 import AppNudge from '../components/AppNudge';
 import {LogoMark} from '../components/Logo';
 import {InactiveNote, loginHref} from '../components/Notices';
 import Today, {Shortcuts} from '../components/Today';
 import Loading from '../components/Loading';
 import {inProgress} from '../lib/attempt';
-import {useBankAnswers, usePublishedFolders} from '../lib/bank';
-import {DAILY, keptDaily} from '../lib/bankStudy';
-import {doneToday, practised, useStats} from '../lib/stats';
-import {usePublishedVideoFolders} from '../lib/videos';
 import {useClasses} from '../lib/classes';
 import {useOffline} from '../lib/connection';
 import {examState, useExamAnswer, useExams, type Exam} from '../lib/exams';
@@ -19,7 +14,7 @@ import {Link} from '../lib/router';
 import {isStudent, likely, shownName, useSession} from '../lib/session';
 import {useSettings} from '../lib/settings';
 import {clock, dayLabel, span, useNow} from '../lib/time';
-import {forClassOf, useProgress, useTopics} from '../lib/topics';
+import {forClassOf, useProgress, useTopics, type Topic} from '../lib/topics';
 import {skillStats, toReview} from '../lib/skills';
 import {weekStart} from '../lib/week';
 import {useWide} from '../lib/wide';
@@ -100,13 +95,34 @@ export default function Home() {
       </Link>
     );
   };
+  /** A student's test as a small tile: its name, and its best score or what a tap does. */
+  const testTile = (t: (typeof TESTS)[number]) => {
+    const mine = (results ?? []).filter((r) => r.test === t.id);
+    const top = bestOf(t.id);
+    const going = inProgress(owner, t.id, t.count);
+    const done = !going && mine.length > 0 && settings?.retakes === false;
+    const exam = exams[t.id];
+    const examOn = !!exam && examState(exam, now) !== 'ended';
+    const state = examOn ? 'Шалгалт' : going ? 'Дуусгах' : top ? `${percent(top.g)}%` : mine.length ? 'Өгсөн' : '';
+    return (
+      <Link
+        key={t.id}
+        href={done && !examOn ? `/review/${t.id}/${mine[0].id}` : `/test/${t.id}`}
+        aria-label={state ? `${t.title}: ${state}` : t.title}
+        className="flex min-h-16 flex-col justify-center rounded-2xl bg-neutral-900 px-3 py-2 hover:bg-neutral-800"
+      >
+        <span className="text-lg font-semibold">{t.title.replace(/^Тест\s*/, '')}</span>
+        {state && <span className={`text-sm ${examOn || going ? 'font-medium text-blue-400' : 'tabular-nums text-neutral-300'}`}>{state}</span>}
+      </Link>
+    );
+  };
   // This week's tests and the best of each (the side of a student's page on a computer).
   const week = [...new Set((results ?? []).filter((r) => r.at >= weekStart(now)).map((r) => r.test))].filter((id) => testInfo(id));
 
   return (
     <div className="mx-auto max-w-3xl py-6 lg:max-w-6xl">
       {/* Opened without the internet: the account's details never come, nor the tests; the books downloaded here do. */}
-      {session.user && !session.ready && offline && (
+      {session.user && !session.live && offline && (
         <Link href="/books" className="mb-5 flex items-center gap-3 rounded-2xl border border-blue-500/30 bg-blue-500/10 p-4 hover:bg-blue-500/15" data-home-offline>
           <BookMarked size={24} className="shrink-0 text-blue-300" />
           <span className="min-w-0 flex-1">
@@ -117,19 +133,14 @@ export default function Home() {
         </Link>
       )}
       {greet ? (
-        <section className="relative overflow-hidden rounded-3xl border border-blue-500/20 bg-gradient-to-br from-blue-600/20 via-blue-500/5 to-transparent px-5 py-5 sm:px-7 sm:py-6">
-          <MathMarks className="hidden sm:block" />
-          <h1 className="relative truncate text-2xl font-bold sm:text-3xl">Сайн уу{session.profile ? `, ${shownName(session.profile)}` : ''}!</h1>
-          {/* One line, whatever it says, so nothing under it moves when it fills in. */}
-          <p className="relative mt-1 flex min-h-5 items-center gap-3 whitespace-nowrap text-sm text-neutral-400">
-            {myClass && (
-              <span className="flex shrink-0 items-center gap-1.5">
-                <School size={15} /> {myClass}
-              </span>
-            )}
-            {session.ready && !session.admin && <span className="min-w-0 truncate">{week.length ? `Энэ долоо хоногт ${week.length} тест өгсөн` : 'Энэ долоо хоногт тест өгөөгүй'}</span>}
-          </p>
-        </section>
+        <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h1 className="text-2xl font-bold [overflow-wrap:anywhere] sm:text-3xl">Сайн уу{session.profile ? `, ${shownName(session.profile)}` : ''}!</h1>
+          {myClass && (
+            <span className="flex items-center gap-1.5 text-sm text-neutral-400">
+              <School size={15} /> {myClass}
+            </span>
+          )}
+        </header>
       ) : (
         <Hero trial={trial ? {id: trial.id} : undefined} guest={session.ready && !session.user} admin={session.admin} />
       )}
@@ -162,21 +173,26 @@ export default function Home() {
               </section>
             )}
 
-            {/* Without the side column (a guest, the teacher) the three tests stand side by side on a computer. */}
-            <div className={`mt-8 space-y-6 ${student ? '' : 'lg:grid lg:grid-cols-3 lg:gap-6 lg:space-y-0'}`}>
-              {groups.map((g) => (
-                <section key={g}>
-                  <h2 className="mb-2 text-sm font-semibold text-neutral-300">Тест {g}</h2>
-                  {/* Its A and B side by side, on a phone too: the list half as long. */}
-                  <div className={`grid grid-cols-2 gap-2 sm:gap-3 ${student ? '' : 'lg:grid-cols-1'}`}>{TESTS.filter((t) => t.group === g).map(testCards)}</div>
+            {student ? (
+              <>
+                {/* A student's tests: small tiles, each with its best score or what to do (the details are in the test
+                    and «Миний дүн»). Columns by the text's size, so big text gets fewer, wider ones. */}
+                <section className="mt-6" data-home-tests>
+                  <h2 className="mb-2 text-sm font-semibold text-neutral-300">Тестүүд</h2>
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] gap-2">{TESTS.map(testTile)}</div>
                 </section>
-              ))}
-            </div>
-            {student && (
-              <div className="mt-6">
                 <TopicsSection classId={session.profile?.class} uid={session.user!.uid} />
-                <BankSection uid={session.admin ? null : session.user!.uid} />
-                <VideoSection />
+              </>
+            ) : (
+              /* Without the side column (a guest, the teacher) the three tests stand side by side on a computer. */
+              <div className="mt-8 space-y-6 lg:grid lg:grid-cols-3 lg:gap-6 lg:space-y-0">
+                {groups.map((g) => (
+                  <section key={g}>
+                    <h2 className="mb-2 text-sm font-semibold text-neutral-300">Тест {g}</h2>
+                    {/* Its A and B side by side, on a phone too: the list half as long. */}
+                    <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-1">{TESTS.filter((t) => t.group === g).map(testCards)}</div>
+                  </section>
+                ))}
               </div>
             )}
           </div>
@@ -311,146 +327,56 @@ function MathMarks({className = ''}: {className?: string}) {
   );
 }
 
-/** The newest topics opened for the student's class, with how far they've got. */
+/** Up to three of the student's class's topics (the ones under way first, then the newest), with how far they've got. */
 function TopicsSection({classId, uid}: {classId?: string; uid: string}) {
   const topics = useTopics();
   const progress = useProgress(uid);
-  const shown = (topics ?? []).filter((t) => forClassOf(t, classId));
-  if (!shown.length) return null;
+  const all = (topics ?? []).filter((t) => forClassOf(t, classId));
+  if (!all.length) return null;
+  const doneIn = (t: Topic) => t.problems.filter((p) => progress?.[t.id]?.[p.id]).length;
+  // Under way, then not started, then finished; the newest first in each.
+  const rank = (t: Topic) => {
+    const d = doneIn(t);
+    return d > 0 && d < t.problems.length ? 0 : d === 0 ? 1 : 2;
+  };
+  const shown = all
+    .map((t, i) => ({t, i}))
+    .sort((a, b) => rank(a.t) - rank(b.t) || b.i - a.i)
+    .slice(0, 3)
+    .map((x) => x.t);
   return (
-    <section>
+    <section className="mt-6" data-home-topics>
       <div className="mb-2 flex items-center justify-between">
         <h2 className="text-sm font-semibold text-neutral-300">Сэдвүүд</h2>
-        {shown.length > 4 && (
-          <Link href="/topics" className="text-sm text-blue-400 hover:underline">
-            Бүгд ({shown.length})
+        {all.length > shown.length && (
+          <Link href="/topics" className="hit text-sm text-blue-400 hover:underline">
+            Бүгд ({all.length})
           </Link>
         )}
       </div>
-      {/* grid-cols-1: the column fits the screen (otherwise a long title, kept on one line, widens the page). */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {shown
-          .slice(-4)
-          .reverse()
-          .map((t) => {
-            const done = t.problems.filter((p) => progress?.[t.id]?.[p.id]).length;
-            // Problems without a right answer can't be done (they're worked out on one's own).
-            const total = t.problems.length;
-            return (
-              <Link key={t.id} href={`/topics/${t.id}`} className="@container flex items-center gap-3 rounded-2xl bg-neutral-900 p-4 hover:bg-neutral-800 sm:gap-4">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-500/15 text-violet-300">
-                  <BookOpen size={20} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  {/* A long title wraps onto more lines, the whole card's width: never cut short with «…». */}
-                  <p className="text-lg font-semibold leading-snug [overflow-wrap:anywhere]">{t.title}</p>
-                  <p className="text-sm text-neutral-400">
-                    {t.problems.length} бодлого{done > 0 && ` • ${done} бодсон`}
-                  </p>
-                  {done > 0 && done < total && (
-                    <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-neutral-800">
-                      <div className="bar h-full rounded-full bg-violet-400" style={{transform: `translateX(${((done / total) * 100) - 100}%)`}} />
-                    </div>
-                  )}
-                </div>
-                {/* What a tap does, in words only on a card wide enough (by the card, not the screen: «Үргэлжлүүлэх» on a
-                    narrow one leaves the title no room); else the arrow, with the numbers and the bar. */}
-                <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-blue-400">
-                  <span className="hidden @[22rem]:inline">{done === 0 ? 'Эхлэх' : done < total ? 'Үргэлжлүүлэх' : 'Харах'}</span>
-                  <ChevronRight size={16} />
-                </span>
-              </Link>
-            );
-          })}
-      </div>
-    </section>
-  );
-}
-
-/** The problem bank's folders the teacher has published (shown only when there are some), each opening in «Бодлогын сан». */
-function BankSection({uid}: {uid: string | null}) {
-  const folders = usePublishedFolders();
-  const answers = useBankAnswers(uid);
-  const top = (folders ?? []).filter((f) => !f.parent);
-  // Today's ten as last worked out on this phone (in the bank): how many are done, without reading the bank here.
-  const kept = uid ? keptDaily(uid) : null;
-  const done = kept && answers ? kept.filter((id) => answers[id]).length : 0;
-  // Today's ten finished in their folders: the day counted here too (as in the bank), once.
-  const stats = useStats(uid ?? undefined);
-  const finished = !!kept?.length && done === kept.length;
-  useEffect(() => {
-    if (finished && stats && !doneToday(stats)) void practised(stats, kept!.length).catch(() => {});
-    // Once it is finished (and the streak read).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [finished, !!stats]);
-  if (!top.length) return null;
-  return (
-    <section className="mt-6" data-home-bank>
-      <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-neutral-300">Бодлогын сан</h2>
-        {top.length > 4 && (
-          <Link href="/bank" className="text-sm text-blue-400 hover:underline">
-            Бүгд ({top.length})
-          </Link>
-        )}
-      </div>
-      {uid && (
-        <Link href="/bank?daily=1" className="mb-3 flex items-center gap-3 rounded-2xl bg-blue-500/10 p-4 hover:bg-blue-500/15 sm:gap-4" data-home-daily={kept ? `${done}/${kept.length}` : ''}>
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-500/20 text-blue-300">
-            <Target size={20} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-lg font-semibold leading-snug">Өнөөдрийн {DAILY} бодлого</p>
-            <p className="text-sm text-neutral-400">{kept?.length ? (done === kept.length ? 'Өнөөдрийнхөө бодлогыг бодож дууслаа' : `${done}/${kept.length} бодсон`) : 'Сангаас өдөр бүр шинэ бодлого'}</p>
-          </div>
-          <ChevronRight size={16} className="shrink-0 text-blue-400" />
-        </Link>
-      )}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {top.slice(0, 4).map((f) => {
-          const inner = folders!.filter((x) => x.parent === f.id).length;
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {shown.map((t) => {
+          const done = doneIn(t);
+          const total = t.problems.length;
           return (
-            <Link key={f.id} href={`/bank?folder=${encodeURIComponent(f.id)}`} className="flex items-center gap-3 rounded-2xl bg-neutral-900 p-4 hover:bg-neutral-800 sm:gap-4">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-300">
-                <Library size={20} />
-              </span>
-              <div className="min-w-0 flex-1">
-                <p className="line-clamp-2 text-lg font-semibold leading-snug [overflow-wrap:anywhere]">{f.name}</p>
-                <p className="text-sm text-neutral-400">{inner ? `${inner} хавтас` : 'Бодлого бодох'}</p>
+            <Link key={t.id} href={`/topics/${t.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-neutral-900 px-4 py-3 hover:bg-neutral-800">
+              <BookOpen size={18} className="shrink-0 text-violet-300" />
+              {/* A long title wraps onto more lines by whole words (the count goes under it with big text): never cut
+                  short with «…». */}
+              <div className="flex-1">
+                <p className="font-semibold leading-snug break-words">{t.title}</p>
+                {done > 0 && done < total && (
+                  <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-neutral-800">
+                    <div className="bar h-full rounded-full bg-violet-400" style={{transform: `translateX(${(done / total) * 100 - 100}%)`}} />
+                  </div>
+                )}
               </div>
-              <ChevronRight size={16} className="shrink-0 text-blue-400" />
+              <span className="shrink-0 text-sm tabular-nums text-neutral-400">
+                {done}/{total}
+              </span>
             </Link>
           );
         })}
-      </div>
-    </section>
-  );
-}
-
-/** The teacher's published video folders (shown only when there are some), each opening in «Видео хичээл». */
-function VideoSection() {
-  const folders = usePublishedVideoFolders();
-  if (!folders?.length) return null;
-  return (
-    <section className="mt-6" data-home-videos>
-      <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-neutral-300">Видео хичээл</h2>
-        {folders.length > 4 && (
-          <Link href="/videos" className="text-sm text-blue-400 hover:underline">
-            Бүгд ({folders.length})
-          </Link>
-        )}
-      </div>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {folders.slice(0, 4).map((f) => (
-          <Link key={f.id} href={`/videos?folder=${encodeURIComponent(f.id)}`} className="flex items-center gap-3 rounded-2xl bg-neutral-900 p-4 hover:bg-neutral-800 sm:gap-4">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-500/15 text-rose-300">
-              <PlayCircle size={20} />
-            </span>
-            <p className="line-clamp-2 min-w-0 flex-1 text-lg font-semibold leading-snug [overflow-wrap:anywhere]">{f.name}</p>
-            <ChevronRight size={16} className="shrink-0 text-blue-400" />
-          </Link>
-        ))}
       </div>
     </section>
   );

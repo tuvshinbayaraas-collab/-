@@ -15,7 +15,7 @@ import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
 import {useSettings} from '../lib/settings';
 import {doneToday, liveStreak, useStats} from '../lib/stats';
-import {clock, dayLabel, serverNow, useNow} from '../lib/time';
+import {dayLabel, useNow} from '../lib/time';
 import {forClassOf, useProgress, useTopics, type Progress, type Topic} from '../lib/topics';
 import {testInfo} from '../tests';
 
@@ -166,13 +166,13 @@ export default function Today({uid, classId}: {uid: string; classId?: string}) {
                       <span className={`h-5 w-5 shrink-0 rounded-full border-2 ${over ? 'border-red-400' : 'border-neutral-600'}`} />
                     )}
                     <span className="min-w-0 flex-1">
-                      <span className={`block truncate font-medium ${st.done ? 'text-neutral-400 line-through decoration-neutral-600' : ''}`}>
+                      <span className={`block font-medium break-words ${st.done ? 'text-neutral-400 line-through decoration-neutral-600' : ''}`}>
                         {a.kind === 'test' ? 'Тест: ' : 'Сэдэв: '}
                         {assignmentTitle(a, topics)}
                       </span>
                       <span className={`block text-xs ${over ? 'text-red-400' : 'text-neutral-500'}`}>
-                        {dayLabel(a.due)} {clock(a.due)} хүртэл · {st.done ? (st.late ? 'хоцорч хийсэн' : 'хийсэн') : dueLeft(a.due, now)}
-                        {!st.done && a.kind === 'topic' && st.total > 0 && ` · ${st.count}/${st.total} бодсон`}
+                        {st.done ? (st.late ? 'Хоцорч хийсэн' : 'Хийсэн') : dueLeft(a.due, now)}
+                        {!st.done && a.kind === 'topic' && st.total > 0 && ` · ${st.count}/${st.total}`}
                       </span>
                     </span>
                     <ChevronRight size={16} className="shrink-0 text-neutral-500" />
@@ -184,7 +184,7 @@ export default function Today({uid, classId}: {uid: string; classId?: string}) {
         </section>
       )}
 
-      <ClassGoal uid={uid} cls={classId} />
+      <DailyCard uid={uid} classId={classId} />
 
       {/* On a computer they're down the side of the page, with their names (Home). */}
       {!wide && <Shortcuts uid={uid} full={prefs.fullCards} />}
@@ -192,30 +192,47 @@ export default function Today({uid, classId}: {uid: string; classId?: string}) {
   );
 }
 
-/** Today's practice, the notebook and the questions, each with what's waiting there. */
-function useShortcuts(uid: string) {
+/** «Өдрийн дасгал»: the one thing to do each day, and under it the class's week of it (ClassGoal). */
+function DailyCard({uid, classId}: {uid: string; classId?: string}) {
   const stats = useStats(uid);
+  const settings = useSettings();
+  const streak = liveStreak(stats);
+  const done = doneToday(stats);
+  const goal = !!classId && !!settings?.classGoal;
+  return (
+    <section aria-labelledby="daily-card" className="@container rounded-2xl bg-neutral-900 p-4" data-today={done ? 'done' : 'todo'}>
+      {/* Words wrap whole: on a narrow card (a small phone, big text) the button goes under the name, the card's width. */}
+      <div className="flex flex-wrap items-center gap-3">
+        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${streak ? 'bg-orange-500/15 text-orange-300' : 'bg-neutral-800 text-neutral-400'}`}>
+          {done ? <CheckCircle2 size={20} className="text-green-400" /> : <Flame size={20} />}
+        </span>
+        <div className="flex-1">
+          <h2 id="daily-card" className="font-semibold">
+            Өдрийн дасгал{streak > 0 && <span className="ml-2 tabular-nums text-orange-300">🔥 {streak}</span>}
+          </h2>
+          <p className="text-sm text-neutral-400">{done ? (goal ? 'Өнөөдөр хийсэн. Ангидаа 1 өдөр нэмсэн.' : 'Өнөөдөр хийсэн.') : goal ? 'Хийвэл ангидаа +1 өдөр' : 'Өдөр бүр хэдэн бодлого'}</p>
+        </div>
+        {!done && (
+          <Link href="/daily" className="flex min-h-11 w-full shrink-0 items-center justify-center gap-1 rounded-xl bg-orange-500 px-4 text-sm font-semibold text-black hover:bg-orange-400 @[22rem]:w-auto">
+            Эхлэх
+            <ChevronRight size={18} />
+          </Link>
+        )}
+      </div>
+      {goal && <ClassGoal uid={uid} cls={classId} />}
+    </section>
+  );
+}
+
+/** The notebook and the questions, each with what's waiting there. */
+function useShortcuts(uid: string) {
   const mistakes = useMistakes(uid);
   const topics = useTopics();
   const questions = useMyQuestions(uid);
   // As many as the notebook lists today (one taken off by the teacher since isn't counted).
   const due = dueCount(mistakes, topics);
   const replies = (questions ?? []).filter((q) => q.reply && !q.seen).length;
-  const streak = liveStreak(stats);
-  const today = doneToday(stats);
   return [
-    {
-      href: '/daily',
-      icon: Flame,
-      title: 'Өдрийн дасгал',
-      text: today ? `Өнөөдөр хийсэн · 🔥 ${streak}` : streak ? `🔥 ${streak} өдөр · өнөөдөр ч хийгээрэй` : 'Цуваа эхлүүлэх',
-      hot: !today,
-      lit: streak > 0,
-      badge: streak,
-      hotBg: 'bg-orange-500/10 hover:bg-orange-500/15',
-      tone: 'text-orange-300',
-      badgeBg: 'bg-orange-500',
-    },
     {
       href: '/mistakes',
       icon: NotebookPen,
@@ -244,8 +261,8 @@ function useShortcuts(uid: string) {
 }
 
 /**
- * The three ways in: just the icons (a number when there is something to do), or with their names (`full`, the
- * "Тохиргоо" choice, and always down the side on a computer: `stack`).
+ * The notebook and the questions: the icon and the name (a number when there is something to do), or with what waits
+ * there too (`full`, the "Тохиргоо" choice, and always down the side on a computer: `stack`).
  */
 export function Shortcuts({uid, full, stack, className = ''}: {uid: string; full?: boolean; stack?: boolean; className?: string}) {
   const cards = useShortcuts(uid);
@@ -265,7 +282,7 @@ export function Shortcuts({uid, full, stack, className = ''}: {uid: string; full
       </div>
     );
   return (
-    <div className={`grid grid-cols-3 gap-3 ${className}`}>
+    <div className={`grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-3 ${className}`}>
       {cards.map((c) => (
         <Link
           key={c.href}
@@ -276,7 +293,7 @@ export function Shortcuts({uid, full, stack, className = ''}: {uid: string; full
         >
           <c.icon size={22} className={c.lit ? c.tone : 'text-neutral-500'} />
           {/* The name under the sign: a sign alone doesn't say where it goes. */}
-          <span className="max-w-full truncate text-xs text-neutral-300">{c.title}</span>
+          <span className="max-w-full text-center text-xs text-neutral-300">{c.title}</span>
           {c.badge > 0 && <span className={`absolute right-2 top-1.5 min-w-5 rounded-full px-1.5 text-center text-[11px] font-bold leading-5 text-black ${c.badgeBg}`}>{c.badge}</span>}
         </Link>
       ))}

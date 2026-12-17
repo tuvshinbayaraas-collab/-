@@ -3,7 +3,8 @@
 //                            light): no page errors or error screens, axe (serious and critical), no sideways scroll at 320px.
 //   npm run check -- --big   also both looks for both, 200% text, the database rules' main locks, the page counts
 //                            (lib/usage), the week's problem numbers (scripts/insights.mjs) and a few flows (answer a
-//                            problem, the notebook, the class goal, change the profile and undo);
+//                            problem, the notebook, the class goal, the home page before the database answers, change
+//                            the profile and undo);
 //                            notes the student's buttons under 44px (not a failure: the list to work down).
 // Needs firebase-tools (npx fetches it) and Playwright with its Chromium. Exit code 1 when anything failed.
 const {spawn, execSync} = require('child_process');
@@ -329,8 +330,9 @@ async function flows(b, o) {
   await card.waitFor();
   await sleep(2500);
   const added = await owner('GET', `classDays/CA/${day}/${o.A.localId}`);
-  const said = await card.innerText();
-  check('flow: class goal: the day practised goes in for the class, the card says so', typeof added === 'number' && /Чи өнөөдөр ангидаа 1 өдөр нэмсэн/.test(said) && /Шалгах Найз/.test(said), said.slice(0, 300));
+  const today = p.locator('[data-today]');
+  const said = await today.innerText();
+  check('flow: class goal: the day practised goes in for the class, the card says so', typeof added === 'number' && (await today.getAttribute('data-today')) === 'done' && /Ангидаа 1 өдөр нэмсэн/.test(said) && /Ангийн зорилго/.test(said), said.slice(0, 300));
   await card.getByRole('button', {name: 'Хэн нэмсэн'}).click();
   const list = p.locator('[data-class-goal-list]');
   await list.waitFor();
@@ -338,6 +340,21 @@ async function flows(b, o) {
   check('flow: class goal: «Хэн нэмсэн» lists who added days', /Чи/.test(who) && /Шалгах Найз/.test(who), who);
   await p.keyboard.press('Escape');
   await sleep(600);
+  // Opened again with the database slow to answer (a phone far from it): the home page and its tests show at once,
+  // from the profile this device kept (lib/session), not after the database.
+  const slow = await p.context().newPage();
+  await slow.routeWebSocket(/127\.0\.0\.1:9000/, async (ws) => {
+    await sleep(5000);
+    ws.connectToServer();
+  });
+  const t0 = Date.now();
+  await slow.goto(`${B}/`);
+  const shown = await slow
+    .locator('[data-home-tests]')
+    .waitFor({timeout: 4000})
+    .then(() => Date.now() - t0, () => null);
+  check('flow: a student opening the site again sees the home page before the database answers', shown !== null, `not within 4s`);
+  await slow.close();
   // The profile: as others see it; change the nickname, back to the view, undo.
   await p.goto(`${B}/profile`);
   await p.locator('[data-profile-view]').waitFor();
