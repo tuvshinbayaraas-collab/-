@@ -11,12 +11,15 @@
 // Ids: a split's own («abc123»), an essay «e.<uid>.<level>», a review «r.<uid>».
 // After one is done (read, failed or found without its pages) and more wait, the next run is started at once with the
 // teacher's GitHub key (agentDispatch), so they do not wait for GitHub's schedule, which is often hours late.
+// Each plan also sends what is new to the phones (scripts/push.mjs) and works out the week's problems as numbers for the
+// weekly report (scripts/insights.mjs, at most every 3 hours).
 // The repository and the workflow's logs are public: nothing read from the pages is printed. Against the emulators
 // (FIREBASE_DATABASE_EMULATOR_HOST) it needs no credentials. Outputs go to $GITHUB_OUTPUT (printed when it isn't set).
 import {applicationDefault, initializeApp} from 'firebase-admin/app';
 import {getDatabase, ServerValue} from 'firebase-admin/database';
 import {appendFileSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
+import {updateInsights} from './insights.mjs';
 import {sendPushes} from './push.mjs';
 
 const PROJECT = 'rgtbn-bb94f';
@@ -416,6 +419,12 @@ try {
             : `push: ${r.accounts} accounts, ${r.sent} sent, ${r.removed} devices off${Object.keys(r.failed).length ? `, not sent: ${Object.entries(r.failed).map(([c, n]) => `${c} ×${n}`).join(', ')}` : ''}`,
         ),
       (e) => console.log(`push: failed (${e?.code ?? e?.name ?? 'error'})`),
+    );
+  // The week's problems as numbers for the weekly report (scripts/insights.mjs); its trouble never stops the agent.
+  if (cmd === 'plan')
+    await updateInsights(db).then(
+      (r) => console.log(r.skipped ? 'insights: worked out lately' : `insights: ${r.weeks} weeks worked out`),
+      (e) => console.log(`insights: failed (${e?.code ?? e?.name ?? 'error'})`),
     );
   const took = await (cmd === 'plan' ? plan() : job(id, arg));
   // Done with one (or the one taken could not be read): the next, if any wait. Not while one is being read.
