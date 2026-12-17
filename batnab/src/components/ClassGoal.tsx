@@ -1,12 +1,11 @@
 // «Ангийн зорилго» on a student's home page (and a line on «Өдрийн дасгал»): how many days of practice the class has
 // put together this week, its bronze, silver and gold, who has done today's, and «Хэн нэмсэн» with the whole week and
 // the weeks before (lib/classGoal).
-import {CheckCircle2, ChevronRight, Users} from 'lucide-react';
+import {Users} from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {useClasses} from '../lib/classes';
 import {classSize, dayNo, goals, standing, stepOf, useAddMissing, useClassDays, weekFirst, weekIn, weekLabel, WEEKS} from '../lib/classGoal';
 import {useRoster} from '../lib/lead';
-import {Link} from '../lib/router';
 import {useSettings} from '../lib/settings';
 import {doneToday, useStats} from '../lib/stats';
 import {useNow} from '../lib/time';
@@ -36,8 +35,6 @@ function useClassGoal(uid: string, cls: string | undefined) {
 }
 type Goal = NonNullable<ReturnType<typeof useClassGoal>>;
 
-const sentence = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-
 /** A step's coin: its metal once reached, an empty ring before. */
 export function Coin({place, got, size = 14}: {place: 1 | 2 | 3; got: boolean; size?: number}) {
   const m = METAL[place];
@@ -52,7 +49,8 @@ export function Coin({place, got, size = 14}: {place: 1 | 2 | 3; got: boolean; s
 export function Steps({count, n}: {count: number; n: number}) {
   const steps = goals(n);
   return (
-    <ol className="mt-3 grid grid-cols-3 gap-2">
+    // Side by side; with big text one under another (the names don't fit three across).
+    <ol className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))] gap-2">
       {steps.map((s, i) => {
         const from = i ? steps[i - 1].goal : 0;
         const fill = Math.min(1, Math.max(0, (count - from) / (s.goal - from)));
@@ -101,7 +99,7 @@ function useCheer(g: Goal | null, cls: string | undefined) {
   }, [place, cls, first]);
 }
 
-/** The card on the home page. */
+/** The class's week, inside the «Өдрийн дасгал» card on the home page (Today). */
 export default function ClassGoal({uid, cls}: {uid: string; cls?: string}) {
   const g = useClassGoal(uid, cls);
   const classes = useClasses();
@@ -109,48 +107,22 @@ export default function ClassGoal({uid, cls}: {uid: string; cls?: string}) {
   useCheer(g, cls);
   if (!g) return null;
   const name = classes?.find((c) => c.id === cls)?.name;
-  const tint = g.step ? {borderColor: `${METAL[g.step.place].lo}80`} : undefined;
   return (
-    <section aria-labelledby="class-goal" className="rounded-2xl border border-neutral-800 bg-neutral-900 p-4" style={tint} data-class-goal>
-      {/* Words wrap whole: with big text the number goes under the name rather than squeezing it. */}
-      <div className="flex flex-wrap items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-300">
-          <Users size={20} />
-        </span>
-        <div className="flex-1">
-          <h2 id="class-goal" className="font-semibold">
-            Ангийн зорилго
-          </h2>
-          <p className="text-xs text-neutral-400">
-            {name ? `${name} · ` : ''}
-            {untilReset()} үлдсэн
-          </p>
-        </div>
-        <p className="shrink-0 text-right leading-tight">
-          <span className="block text-2xl font-extrabold tabular-nums">{g.week.count}</span>
-          <span className="block text-xs text-neutral-400">өдөр</span>
-        </p>
-      </div>
-      <Steps count={g.week.count} n={g.n} />
-      <p className="mt-3 text-sm text-neutral-200">{sentence(standing(g.week.count, g.n))}.</p>
-      <p className="mt-0.5 text-xs text-neutral-400">{g.today.length ? `Өнөөдөр хийсэн: ${todayNames(g, uid)}.` : 'Өнөөдөр хараахан хэн ч хийгээгүй. Эхнийх нь болоорой.'}</p>
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-        {g.mine ? (
-          <p className="flex flex-auto items-center gap-2 text-sm text-emerald-300">
-            <CheckCircle2 size={18} className="shrink-0" /> Чи өнөөдөр ангидаа 1 өдөр нэмсэн.
-          </p>
-        ) : (
-          <Link href="/daily" className="flex min-h-11 flex-auto items-center gap-2 rounded-xl bg-emerald-500 px-4 py-2.5 text-sm font-semibold text-black hover:bg-emerald-400">
-            <span className="flex-1">Өдрийн дасгал хийх · анги{'\u00a0'}+1</span>
-            <ChevronRight size={18} className="shrink-0" />
-          </Link>
-        )}
-        <button onClick={() => setOpen(true)} className="hit shrink-0 text-sm font-medium text-emerald-300 hover:underline">
+    <div className="mt-4 border-t border-neutral-800 pt-3" data-class-goal>
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <h3 className="flex items-center gap-2 text-sm font-semibold">
+          <Users size={16} className="shrink-0 text-emerald-300" /> Ангийн зорилго
+        </h3>
+        <button onClick={() => setOpen(true)} className="hit text-sm font-medium text-emerald-300 hover:underline">
           Хэн нэмсэн
         </button>
       </div>
+      <Steps count={g.week.count} n={g.n} />
+      <p className="mt-2 text-sm text-neutral-300">
+        {g.week.count} өдөр · {standing(g.week.count, g.n)}.
+      </p>
       {open && <Details g={g} uid={uid} name={name} onClose={() => setOpen(false)} />}
-    </section>
+    </div>
   );
 }
 
@@ -161,10 +133,11 @@ function Details({g, uid, name, onClose}: {g: Goal; uid: string; name?: string; 
   const past = g.past.some((w) => w.count > 0) ? g.past : [];
   const [b, s, au] = g.steps.map((x) => x.goal);
   return (
-    <Sheet title="Ангийн зорилго" sub={`${name ? `${name} · ` : ''}${weekLabel(g.first)}`} onClose={onClose}>
+    <Sheet title="Ангийн зорилго" sub={`${name ? `${name} · ` : ''}${weekLabel(g.first)} · ${untilReset()} үлдсэн`} onClose={onClose}>
       <p className="text-sm text-neutral-300">
         Өдрийн дасгалаа дуусгасан өдөр бүр ангидаа 1 өдөр нэмнэ. Анги {g.n} сурагчтай тул хүрэл {b}, мөнгө {s}, алт {au} өдөр. Долоо хоног Баасан гарагийн 24:00-д дуусна.
       </p>
+      <p className="mt-2 text-sm text-neutral-400">{g.today.length ? `Өнөөдөр хийсэн: ${todayNames(g, uid)}.` : 'Өнөөдөр хараахан хэн ч хийгээгүй.'}</p>
       <h3 className="mt-5 text-sm font-semibold">Энэ долоо хоногт нэмсэн</h3>
       {by.length ? (
         <ul className="mt-1 divide-y divide-neutral-800" data-class-goal-list>

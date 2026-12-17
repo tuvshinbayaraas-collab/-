@@ -10,6 +10,8 @@ const FILES = 'batnab-files';
 const CURRENT = new Set(JSON.parse('__FILES__'));
 // pdf.js's worker and fonts (/pdfjs/, not named by their content): the latest from the network, the kept copy offline.
 const PDFJS = 'batnab-pdfjs';
+// How long a page waits for the network before the saved copy is shown (ms).
+const SLOW = 2500;
 // A built file's name without its content hash: the same piece of the site from one version to the next.
 const stem = (p) => p.replace(/-[\w-]{8}(\.[a-z0-9]+)$/i, '$1');
 
@@ -67,18 +69,35 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname.endsWith('.mobileconfig')) return;
 
   if (request.mode === 'navigate') {
-    // Pages: always the latest from the network; the saved copy only when offline.
+    // Pages: the latest from the network; the saved copy when offline, or when the network is slow to answer (a phone
+    // on a weak signal would show a blank screen meanwhile). What comes later is kept for the next visit.
+    let saving = Promise.resolve();
+    const fresh = fetch(request).then((response) => {
+      // Only the page itself is kept for opening without a connection (a file opened by its link is not the page).
+      if (response.ok && (response.headers.get('content-type') || '').includes('text/html')) {
+        const copy = response.clone();
+        saving = caches
+          .open(CACHE)
+          .then((cache) => cache.put('/', copy))
+          .catch(() => {});
+      }
+      return response;
+    });
+    // (Kept alive until the copy is saved, even when the saved one was shown.)
+    event.waitUntil(fresh.then(() => saving).catch(() => {}));
+    // A file opened by its link (it has an extension) is never answered with the page.
+    const page = !/\.[a-z0-9]+$/i.test(url.pathname);
     event.respondWith(
-      fetch(request)
-        .then((response) => {
-          // Only the page itself is kept for opening without a connection (a file opened by its link is not the page).
-          if (response.ok && (response.headers.get('content-type') || '').includes('text/html')) {
-            const copy = response.clone();
-            caches.open(CACHE).then((cache) => cache.put('/', copy));
-          }
-          return response;
-        })
-        .catch(() => caches.match('/')),
+      caches.match('/').then((saved) => {
+        if (!saved || !page) return fresh.catch(() => saved || Response.error());
+        return new Promise((resolve) => {
+          const slow = setTimeout(() => resolve(saved), SLOW);
+          fresh.then(
+            (response) => (clearTimeout(slow), resolve(response)),
+            () => (clearTimeout(slow), resolve(saved)),
+          );
+        });
+      }),
     );
     return;
   }
