@@ -4,7 +4,8 @@
 //   npm run check -- --big   also both looks for both, 200% text, the database rules' main locks, the page counts
 //                            (lib/usage), the week's problem numbers (scripts/insights.mjs) and a few flows (answer a
 //                            problem, the notebook, the class goal, the home page before the database answers, change
-//                            the profile and undo);
+//                            the profile and undo, the «Ойлголоо» marks, a game's best per account on a shared phone,
+//                            the teacher's key sheet when a key changes elsewhere);
 //                            notes the student's buttons under 44px (not a failure: the list to work down).
 // Needs firebase-tools (npx fetches it) and Playwright with its Chromium. Exit code 1 when anything failed.
 const {spawn, execSync} = require('child_process');
@@ -130,20 +131,22 @@ const AXE = (() => {
   return fs.readFileSync(file, 'utf8');
 })();
 
-async function login(b, user, device, theme) {
+// `local`: what this phone already keeps (localStorage key → text), set at every page load, before the site's code runs.
+async function login(b, user, device, theme, local = {}) {
   const ctx = await b.newContext({...device, colorScheme: theme});
   const page = await ctx.newPage();
   page.errs = [];
   page.on('pageerror', (e) => page.errs.push(e.message));
   page.on('dialog', (d) => d.accept());
-  await page.addInitScript((t) => {
+  await page.addInitScript(({t, local}) => {
     localStorage.setItem('batnab.theme', t);
     for (const k of ['guest', 'student', 'teacher']) localStorage.setItem('batnab.guide.hidden.' + k, '1');
     localStorage.setItem('batnab.push.asked', '1');
     localStorage.setItem('batnab.push.hide', '1');
+    for (const [k, v] of Object.entries(local)) localStorage.setItem(k, v);
     // The phone's first tap asks for the whole screen, which a resized window refuses.
     Element.prototype.requestFullscreen = undefined;
-  }, theme);
+  }, {t: theme, local});
   await page.goto(`${B}/login`);
   await page.fill('input[autocomplete=username]', user);
   await page.fill('input[type=password]', PASS);
@@ -292,6 +295,22 @@ async function rules(o) {
   await owner('DELETE', 'classDays/CB');
   // The week's problem numbers (scripts/insights.mjs): anyone reads them, only the teacher (the agent) writes.
   check('rules: problem numbers: anyone reads, a student or no one signed in can\'t write', (await as(null, 'GET', 'insights')) === 200 && (await as(a, 'PUT', 'insights/1797004800000/at', 1)) === 401 && (await as(null, 'PUT', 'insights/1797004800000/at', 1)) === 401);
+  // The «Ойлголоо» marks (lib/learn): a student marks their own problems, only with true and only a real number of a real
+  // test, and takes a mark back; reads their own marks; the teacher reads and writes all. Not another's, not signed out,
+  // not a disabled student.
+  const [A, C] = [o.A.localId, o.C.localId];
+  const dn = (uid, t, n) => `learnDone/${uid}/${t}/${n}`;
+  await owner('DELETE', 'learnDone');
+  check('rules: «Ойлголоо»: a student marks their own problem, only with true, only a real number of a real test', (await as(a, 'PUT', dn(A, '1A', 3), true)) === 200 && (await owner('GET', dn(A, '1A', 3))) === true && (await as(a, 'PUT', dn(A, '1A', 4), false)) === 401 && (await as(a, 'PUT', dn(A, '1A', 0), true)) === 401 && (await as(a, 'PUT', dn(A, '1A', 100), true)) === 401 && (await as(a, 'PUT', dn(A, 'zz', 1), true)) === 401);
+  check('rules: «Ойлголоо»: a student takes their own mark back', (await as(a, 'DELETE', dn(A, '1A', 3))) === 200 && (await owner('GET', dn(A, '1A', 3))) === null);
+  check('rules: «Ойлголоо»: not another student\'s marks, not signed out', (await as(a, 'PUT', dn(C, '1A', 1), true)) === 401 && (await as(null, 'PUT', dn(A, '1A', 1), true)) === 401 && (await owner('GET', `learnDone/${C}`)) === null);
+  await owner('PUT', dn(C, '1A', 2), true);
+  check('rules: «Ойлголоо»: a student reads their own marks, not another\'s, not all; the teacher reads and writes all', (await as(a, 'GET', `learnDone/${A}`)) === 200 && (await as(a, 'GET', `learnDone/${C}`)) === 401 && (await as(a, 'GET', 'learnDone')) === 401 && (await as(null, 'GET', `learnDone/${A}`)) === 401 && (await as(o.T.idToken, 'GET', 'learnDone')) === 200 && (await as(o.T.idToken, 'PUT', dn(A, '1A', 5), true)) === 200);
+  await owner('PUT', `users/${A}/disabled`, true);
+  const blocked = await as(a, 'PUT', dn(A, '1A', 6), true);
+  await owner('DELETE', `users/${A}/disabled`);
+  check('rules: «Ойлголоо»: a disabled student marks nothing', blocked === 401 && (await as(a, 'PUT', dn(A, '1A', 6), true)) === 200);
+  await owner('DELETE', 'learnDone');
 }
 
 // The pages opened in the sweeps were counted for the student, not for the teacher, and check/usage.cjs reads them.
@@ -378,6 +397,153 @@ async function flows(b, o) {
   await p.context().close();
 }
 
+// Waits (up to `ms`) until `pred` holds for what `read` gives back; the last thing read either way.
+async function until(read, pred, ms = 6000) {
+  const end = Date.now() + ms;
+  let v = await read();
+  while (!pred(v) && Date.now() < end) {
+    await sleep(100);
+    v = await read();
+  }
+  return v;
+}
+
+// «Сурах»: the «Ойлголоо» marks are kept on the account (lib/learn): a mark kept on the phone moves into it, a tap saves
+// it, another phone and the teacher see it.
+async function learnFlow(b, o) {
+  const A = o.A.localId;
+  const old = `batnab.learn.${A}.1A`;
+  await owner('PUT', 'learn/1A', {1: {a: 'B', rule: 'Шалгах дүрэм', steps: ['Эхний алхам', 'Хоёр дахь алхам']}, 2: {a: 'A', steps: ['Нэг алхам']}});
+  await owner('PUT', 'learnIndex/1A', {n: 2, at: Date.now()});
+  await owner('DELETE', `learnDone/${A}`);
+  try {
+    // A phone that still keeps problem 2 on the device (marks were kept there before).
+    const p = await login(b, 'chk1', devices['Pixel 7'], 'dark', {[old]: '[2]'});
+    await p.goto(`${B}/learn/1A?n=1`);
+    await p.locator('[data-done]').first().waitFor({timeout: 15000});
+    const moved = await until(() => owner('GET', `learnDone/${A}/1A/2`), (v) => v === true);
+    await sleep(500);
+    check('flow: «Ойлголоо»: a mark kept on the phone moves into the account and leaves the phone', moved === true && (await p.evaluate((k) => localStorage.getItem(k), old)) === null);
+    await p.locator('[data-done]').first().click();
+    const tapped = await until(() => owner('GET', `learnDone/${A}/1A/1`), (v) => v === true);
+    check('flow: «Ойлголоо»: a tap saves the mark in the account', tapped === true && (await p.locator('[data-done]').first().getAttribute('aria-pressed')) === 'true');
+    check('flow: «Ойлголоо»: no page errors', !p.errs.length, p.errs.join(' | '));
+    await p.context().close();
+    // Another phone, nothing kept on it: both marks are there.
+    const q = await login(b, 'chk1', devices['iPhone 13'], 'dark');
+    await q.goto(`${B}/learn/1A?n=1`);
+    await q.locator('[data-done]').first().waitFor({timeout: 15000});
+    const shown = await until(() => q.locator('[data-learn-progress]').innerText(), (v) => /2\s*\/\s*2/.test(v));
+    check('flow: «Ойлголоо»: another phone shows both marks', (await q.locator('[data-done]').first().getAttribute('aria-pressed')) === 'true' && /2\s*\/\s*2/.test(shown), shown);
+    await q.context().close();
+    // The teacher sees how many students understood each problem (of a test someone took: the problems' page needs it).
+    await owner('PUT', `results/${A}/1A/chkL`, {answers: 'A'.repeat(30), seconds: 60, at: Date.now()});
+    const t = await login(b, 'chkt', {viewport: {width: 1280, height: 900}}, 'light');
+    await t.goto(`${B}/admin?tab=overview&test=1A&view=questions&q=1`);
+    await t.locator('main').waitFor();
+    const text = await until(() => t.locator('main').innerText().then((x) => x.replace(/\s+/g, ' ')), (v) => /«Сурах»-д ойлгосон: 1 сурагч/.test(v), 8000);
+    check('flow: «Ойлголоо»: the teacher sees how many understood a problem', /«Сурах»-д ойлгосон: 1 сурагч/.test(text), text.slice(0, 300));
+    await t.context().close();
+  } finally {
+    for (const p of ['learn/1A', 'learnIndex/1A', `learnDone/${A}`, `results/${A}/1A`]) await owner('DELETE', p);
+  }
+}
+
+// The games' best on a phone is kept per account: on a phone two students share, the second doesn't get the first's.
+async function gameFlow(b, o) {
+  const A = o.A.localId;
+  const record = (p) => until(() => p.locator('main').innerText().then((x) => x.replace(/\s+/g, ' ')), (v) => /Рекорд: 300/.test(v), 5000);
+  const open = async (user, local) => {
+    const p = await login(b, user, devices['Pixel 7'], 'dark', local);
+    await p.goto(`${B}/games/sprint`);
+    await p.locator('main').waitFor();
+    await sleep(2500);
+    return p;
+  };
+  // Student 1's own best, kept on this phone.
+  const own = await open('chk1', {[`batnab.game.${A}.sprint`]: '300'});
+  const ownText = await record(own);
+  check('flow: game record: a student sees their own best kept on the phone', /Рекорд: 300/.test(ownText), ownText.slice(0, 200));
+  await own.context().close();
+  // Student 2 on the same phone: the phone holds student 1's best, and the old key from before it was per account.
+  const other = await open('chk2', {[`batnab.game.${A}.sprint`]: '300', 'batnab.game.sprint': '300'});
+  const otherText = await record(other);
+  check('flow: game record: another student on the same phone does not get it', !/Рекорд/.test(otherText), otherText.slice(0, 200));
+  check('flow: game record: no page errors', !other.errs.length, other.errs.join(' | '));
+  await other.context().close();
+  // The old key (it can't be told whose it is) is not read.
+  const stale = await open('chk1', {'batnab.game.sprint': '300'});
+  const staleText = await record(stale);
+  check('flow: game record: the old key from before it was per account is not read', !/Рекорд/.test(staleText), staleText.slice(0, 200));
+  await stale.context().close();
+}
+
+// The teacher's answer keys: the sheet follows a key changed elsewhere (another tab, another device); real edits stay,
+// with a notice that the stored key changed meanwhile, and saving then is the teacher's choice.
+async function keysFlow(b) {
+  const K0 = 'ABCDE'.repeat(6);
+  const at = (k, i, c) => k.slice(0, i) + c + k.slice(i + 1);
+  const read = (p) =>
+    p.evaluate(() => {
+      let draft = '';
+      for (let i = 1; i <= 30; i++) {
+        const on = document.querySelector(`[role=radiogroup][aria-label="${i}-р бодлогын зөв хариулт"] [role=radio][aria-checked=true]`);
+        draft += on ? 'ABCDE'[['А', 'Б', 'В', 'Г', 'Д'].indexOf(on.textContent.trim())] : '-';
+      }
+      const bar = [...document.querySelectorAll('div.fixed.bottom-0')].map((d) => d.innerText.replace(/\s+/g, ' ')).find((x) => x.includes('хадгалаагүй')) ?? null;
+      const notice = [...document.querySelectorAll('[role=alert]')].map((a) => a.innerText).find((x) => x.includes('өөр таб')) ?? null;
+      return {draft, bar, notice};
+    });
+  const tap = (p, i, ci) => p.locator(`[role=radiogroup][aria-label="${i + 1}-р бодлогын зөв хариулт"] [role=radio]`).nth(ci).click();
+  const barButton = (p, name) => p.locator('div.fixed.bottom-0').getByRole('button', {name, exact: true});
+  await owner('PUT', 'keys/8A', K0);
+  const t = await login(b, 'chkt', {viewport: {width: 1280, height: 900}}, 'light');
+  try {
+    await t.goto(`${B}/admin?tab=keys&test=8A`);
+    await t.locator('[role=radiogroup][aria-label="1-р бодлогын зөв хариулт"]').waitFor({timeout: 20000});
+    await sleep(600);
+    // Changed elsewhere while nothing is edited here: the new key shows, with no «хадгалаагүй» bar.
+    const K1 = at(K0, 0, 'B');
+    await owner('PUT', 'keys/8A', K1);
+    let s = await until(() => read(t), (v) => v.draft === K1);
+    await sleep(400);
+    s = await read(t);
+    check('flow: key sheet: a key changed elsewhere shows on an unedited sheet, no unsaved bar', s.draft === K1 && !s.bar && !s.notice, JSON.stringify(s));
+    // An edit here, then a change elsewhere: the edit stays, the notice says the key changed meanwhile.
+    await tap(t, 4, 0);
+    const mine = at(K1, 4, 'A');
+    s = await until(() => read(t), (v) => v.draft === mine && !!v.bar);
+    const edited = s.draft === mine && /1 өөрчлөлт хадгалаагүй/.test(s.bar ?? '') && !s.notice;
+    const K2 = at(K1, 9, 'B');
+    await owner('PUT', 'keys/8A', K2);
+    s = await until(() => read(t), (v) => !!v.notice);
+    check('flow: key sheet: an edit stays when the key changes elsewhere, with a notice and the count of what saving changes', edited && s.draft === mine && /2 өөрчлөлт хадгалаагүй/.test(s.bar ?? '') && !!s.notice, JSON.stringify(s));
+    // «Болих» takes the stored key, and later changes elsewhere load again.
+    await barButton(t, 'Болих').click();
+    s = await until(() => read(t), (v) => v.draft === K2 && !v.bar);
+    const back = s.draft === K2 && !s.bar && !s.notice;
+    const K3 = at(K2, 14, 'A');
+    await owner('PUT', 'keys/8A', K3);
+    s = await until(() => read(t), (v) => v.draft === K3);
+    await sleep(400);
+    s = await read(t);
+    check('flow: key sheet: «Болих» takes the stored key, and a later change elsewhere loads with no bar', back && s.draft === K3 && !s.bar && !s.notice, JSON.stringify(s));
+    // Saving after a change elsewhere is the teacher's choice: the sheet's key is stored, the notice goes.
+    await tap(t, 19, 0);
+    const kept = at(K3, 19, 'A');
+    await owner('PUT', 'keys/8A', at(K3, 24, 'A'));
+    s = await until(() => read(t), (v) => !!v.notice);
+    const warned = s.draft === kept && !!s.notice;
+    await barButton(t, 'Хадгалах').click();
+    s = await until(() => read(t), (v) => !v.bar && !v.notice);
+    check('flow: key sheet: «Хадгалах» after a change elsewhere stores the sheet\'s key', warned && (await owner('GET', 'keys/8A')) === kept && s.draft === kept && !s.bar && !s.notice, JSON.stringify(s));
+    check('flow: key sheet: no page errors', !t.errs.length, t.errs.join(' | '));
+  } finally {
+    await t.context().close();
+    await owner('DELETE', 'keys/8A');
+  }
+}
+
 // The week's problem numbers (scripts/insights.mjs, as on the agent's runs) from made-up students' tests, and the report
 // on them (check/insights.cjs): a share only from 3 students up.
 async function insights() {
@@ -451,6 +617,9 @@ async function main() {
       await usage();
       await insights();
       await flows(b, o);
+      await learnFlow(b, o);
+      await gameFlow(b, o);
+      await keysFlow(b);
     }
   } finally {
     await b.close();

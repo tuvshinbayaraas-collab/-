@@ -71,8 +71,8 @@ export async function setLead(uid: string, lead: boolean) {
 /** Removes the profile and all results. The sign-in account stays but can't do anything without a profile. */
 /**
  * The account's record, results, questions, topic answers (with the teacher's marks and their photos, and the times
- * done again), the time counted, their poll answers, their places on the games' boards and the English season's, and their
- * duels.
+ * done again), the time counted, their «Ойлголоо» marks, their poll answers, their places on the games' boards and
+ * the English season's, and their duels.
  */
 export async function deleteStudent(uid: string) {
   const read = async (path: string) => (await get(ref(db, path)).catch(() => null))?.val() ?? null;
@@ -90,6 +90,7 @@ export async function deleteStudent(uid: string) {
     [`topicWork/${uid}`]: null,
     [`topicRounds/${uid}`]: null,
     [`timeOn/${uid}`]: null,
+    [`learnDone/${uid}`]: null,
     [`bookReads/${uid}`]: null,
     [`bookStars/${uid}`]: null,
     // Their poll answers, ideas and picks.
