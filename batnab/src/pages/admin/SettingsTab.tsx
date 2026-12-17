@@ -23,7 +23,7 @@ export default function SettingsTab({data}: {data: AdminData}) {
     setError('');
     saveSetting(name, value).then(flash, (e) => setError((e as Error).message));
   };
-  const row = (name: 'retakes' | 'leaderboard' | 'photos' | 'shuffleChoices' | 'games', title: string, text: string) => (
+  const row = (name: 'retakes' | 'leaderboard' | 'photos' | 'shuffleChoices' | 'games' | 'classGoal', title: string, text: string) => (
     <Switch on={settings[name]} onChange={(on) => change(name, on)} className="items-start p-5">
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">{title}</span>
@@ -73,6 +73,11 @@ export default function SettingsTab({data}: {data: AdminData}) {
           'games',
           'Тоглоом',
           'Сурагчид Тоглоом хэсэгт таван математик тоглоом тоглож, өдөр бүр шинэ сорил хийж, ангидаа оноогоор өрсөлдөнө. 14 хоног тутам тоглоом бүрийн эхний гурав медаль авна. Хичээлийн үеэр хэрэггүй бол унтраана.',
+        )}
+        {row(
+          'classGoal',
+          'Ангийн зорилго',
+          'Сурагч өдрийн дасгалаа дуусгасан өдөр бүр ангидаа 1 өдөр нэмнэ. Анги долоо хоногт хамтдаа хүрэл, мөнгө, алтанд хүрэхийг зорьж, өнөөдөр хэн хийснийг харна. Унтраавал нүүр хуудаснаас алга болно.',
         )}
         {row(
           'shuffleChoices',

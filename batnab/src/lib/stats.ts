@@ -1,6 +1,7 @@
 // A student's daily practice streak and counters: stats/{uid} = {streak, best, last (the last day practised,
 // Ulaanbaatar date), learned (problems learned in the mistakes notebook), days: {date: problems done}}.
 import {ref, update} from 'firebase/database';
+import {addMyDay} from './classGoal';
 import {auth, db} from './firebase';
 import {useLive} from './live';
 import {sendKept} from './outbox';
@@ -40,6 +41,8 @@ export async function practised(s: Stats, count: number) {
   if (s.last === today) return;
   const streak = s.last === dayKey(serverNow() - DAY) ? s.streak + 1 : 1;
   const at = `stats/${uid}`;
+  // A day for the class's week too (lib/classGoal): a write of its own, so the streak is saved even if this isn't.
+  void addMyDay(uid).catch(() => {});
   await sendKept(
     uid,
     `d:${today}`,

@@ -115,6 +115,8 @@ const subscribe = (l: () => void) => {
 };
 
 export const useSession = () => useSyncExternalStore(subscribe, () => state);
+/** The session as it is now, outside a component. */
+export const currentSession = () => state;
 
 /** A student who may take tests and save results. */
 export const isStudent = (s: Session) => !!s.user && !!s.profile && !s.profile.disabled;

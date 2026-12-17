@@ -12,6 +12,7 @@ import {LETTERS, type Question, type Test} from '../../tests/types';
 import {gradeOf, mean, reports, testReport, timeAgo, type AdminData, type QuestionStat, type Student, type TestReport} from './data';
 import {useTest} from './useTest';
 import WeekBanner from './WeekBanner';
+import ClassGoals from './ClassGoals';
 import CopyCheck from './CopyCheck';
 import TestsNow from './TestsNow';
 import WeakTopics from './WeakTopics';
@@ -125,6 +126,8 @@ export default function Overview({data, test}: {data: AdminData; test?: string})
         <Stat label="Оролдлого" value={data.results.length} sub="энэ долоо хоногт" />
         <Stat label="Дундаж оноо" value={pct(mean(graded))} sub="эхний оролдлогоор" />
       </div>
+
+      <ClassGoals />
 
       {keyless.map((r) => (
         <Link key={r.info.id} href={`/admin?tab=keys&test=${r.info.id}`} className="flex items-center gap-3 rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-amber-200 hover:bg-amber-500/15">
