@@ -143,7 +143,7 @@ export default function Daily() {
           </div>
         )}
         {best && stats && <p className="mt-2 text-sm text-neutral-300">Хамгийн их: {stats.best ?? 0} өдөр</p>}
-        {total > 0 && doneCount === 0 && <p className="mt-2 text-sm text-neutral-400">Өдөр бүр {SIZE} бодлого. Дуусгавал 🔥 нэмэгдэнэ.</p>}
+        {total > 0 && doneCount === 0 && <p className="mt-2 text-sm text-neutral-400">Өнөөдөр {total} бодлого. Дуусгавал 🔥 нэмэгдэнэ.</p>}
       </header>
 
       {!ready ? (
