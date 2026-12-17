@@ -7,6 +7,7 @@ import {liveOn, useLiveQuiz} from '../lib/liveQuiz';
 import {dueCount, useMistakes} from '../lib/mistakes';
 import {usePrefs} from '../lib/prefs';
 import {useWide} from '../lib/wide';
+import ClassGoal from './ClassGoal';
 import ClassPolls from './ClassPolls';
 import Polls from './Polls';
 import {useMyResults} from '../lib/results';
@@ -182,6 +183,8 @@ export default function Today({uid, classId}: {uid: string; classId?: string}) {
           </ul>
         </section>
       )}
+
+      <ClassGoal uid={uid} cls={classId} />
 
       {/* On a computer they're down the side of the page, with their names (Home). */}
       {!wide && <Shortcuts uid={uid} full={prefs.fullCards} />}

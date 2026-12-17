@@ -43,6 +43,9 @@
       "games": {
         ".validate": "newData.isBoolean()"
       },
+      "classGoal": {
+        ".validate": "newData.isBoolean()"
+      },
       "$other": {
         ".validate": false
       }
@@ -1010,6 +1013,20 @@
         ".read": "auth != null && root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true && root.child('users').child(auth.uid).child('class').val() === $cls",
         "$uid": {
           ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
+        }
+      }
+    },
+    "classDays": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$cls": {
+        ".read": "auth != null && root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true && root.child('users').child(auth.uid).child('class').val() === $cls",
+        "$day": {
+          ".validate": "$day.matches(/^[0-9]{5}$/)",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid && !data.exists() && root.child('users').child($uid).child('username').exists() && root.child('users').child($uid).child('disabled').val() !== true && root.child('users').child($uid).child('class').val() === $cls && root.child('settings/classGoal').val() !== false && ($day === ((now + 28800000 - ((now + 28800000) % 86400000)) / 86400000) + '' || $day === ((now - 57600000 - ((now - 57600000) % 86400000)) / 86400000) + '')",
+            ".validate": "newData.isNumber() && newData.val() === now"
+          }
         }
       }
     },

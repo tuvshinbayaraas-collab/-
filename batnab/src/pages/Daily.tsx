@@ -1,5 +1,6 @@
 import {Flame} from 'lucide-react';
 import {useEffect, useMemo, useRef, useState} from 'react';
+import {ClassGoalNote} from '../components/ClassGoal';
 import {InactiveNote, LockedNote} from '../components/Notices';
 import {ResultCard} from '../components/Perfect';
 import {MistakeItem, mistakeExists, useLastSeen} from '../components/Practice';
@@ -150,11 +151,14 @@ export default function Daily() {
               {saved.done.length}/{saved.items.length}
             </span>
           </div>
-          {finished && (
+          {finished ? (
             <ResultCard perfect="exam" id={`daily-${uid}-${day}`} className="mt-4">
               <p className="text-lg font-bold">🔥 {Math.max(streak, 1)} өдөр дараалан!</p>
               <p className="mt-1 text-sm text-neutral-300">Өнөөдрийн дасгал дууслаа. Маргааш дахиад ирээрэй.</p>
+              <ClassGoalNote uid={uid} cls={session.profile?.class} />
             </ResultCard>
+          ) : (
+            <ClassGoalNote uid={uid} cls={session.profile?.class} />
           )}
           <div className="mt-5 space-y-5">
             {saved.items.map((item, i) => {

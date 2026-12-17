@@ -2,7 +2,8 @@
 //   npm run check            small: typecheck, build, every page as a student (phone, dark) and the teacher (computer,
 //                            light): no page errors or error screens, axe (serious and critical), no sideways scroll at 320px.
 //   npm run check -- --big   also both looks for both, 200% text, the database rules' main locks, the page counts
-//                            (lib/usage) and a few flows (answer a problem, the notebook, change the profile and undo);
+//                            (lib/usage) and a few flows (answer a problem, the notebook, the class goal, change the
+//                            profile and undo);
 //                            notes the student's buttons under 44px (not a failure: the list to work down).
 // Needs firebase-tools (npx fetches it) and Playwright with its Chromium. Exit code 1 when anything failed.
 const {spawn, execSync} = require('child_process');
@@ -271,6 +272,23 @@ async function rules(o) {
   const n = `usage/${new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10)}/chk-rules/n`;
   const was = (await owner('GET', n)) ?? 0;
   check('rules: page counts: anyone reads, a student adds one, not more', (await as(null, 'GET', 'usage')) === 200 && (await as(a, 'PUT', n, was + 1)) === 200 && (await as(a, 'PUT', n, was + 5)) === 401 && (await as(null, 'PUT', n, was + 2)) === 401);
+  // The class goal (lib/classGoal): a student adds their own day, today's or yesterday's, once, to their own class; the
+  // class reads it, no one else does.
+  const day = Math.floor((Date.now() + 8 * 3600e3) / DAY);
+  const ts = {'.sv': 'timestamp'};
+  const mark = (d, cls = 'CA', uid = o.A.localId) => `classDays/${cls}/${d}/${uid}`;
+  await owner('DELETE', `classDays/CA/${day}/${o.A.localId}`);
+  await owner('DELETE', `classDays/CA/${day - 1}/${o.A.localId}`);
+  check('rules: class goal: the class reads its days, not another\'s, not signed out', (await as(a, 'GET', 'classDays/CA')) === 200 && (await as(a, 'GET', 'classDays/CB')) === 401 && (await as(null, 'GET', 'classDays/CA')) === 401 && (await as(a, 'GET', 'classDays')) === 401);
+  check('rules: class goal: today\'s and yesterday\'s day, once each', (await as(a, 'PUT', mark(day), ts)) === 200 && (await as(a, 'PUT', mark(day), ts)) === 401 && (await as(a, 'DELETE', mark(day))) === 401 && (await as(a, 'PUT', mark(day - 1), ts)) === 200);
+  check('rules: class goal: not an older or a later day, not another class or student, only the server\'s time', (await as(a, 'PUT', mark(day - 2), ts)) === 401 && (await as(a, 'PUT', mark(day + 1), ts)) === 401 && (await as(a, 'PUT', mark(day, 'CB'), ts)) === 401 && (await as(a, 'PUT', mark(day, 'CA', o.C.localId), ts)) === 401 && (await as(o.C.idToken, 'PUT', mark(day, 'CB', o.C.localId), 123)) === 401);
+  await owner('PUT', 'settings/classGoal', false);
+  const off = await as(o.C.idToken, 'PUT', mark(day, 'CB', o.C.localId), ts);
+  await owner('DELETE', 'settings/classGoal');
+  check('rules: class goal: nothing is added while the teacher has it off', off === 401 && (await as(o.C.idToken, 'PUT', mark(day, 'CB', o.C.localId), ts)) === 200);
+  await owner('DELETE', `classDays/CA/${day}/${o.A.localId}`);
+  await owner('DELETE', `classDays/CA/${day - 1}/${o.A.localId}`);
+  await owner('DELETE', 'classDays/CB');
 }
 
 // The pages opened in the sweeps were counted for the student, not for the teacher, and check/usage.cjs reads them.
@@ -297,6 +315,27 @@ async function flows(b, o) {
   await p.locator('main').waitFor();
   await sleep(2000);
   check('flow: the notebook lists the problem missed', /Гуравдугаар/.test(await p.locator('main').innerText()));
+  // The class goal: a classmate's day with their name; a day already practised (on another phone, say) goes in for the
+  // class from the home page.
+  const day = Math.floor((Date.now() + 8 * 3600e3) / DAY);
+  const date = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+  await owner('PUT', 'classRoster/CA', {[o.A.localId]: 'Нэг Сурагч', chkf: 'Шалгах Найз'});
+  await owner('PUT', `classDays/CA/${day}/chkf`, Date.now());
+  await owner('PUT', `stats/${o.A.localId}`, {streak: 1, best: 1, last: date, days: {[date]: 5}});
+  await p.goto(`${B}/`);
+  const card = p.locator('[data-class-goal]');
+  await card.waitFor();
+  await sleep(2500);
+  const added = await owner('GET', `classDays/CA/${day}/${o.A.localId}`);
+  const said = await card.innerText();
+  check('flow: class goal: the day practised goes in for the class, the card says so', typeof added === 'number' && /Чи өнөөдөр ангидаа 1 өдөр нэмсэн/.test(said) && /Шалгах Найз/.test(said), said.slice(0, 300));
+  await card.getByRole('button', {name: 'Хэн нэмсэн'}).click();
+  const list = p.locator('[data-class-goal-list]');
+  await list.waitFor();
+  const who = await list.innerText();
+  check('flow: class goal: «Хэн нэмсэн» lists who added days', /Чи/.test(who) && /Шалгах Найз/.test(who), who);
+  await p.keyboard.press('Escape');
+  await sleep(600);
   // The profile: as others see it; change the nickname, back to the view, undo.
   await p.goto(`${B}/profile`);
   await p.locator('[data-profile-view]').waitFor();
