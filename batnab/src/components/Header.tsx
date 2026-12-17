@@ -148,7 +148,7 @@ export default function Header() {
               !ready && <span className="block h-[34px] w-[34px]" />
             )}
             <div className="relative">
-              <button onClick={() => setMenuOpen((o) => !o)} aria-label="Миний бүртгэл" className="block rounded-full">
+              <button onClick={() => setMenuOpen((o) => !o)} aria-label="Миний бүртгэл" className="hit block rounded-full">
                 <Avatar name={name} photo={profile?.photo} frame={profile?.frame} size={32} />
               </button>
               {menuOpen && (

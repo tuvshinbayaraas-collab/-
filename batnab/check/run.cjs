@@ -2,7 +2,8 @@
 //   npm run check            small: typecheck, build, every page as a student (phone, dark) and the teacher (computer,
 //                            light): no page errors or error screens, axe (serious and critical), no sideways scroll at 320px.
 //   npm run check -- --big   also both looks for both, 200% text, the database rules' main locks, the page counts
-//                            (lib/usage) and a few flows (answer a problem, the notebook, change the profile and undo).
+//                            (lib/usage) and a few flows (answer a problem, the notebook, change the profile and undo);
+//                            notes the student's buttons under 44px (not a failure: the list to work down).
 // Needs firebase-tools (npx fetches it) and Playwright with its Chromium. Exit code 1 when anything failed.
 const {spawn, execSync} = require('child_process');
 const fs = require('fs');
@@ -150,7 +151,24 @@ async function login(b, user, device, theme) {
 }
 
 const BROKEN = /Алдаа гарлаа|Хуудсыг ачаалж чадсангүй|Хуудас олдсонгүй/;
-async function sweep(page, url, label, {text200 = false} = {}) {
+// Buttons and links a finger can't reach 44px each way (CLAUDE.md), with the `hit` reach counted; an inline link in
+// running text is left out (WCAG 2.5.8). A note, not a failure: the list to work down.
+const smallTaps = (page) =>
+  page.evaluate(() => {
+    const out = new Set();
+    for (const e of document.querySelectorAll('button, a[href], [role=button], [role=tab], [role=radio], input:not([type=hidden]), select, summary')) {
+      const r = e.getBoundingClientRect();
+      if (!r.width || !r.height || getComputedStyle(e).visibility === 'hidden' || e.closest('[aria-hidden=true],[inert]')) continue;
+      if (r.width >= 43.5 && r.height >= 43.5) continue;
+      const after = getComputedStyle(e, '::after');
+      if (after.content !== 'none' && after.position === 'absolute') continue;
+      if (e.tagName === 'A' && getComputedStyle(e).display === 'inline' && /\S/.test((e.parentElement.innerText || '').replace(e.innerText, ''))) continue;
+      out.add(`${Math.round(r.width)}x${Math.round(r.height)} «${(e.innerText || e.getAttribute('aria-label') || e.title || '').trim().slice(0, 20).replace(/\s+/g, ' ')}»`);
+    }
+    return [...out];
+  });
+
+async function sweep(page, url, label, {text200 = false, taps = false} = {}) {
   page.errs.length = 0;
   await page.goto(B + url);
   await page.locator('main').waitFor();
@@ -165,6 +183,10 @@ async function sweep(page, url, label, {text200 = false} = {}) {
   const bad = ax.filter((v) => v.impact === 'serious' || v.impact === 'critical');
   check(`${label}: axe`, !bad.length, bad.map((v) => `${v.id}(${v.impact}) ${v.where}`).join(' ## '));
   for (const v of ax.filter((v) => !bad.includes(v))) note(`${label}: axe ${v.impact}: ${v.id} ${v.where}`);
+  if (taps) {
+    const t = await smallTaps(page);
+    if (t.length) note(`${label}: under 44px (${t.length}): ${t.slice(0, 5).join(', ')}`);
+  }
   const vp = page.viewportSize();
   const wide = () => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   // What sticks out past the right edge: boxes whose parent fits, and lines of text (a long word in a box that fits).
@@ -328,7 +350,7 @@ async function main() {
     const looks = BIG ? ['dark', 'light'] : [null];
     for (const look of looks) {
       const s = await login(b, 'chk1', devices['Pixel 7'], look ?? 'dark');
-      for (const u of STUDENT(o)) await sweep(s, u, `student ${look ?? 'dark'} ${u}`, {text200: BIG});
+      for (const u of STUDENT(o)) await sweep(s, u, `student ${look ?? 'dark'} ${u}`, {text200: BIG, taps: BIG && look === 'dark'});
       await s.context().close();
       const t = await login(b, 'chkt', {viewport: {width: 1280, height: 900}}, look ?? 'light');
       for (const u of TEACHER(o)) await sweep(t, u, `teacher ${look ?? 'light'} ${u}`, {text200: BIG});

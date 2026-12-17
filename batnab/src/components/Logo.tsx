@@ -25,7 +25,7 @@ export function LogoMark({size = 30, className = ''}: {size?: number; className?
 /** The mark and the name, to the home page. */
 export default function Logo() {
   return (
-    <Link href="/" className="flex shrink-0 items-center gap-2.5 rounded-lg" aria-label="Batnab нүүр">
+    <Link href="/" className="hit flex shrink-0 items-center gap-2.5 rounded-lg" aria-label="Batnab нүүр">
       <LogoMark />
       <span className="text-xl font-extrabold tracking-tight">Batnab</span>
     </Link>
