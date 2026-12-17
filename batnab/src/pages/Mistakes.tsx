@@ -12,7 +12,7 @@ import {dayLabel, serverNow} from '../lib/time';
 import {forClassOf, readKey, useMarks, useProgress, useTopics, verdict} from '../lib/topics';
 import Loading from '../components/Loading';
 
-const PAGE = 10;
+const PAGE = 3;
 const when = whenNext;
 
 type Tab = 'due' | 'all' | 'learned' | 'notes';
@@ -49,24 +49,27 @@ export default function Mistakes() {
   if (!session.ready) return <Loading />;
   if (!session.user) return <LockedNote text="Алдааны дэвтрээ харахын тулд нэвтэрнэ үү." />;
   if (!uid) return session.admin ? <p className="py-24 text-center text-neutral-400">Алдааны дэвтэр сурагчдад зориулагдсан.</p> : <InactiveNote blocked={!!session.profile?.disabled} />;
-  if (!mistakes || !topics) return <Loading />;
+  // Until the notebook and topics are read, the page's frame shows and only the list waits.
+  const ready = !!mistakes && !!topics;
+  const ms = mistakes ?? [];
+  const ts = topics ?? [];
 
   const now = serverNow();
-  const there = mistakes.filter((m) => mistakeExists(m, topics));
-  const inTopic = (m: Mistake) => !topic || mistakeTopic(m, topics).key === topic;
+  const there = ready ? ms.filter((m) => mistakeExists(m, ts)) : [];
+  const inTopic = (m: Mistake) => !topic || mistakeTopic(m, ts).key === topic;
   const list = there.filter((m) => !m.done && inTopic(m)).sort((a, b) => a.next - b.next || a.at - b.at);
   const learned = there.filter((m) => !!m.done && inTopic(m)).sort((a, b) => b.done! - a.done!);
   const notes = there.filter((m) => !!m.note && inTopic(m)).sort((a, b) => b.at - a.at);
   // Oldest mistakes first, in an order that stays put while they are solved (solving one moves its `next`).
   const due = [...new Set([...kept, ...list.filter((m) => isDue(m, now)).map((m) => m.id)])]
     .map(find)
-    .filter((m): m is Mistake => !!m && mistakeExists(m, topics) && inTopic(m))
+    .filter((m): m is Mistake => !!m && mistakeExists(m, ts) && inTopic(m))
     .sort((a, b) => a.at - b.at || a.id.localeCompare(b.id));
   const dueCount = list.filter((m) => isDue(m, now)).length;
   // By topic: the problems still in the notebook, most first.
   const byTopic = new Map<string, {name: string; n: number}>();
   for (const m of there.filter((x) => !x.done)) {
-    const t = mistakeTopic(m, topics);
+    const t = mistakeTopic(m, ts);
     byTopic.set(t.key, {name: t.name, n: (byTopic.get(t.key)?.n ?? 0) + 1});
   }
   const chips = [...byTopic.entries()].sort((a, b) => b[1].n - a[1].n);
@@ -80,9 +83,9 @@ export default function Mistakes() {
       type="button"
       onClick={() => setTab(t)}
       aria-pressed={tab === t}
-      className={`min-w-0 rounded-2xl px-1.5 py-3 text-center sm:p-4 ${tab === t ? 'bg-neutral-800 ring-1 ring-neutral-600' : 'bg-neutral-900 hover:bg-neutral-800/70'}`}
+      className={`hit min-h-[44px] min-w-0 rounded-2xl px-1.5 py-3 text-center sm:p-4 ${tab === t ? 'bg-neutral-800 ring-1 ring-neutral-600' : 'bg-neutral-900 hover:bg-neutral-800/70'}`}
     >
-      <p className={`text-2xl font-bold tabular-nums ${tone}`}>{value}</p>
+      {ready ? <p className={`text-2xl font-bold tabular-nums ${tone}`}>{value}</p> : <p className="mx-auto my-1 h-6 w-6 animate-pulse rounded bg-neutral-800" aria-hidden />}
       <p className="text-xs text-neutral-400">{label}</p>
     </button>
   );
@@ -96,9 +99,13 @@ export default function Mistakes() {
         </span>
         <div className="min-w-0">
           <h1 className="text-2xl font-bold">Алдааны дэвтэр</h1>
-          <p className="text-sm text-neutral-400">
-            Алдсан бодлого энд цуглана. Маргааш, 3, 7 хоногийн дараа дахин гарна. {STEPS} удаа зөв бодвол «Сурсан»-д орно.
-          </p>
+          <p className="text-sm text-neutral-400">Алдсан бодлого энд цуглаж, дахин гарна.</p>
+          <details className="text-sm text-neutral-400">
+            <summary className="hit cursor-pointer text-blue-400 hover:underline">Дэлгэрэнгүй</summary>
+            <p className="pb-2">
+              Маргааш, 3, 7 хоногийн дараа дахин гарна. {STEPS} удаа зөв бодвол «Сурсан»-д орно.
+            </p>
+          </details>
         </div>
       </header>
 
@@ -109,53 +116,63 @@ export default function Mistakes() {
         {tile('notes', 'Тэмдэглэл', notes.length, 'text-amber-300')}
       </div>
 
-      {chips.length > 1 && (
-        <div className="-mx-4 mt-3 flex gap-1.5 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden" role="group" aria-label="Сэдвээр шүүх">
-          <button
-            type="button"
-            onClick={() => setTopic(null)}
-            aria-pressed={!topic}
-            className={`shrink-0 rounded-full px-3 py-1.5 text-sm ${!topic ? 'bg-neutral-100 text-neutral-900' : 'bg-neutral-800 text-neutral-300'}`}
-          >
-            Бүх сэдэв
-          </button>
-          {chips.map(([key, c]) => (
-            <button
-              key={key}
-              type="button"
-              onClick={() => setTopic(topic === key ? null : key)}
-              aria-pressed={topic === key}
-              className={`shrink-0 rounded-full px-3 py-1.5 text-sm ${topic === key ? 'bg-rose-500/20 text-rose-100 ring-1 ring-rose-400/60' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
-            >
-              {c.name} · <b className="tabular-nums">{c.n}</b>
-            </button>
-          ))}
-        </div>
+      {ready && (chips.length > 1 || whys.length > 0 || !!topic) && (
+        <details className="mt-3 rounded-2xl bg-neutral-900 text-sm">
+          <summary className="hit flex min-h-[44px] cursor-pointer items-center gap-2 px-4 py-2 font-medium">
+            <span>Шүүлтүүр ба шалтгаан</span>
+            {topic && <span className="min-w-0 rounded-full bg-rose-500/20 px-2.5 py-0.5 text-xs text-rose-100 [overflow-wrap:anywhere]">{byTopic.get(topic)?.name ?? 'Сэдэв'}</span>}
+          </summary>
+          <div className="px-4 pb-4">
+            {chips.length > 1 && (
+              <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Сэдвээр шүүх">
+                <button
+                  type="button"
+                  onClick={() => setTopic(null)}
+                  aria-pressed={!topic}
+                  className={`hit min-h-[44px] shrink-0 rounded-full px-3 py-1.5 text-sm ${!topic ? 'bg-neutral-100 text-neutral-900' : 'bg-neutral-800 text-neutral-300'}`}
+                >
+                  Бүх сэдэв
+                </button>
+                {chips.map(([key, c]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => setTopic(topic === key ? null : key)}
+                    aria-pressed={topic === key}
+                    className={`hit min-h-[44px] shrink-0 rounded-full px-3 py-1.5 text-sm ${topic === key ? 'bg-rose-500/20 text-rose-100 ring-1 ring-rose-400/60' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
+                  >
+                    {c.name} · <b className="tabular-nums">{c.n}</b>
+                  </button>
+                ))}
+              </div>
+            )}
+            {whys.length > 0 && (
+              <div className="mt-3">
+                <p className="text-xs font-semibold text-neutral-300">Миний алдааны шалтгаан</p>
+                <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+                  {whys.map((w) => (
+                    <span key={w.id}>
+                      {w.name} <b className="tabular-nums">{w.n}</b>
+                    </span>
+                  ))}
+                </p>
+                <p className="mt-2 text-neutral-300">💡 {whys[0].tip}</p>
+              </div>
+            )}
+          </div>
+        </details>
       )}
 
-      {whys.length > 0 && (
-        <div className="mt-4 rounded-2xl bg-neutral-900 p-4 text-sm">
-          <p className="text-xs font-semibold text-neutral-300">Миний алдааны шалтгаан</p>
-          <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-            {whys.map((w) => (
-              <span key={w.id}>
-                {w.name} <b className="tabular-nums">{w.n}</b>
-              </span>
-            ))}
-          </p>
-          <p className="mt-2 text-neutral-300">💡 {whys[0].tip}</p>
-        </div>
-      )}
+      {!ready && <Loading small what="Бодлогуудыг ачаалж байна…" />}
 
-
-      {tab === 'due' &&
+      {ready && tab === 'due' &&
         (!due.length ? (
           <div className="mt-6 rounded-2xl bg-neutral-900 p-8 text-center">
             <Sparkles size={28} className="mx-auto text-amber-300" />
-            <p className="mt-3 font-semibold">{list.length ? 'Өнөөдөр давтах бодлого алга!' : 'Дэвтэр хоосон байна'}</p>
+            <p className="mt-3 font-semibold">{list.length ? 'Өнөөдөр давтах бодлого алга' : 'Дэвтэр хоосон байна'}</p>
             <p className="mt-1 text-sm text-neutral-400">
-              {list.length ? 'Дараагийн давталт ' + when(list[0].next, now) + '.' : 'Тест, сэдвийн бодлогод алдвал энд нэмэгдэнэ.'}{' '}
-              <Link href="/daily" className="text-blue-400 hover:underline">
+              {list.length ? 'Дараагийн давталт ' + when(list[0].next, now) + '.' : 'Алдсан бодлого энд нэмэгдэнэ.'}{' '}
+              <Link href="/daily" className="hit text-blue-400 hover:underline">
                 Өдрийн дасгал
               </Link>
             </p>
@@ -163,24 +180,24 @@ export default function Mistakes() {
         ) : (
           <div className="mt-5 space-y-6">
             {due.slice(0, shown).map((m) => (
-              <MistakeItem key={m.id} m={m} topics={topics} testKey={m.s === 't' ? keys[m.t] : undefined} stats={stats} />
+              <MistakeItem key={m.id} m={m} topics={ts} testKey={m.s === 't' ? keys[m.t] : undefined} stats={stats} />
             ))}
             {due.length > shown && (
-              <button onClick={() => setShown((n) => n + PAGE)} className="w-full rounded-full bg-neutral-800 py-2.5 text-sm font-medium hover:bg-neutral-700">
+              <button onClick={() => setShown((n) => n + PAGE)} className="hit min-h-[44px] w-full rounded-full bg-neutral-800 py-2.5 text-sm font-medium hover:bg-neutral-700">
                 Дараагийн {Math.min(PAGE, due.length - shown)} бодлого ({due.length - shown} үлдсэн)
               </button>
             )}
           </div>
         ))}
 
-      {tab === 'all' && (
+      {ready && tab === 'all' && (
         <ul className="mt-5 divide-y divide-neutral-800 rounded-2xl bg-neutral-900">
           {list.map((m) => (
             <li key={m.id} className="flex items-center gap-3 px-4 py-3">
               <span className="min-w-0 flex-1">
-                <span className="block font-medium [overflow-wrap:anywhere]">{mistakeLabel(m, topics)}</span>
+                <span className="block font-medium [overflow-wrap:anywhere]">{mistakeLabel(m, ts)}</span>
                 <span className="block text-xs text-neutral-500">
-                  {mistakeTopic(m, topics).name} · Дараагийн давталт: {when(m.next, now)}
+                  {mistakeTopic(m, ts).name} · {when(m.next, now)}
                   {m.why && ` · ${whyName(m)}`}
                 </span>
                 {m.note && <span className="mt-1 block text-xs text-amber-100/90 [overflow-wrap:anywhere]">📝 {m.note}</span>}
@@ -201,7 +218,7 @@ export default function Mistakes() {
         </ul>
       )}
 
-      {(tab === 'learned' || tab === 'notes') && (
+      {ready && (tab === 'learned' || tab === 'notes') && (
         <div className="mt-5 space-y-3">
           {tab === 'learned' && learnedCount > learned.length && !topic && (
             <p className="text-xs text-neutral-500">Өмнө нь сурсан {learnedCount - learned.length} бодлого энд харагдахгүй. Тэр үед сурсан бодлогыг дэвтрээс хасдаг байсан.</p>
@@ -212,17 +229,17 @@ export default function Mistakes() {
                 type="button"
                 onClick={() => setOpened(opened === m.id ? null : m.id)}
                 aria-expanded={opened === m.id}
-                className="flex w-full items-center gap-3 rounded-2xl px-4 py-3 text-left hover:bg-neutral-800/50"
+                className="flex min-h-[44px] w-full items-center gap-3 rounded-2xl px-4 py-3 text-left hover:bg-neutral-800/50"
               >
                 {m.done ? <CheckCircle2 size={18} className="shrink-0 text-green-400" /> : <NotebookPen size={18} className="shrink-0 text-rose-300" />}
                 <span className="min-w-0 flex-1">
-                  <span className="block font-medium [overflow-wrap:anywhere]">{mistakeLabel(m, topics)}</span>
+                  <span className="block font-medium [overflow-wrap:anywhere]">{mistakeLabel(m, ts)}</span>
                   <span className="block text-xs text-neutral-500">
-                    {mistakeTopic(m, topics).name}
+                    {mistakeTopic(m, ts).name}
                     {m.done ? ` · сурсан ${dayLabel(m.done)}` : ` · давтах ${when(m.next, now)}`}
                     {m.why && ` · ${whyName(m)}`}
                   </span>
-                  {m.note && <span className="mt-1 block whitespace-pre-wrap text-sm text-amber-100 [overflow-wrap:anywhere]">📝 {m.note}</span>}
+                  {m.note && opened !== m.id && <span className="mt-1 block whitespace-pre-wrap text-sm text-amber-100 [overflow-wrap:anywhere]">📝 {m.note}</span>}
                 </span>
                 <ChevronDown size={16} className={`shrink-0 text-neutral-500 transition-transform ${opened === m.id ? 'rotate-180' : ''}`} />
               </button>
@@ -230,14 +247,14 @@ export default function Mistakes() {
                 <div className="space-y-3 border-t border-neutral-800 p-3">
                   {m.done || !isDue(m, now) ? (
                     <>
-                      <MistakeItem m={m} topics={topics} testKey={m.s === 't' ? keys[m.t] : undefined} stats={stats} practice />
+                      <MistakeItem m={m} topics={ts} testKey={m.s === 't' ? keys[m.t] : undefined} stats={stats} practice />
                       <NotebookTools m={m} />
                     </>
                   ) : (
-                    <MistakeItem m={m} topics={topics} testKey={m.s === 't' ? keys[m.t] : undefined} stats={stats} />
+                    <MistakeItem m={m} topics={ts} testKey={m.s === 't' ? keys[m.t] : undefined} stats={stats} />
                   )}
                   {m.done && (
-                    <button type="button" onClick={() => void reopen(m)} className="flex items-center gap-1.5 rounded-full bg-neutral-800 px-3.5 py-1.5 text-sm font-medium hover:bg-neutral-700">
+                    <button type="button" onClick={() => void reopen(m)} className="hit flex min-h-[44px] items-center gap-1.5 rounded-full bg-neutral-800 px-3.5 py-1.5 text-sm font-medium hover:bg-neutral-700">
                       <RotateCcw size={15} /> Дахин дэвтэрт оруулах
                     </button>
                   )}
@@ -248,8 +265,8 @@ export default function Mistakes() {
           {!(tab === 'learned' ? learned : notes).length && (
             <p className="rounded-2xl bg-neutral-900 px-4 py-6 text-center text-sm text-neutral-400">
               {tab === 'learned'
-                ? `${STEPS} шатаа давсан бодлого энд орно.${list.length ? ` Дэвтэрт ${list.length} бодлого замдаа явж байна, хамгийн ахисан нь ${Math.max(...list.map((m) => m.box))}/${STEPS} шат.` : ''}`
-                : 'Бодлогын доорх «Тэмдэглэл нэмэх» товчоор өөртөө тэмдэглэл үлдээж болно.'}
+                ? `${STEPS} шатаа давсан бодлого энд орно.`
+                : 'Тэмдэглэл бодлогын доорх «Тэмдэглэл нэмэх» товчоор орно.'}
             </p>
           )}
         </div>
