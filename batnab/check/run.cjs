@@ -2,8 +2,8 @@
 //   npm run check            small: typecheck, build, every page as a student (phone, dark) and the teacher (computer,
 //                            light): no page errors or error screens, axe (serious and critical), no sideways scroll at 320px.
 //   npm run check -- --big   also both looks for both, 200% text, the database rules' main locks, the page counts
-//                            (lib/usage) and a few flows (answer a problem, the notebook, the class goal, change the
-//                            profile and undo);
+//                            (lib/usage), the week's problem numbers (scripts/insights.mjs) and a few flows (answer a
+//                            problem, the notebook, the class goal, change the profile and undo);
 //                            notes the student's buttons under 44px (not a failure: the list to work down).
 // Needs firebase-tools (npx fetches it) and Playwright with its Chromium. Exit code 1 when anything failed.
 const {spawn, execSync} = require('child_process');
@@ -289,6 +289,8 @@ async function rules(o) {
   await owner('DELETE', `classDays/CA/${day}/${o.A.localId}`);
   await owner('DELETE', `classDays/CA/${day - 1}/${o.A.localId}`);
   await owner('DELETE', 'classDays/CB');
+  // The week's problem numbers (scripts/insights.mjs): anyone reads them, only the teacher (the agent) writes.
+  check('rules: problem numbers: anyone reads, a student or no one signed in can\'t write', (await as(null, 'GET', 'insights')) === 200 && (await as(a, 'PUT', 'insights/1797004800000/at', 1)) === 401 && (await as(null, 'PUT', 'insights/1797004800000/at', 1)) === 401);
 }
 
 // The pages opened in the sweeps were counted for the student, not for the teacher, and check/usage.cjs reads them.
@@ -359,6 +361,38 @@ async function flows(b, o) {
   await p.context().close();
 }
 
+// The week's problem numbers (scripts/insights.mjs, as on the agent's runs) from made-up students' tests, and the report
+// on them (check/insights.cjs): a share only from 3 students up.
+async function insights() {
+  process.env.FIREBASE_DATABASE_EMULATOR_HOST = '127.0.0.1:9000';
+  const {initializeApp, getApps} = require('firebase-admin/app');
+  const {getDatabase} = require('firebase-admin/database');
+  const app = getApps().find((x) => x.name === 'check') ?? initializeApp({projectId: 'rgtbn-bb94f', databaseURL: `${DB}?${NS}`}, 'check');
+  const {updateInsights} = await import('../scripts/insights.mjs');
+  const fake = ['chkf1', 'chkf2', 'chkf3'];
+  const at = Date.now() - 1000;
+  await owner('DELETE', 'insights');
+  await owner('PUT', 'keys/99A', 'ABCD-');
+  await owner('PUT', 'keys/98A', 'AAAAA');
+  for (const [i, f] of fake.entries()) {
+    await owner('PUT', `users/${f}`, {username: f, name: 'Шалгах', class: 'CA'});
+    await owner('PUT', `results/${f}/99A/r1`, {answers: ['ABCDE', 'ABCAE', 'BBCAE'][i], seconds: 60, at});
+    if (i < 2) await owner('PUT', `results/${f}/98A/r1`, {answers: 'AAAAA', seconds: 60, at});
+  }
+  try {
+    const r = await updateInsights(getDatabase(app));
+    const week = Object.keys((await owner('GET', 'insights')) ?? {}).sort().pop();
+    const w = (await fetch(`${DB}/insights/${week}.json?${NS}`).then((x) => x.json())) ?? {};
+    const t = w.tests ?? {};
+    check('problem numbers: worked out, a share from 3 students up', r.weeks === 2 && t['99A']?.n === 3 && t['99A']?.avg === 75 && t['99A']?.q?.q1 === 33 && t['99A']?.q?.q4 === 67 && !('q5' in (t['99A']?.q ?? {})) && t['98A']?.n === 2 && !('q' in t['98A']) && !('avg' in t['98A']), JSON.stringify(t));
+    const s = await require('./insights.cjs').summary(`${DB}/?${NS}`);
+    check('problem numbers: the report reads them', /99A: 3 students, average 75%/.test(s.text) && /4-р бодлого: 67% wrong/.test(s.text) && /98A: 2 students \(too few/.test(s.text), s.text.slice(0, 600));
+  } finally {
+    for (const f of fake) (await owner('DELETE', `users/${f}`), await owner('DELETE', `results/${f}`));
+    for (const p of ['keys/99A', 'keys/98A', 'insights']) await owner('DELETE', p);
+  }
+}
+
 async function main() {
   const t0 = Date.now();
   const run = (name, cmd) => {
@@ -398,6 +432,7 @@ async function main() {
     if (BIG) {
       await rules(o);
       await usage();
+      await insights();
       await flows(b, o);
     }
   } finally {
