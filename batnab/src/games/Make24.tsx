@@ -1,5 +1,6 @@
 import {RotateCcw, SkipForward, Undo2} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
+import Fit from '../components/Fit';
 import {climb, ladder} from './adapt';
 import {apply, grade, isQ, levelOfSet, newPuzzle, OPS, q, show, solve, type Op, type Q} from './make24';
 import type {Play} from './Shell';
@@ -103,12 +104,13 @@ export default function Make24({play}: {play: Play}) {
 
   return (
     <div className="space-y-4">
-      <p className="text-center text-sm text-neutral-400">
+      {/* One line, whatever it says: the cards under it stay put. */}
+      <Fit nowrap className="h-5 text-center text-sm text-neutral-400">
         {state === 'won' ? '24 боллоо!' : state === 'wrong' ? '24 болсонгүй. Дахиад оролдоорой.' : sel === null ? 'Тоогоо сонго' : op === null ? 'Үйлдлээ сонго' : 'Нөгөө тоогоо сонго'}
         <span className="ml-2 text-neutral-500">
           · {GRADE[g]}, +{g} · бодсон: {solved}
         </span>
-      </p>
+      </Fit>
       <div className={`grid grid-cols-2 gap-3 ${state === 'wrong' ? 'animate-[shake_.4s_ease-in-out]' : ''}`} role="group" aria-label="Тоонууд">
         {cards.map((c) => (
           <button
@@ -116,7 +118,7 @@ export default function Make24({play}: {play: Play}) {
             type="button"
             onClick={() => tap(c)}
             aria-pressed={sel === c.id}
-            className={`flex h-24 items-center justify-center rounded-2xl text-4xl font-extrabold tabular-nums transition ${
+            className={`press flex h-24 items-center justify-center rounded-2xl text-4xl font-extrabold tabular-nums ${
               state === 'won' ? 'bg-green-500/25 text-green-200' : sel === c.id ? 'bg-blue-500 text-black ring-4 ring-blue-300/40' : 'bg-neutral-900 hover:bg-neutral-800'
             }`}
             data-card
@@ -134,7 +136,7 @@ export default function Make24({play}: {play: Play}) {
             disabled={sel === null || !!state}
             aria-pressed={op === o}
             aria-label={{'+': 'Нэмэх', '−': 'Хасах', '×': 'Үржих', '÷': 'Хуваах'}[o]}
-            className={`h-14 rounded-xl text-3xl font-bold disabled:opacity-40 ${op === o ? 'bg-amber-400 text-black' : 'bg-neutral-800 hover:bg-neutral-700'}`}
+            className={`press h-14 rounded-xl text-3xl font-bold disabled:opacity-40 ${op === o ? 'bg-amber-400 text-black' : 'bg-neutral-800 hover:bg-neutral-700'}`}
           >
             {o}
           </button>

@@ -1,5 +1,6 @@
 import {Check, X} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
+import Fit from '../components/Fit';
 import MathText from '../components/MathText';
 import {climb, ladder} from './adapt';
 import type {Play} from './Shell';
@@ -65,24 +66,23 @@ export default function TrueFalse({play}: {play: Play}) {
   return (
     <div className="space-y-4">
       <div className={`rounded-2xl p-6 text-center transition-colors ${shown ? (shown.good ? 'bg-green-500/15' : 'bg-red-500/15') : 'bg-neutral-900'}`} aria-live="polite">
-        <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">
+        <p className="text-xs font-semibold text-neutral-400">
           {cur.level}-р түвшин · Дараалан зөв: {streak}
           {bonus(streak) > 1 && <span className="ml-1.5 rounded-full bg-amber-500/20 px-1.5 py-px text-amber-200">×2</span>}
         </p>
-        <div className="mt-3 flex min-h-20 items-center justify-center text-3xl" data-claim>
-          <MathText text={cur.claim.tex} />
+        {/* A fixed box: a long statement gets smaller, and after a slip the right one shows in its place. */}
+        <div key={n} className="mt-3 flex h-24 animate-[q-in_.18s_var(--ease-out)] flex-col">
+          {shown && !shown.good && <p className="text-sm text-neutral-300">{cur.claim.truth ? 'Энэ зөв байсан.' : 'Зөв нь:'}</p>}
+          <Fit className={`flex-1 text-3xl ${shown && !shown.good && !cur.claim.truth ? 'text-green-300' : ''}`} data-claim>
+            <MathText text={shown && !shown.good && !cur.claim.truth ? cur.claim.right : cur.claim.tex} />
+          </Fit>
         </div>
-        {shown && !shown.good && (
-          <p className="mt-2 text-sm text-neutral-300">
-            {cur.claim.truth ? 'Энэ зөв байсан.' : 'Зөв нь:'} {!cur.claim.truth && <MathText text={cur.claim.right} />}
-          </p>
-        )}
       </div>
       <div className="grid grid-cols-2 gap-3">
-        <button type="button" onClick={() => answer(false)} className="flex h-20 items-center justify-center gap-2 rounded-2xl bg-red-500/15 text-xl font-bold text-red-200 hover:bg-red-500/25">
+        <button type="button" onClick={() => answer(false)} className="press flex h-20 items-center justify-center gap-2 rounded-2xl bg-red-500/15 text-xl font-bold text-red-200 hover:bg-red-500/25">
           <X size={26} /> Буруу
         </button>
-        <button type="button" onClick={() => answer(true)} className="flex h-20 items-center justify-center gap-2 rounded-2xl bg-green-500/15 text-xl font-bold text-green-200 hover:bg-green-500/25">
+        <button type="button" onClick={() => answer(true)} className="press flex h-20 items-center justify-center gap-2 rounded-2xl bg-green-500/15 text-xl font-bold text-green-200 hover:bg-green-500/25">
           <Check size={26} /> Зөв
         </button>
       </div>

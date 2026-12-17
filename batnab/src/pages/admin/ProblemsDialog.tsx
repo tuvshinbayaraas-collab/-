@@ -38,20 +38,37 @@ const thumb = (page: Page, regions: Region[]) => {
   c.width = c.height = 0;
   return url;
 };
-function itemsOf(page: Page): Item[] {
-  // Nothing numbered found: the whole page as one problem, to cut by hand.
-  const all = [...page.lines]
+/** The whole page as one problem, to cut by hand (asked for on a page where no numbered problem was found). */
+function wholePage(page: Page): Item {
+  const regions = [{col: -1, x0: 0, y0: 0, x1: page.canvas.width, y1: page.canvas.height}];
+  const text = [...page.lines]
     .sort((a, b) => a.col - b.col || a.bbox.y0 - b.bbox.y0)
     .map((l) => l.text)
     .filter(Boolean)
     .join('\n');
-  const found = page.problems.length ? page.problems : [{num: 1, guessed: true, text: all, regions: [{col: -1, x0: 0, y0: 0, x1: page.canvas.width, y1: page.canvas.height}]}];
+  return {id: ids++, num: 1, guessed: true, regions, text, use: 'img', kind: 'answer', key: '', on: true, thumb: thumb(page, regions)};
+}
+function itemsOf(page: Page): Item[] {
+  // No numbered problem on the page (a title page, formulas, instructions): nothing to add, the page is passed by.
+  const found = page.problems;
   const choice = found.map((f) => hasChoices(f.text) || !!parseChoices(f.text));
   // A test's page: when most problems show А)–Д), so do the rest (choices written as formulas are not read).
   const test = choice.filter(Boolean).length >= found.length * 0.6;
-  // As the picture: read text comes out wrong too often (formulas above all) to be used unless picked by hand.
-  return found.map((f, i) => ({id: ids++, num: f.num, guessed: f.guessed, regions: f.regions, text: f.text, use: 'img', kind: choice[i] || test ? 'choice' : 'answer', key: '', on: true, thumb: thumb(page, f.regions)}));
+  // As the picture: text read here comes out wrong too often (formulas above all) to be used unless picked by hand.
+  // The agent's text is good: a problem with nothing drawn goes in as text, so no picture is stored for it.
+  const use = (f: (typeof found)[number]): Use => (page.agent && !f.drawing && f.text.trim() ? 'text' : 'img');
+  // The agent says which have choices (a page of a test can have some to write the answer to): no guessing then.
+  // (A drawing with no choices read, on a page of a test: its choices are drawn, as graphs to pick from.)
+  const kind = (i: number): Problem['kind'] =>
+    page.agent ? (found[i].choice || choice[i] || (found[i].drawing && test) ? 'choice' : 'answer') : choice[i] || test ? 'choice' : 'answer';
+  return found.map((f, i) => ({id: ids++, num: f.num, guessed: f.guessed, regions: f.regions, text: f.text, use: use(f), kind: kind(i), key: '', on: true, thumb: thumb(page, f.regions)}));
 }
+
+/** The choices А)–Д) written in a problem's text, by letter (none when it has none written). */
+const choicesOf = (text: string) => {
+  const parsed = parseChoices(text);
+  return parsed ? (Object.fromEntries(parsed.choices.slice(0, 5).map((c, j) => [LETTER_CODES[j], c])) as Partial<Record<Letter, string>>) : undefined;
+};
 
 /** Whether the numbers go 1 by 1 (n, n+1, …): when not, one was read or cut wrong. */
 const inOrder = (xs: Item[]) => xs.every((it, i) => i === 0 || it.num === xs[i - 1].num + 1);
@@ -98,8 +115,27 @@ function Num({value, onChange}: {value: number; onChange: (n: number) => void}) 
  * own picture cut from the page, so formulas and figures stay exactly as printed (the read text only when picked).
  * The boxes can be fixed by hand on the page, the numbers corrected, and the right answers picked before adding.
  */
-export default function ProblemsDialog({files, tid, onAdd, onUploaded, onClose}: {files: File[]; tid: string; onAdd: (ps: Problem[], keys: Record<string, string>) => void; onUploaded: (iid: string) => void; onClose: () => void}) {
-  const [at, setAt] = useState(0);
+export default function ProblemsDialog({
+  files,
+  agent,
+  tid,
+  upload,
+  onAdd,
+  onUploaded,
+  onClose,
+}: {
+  files: File[];
+  /** The pages the agent read instead of photos read here: how many, each page as cut, where to start, and each page done. */
+  agent?: {pages: number; load: (at: number) => Promise<Page>; start: number; onPage: (at: number) => void};
+  tid: string;
+  /** Where the problems' pictures go (a topic's pictures by default; the problem bank's for a folder). */
+  upload?: (file: File) => Promise<string>;
+  onAdd: (ps: Problem[], keys: Record<string, string>) => void;
+  onUploaded: (iid: string) => void;
+  onClose: () => void;
+}) {
+  const [at, setAt] = useState(agent?.start ?? 0);
+  const count = agent ? agent.pages : files.length;
   const [page, setPage] = useState<Page | null>(null);
   const [pageUrl, setPageUrl] = useState('');
   const [items, setItems] = useState<Item[]>([]);
@@ -119,7 +155,7 @@ export default function ProblemsDialog({files, tid, onAdd, onUploaded, onClose}:
     setItems([]);
     setSel(null);
     setError('');
-    readPage(files[at], (p, stage) => live() && setProgress({p, stage}), stop.signal)
+    (agent ? agent.load(at) : readPage(files[at], (p, stage) => live() && setProgress({p, stage}), stop.signal))
       .then((pg) => {
         if (!live()) return releasePage(pg);
         setPage(pg);
@@ -128,6 +164,8 @@ export default function ProblemsDialog({files, tid, onAdd, onUploaded, onClose}:
       })
       .catch((e) => live() && setError(/fetch|network|load/i.test(String(e?.message ?? e)) ? 'Интернэт холболтоо шалгаад дахин оролдоно уу.' : `Уншиж чадсангүй: ${e?.message ?? e}`));
     return () => stop.abort();
+    // `agent` is the same while the dialog is open.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [files, at, attempt]);
   // Done with a page (the next one, or closed): its memory back for the next.
   useEffect(
@@ -212,8 +250,16 @@ export default function ProblemsDialog({files, tid, onAdd, onUploaded, onClose}:
     if (d && page) edit(d.id, (it) => ({...it, thumb: thumb(page, it.regions)}));
   };
 
+  /** On to the next page (or closed after the last) without adding from this one: the agent's request counts it done. */
+  const pass = () => {
+    agent?.onPage(at);
+    if (at + 1 < count) setAt(at + 1);
+    else onClose();
+  };
   const add = async () => {
-    if (!page || !chosen.length) return;
+    // None to add from this page (none found, or all left out): on to the next.
+    if (page && !chosen.length) return pass();
+    if (!page) return;
     setAdding({done: 0, total: chosen.length});
     setError('');
     try {
@@ -224,14 +270,15 @@ export default function ProblemsDialog({files, tid, onAdd, onUploaded, onClose}:
         if (it.use !== 'text') {
           const c = cropProblem(page, it.regions);
           const file = await canvasFile(c, `bodlogo-${it.num}.png`).finally(() => (c.width = c.height = 0));
-          img = await uploadTopicImage(tid, file);
+          img = await (upload ? upload(file) : uploadTopicImage(tid, file));
           onUploaded(img);
         }
         let text = it.use === 'img' ? '' : it.text.trim();
         let choices: Partial<Record<Letter, string>> | undefined;
-        const parsed = it.use !== 'img' && it.kind === 'choice' ? parseChoices(text) : null;
+        // A picture from the agent keeps the choices it read, on the buttons (the picture shows them too).
+        const parsed = it.kind === 'choice' && (it.use !== 'img' || page.agent) ? parseChoices(it.text.trim()) : null;
         if (parsed) {
-          text = parsed.stem;
+          if (it.use !== 'img') text = parsed.stem;
           choices = Object.fromEntries(parsed.choices.slice(0, 5).map((c, j) => [LETTER_CODES[j], c.slice(0, 200)]));
         }
         const id = newId();
@@ -240,7 +287,8 @@ export default function ProblemsDialog({files, tid, onAdd, onUploaded, onClose}:
         setAdding({done: out.length, total: chosen.length});
       }
       onAdd(out, keys);
-      if (at + 1 < files.length) setAt(at + 1);
+      agent?.onPage(at);
+      if (at + 1 < count) setAt(at + 1);
       else onClose();
     } catch (e) {
       setError((e as Error).message);
@@ -252,11 +300,20 @@ export default function ProblemsDialog({files, tid, onAdd, onUploaded, onClose}:
   // Not closed halfway through adding (what was added so far would come in after all), nor by a stray tap once the page
   // is read (reading it again takes a while).
   const close = () => !adding && (!items.length || confirm('Энэ хуудасны бодлогуудыг нэмэлгүй хаах уу?')) && onClose();
-  const many = files.length > 1 ? ` · ${at + 1}/${files.length}-р хуудас` : '';
+  const many = count > 1 ? ` · ${at + 1}/${count}-р хуудас` : '';
   const answered = chosen.filter((it) => it.key).length;
 
   return (
-    <Sheet title={`Зургаас бодлогууд${many}`} sub="Номын хуудсан дээрх дугаартай бодлого бүрийг тусад нь зураг болгон тасдаж нэмнэ. Томьёо, дүрс нь яг хэвээрээ үлдэнэ." onClose={close} wide>
+    <Sheet
+      title={`${agent ? 'Agent хуваасан бодлогууд' : 'Зургаас бодлогууд'}${many}`}
+      sub={
+        agent
+          ? 'Agent хуудсыг уншаад бодлого бүрийг тусад нь хайрцагласан. Хайрцгийг шалгаж, хэрэгтэй бол засаад нэмнэ. Бичвэрийг нь хүсвэл «Бичвэр» гэж сонгоно.'
+          : 'Номын хуудсан дээрх дугаартай бодлого бүрийг тусад нь зураг болгон тасдаж нэмнэ. Томьёо, дүрс нь яг хэвээрээ үлдэнэ.'
+      }
+      onClose={close}
+      wide
+    >
       {error ? (
         <div className="rounded-xl bg-red-500/10 p-4 text-sm text-red-300">
           {error}
@@ -265,7 +322,7 @@ export default function ProblemsDialog({files, tid, onAdd, onUploaded, onClose}:
               <button onClick={() => setAttempt((n) => n + 1)} className="rounded-full bg-neutral-800 px-4 py-1.5 font-medium text-neutral-100 hover:bg-neutral-700">
                 Дахин оролдох
               </button>
-              {at + 1 < files.length && (
+              {at + 1 < count && (
                 <button onClick={() => setAt(at + 1)} className="rounded-full bg-neutral-800 px-4 py-1.5 font-medium text-neutral-100 hover:bg-neutral-700">
                   Энэ хуудсыг алгасах
                 </button>
@@ -280,9 +337,9 @@ export default function ProblemsDialog({files, tid, onAdd, onUploaded, onClose}:
             <Loader2 size={16} className="animate-spin" /> {progress.stage}… {Math.round(progress.p * 100)}%
           </p>
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-neutral-800">
-            <div className="h-full rounded-full bg-violet-400 transition-[width]" style={{width: `${Math.round(progress.p * 100)}%`}} />
+            <div className="bar h-full rounded-full bg-violet-400" style={{transform: `translateX(${Math.round(progress.p * 100) - 100}%)`}} />
           </div>
-          <p className="mt-3 text-xs text-neutral-500">Зургийг тэгшилж, цайруулаад багана бүрийг уншина. Хуудас бүрт 10–30 секунд болно. Анх удаа 4 MB орчим өгөгдөл татна.</p>
+          {!agent && <p className="mt-3 text-xs text-neutral-500">Зургийг тэгшилж, цайруулаад багана бүрийг уншина. Хуудас бүрт 10–30 секунд болно. Анх удаа 4 MB орчим өгөгдөл татна.</p>}
         </div>
       )}
 
@@ -356,12 +413,19 @@ export default function ProblemsDialog({files, tid, onAdd, onUploaded, onClose}:
                 </div>
               </div>
             ) : (
-              <p className="mt-2 text-xs text-neutral-500">Хүрээн дээр дарж сонгоод хэмжээг нь засах, нэгтгэх, хуваах боломжтой.</p>
+              items.length > 0 && <p className="mt-2 text-xs text-neutral-500">Хүрээн дээр дарж сонгоод хэмжээг нь засах, нэгтгэх, хуваах боломжтой.</p>
             )}
           </div>
 
           <div className="min-w-0 space-y-3">
-            {page.problems.length === 0 && <p className="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-200">Дугаартай бодлого олдсонгүй, тиймээс бүх хуудсыг нэг бодлого болгосон. Хүрээг нь тохируулах эсвэл «Хоёр хуваах» товчоор хуваана уу.</p>}
+            {!items.length && (
+              <div className="rounded-xl bg-neutral-800/60 p-4 text-sm text-neutral-300" data-no-problems>
+                <p>Энэ хуудсанд дугаартай бодлого алга (гарчиг, томьёо, заавар байх). «{at + 1 < count ? 'Алгасаад цааш' : 'Дуусгах'}» дарж цааш явна.</p>
+                <button type="button" onClick={() => setItems([wholePage(page)])} className={`${pill} mt-3`}>
+                  <Scissors size={15} /> Энэ хуудсыг өөрөө хайчлах
+                </button>
+              </div>
+            )}
             {items.length > 1 && (dupes.size > 0 || !inOrder(items)) && (
               <div className="flex flex-wrap items-center gap-2 rounded-xl bg-amber-500/10 p-3 text-sm text-amber-200">
                 <AlertTriangle size={16} className="shrink-0" />
@@ -371,7 +435,11 @@ export default function ProblemsDialog({files, tid, onAdd, onUploaded, onClose}:
                 </button>
               </div>
             )}
-            <p className="text-xs text-neutral-500">Бодлого бүр зураг хэлбэрээр нэмэгдэнэ. Бичвэр хэрэгтэй бол «Бичвэр» эсвэл «Хоёулаа»-г сонгоно. Зөв хариултыг энд сонгож болно. Сонгоогүй бодлогын хариултыг та «Шалгах» хэсэгт шалгана.</p>
+            <p className={`text-xs text-neutral-500 ${items.length ? '' : 'hidden'}`}>
+              {agent
+                ? 'Зураггүй бодлого бичвэрээр нэмэгдэнэ (сайтын сан хэмнэнэ), зурагтай нь зургаар. Бичвэрийг зурагтай нь тулгаж шалгаарай. Зөв хариултыг энд сонгож болно. Сонгоогүй бодлогын хариултыг та «Шалгах» хэсэгт шалгана.'
+                : 'Бодлого бүр зураг хэлбэрээр нэмэгдэнэ. Бичвэр хэрэгтэй бол «Бичвэр» эсвэл «Хоёулаа»-г сонгоно. Зөв хариултыг энд сонгож болно. Сонгоогүй бодлогын хариултыг та «Шалгах» хэсэгт шалгана.'}
+            </p>
             {items.map((it) => (
               <div key={it.id} className={`rounded-2xl border p-3 ${sel === it.id ? 'border-blue-500/70 bg-blue-500/5' : 'border-neutral-800 bg-neutral-900'} ${it.on ? '' : 'opacity-50'}`}>
                 <div className="flex flex-wrap items-center gap-2">
@@ -391,7 +459,7 @@ export default function ProblemsDialog({files, tid, onAdd, onUploaded, onClose}:
                   <img src={it.thumb} alt="" className="mx-auto max-h-48 w-auto max-w-full" />
                 </button>
                 <div className="mt-2">
-                  <AnswerPicker p={{id: '', text: '', kind: it.kind}} answer={it.key} onAnswer={(key) => edit(it.id, (x) => ({...x, key}))} onKind={(kind) => edit(it.id, (x) => (x.kind === kind ? x : {...x, kind, key: ''}))} />
+                  <AnswerPicker p={{id: '', text: '', kind: it.kind, choices: it.use === 'img' ? undefined : choicesOf(it.text)}} answer={it.key} onAnswer={(key) => edit(it.id, (x) => ({...x, key}))} onKind={(kind) => edit(it.id, (x) => (x.kind === kind ? x : {...x, kind, key: ''}))} />
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
                   <div className="flex rounded-full bg-neutral-800 p-0.5 text-xs" role="radiogroup" aria-label="Юугаар нэмэх">
@@ -408,7 +476,10 @@ export default function ProblemsDialog({files, tid, onAdd, onUploaded, onClose}:
                 {it.use !== 'img' && (
                   <div className="mt-2">
                     <MathArea value={it.text} onChange={(text) => edit(it.id, (x) => ({...x, text}))} max={2000} rows={4} label={`${it.num}-р бодлогын бичвэр`} placeholder="Бодлогын бичвэр (томьёо $…$ дотор)" />
-                    <p className="mt-1 text-xs text-amber-200/80">Уншсан бичвэрт алдаа их байдаг тул зурагтай нь тулгаж засна уу.{it.kind === 'choice' && ' А) … Д) сонголтуудыг бичвэрээс өөрөө салгана.'}</p>
+                    <p className="mt-1 text-xs text-amber-200/80">
+                      {agent ? 'Agent уншсан бичвэр. Зурагтай нь тулгаж шалгаарай.' : 'Уншсан бичвэрт алдаа их байдаг тул зурагтай нь тулгаж засна уу.'}
+                      {it.kind === 'choice' && ' А) … Д) сонголтуудыг бичвэрээс өөрөө салгана.'}
+                    </p>
                   </div>
                 )}
               </div>
@@ -419,7 +490,7 @@ export default function ProblemsDialog({files, tid, onAdd, onUploaded, onClose}:
 
       {/* Down over the panel's bottom padding too, so the list doesn't show beneath it. */}
       <div className="sticky -bottom-[max(1.25rem,env(safe-area-inset-bottom))] -mx-5 -mb-[max(1.25rem,env(safe-area-inset-bottom))] mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-neutral-800 bg-neutral-900 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3">
-        {page && (
+        {page && items.length > 0 && (
           <span className="mr-auto text-sm text-neutral-400">
             {chosen.length}/{items.length} сонгосон{answered > 0 && ` · ${answered} хариулттай`}
           </span>
@@ -427,8 +498,8 @@ export default function ProblemsDialog({files, tid, onAdd, onUploaded, onClose}:
         <button onClick={close} disabled={!!adding} className="rounded-full bg-neutral-800 px-4 py-2 text-sm font-medium hover:bg-neutral-700 disabled:opacity-50">
           Болих
         </button>
-        <button onClick={add} disabled={!page || !chosen.length || !!adding} className="rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50">
-          {adding ? `Нэмж байна ${adding.done}/${adding.total}…` : `${chosen.length} бодлого нэмэх`}
+        <button onClick={add} disabled={!page || !!adding} className="rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50">
+          {adding ? `Нэмж байна ${adding.done}/${adding.total}…` : page && !chosen.length ? (at + 1 < count ? 'Алгасаад цааш' : 'Дуусгах') : `${chosen.length} бодлого нэмэх`}
         </button>
       </div>
       {zoom && <ZoomView url={zoom} onClose={() => setZoom(null)} />}

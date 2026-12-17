@@ -56,8 +56,8 @@ export default function Ees({play}: {play: Play}) {
   return (
     <div className="space-y-3">
       <div className="rounded-2xl bg-neutral-900 p-5" aria-live="polite">
-        <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">{it.level}-р түвшин</p>
-        <div className="mt-2 text-lg leading-relaxed" data-ees-q>
+        <p className="text-xs font-semibold text-neutral-400">{it.level}-р түвшин</p>
+        <div key={n} className="mt-2 min-h-[3.75rem] animate-[q-in_.18s_var(--ease-out)] text-lg leading-relaxed" data-ees-q>
           <MathText text={it.q} />
         </div>
       </div>
@@ -70,7 +70,7 @@ export default function Ees({play}: {play: Play}) {
               key={i}
               type="button"
               onClick={() => choose(i)}
-              className={`flex min-h-12 items-center gap-3 rounded-xl px-3 py-2 text-left text-lg transition ${
+              className={`press flex min-h-12 items-center gap-3 rounded-xl px-3 py-2 text-left text-lg ${
                 right ? 'bg-green-500/25 ring-2 ring-green-400' : wrong ? 'bg-red-500/25 ring-2 ring-red-400' : 'bg-neutral-800 hover:bg-neutral-700'
               }`}
               data-ees-choice

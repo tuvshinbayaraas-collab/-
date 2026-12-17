@@ -1,18 +1,20 @@
-import {BookOpen, Check, ChevronRight, FlaskConical, GraduationCap, Lock, LogIn, School, Timer, Trophy} from 'lucide-react';
+import {BookMarked, BookOpen, Check, ChevronRight, FlaskConical, GraduationCap, Lock, LogIn, School, Timer, Trophy} from 'lucide-react';
 import AppNudge from '../components/AppNudge';
 import {LogoMark} from '../components/Logo';
 import {InactiveNote, loginHref} from '../components/Notices';
 import Today, {Shortcuts} from '../components/Today';
+import Loading from '../components/Loading';
 import {inProgress} from '../lib/attempt';
 import {useClasses} from '../lib/classes';
+import {useOffline} from '../lib/connection';
 import {examState, useExamAnswer, useExams, type Exam} from '../lib/exams';
 import {grade, percent, useKeys, type Grade} from '../lib/keys';
 import {useMyResults} from '../lib/results';
 import {Link} from '../lib/router';
-import {isStudent, shownName, useSession} from '../lib/session';
+import {isStudent, likely, shownName, useSession} from '../lib/session';
 import {useSettings} from '../lib/settings';
 import {clock, dayLabel, span, useNow} from '../lib/time';
-import {forClassOf, useProgress, useTopics} from '../lib/topics';
+import {forClassOf, useProgress, useTopics, type Topic} from '../lib/topics';
 import {skillStats, toReview} from '../lib/skills';
 import {weekStart} from '../lib/week';
 import {useWide} from '../lib/wide';
@@ -23,8 +25,12 @@ export default function Home() {
   const settings = useSettings();
   const results = useMyResults();
   const student = isStudent(session);
+  // The greeting held while the account loads (this device had a student last), so nothing jumps when it comes.
+  const seems = likely(session);
+  const greet = student || seems.student;
   const classes = useClasses();
   const wide = useWide();
+  const offline = useOffline();
   const myClass = classes?.find((c) => c.id === session.profile?.class)?.name;
   const keys = useKeys(student && results ? results.map((r) => r.test) : []);
   const groups = [...new Set(TESTS.map((t) => t.group))];
@@ -63,10 +69,10 @@ export default function Home() {
       <Link
         key={t.id}
         href={locked ? loginHref(`/test/${t.id}`) : done && !examOn ? `/review/${t.id}/${mine[0].id}` : `/test/${t.id}`}
-        className={`group flex min-w-0 items-center gap-4 rounded-2xl bg-neutral-900 p-4 hover:bg-neutral-800 ${locked ? 'opacity-70' : ''}`}
+        className={`group flex min-w-0 flex-col items-start gap-2 rounded-2xl bg-neutral-900 p-3 hover:bg-neutral-800 sm:flex-row sm:items-center sm:gap-4 sm:p-4 ${locked ? 'opacity-70' : ''}`}
       >
-        <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 text-lg font-semibold">
+        <div className="w-full min-w-0 flex-1">
+          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-lg font-semibold">
             {t.title}
             {!session.user && trial?.id === t.id && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-300">Туршилт</span>}
             {examOn && (
@@ -89,105 +95,146 @@ export default function Home() {
       </Link>
     );
   };
+  /** A student's test as a small tile: its name, and its best score or what a tap does. */
+  const testTile = (t: (typeof TESTS)[number]) => {
+    const mine = (results ?? []).filter((r) => r.test === t.id);
+    const top = bestOf(t.id);
+    const going = inProgress(owner, t.id, t.count);
+    const done = !going && mine.length > 0 && settings?.retakes === false;
+    const exam = exams[t.id];
+    const examOn = !!exam && examState(exam, now) !== 'ended';
+    const state = examOn ? 'Шалгалт' : going ? 'Дуусгах' : top ? `${percent(top.g)}%` : mine.length ? 'Өгсөн' : '';
+    return (
+      <Link
+        key={t.id}
+        href={done && !examOn ? `/review/${t.id}/${mine[0].id}` : `/test/${t.id}`}
+        aria-label={state ? `${t.title}: ${state}` : t.title}
+        className="flex min-h-16 flex-col justify-center rounded-2xl bg-neutral-900 px-3 py-2 hover:bg-neutral-800"
+      >
+        <span className="text-lg font-semibold">{t.title.replace(/^Тест\s*/, '')}</span>
+        {state && <span className={`text-sm ${examOn || going ? 'font-medium text-blue-400' : 'tabular-nums text-neutral-300'}`}>{state}</span>}
+      </Link>
+    );
+  };
   // This week's tests and the best of each (the side of a student's page on a computer).
   const week = [...new Set((results ?? []).filter((r) => r.at >= weekStart(now)).map((r) => r.test))].filter((id) => testInfo(id));
 
   return (
     <div className="mx-auto max-w-3xl py-6 lg:max-w-6xl">
-      {student ? (
-        <section className="relative overflow-hidden rounded-3xl border border-blue-500/20 bg-gradient-to-br from-blue-600/20 via-blue-500/5 to-transparent px-5 py-5 sm:px-7 sm:py-6">
-          <MathMarks className="hidden sm:block" />
-          <h1 className="relative text-2xl font-bold sm:text-3xl">Сайн уу, {shownName(session.profile)}!</h1>
-          <p className="relative mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-neutral-400">
-            {myClass && (
-              <span className="flex items-center gap-1.5">
-                <School size={15} /> {myClass}
-              </span>
-            )}
-            {!session.admin && <span>{week.length ? `Энэ долоо хоногт ${week.length} тест өгсөн` : 'Энэ долоо хоногийн эхний тестээ өгөөрэй'}</span>}
-          </p>
-        </section>
+      {/* Opened without the internet: the account's details never come, nor the tests; the books downloaded here do. */}
+      {session.user && !session.live && offline && (
+        <Link href="/books" className="mb-5 flex items-center gap-3 rounded-2xl border border-blue-500/30 bg-blue-500/10 p-4 hover:bg-blue-500/15" data-home-offline>
+          <BookMarked size={24} className="shrink-0 text-blue-300" />
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">Татсан ном</span>
+            <span className="block text-sm text-neutral-300">Интернэтгүй ч уншина.</span>
+          </span>
+          <ChevronRight size={20} className="shrink-0 text-neutral-400" />
+        </Link>
+      )}
+      {greet ? (
+        <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <h1 className="text-2xl font-bold [overflow-wrap:anywhere] sm:text-3xl">Сайн уу{session.profile ? `, ${shownName(session.profile)}` : ''}!</h1>
+          {myClass && (
+            <span className="flex items-center gap-1.5 text-sm text-neutral-400">
+              <School size={15} /> {myClass}
+            </span>
+          )}
+        </header>
       ) : (
         <Hero trial={trial ? {id: trial.id} : undefined} guest={session.ready && !session.user} admin={session.admin} />
       )}
       {/* A phone without the app yet (an iPhone above all, which never offers it itself): the app offered. */}
-      {student && !session.admin && <AppNudge />}
+      {greet && !seems.admin && <AppNudge />}
 
-      <div className={student ? 'lg:mt-2 lg:grid lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start lg:gap-8' : ''}>
-        <div className="min-w-0">
-          {student && <Today uid={session.user!.uid} classId={session.profile?.class} />}
-          {student && session.admin && (
-            <Link href="/admin" className="mt-5 flex items-center gap-3 rounded-2xl bg-blue-500/10 p-4 text-blue-300 hover:bg-blue-500/15">
-              <GraduationCap size={22} />
-              <span className="flex-1 font-semibold">Багшийн самбар</span>
-              <ChevronRight size={18} />
-            </Link>
-          )}
+      {/* While a student's account loads, only this; the page comes in under it whole instead of shoving the tests down. */}
+      {greet && !session.ready ? (
+        <Loading small />
+      ) : (
+        <div className={greet ? 'lg:mt-2 lg:grid lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start lg:gap-8' : ''}>
+          <div className="min-w-0">
+            {student && <Today uid={session.user!.uid} classId={session.profile?.class} />}
+            {student && session.admin && (
+              <Link href="/admin" className="mt-5 flex items-center gap-3 rounded-2xl bg-blue-500/10 p-4 text-blue-300 hover:bg-blue-500/15">
+                <GraduationCap size={22} />
+                <span className="flex-1 font-semibold">Багшийн самбар</span>
+                <ChevronRight size={18} />
+              </Link>
+            )}
 
-          {student && myExams.length > 0 && (
-            <section className="mt-8">
-              <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-neutral-400">Шалгалт</h2>
-              <div className="grid gap-3 sm:grid-cols-2">
-                {myExams.map(([test, e]) => (
-                  <ExamCard key={test} test={test} exam={e} uid={session.user!.uid} now={now} />
-                ))}
-              </div>
-            </section>
-          )}
-
-          {/* Without the side column (a guest, the teacher) the three tests stand side by side on a computer. */}
-          <div className={`mt-8 space-y-6 ${student ? '' : 'lg:grid lg:grid-cols-3 lg:gap-6 lg:space-y-0'}`}>
-            {groups.map((g) => (
-              <section key={g}>
-                <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-neutral-400">Тест {g}</h2>
-                <div className={`grid gap-3 sm:grid-cols-2 ${student ? '' : 'lg:grid-cols-1'}`}>{TESTS.filter((t) => t.group === g).map(testCards)}</div>
-              </section>
-            ))}
-          </div>
-          {student && (
-            <div className="mt-6">
-              <TopicsSection classId={session.profile?.class} uid={session.user!.uid} />
-            </div>
-          )}
-        </div>
-
-        {student && wide && (
-          <aside className="sticky top-20 mt-5 space-y-3" aria-label="Миний долоо хоног">
-            {(!session.admin || week.length > 0) && (
-              <section className="rounded-2xl bg-neutral-900 p-4">
-                <h2 className="flex items-center justify-between text-sm font-semibold uppercase tracking-wide text-neutral-400">
-                  Энэ долоо хоног
-                  <Link href="/results" className="text-xs font-medium normal-case tracking-normal text-blue-400 hover:underline">
-                    Миний дүн
-                  </Link>
-                </h2>
-                {week.length ? (
-                  <ul className="mt-3 space-y-3">
-                    {week.map((id) => {
-                      const g = best(id);
-                      const p = g ? percent(g) : null;
-                      return (
-                        <li key={id}>
-                          <p className="flex justify-between text-sm">
-                            <span className="font-medium">{testInfo(id)!.title}</span>
-                            <span className="tabular-nums text-neutral-300">{p === null ? '—' : `${p}%`}</span>
-                          </p>
-                          <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-neutral-800">
-                            <span className="block h-full rounded-full bg-blue-500" style={{width: `${p ?? 0}%`}} />
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : (
-                  <p className="mt-3 text-sm text-neutral-400">Тест өгсний дараа шилдэг дүн энд гарна.</p>
-                )}
+            {student && myExams.length > 0 && (
+              <section className="mt-8">
+                <h2 className="mb-2 text-sm font-semibold text-neutral-300">Шалгалт</h2>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {myExams.map(([test, e]) => (
+                    <ExamCard key={test} test={test} exam={e} uid={session.user!.uid} now={now} />
+                  ))}
+                </div>
               </section>
             )}
-            <Shortcuts uid={session.user!.uid} stack />
-          </aside>
-        )}
-      </div>
+
+            {student ? (
+              <>
+                {/* A student's tests: small tiles, each with its best score or what to do (the details are in the test
+                    and «Миний дүн»). Columns by the text's size, so big text gets fewer, wider ones. */}
+                <section className="mt-6" data-home-tests>
+                  <h2 className="mb-2 text-sm font-semibold text-neutral-300">Тестүүд</h2>
+                  <div className="grid grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] gap-2">{TESTS.map(testTile)}</div>
+                </section>
+                <TopicsSection classId={session.profile?.class} uid={session.user!.uid} />
+              </>
+            ) : (
+              /* Without the side column (a guest, the teacher) the three tests stand side by side on a computer. */
+              <div className="mt-8 space-y-6 lg:grid lg:grid-cols-3 lg:gap-6 lg:space-y-0">
+                {groups.map((g) => (
+                  <section key={g}>
+                    <h2 className="mb-2 text-sm font-semibold text-neutral-300">Тест {g}</h2>
+                    {/* Its A and B side by side, on a phone too: the list half as long. */}
+                    <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-1">{TESTS.filter((t) => t.group === g).map(testCards)}</div>
+                  </section>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {student && wide && (
+            <aside className="sticky top-20 mt-5 space-y-3" aria-label="Миний долоо хоног">
+              {(!session.admin || week.length > 0) && (
+                <section className="rounded-2xl bg-neutral-900 p-4">
+                  <h2 className="flex items-center justify-between text-sm font-semibold text-neutral-300">
+                    Энэ долоо хоног
+                    <Link href="/results" className="text-xs font-medium normal-case tracking-normal text-blue-400 hover:underline">
+                      Миний дүн
+                    </Link>
+                  </h2>
+                  {week.length ? (
+                    <ul className="mt-3 space-y-3">
+                      {week.map((id) => {
+                        const g = best(id);
+                        const p = g ? percent(g) : null;
+                        return (
+                          <li key={id}>
+                            <p className="flex justify-between text-sm">
+                              <span className="font-medium">{testInfo(id)!.title}</span>
+                              <span className="tabular-nums text-neutral-300">{p === null ? '—' : `${p}%`}</span>
+                            </p>
+                            <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-neutral-800">
+                              <span className="bar block h-full rounded-full bg-blue-500" style={{transform: `translateX(${(p ?? 0) - 100}%)`}} />
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  ) : (
+                    <p className="mt-3 text-sm text-neutral-400">Тест өгсний дараа шилдэг дүн энд гарна.</p>
+                  )}
+                </section>
+              )}
+              <Shortcuts uid={session.user!.uid} stack />
+            </aside>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -280,57 +327,56 @@ function MathMarks({className = ''}: {className?: string}) {
   );
 }
 
-/** The newest topics opened for the student's class, with how far they've got. */
+/** Up to three of the student's class's topics (the ones under way first, then the newest), with how far they've got. */
 function TopicsSection({classId, uid}: {classId?: string; uid: string}) {
   const topics = useTopics();
   const progress = useProgress(uid);
-  const shown = (topics ?? []).filter((t) => forClassOf(t, classId));
-  if (!shown.length) return null;
+  const all = (topics ?? []).filter((t) => forClassOf(t, classId));
+  if (!all.length) return null;
+  const doneIn = (t: Topic) => t.problems.filter((p) => progress?.[t.id]?.[p.id]).length;
+  // Under way, then not started, then finished; the newest first in each.
+  const rank = (t: Topic) => {
+    const d = doneIn(t);
+    return d > 0 && d < t.problems.length ? 0 : d === 0 ? 1 : 2;
+  };
+  const shown = all
+    .map((t, i) => ({t, i}))
+    .sort((a, b) => rank(a.t) - rank(b.t) || b.i - a.i)
+    .slice(0, 3)
+    .map((x) => x.t);
   return (
-    <section>
+    <section className="mt-6" data-home-topics>
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-sm font-semibold uppercase tracking-wide text-neutral-400">Сэдвүүд</h2>
-        {shown.length > 4 && (
-          <Link href="/topics" className="text-sm text-blue-400 hover:underline">
-            Бүгд ({shown.length})
+        <h2 className="text-sm font-semibold text-neutral-300">Сэдвүүд</h2>
+        {all.length > shown.length && (
+          <Link href="/topics" className="hit text-sm text-blue-400 hover:underline">
+            Бүгд ({all.length})
           </Link>
         )}
       </div>
-      {/* grid-cols-1: the column fits the screen (otherwise a long title, kept on one line, widens the page). */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        {shown
-          .slice(-4)
-          .reverse()
-          .map((t) => {
-            const done = t.problems.filter((p) => progress?.[t.id]?.[p.id]).length;
-            // Problems without a right answer can't be done (they're worked out on one's own).
-            const total = t.problems.length;
-            return (
-              <Link key={t.id} href={`/topics/${t.id}`} className="@container flex items-center gap-3 rounded-2xl bg-neutral-900 p-4 hover:bg-neutral-800 sm:gap-4">
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-500/15 text-violet-300">
-                  <BookOpen size={20} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  {/* A long title takes two lines (then «…»), the whole card's width. */}
-                  <p className="line-clamp-2 text-lg font-semibold leading-snug [overflow-wrap:anywhere]">{t.title}</p>
-                  <p className="text-sm text-neutral-400">
-                    {t.problems.length} бодлого{done > 0 && ` • ${done} бодсон`}
-                  </p>
-                  {done > 0 && done < total && (
-                    <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-neutral-800">
-                      <div className="h-full rounded-full bg-violet-400" style={{width: `${(done / total) * 100}%`}} />
-                    </div>
-                  )}
-                </div>
-                {/* What a tap does, in words only on a card wide enough (by the card, not the screen: «Үргэлжлүүлэх» on a
-                    narrow one leaves the title no room); else the arrow, with the numbers and the bar. */}
-                <span className="flex shrink-0 items-center gap-1 text-sm font-medium text-blue-400">
-                  <span className="hidden @[22rem]:inline">{done === 0 ? 'Эхлэх' : done < total ? 'Үргэлжлүүлэх' : 'Харах'}</span>
-                  <ChevronRight size={16} />
-                </span>
-              </Link>
-            );
-          })}
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {shown.map((t) => {
+          const done = doneIn(t);
+          const total = t.problems.length;
+          return (
+            <Link key={t.id} href={`/topics/${t.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-neutral-900 px-4 py-3 hover:bg-neutral-800">
+              <BookOpen size={18} className="shrink-0 text-violet-300" />
+              {/* A long title wraps onto more lines by whole words (the count goes under it with big text): never cut
+                  short with «…». */}
+              <div className="flex-1">
+                <p className="font-semibold leading-snug break-words">{t.title}</p>
+                {done > 0 && done < total && (
+                  <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-neutral-800">
+                    <div className="bar h-full rounded-full bg-violet-400" style={{transform: `translateX(${(done / total) * 100 - 100}%)`}} />
+                  </div>
+                )}
+              </div>
+              <span className="shrink-0 text-sm tabular-nums text-neutral-400">
+                {done}/{total}
+              </span>
+            </Link>
+          );
+        })}
       </div>
     </section>
   );

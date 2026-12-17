@@ -1,6 +1,7 @@
 // A student's daily practice streak and counters: stats/{uid} = {streak, best, last (the last day practised,
 // Ulaanbaatar date), learned (problems learned in the mistakes notebook), days: {date: problems done}}.
 import {ref, update} from 'firebase/database';
+import {addMyDay} from './classGoal';
 import {auth, db} from './firebase';
 import {useLive} from './live';
 import {sendKept} from './outbox';
@@ -40,6 +41,8 @@ export async function practised(s: Stats, count: number) {
   if (s.last === today) return;
   const streak = s.last === dayKey(serverNow() - DAY) ? s.streak + 1 : 1;
   const at = `stats/${uid}`;
+  // A day for the class's week too (lib/classGoal): a write of its own, so the streak is saved even if this isn't.
+  void addMyDay(uid).catch(() => {});
   await sendKept(
     uid,
     `d:${today}`,
@@ -72,6 +75,13 @@ export interface BadgeFacts {
   medals: number;
   asked: boolean;
   weeks: number;
+  /** English words learned («Сурсан»: 21+ days apart, lib/english totals). */
+  words: number;
+  /** The essays for the word titles Claude let through, by level (lib/essay). */
+  essays: {w50: boolean; w250: boolean; w1000: boolean};
+  /** English season medals, and whether one is a gold. */
+  wordMedals: number;
+  wordGold: boolean;
 }
 
 /** Every badge there is (lib/people publishes the ids a student earned, for their public profile). */
@@ -85,10 +95,18 @@ export const BADGES: Omit<Badge, 'earned'>[] = [
   {id: 'streak7', icon: '⚡', name: '7 өдөр', hint: '7 өдөр дараалан өдрийн дасгал хийх'},
   {id: 'streak30', icon: '🌟', name: '30 өдөр', hint: '30 өдөр дараалан өдрийн дасгал хийх'},
   {id: 'fixer', icon: '🛠️', name: 'Алдаагаа засагч', hint: 'Алдааны дэвтрээс 10 бодлого сурах'},
-  {id: 'medal', icon: '🏅', name: 'Медальт', hint: 'Тест эсвэл тоглоомоос медаль авах'},
+  {id: 'medal', icon: '🏅', name: 'Медальт', hint: 'Тест, тоглоом эсвэл англи хэлнээс медаль авах'},
   {id: 'curious', icon: '💬', name: 'Сониуч', hint: 'Багшаас анхны асуултаа асуух'},
   {id: 'regular', icon: '📅', name: 'Тогтмол', hint: '4 өөр долоо хоногт тест өгөх'},
+  {id: 'words50', icon: '🔤', name: 'Үгийн анчин', hint: '50 англи үг сурч, зохион бичлэг бичих'},
+  {id: 'words250', icon: '📗', name: 'Үгийн мэргэн', hint: '250 англи үг сурч, зохион бичлэг бичих'},
+  {id: 'words1000', icon: '🦉', name: 'Үгийн мастер', hint: '1000 англи үг сурч, зохион бичлэг бичих'},
+  {id: 'enmedal', icon: '🎖️', name: 'Үгийн медальт', hint: 'Англи хэлний улирлын тэмцээнд эхний 3-т орох'},
+  {id: 'enchamp', icon: '👑', name: 'Үгийн аварга', hint: 'Англи хэлний улирлын тэмцээнд 1-р байр эзлэх'},
 ];
+
+/** The badges that need a medal given (not only due): the rules check it for the title and the gold looks. */
+export const MEDAL_BADGES = {medal: 'any', enmedal: 'english', enchamp: 'english'} as const;
 
 export function badges(f: BadgeFacts): Badge[] {
   const earned: Record<string, boolean> = {
@@ -104,6 +122,11 @@ export function badges(f: BadgeFacts): Badge[] {
     medal: f.medals > 0,
     curious: f.asked,
     regular: f.weeks >= 4,
+    words50: f.words >= 50 && f.essays.w50,
+    words250: f.words >= 250 && f.essays.w250,
+    words1000: f.words >= 1000 && f.essays.w1000,
+    enmedal: f.wordMedals > 0,
+    enchamp: f.wordGold,
   };
   return BADGES.map((b) => ({...b, earned: !!earned[b.id]}));
 }

@@ -1,6 +1,7 @@
 import {ArrowLeft, CalendarCheck, Crown, Flame, Loader2, Play as PlayIcon, RotateCcw, Timer, Trash2, Trophy, Volume2, VolumeX} from 'lucide-react';
 import {useEffect, useRef, useState, type ReactNode} from 'react';
 import MathText from '../components/MathText';
+import RollUp, {Rolling} from '../components/RollUp';
 import {useClasses} from '../lib/classes';
 import {
   bestHere,
@@ -58,22 +59,41 @@ export interface Play {
   onEnd: (f: () => void) => void;
 }
 
+/** A duel (lib/duels): the rival's problems, one go, the score seen live, how it stands instead of the boards. */
+export interface DuelPlay {
+  /** The source of the i-th problem, the same as the rival's. */
+  rngAt: (i: number) => Rng;
+  /** The go begins (the rules let it once): false when refused. */
+  begin: () => Promise<boolean>;
+  /** The score so far. */
+  score: (s: number) => void;
+  /** The time is up. */
+  end: (s: number) => Promise<void>;
+  /** Before the start, under the rules: who it is against (and turning it down). */
+  intro: ReactNode;
+  /** Under the clock while playing: the rival's score, live. */
+  rival: (mine: number) => ReactNode;
+  /** After the end: how it stands. */
+  after: ReactNode;
+}
+
 type Phase = 'ready' | 'prep' | 'count' | 'play' | 'done';
 
 /**
  * Around every game: how it is played and the bests before it starts, a 3-2-1, the clock and the score while it runs
  * (a wrong answer takes seconds off), and at the end the score with the slips and their right answers, saved as the
  * student's best this week (on the class board unless they keep scores off boards) or, in the day's challenge (`day`),
- * as the day's one try. The teacher plays without saving. The game itself is `children`, made anew for each go.
+ * as the day's one try, or in a duel (`duel`) as the student's one go against a classmate. The teacher plays without
+ * saving. The game itself is `children`, made anew for each go.
  */
-export default function GameShell({game, day, children}: {game: GameInfo; day?: number; children: (play: Play) => ReactNode}) {
+export default function GameShell({game, day, duel, children}: {game: GameInfo; day?: number; duel?: DuelPlay; children: (play: Play) => ReactNode}) {
   const session = useSession();
   const uid = session.user?.uid;
   const admin = session.admin;
   const daily = day !== undefined;
   const student = !!session.profile && !admin;
-  const stats = useGameStats(student ? uid : undefined, game.id);
-  const weekBoard = useGameBoard(game.id, !!uid && !daily);
+  const stats = useGameStats(student && !duel ? uid : undefined, game.id);
+  const weekBoard = useGameBoard(game.id, !!uid && !daily && !duel);
   const dayBoard = useDailyBoard(day ?? 0, game.id, !!uid && daily);
   const board = daily ? dayBoard : weekBoard;
   const tried = useTry(daily && student ? uid : undefined, day ?? 0);
@@ -85,7 +105,6 @@ export default function GameShell({game, day, children}: {game: GameInfo; day?: 
   const [score, setScore] = useState(0);
   const scoreRef = useRef(0);
   const [end, setEnd] = useState(0);
-  const [now, setNow] = useState(() => Date.now());
   const [go, setGo] = useState(0);
   const [flash, setFlash] = useState<{text: string; good: boolean; n: number} | null>(null);
   const [result, setResult] = useState<{saved: boolean; record?: boolean; error?: string} | null>(null);
@@ -101,10 +120,16 @@ export default function GameShell({game, day, children}: {game: GameInfo; day?: 
 
   const mine = board?.find((e) => e.uid === uid)?.s ?? 0;
   const best = Math.max(stats?.best ?? 0, bestHere(uid, game.id));
-  const startLevel = daily ? 1 : (stats?.lv ?? 1);
-  const left = Math.max(0, end - now);
+  const startLevel = daily || duel ? 1 : (stats?.lv ?? 1);
   // A student's numbers come before the start: where the ladder begins, whether today's try is taken.
-  const loading = student && (stats === null || (daily && (tried === null || streak === null)));
+  const loading = student && !duel && (stats === null || (daily && (tried === null || streak === null)));
+  // A wait that goes on is explained, with a way to try again (the game never starts on a record not yet read).
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!loading) return setSlow(false);
+    const t = setTimeout(() => setSlow(true), 6000);
+    return () => clearTimeout(t);
+  }, [loading]);
   const counts = daily && student && tried === false;
 
   const finish = () => {
@@ -115,6 +140,11 @@ export default function GameShell({game, day, children}: {game: GameInfo; day?: 
     const s = scoreRef.current;
     setResult(null);
     if (!session.profile || admin) return setResult({saved: false});
+    if (duel)
+      return void duel.end(s).then(
+        () => setResult({saved: true}),
+        (e) => setResult({saved: false, error: (e as Error).message}),
+      );
     if (daily) {
       if (!counted) return setResult({saved: false});
       return void finishTry(day!, game.id, s, session.profile, streak).then(
@@ -128,15 +158,6 @@ export default function GameShell({game, day, children}: {game: GameInfo; day?: 
     );
   };
 
-  useEffect(() => {
-    if (phase !== 'play') return;
-    const t = setInterval(() => setNow(Date.now()), 100);
-    return () => clearInterval(t);
-  }, [phase]);
-  useEffect(() => {
-    if (phase === 'play' && now >= end) finish();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [now, end, phase]);
   // 3, 2, 1: then the clock starts.
   useEffect(() => {
     if (phase !== 'count') return;
@@ -147,9 +168,7 @@ export default function GameShell({game, day, children}: {game: GameInfo; day?: 
         return;
       }
       sfx.go();
-      const t0 = Date.now();
-      setNow(t0);
-      setEnd(t0 + game.seconds * 1000);
+      setEnd(Date.now() + game.seconds * 1000);
       setGo((n) => n + 1);
       setPhase('play');
     }, 1000);
@@ -173,6 +192,15 @@ export default function GameShell({game, day, children}: {game: GameInfo; day?: 
       setPhase('prep');
       yes = await Promise.race([startTry(day!, game.id), new Promise<boolean>((r) => setTimeout(() => r(false), 8000))]);
     }
+    // A duel's go is set down first; without it there is no game.
+    if (duel && student) {
+      setPhase('prep');
+      if (!(await Promise.race([duel.begin(), new Promise<boolean>((r) => setTimeout(() => r(false), 15000))]))) {
+        setPhase('ready');
+        setResult({saved: false, error: 'Эхлүүлж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.'});
+        return;
+      }
+    }
     setCounted(yes);
     setCount(3);
     setPhase('count');
@@ -184,7 +212,8 @@ export default function GameShell({game, day, children}: {game: GameInfo; day?: 
       scoreRef.current += points;
       setScore(scoreRef.current);
       setFlash({text: `+${points}`, good: true, n: Date.now()});
-      if (!daily && bestRef.current > 0 && scoreRef.current > bestRef.current && !beatRef.current) {
+      if (duel && student) duel.score(scoreRef.current);
+      if (!daily && !duel && bestRef.current > 0 && scoreRef.current > bestRef.current && !beatRef.current) {
         beatRef.current = true;
         setBeat(true);
         sfx.record();
@@ -198,7 +227,7 @@ export default function GameShell({game, day, children}: {game: GameInfo; day?: 
     miss: (m) => {
       if (missesRef.current.length < 40) missesRef.current.push(m);
     },
-    rngAt: daily ? dailyRng(day!, game.id) : undefined,
+    rngAt: duel ? duel.rngAt : daily ? dailyRng(day!, game.id) : undefined,
     start: startLevel,
     reached: (level) => {
       topRef.current = Math.max(topRef.current, level);
@@ -212,13 +241,13 @@ export default function GameShell({game, day, children}: {game: GameInfo; day?: 
     setSound(!sound);
     if (!sound) unlock();
   };
-  const personal = phase === 'done' && !daily && student && score > bestRef.current && bestRef.current > 0;
+  const personal = phase === 'done' && !daily && !duel && student && score > bestRef.current && bestRef.current > 0;
   const shownBest = Math.max(best, phase === 'done' && student && !daily ? score : 0);
 
   return (
     <div className="mx-auto max-w-xl py-4 sm:py-6" data-game={game.id}>
       <div className="flex items-center gap-2">
-        <Link href="/games" className="inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
+        <Link href="/games" className="hit inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
           <ArrowLeft size={16} /> Тоглоомууд
         </Link>
         <button
@@ -236,59 +265,62 @@ export default function GameShell({game, day, children}: {game: GameInfo; day?: 
       {phase === 'play' ? (
         <>
           <div className="mt-3 flex items-center gap-3">
-            <span className="flex items-center gap-1.5 text-lg font-bold tabular-nums" aria-label="Үлдсэн хугацаа">
-              <Timer size={18} className={left < 10_000 ? 'text-red-400' : 'text-neutral-400'} />
-              {Math.ceil(left / 1000)}
-            </span>
-            <span className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-neutral-800" aria-hidden>
-              <span className={`block h-full rounded-full ${left < 10_000 ? 'bg-red-500' : 'bg-blue-500'}`} style={{width: `${(left / (game.seconds * 1000)) * 100}%`}} />
-            </span>
+            <Clock end={end} seconds={game.seconds} onOut={finish} />
             <span className="relative min-w-16 text-right text-lg font-bold tabular-nums" data-game-score>
-              {score}
+              <Rolling value={score} />
               {flash && (
-                <span key={flash.n} className={`pointer-events-none absolute -top-5 right-0 animate-[pop-in_.5s_ease-out] text-sm font-semibold ${flash.good ? 'text-green-300' : 'text-red-300'}`}>
+                <span key={flash.n} className={`pointer-events-none absolute -top-5 right-0 animate-[float-up_.9s_var(--ease-out)_forwards] text-sm font-semibold ${flash.good ? 'text-green-300' : 'text-red-300'}`}>
                   {flash.text}
                 </span>
               )}
             </span>
           </div>
-          {!daily && bestRef.current > 0 && (
-            <p className={`mt-1 text-right text-xs ${beat ? 'font-semibold text-amber-300' : 'text-neutral-500'}`} data-goal>
-              {beat ? 'Рекордоо эвдлээ!' : `Рекорд: ${bestRef.current}`}
-            </p>
-          )}
+          {duel
+            ? duel.rival(score)
+            : !daily &&
+              bestRef.current > 0 && (
+                <p className={`mt-1 text-right text-xs ${beat ? 'font-semibold text-amber-300' : 'text-neutral-500'}`} data-goal>
+                  {beat ? 'Рекордоо эвдлээ!' : `Рекорд: ${bestRef.current}`}
+                </p>
+              )}
           <div className="mt-4" key={go}>
             {children(play)}
           </div>
         </>
       ) : phase === 'count' || phase === 'prep' ? (
-        <section className="mt-3 flex h-64 flex-col items-center justify-center rounded-2xl bg-neutral-900" aria-live="assertive" data-countdown>
+        <section className="mt-3 flex h-64 animate-[fade-in_.2s_var(--ease-out)] flex-col items-center justify-center rounded-2xl bg-neutral-900" aria-live="assertive" data-countdown>
           <p className="text-sm text-neutral-400">{game.title}</p>
           {phase === 'prep' ? (
             <p className="mt-3 flex items-center gap-2 text-neutral-300">
               <Loader2 size={18} className="animate-spin motion-reduce:animate-none" /> Бэлдэж байна…
             </p>
           ) : (
-            <p key={count} className="text-8xl font-extrabold tabular-nums motion-safe:animate-[pop-in_.4s_ease-out]">
+            <p key={count} className="text-8xl font-extrabold tabular-nums motion-safe:animate-[pop-in_.4s_var(--ease-out)]">
               {count}
             </p>
           )}
         </section>
       ) : (
-        <section className="mt-3 rounded-2xl bg-neutral-900 p-5 text-center">
-          <span className="text-5xl" aria-hidden>
+        <section className={`mt-3 animate-[rise-in_.35s_var(--ease-out)] rounded-2xl bg-neutral-900 text-center ${duel ? 'p-4' : 'p-5'}`}>
+          <span className={duel ? 'text-3xl' : 'text-5xl'} aria-hidden>
             {game.sign}
           </span>
-          {daily && <p className="mt-2 text-xs font-semibold uppercase tracking-wider text-amber-300">Өнөөдрийн сорил</p>}
+          {daily && <p className="mt-2 text-xs font-semibold text-amber-300">Өнөөдрийн сорил</p>}
+          {duel && <p className="mt-2 text-xs font-semibold text-rose-300">Тулаан</p>}
           <h1 className="mt-1 text-2xl font-bold">{game.title}</h1>
           {phase === 'done' ? (
             <>
-              <p className="mt-3 text-sm text-neutral-400">Таны оноо</p>
-              <p className="text-5xl font-extrabold tabular-nums" data-final-score>
-                {score}
-              </p>
+              {/* (A duel's score is in its standing, beside the rival's.) */}
+              {!duel && (
+                <>
+                  <p className="mt-3 text-sm text-neutral-400">Таны оноо</p>
+                  <p className="text-5xl font-extrabold tabular-nums" data-final-score>
+                    <RollUp to={score} />
+                  </p>
+                </>
+              )}
               {(personal || result?.record) && (
-                <p className="mx-auto mt-3 flex w-fit items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1 text-sm font-semibold text-amber-200" data-record>
+                <p className="mx-auto mt-3 flex w-fit animate-[pop-in_.5s_var(--ease-out)_.35s_both] items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1 text-sm font-semibold text-amber-200" data-record>
                   <Crown size={15} /> {personal ? 'Хувийн шинэ рекорд!' : '14 хоногийн шинэ рекорд!'}
                 </p>
               )}
@@ -308,7 +340,7 @@ export default function GameShell({game, day, children}: {game: GameInfo; day?: 
                   )}
                 </p>
               )}
-              {student && lbOff && (!daily || counted) && (
+              {student && lbOff && !duel && (!daily || counted) && (
                 <p className="mt-3 text-sm text-neutral-400">
                   Та оноогоо жагсаалтад харуулахгүй гэж{' '}
                   <Link href="/settings" className="text-blue-400 hover:underline">
@@ -320,6 +352,7 @@ export default function GameShell({game, day, children}: {game: GameInfo; day?: 
               {result?.error && <p className="mt-3 text-sm text-red-400">Оноог хадгалж чадсангүй: {result.error}</p>}
               {admin && <p className="mt-3 text-sm text-neutral-400">Багшийн оноо жагсаалтад орохгүй.</p>}
               {!misses.length && score > 0 && <p className="mt-3 text-sm text-green-300">Нэг ч алдаагүй!</p>}
+              {duel?.after}
             </>
           ) : (
             <>
@@ -342,9 +375,11 @@ export default function GameShell({game, day, children}: {game: GameInfo; day?: 
                   </li>
                 )}
               </ul>
+              {duel?.intro}
+              {duel && result?.error && <p className="mt-3 text-sm text-red-400">{result.error}</p>}
             </>
           )}
-          {daily ? (
+          {duel ? null : daily ? (
             student &&
             tried &&
             phase === 'ready' && (
@@ -359,20 +394,30 @@ export default function GameShell({game, day, children}: {game: GameInfo; day?: 
               {shownBest > 0 && ` · Рекорд: ${shownBest}`}
             </p>
           )}
-          <button
-            type="button"
-            onClick={() => void start()}
-            disabled={loading}
-            className="mx-auto mt-4 flex items-center gap-2 rounded-full bg-blue-500 px-7 py-3 text-base font-semibold text-black hover:bg-blue-400 disabled:opacity-50"
-            autoFocus
-          >
-            {phase === 'done' ? <RotateCcw size={18} /> : <PlayIcon size={18} />} {phase === 'done' ? 'Дахин тоглох' : counts ? 'Эхлэх' : daily && student ? 'Дасгал хийх' : 'Эхлэх'}
-          </button>
+          {!(duel && phase === 'done') && (
+            <button
+              type="button"
+              onClick={() => void start()}
+              disabled={loading}
+              className="press mx-auto mt-4 flex items-center gap-2 rounded-full bg-blue-500 px-7 py-3 text-base font-semibold text-black hover:bg-blue-400 disabled:opacity-50"
+              autoFocus
+            >
+              {phase === 'done' ? <RotateCcw size={18} /> : <PlayIcon size={18} />} {phase === 'done' ? 'Дахин тоглох' : counts ? 'Эхлэх' : daily && student ? 'Дасгал хийх' : 'Эхлэх'}
+            </button>
+          )}
+          {loading && slow && (
+            <p className="mt-3 text-sm text-neutral-400" role="status" data-game-slow>
+              Удаж байна. Интернэтээ шалгаарай.{' '}
+              <button type="button" onClick={() => location.reload()} className="font-semibold text-blue-400 hover:underline">
+                Дахин оролдох
+              </button>
+            </p>
+          )}
         </section>
       )}
 
       {phase === 'done' && <Review items={misses} />}
-      {(phase === 'ready' || phase === 'done') && (
+      {(phase === 'ready' || phase === 'done') && !duel && (
         <Board
           board={board}
           me={uid}
@@ -386,11 +431,50 @@ export default function GameShell({game, day, children}: {game: GameInfo; day?: 
   );
 }
 
+/**
+ * The time left: seconds and a bar. Its own clock ticks ten times a second, so only this redraws and not the game. The
+ * bar is slid by transform (the GPU moves it) and glides between ticks; a penalty jumps it quickly.
+ */
+function Clock({end, seconds, onOut}: {end: number; seconds: number; onOut: () => void}) {
+  const [now, setNow] = useState(() => Date.now());
+  const out = useRef(onOut);
+  const fired = useRef(false);
+  useEffect(() => {
+    out.current = onOut;
+  });
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 100);
+    return () => clearInterval(t);
+  }, []);
+  const left = Math.max(0, end - now);
+  useEffect(() => {
+    if (left > 0 || fired.current) return;
+    fired.current = true;
+    out.current();
+  }, [left]);
+  const low = left < 10_000;
+  return (
+    <>
+      <span className="flex min-w-[3.25rem] items-center gap-1.5 text-lg font-bold tabular-nums" aria-label="Үлдсэн хугацаа">
+        <Timer size={18} className={low ? 'text-red-400' : 'text-neutral-400'} />
+        {Math.ceil(left / 1000)}
+      </span>
+      <span className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-neutral-800" aria-hidden>
+        <span
+          className={`block h-full rounded-full [transition:transform_100ms_linear,background-color_300ms_ease] ${low ? 'bg-red-500' : 'bg-blue-500'}`}
+          style={{transform: `translateX(${(left / (seconds * 1000) - 1) * 100}%)`}}
+          data-time-bar
+        />
+      </span>
+    </>
+  );
+}
+
 /** The slips of the game just played, each with its right answer and how to get there. */
 function Review({items}: {items: Miss[]}) {
   if (!items.length) return null;
   return (
-    <details className="mt-4 rounded-2xl bg-neutral-900 p-4" open={items.length <= 6} data-review>
+    <details className="mt-4 animate-[rise-in_.35s_var(--ease-out)_.1s_both] rounded-2xl bg-neutral-900 p-4" open={items.length <= 6} data-review>
       <summary className="cursor-pointer font-semibold">Алдсан бодлогууд ({items.length})</summary>
       <ul className="mt-3 space-y-2.5">
         {items.map((m, i) => (

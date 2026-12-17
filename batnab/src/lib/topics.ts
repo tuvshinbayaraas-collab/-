@@ -21,6 +21,7 @@ import {auth, db} from './firebase';
 import {sharedLive, useLive, useSignIns} from './live';
 import {sendKept} from './outbox';
 import {loadImage} from './photo';
+import {kicked} from './pushKick';
 
 /** A part of the lesson: text, a picture, or a video (a YouTube, Google Drive… link). */
 export type Block = {t: 'text'; text: string} | {t: 'img'; img: string} | {t: 'vid'; url: string};
@@ -44,12 +45,31 @@ export interface Problem {
   no?: number;
 }
 
-/** The number a problem goes by: the book's, or its place in the topic. */
-export const problemNo = (p: Problem, i: number) => p.no ?? i + 1;
+/**
+ * The numbers problems go by, in their order: always one after another, none twice, none going back. The book's own
+ * («18.», read off its page or typed) when the whole list's run on like that (12, 13, 14…; one with no number of its
+ * own goes on from the one before); otherwise 1, 2, 3… (a test's second part numbered from 1 again, a page added twice,
+ * a problem moved or taken out).
+ */
+export function problemNos(ps: readonly {no?: number}[]): number[] {
+  const first = ps[0]?.no;
+  const run = typeof first === 'number' && ps.every((p, i) => p.no === undefined || p.no === first + i);
+  return ps.map((_, i) => (run ? first + i : i + 1));
+}
+/** The number the `i`-th of `ps` goes by (see problemNos). */
+export const problemNo = (ps: readonly {no?: number}[], i: number) => problemNos(ps)[i] ?? i + 1;
 
 export const LETTER_CODES = ['A', 'B', 'C', 'D', 'E'] as const;
 export type Letter = (typeof LETTER_CODES)[number];
 export const LETTER_LABELS: Record<Letter, string> = {A: 'А', B: 'Б', C: 'В', D: 'Г', E: 'Д'};
+/**
+ * The letters a choice problem offers: those whose choice is written (a test of four has no Д), or all five when its
+ * picture shows the choices.
+ */
+export function lettersOf(p: {choices?: Partial<Record<Letter, string>>}): readonly Letter[] {
+  const written = LETTER_CODES.filter((l) => p.choices?.[l]?.trim());
+  return written.length ? written : LETTER_CODES;
+}
 
 export interface Topic {
   id: string;
@@ -130,13 +150,17 @@ export function useTopicImage(tid: string, iid: string | undefined) {
 
 /**
  * A picture made small enough for the database: the smaller of PNG (diagrams) and JPEG (photos), as sharp as fits in
- * `budget` characters. The teacher's pictures go up to 2000 px, so a page of text can still be read when zoomed in.
+ * `budget` characters. The teacher's pictures go up to 2400 px, so a page of text can still be read when zoomed in.
+ * Too big, a photo first gives up a little JPEG quality (down to 0.7), and only then pixels: small writing stays
+ * readable with fewer bits per pixel, not with fewer pixels.
  */
-export async function compress(file: File, {max = 2000, quality = 0.82, budget = 450000} = {}) {
+export async function compress(file: File, {max = 2400, quality = 0.9, budget = 900000} = {}) {
   const img = await loadImage(file);
   try {
     let scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
-    for (let i = 0; i < 7; i++) {
+    // (A photo's PNG is many times its budget: not made again once it is that far off.)
+    let tryPng = true;
+    for (let i = 0; i < 12; i++) {
       const c = document.createElement('canvas');
       c.width = Math.max(1, Math.round(img.naturalWidth * scale));
       c.height = Math.max(1, Math.round(img.naturalHeight * scale));
@@ -145,11 +169,14 @@ export async function compress(file: File, {max = 2000, quality = 0.82, budget =
       g.fillRect(0, 0, c.width, c.height);
       g.imageSmoothingQuality = 'high';
       g.drawImage(img, 0, 0, c.width, c.height);
-      const png = c.toDataURL('image/png');
-      const jpg = c.toDataURL('image/jpeg', quality);
-      const best = png.length < jpg.length ? png : jpg;
-      if (best.length <= budget) return best;
-      scale *= 0.75;
+      const png = tryPng ? c.toDataURL('image/png') : '';
+      if (png.length > budget * 4) tryPng = false;
+      for (const q of [quality, quality - 0.1, quality - 0.2].filter((q, k) => k === 0 || q >= 0.69)) {
+        const jpg = c.toDataURL('image/jpeg', q);
+        const best = png && png.length < jpg.length ? png : jpg;
+        if (best.length <= budget) return best;
+      }
+      scale *= 0.85;
     }
     throw new Error('Зураг хэт том байна. Жижиг зураг сонгоно уу.');
   } finally {
@@ -427,7 +454,7 @@ export function setMarks(uids: string[], tid: string, pid: string, ok: boolean |
     ops[`${at}/at`] = serverTimestamp();
     if (note !== undefined) ops[`${at}/note`] = note.trim() ? note.trim().slice(0, 300) : null;
   }
-  return update(ref(db), ops);
+  return ok === null ? update(ref(db), ops) : kicked(update(ref(db), ops));
 }
 
 /**
@@ -437,10 +464,10 @@ export function setMarks(uids: string[], tid: string, pid: string, ok: boolean |
 export const verdict = (a: string | undefined, key: string | null | undefined, mark?: Mark | null) => (mark ? mark.ok : key ? a === key || (a !== undefined && normalize(a) === key) : null);
 
 /**
- * A student's photo of their working: 1600 px across and a little more squeezed than the teacher's pictures, which a
- * page of handwriting reads well at, for about a third of the data (a phone's photo of a page: ~130 KB, not ~370 KB).
+ * A student's photo of their working: 1800 px across and more squeezed than the teacher's pictures (there are many of
+ * them, kept for good), which a page of handwriting reads well at (a phone's photo of a page: ~170 KB).
  */
-const WORK = {max: 1600, quality: 0.72, budget: 300000};
+const WORK = {max: 1800, quality: 0.75, budget: 400000};
 
 /** Records the student's first answer (kept on the phone until it is saved, lib/outbox), then reads the key (allowed only now). */
 export async function answer(tid: string, pid: string, a: string, work?: File) {

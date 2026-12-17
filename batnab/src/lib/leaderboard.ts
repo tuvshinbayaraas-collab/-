@@ -16,6 +16,7 @@ import {useSignIns} from './live';
 import {percent, type Grade} from './keys';
 import type {Profile} from './session';
 import {photosAllowed} from './settings';
+import {SEASON, seasonLabel, seasonOf} from './englishBoard';
 import {serverNow} from './time';
 import {weekNo, weekStart} from './week';
 
@@ -50,6 +51,8 @@ export interface Medal {
   tests?: number;
   /** A game's medal (lib/games: every 14 days, `week` the round's start; `test` '', `total` 0). */
   game?: string;
+  /** An English season's medal (lib/englishBoard: 13 weeks, `week` the season's start; `score` the words memorized). */
+  english?: boolean;
 }
 
 /**
@@ -287,10 +290,10 @@ const day = (ts: number) => {
 };
 /** "10.10–10.16" (Saturday to Friday). */
 export const weekLabel = (start: number) => `${day(start)}–${day(start + 6 * 86400000)}`;
-/** The days a medal was won over: its week, or a game's 14 days ("11.21–12.04"). */
-export const medalPeriod = (m: Pick<Medal, 'week' | 'game'>) => `${day(m.week)}–${day(m.week + (m.game ? 13 : 6) * 86400000)}`;
+/** The days a medal was won over: its week, a game's 14 days ("11.21–12.04"), an English season. */
+export const medalPeriod = (m: Pick<Medal, 'week' | 'game' | 'english'>) => (m.english ? seasonLabel(m.week) : `${day(m.week)}–${day(m.week + (m.game ? 13 : 6) * 86400000)}`);
 /** When a medal's days ended (the newest first). */
-export const medalEnd = (m: Pick<Medal, 'week' | 'game'>) => m.week + (m.game ? 14 : 7) * 86400000;
+export const medalEnd = (m: Pick<Medal, 'week' | 'game' | 'english'>) => m.week + (m.english ? SEASON : (m.game ? 14 : 7) * 86400000);
 
 export const PLACES = {
   1: {name: 'Алт', ring: 'ring-amber-400', badge: 'bg-amber-400 text-black', text: 'text-amber-300', block: 'bg-amber-400/15'},
@@ -303,12 +306,14 @@ export const ORDERS = {1: 'Алтан одон', 2: 'Мөнгөн одон', 3: 
 
 /** The games' medals' names. */
 export const GAME_MEDALS = {1: 'Алтан медаль', 2: 'Мөнгөн медаль', 3: 'Хүрэл медаль'} as const;
+/** An English season's medal's name, after the year's season it falls in: «Өвлийн алтан медаль». */
+export const wordMedalName = (place: 1 | 2 | 3, season: number) => `${seasonOf(season).of} ${GAME_MEDALS[place].toLowerCase()}`;
 
 /**
  * A medal's name: «Алтан одон» for «Шилдэг»'s, «Морины алт» with its week's animal, «Алт» from before the animals,
- * «Алтан медаль» for a game's.
+ * «Алтан медаль» for a game's, «Өвлийн алтан медаль» for an English season's.
  */
-export const medalName = (m: Pick<Medal, 'place' | 'round' | 'top' | 'game'>) =>
-  m.game ? GAME_MEDALS[m.place] : m.top ? ORDERS[m.place] : m.round ? `${animalOf(m.round)[1]} ${PLACES[m.place].name.toLowerCase()}` : PLACES[m.place].name;
+export const medalName = (m: Pick<Medal, 'place' | 'round' | 'top' | 'game' | 'english' | 'week'>) =>
+  m.english ? wordMedalName(m.place, m.week) : m.game ? GAME_MEDALS[m.place] : m.top ? ORDERS[m.place] : m.round ? `${animalOf(m.round)[1]} ${PLACES[m.place].name.toLowerCase()}` : PLACES[m.place].name;
 
 export const percentOf = (e: {score: number; total: number}) => percent({score: e.score, total: e.total, count: e.total});

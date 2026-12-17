@@ -8,6 +8,7 @@ import {useClasses} from '../lib/classes';
 import {useRoster} from '../lib/lead';
 import {usePics} from '../lib/leaderboard';
 import {useLive} from '../lib/live';
+import {nameHas} from '../lib/nameSearch';
 import {usePeople, type Person} from '../lib/people';
 import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
@@ -16,7 +17,6 @@ import {BADGES} from '../lib/stats';
 type Scope = 'class' | 'all';
 const ICON = new Map(BADGES.map((b) => [b.id, b.icon]));
 /** Lower case, «ё» as «е», for matching what was typed. */
-const fold = (s: string) => s.toLocaleLowerCase('mn').replace(/ё/g, 'е').replace(/@/g, '').replace(/\s+/g, ' ').trim();
 
 /**
  * /people — «Сурагчид»: find a student by name and open their profile. Classmates first (by their real names, which
@@ -43,10 +43,10 @@ export default function People() {
   const classOf = (id?: string) => (id ? (classes.find((c) => c.id === id)?.name ?? '') : '');
   const shown = scope ?? (myClass ? 'class' : 'all');
   const mates = people.filter((p) => !!myClass && p.cls === myClass);
-  const words = fold(q);
+  const words = q.replace(/@/g, '').trim();
   const list = (shown === 'class' ? mates : people)
     .map((p) => ({p, real: realOf(p)}))
-    .filter(({p, real}) => !words || fold(`${real ?? ''} ${p.name}`).includes(words))
+    .filter(({p, real}) => nameHas(words, real, p.name))
     .sort(
       (a, b) =>
         Number(b.p.uid === me) - Number(a.p.uid === me) ||

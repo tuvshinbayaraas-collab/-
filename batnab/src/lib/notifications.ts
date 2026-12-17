@@ -11,21 +11,23 @@ import {testInfo} from '../tests';
 import {useAllQuestions, useAnnouncements, useAssignments, useMyQuestions} from './classroom';
 import {useExams} from './exams';
 import {opened} from './cosmetics';
+import {duelNotes, useDuels, useMyDuelIds} from './duels';
 import {gameOf} from './games';
 import {medalEnd, medalName} from './leaderboard';
 import {useMedals} from './medals';
 import {liveOn, useLiveQuiz} from './liveQuiz';
-import {NOTE_DAYS, useAllReports, useClassNotes, useHelpQueue, useMyNudges, useReminders, waitingHelp} from './lead';
+import {NOTE_DAYS, useAllReports, useClassNotes, useHelpQueue, useMyNudges, useReminders, useRoster, waitingHelp} from './lead';
 import {usePolls} from './polls';
 import {forClass, useLive} from './live';
 import {useMyResults} from './results';
 import {auth, db} from './firebase';
 import {navigate} from './router';
 import {useSession} from './session';
+import {useSettings} from './settings';
 import {clock, dayLabel, serverNow, useNow} from './time';
 import {problemNo, useAllMarks, useAllProgress, useAllTopicKeys, useMarks, useProgress, useTopics, verdict} from './topics';
 
-export type NoteKind = 'task' | 'due' | 'news' | 'exam' | 'mark' | 'reply' | 'medal' | 'live' | 'question' | 'check' | 'unlock';
+export type NoteKind = 'task' | 'due' | 'news' | 'exam' | 'mark' | 'reply' | 'medal' | 'live' | 'question' | 'check' | 'unlock' | 'duel';
 
 export interface Note {
   id: string;
@@ -94,6 +96,11 @@ function useStudentNotes(uid: string | undefined, classId: string | undefined, o
   const questions = useMyQuestions(on ? uid : undefined);
   const medals = useMedals(on ? uid : undefined, on);
   const live = useLiveQuiz(on);
+  // Duels of the last two days (invitations open a day; how they went, a day or so after), with classmates' names.
+  const games = useSettings()?.games !== false;
+  const duelIds = useMyDuelIds(on && games ? uid : undefined);
+  const duels = useDuels(duelIds ? duelIds.filter((x) => x.at > now - 2 * DAY).slice(0, 20).map((x) => x.id) : null);
+  const roster = useRoster(classId, on && !!duels?.length);
   if (!on || !uid) return [];
   if (!assignments || !announcements || !exams || !results || !topics || !progress || !marks || !questions) return null;
   const notes: Note[] = [];
@@ -138,7 +145,7 @@ function useStudentNotes(uid: string | undefined, classId: string | undefined, o
         kind: 'mark',
         at: m.at,
         ok: m.ok,
-        text: `Багш шалгалаа: ${t.title} · ${problemNo(t.problems[i], i)}-р бодлого · ${m.ok ? 'зөв' : 'буруу'}${m.note ? `: «${m.note}»` : ''}`,
+        text: `Багш шалгалаа: ${t.title} · ${problemNo(t.problems, i)}-р бодлого · ${m.ok ? 'зөв' : 'буруу'}${m.note ? `: «${m.note}»` : ''}`,
         href: `/topics/${tid}`,
       });
     }
@@ -157,20 +164,23 @@ function useStudentNotes(uid: string | undefined, classId: string | undefined, o
   }
   for (const g of groups) {
     const what = opened(g.keys);
-    if (what.length) notes.push({id: `ul:${g.keys.join('+')}`, kind: 'unlock', at: g.at, text: `Шинэ зүйл нээгдлээ: ${what.join(', ')}`, href: '/profile'});
+    if (what.length) notes.push({id: `ul:${g.keys.join('+')}`, kind: 'unlock', at: g.at, text: `Шинэ зүйл нээгдлээ: ${what.join(', ')}`, href: '/profile?edit=1'});
   }
   for (const m of medals ?? [])
     notes.push({
       id: `md:${m.key}`,
       kind: 'medal',
       at: medalEnd(m),
-      text: m.game
+      text: m.english
+        ? `${PLACES[m.place]} ${medalName(m)} · Англи хэл ${m.place}-р байр (${m.score} үг сурсан)`
+        : m.game
         ? `${PLACES[m.place]} ${medalName(m)} · ${m.place}-р байр: ${gameOf(m.game)?.title ?? m.game} (${m.score} оноо)`
         : m.top
           ? `${PLACES[m.place]} ${medalName(m)} · Шилдэг оноогоор ${m.place}-р байр · ${m.score} оноо, ${m.tests ?? 1} тест`
           : `${PLACES[m.place]} ${m.round ? `${medalName(m)} ·` : ''} ${m.place}-р байр: ${testInfo(m.test)?.title ?? m.test} (${m.score}/${m.total})`.replace(/\s+/g, ' '),
       href: '/profile',
     });
+  for (const d of games ? (duels ?? []) : []) for (const n of duelNotes(d, uid, (u) => roster?.[u] ?? 'Ангийн сурагч', now)) notes.push({...n, kind: 'duel'});
   if (liveOn(live, now) && forClass(live.classes, classId))
     notes.push({id: `l:${live.startedAt}`, kind: 'live', at: live.startedAt, text: `Шууд тэмцээн эхэллээ: ${live.title}`, href: '/live'});
   return notes.filter((n) => n.at > now - KEEP && n.at <= now + 60_000).sort((a, b) => b.at - a.at);

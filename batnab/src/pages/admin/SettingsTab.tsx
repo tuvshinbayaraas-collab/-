@@ -1,6 +1,8 @@
 import {Download} from 'lucide-react';
 import {useState} from 'react';
 import Switch, {SavedNote, useSavedNote} from '../../components/Switch';
+import {pushSupport} from '../../lib/push';
+import {hidePushBar, usePushBarHidden} from '../../lib/pushBar';
 import {useSettings, saveSetting, type Settings} from '../../lib/settings';
 import {TESTS} from '../../tests';
 import {untilReset} from '../../lib/week';
@@ -12,13 +14,16 @@ export default function SettingsTab({data}: {data: AdminData}) {
   const settings = useSettings();
   const [error, setError] = useState('');
   const [saved, flash] = useSavedNote();
+  const pushHidden = usePushBarHidden();
   if (!settings) return <Loading small />;
+  // The «Мэдэгдэл унтраатай» line (hidden with its X): back from here, until notifications are on here.
+  const pushLine = pushSupport() !== 'no' && typeof Notification === 'function' && Notification.permission !== 'granted';
 
   const change = <K extends keyof Settings>(name: K, value: Settings[K]) => {
     setError('');
     saveSetting(name, value).then(flash, (e) => setError((e as Error).message));
   };
-  const row = (name: 'retakes' | 'leaderboard' | 'photos' | 'shuffleChoices' | 'games', title: string, text: string) => (
+  const row = (name: 'retakes' | 'leaderboard' | 'photos' | 'shuffleChoices' | 'games' | 'classGoal', title: string, text: string) => (
     <Switch on={settings[name]} onChange={(on) => change(name, on)} className="items-start p-5">
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">{title}</span>
@@ -70,9 +75,22 @@ export default function SettingsTab({data}: {data: AdminData}) {
           'Сурагчид Тоглоом хэсэгт таван математик тоглоом тоглож, өдөр бүр шинэ сорил хийж, ангидаа оноогоор өрсөлдөнө. 14 хоног тутам тоглоом бүрийн эхний гурав медаль авна. Хичээлийн үеэр хэрэггүй бол унтраана.',
         )}
         {row(
+          'classGoal',
+          'Ангийн зорилго',
+          'Сурагч өдрийн дасгалаа дуусгасан өдөр бүр ангидаа 1 өдөр нэмнэ. Анги долоо хоногт хамтдаа хүрэл, мөнгө, алтанд хүрэхийг зорьж, өнөөдөр хэн хийснийг харна. Унтраавал нүүр хуудаснаас алга болно.',
+        )}
+        {row(
           'shuffleChoices',
           'Хариултын сонголтыг холих',
           'Сонголтуудын дараалал сурагч бүрт өөр болно. Ингэвэл хажуугийнхаасаа хуулах боломжгүй. Түлхүүр, дүн, анализ номын үсгээрээ хэвээр. «А ба Б», «дээрх бүгд» гэх мэт сонголттой бодлого холигдохгүй.',
+        )}
+        {pushLine && (
+          <Switch on={!pushHidden} onChange={(on) => hidePushBar(!on)} className="items-start p-5">
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold">Дээд талд мэдэгдлийн сануулга</span>
+              <span className="mt-1 block text-sm text-neutral-400">Сайтын дээд талын «Мэдэгдэл унтраатай» мөр. Зөвхөн энэ төхөөрөмж дээр.</span>
+            </span>
+          </Switch>
         )}
       </section>
 

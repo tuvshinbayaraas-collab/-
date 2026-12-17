@@ -78,7 +78,7 @@ function timeFor(a: Assignment, topics: Topic[] | null, mine: Record<string, Tim
     const t = mine?.[topicTimeKey(a.ref)];
     if (!t || !t.all) return null;
     const ps = topics?.find((x) => x.id === a.ref)?.problems ?? [];
-    return {all: t.all, q: ps.flatMap((p, i) => (t.q[p.id] ? [{label: `${problemNo(p, i)}`, s: t.q[p.id]}] : []))};
+    return {all: t.all, q: ps.flatMap((p, i) => (t.q[p.id] ? [{label: `${problemNo(ps, i)}`, s: t.q[p.id]}] : []))};
   }
   const r = results.filter((x) => x.test === a.ref && x.at >= a.createdAt).sort((x, y) => x.at - y.at)[0];
   const t = r
@@ -158,8 +158,8 @@ function Assignments({data, picked}: {data: AdminData; picked: string}) {
         {kind === 'topic' && !published.length ? (
           <p className="text-sm text-neutral-400">Нээлттэй сэдэв алга. Эхлээд «Сэдэв» хэсэгт сэдвээ сурагчдад нээгээрэй.</p>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="block min-w-0">
               <span className="text-sm text-neutral-300">{kind === 'topic' ? 'Сэдэв' : 'Тест'}</span>
               <select value={chosen} onChange={(e) => setTarget(e.target.value)} className={`${field} mt-1`}>
                 {options.map(([id, title]) => (
@@ -169,7 +169,7 @@ function Assignments({data, picked}: {data: AdminData; picked: string}) {
                 ))}
               </select>
             </label>
-            <label className="block">
+            <label className="block min-w-0">
               <span className="text-sm text-neutral-300">Хугацаа (хүртэл)</span>
               <input type="datetime-local" value={due} onChange={(e) => setDue(e.target.value)} className={`${field} mt-1 [color-scheme:dark]`} />
             </label>
@@ -418,16 +418,16 @@ function Polls({data, picked}: {data: AdminData; picked: string}) {
             </button>
           )}
         </div>
-        <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-          <label className="flex cursor-pointer items-center gap-2">
+        <div className="flex flex-wrap gap-x-5 text-sm">
+          <label className="flex cursor-pointer items-center gap-2 py-1">
             <input type="checkbox" checked={ideas} onChange={(e) => setIdeas(e.target.checked)} className={check} /> Сурагчид санаа нэмж, бүгд санал өгнө
           </label>
           {!ideas && (
-            <label className="flex cursor-pointer items-center gap-2">
+            <label className="flex cursor-pointer items-center gap-2 py-1">
               <input type="checkbox" checked={multi} onChange={(e) => setMulti(e.target.checked)} className={check} /> Хэд хэдийг сонгож болно
             </label>
           )}
-          <label className="flex cursor-pointer items-center gap-2">
+          <label className="flex cursor-pointer items-center gap-2 py-1">
             <input type="checkbox" checked={comment} onChange={(e) => setComment(e.target.checked)} className={check} /> Сурагч санаагаа бичиж болно
           </label>
         </div>

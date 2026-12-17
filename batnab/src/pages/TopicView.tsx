@@ -1,15 +1,21 @@
 import {ArrowLeft, BookOpen, ChevronDown, ListChecks, Pencil, RotateCcw} from 'lucide-react';
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useRef, useState, type MouseEvent} from 'react';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import {isPerfect, PerfectTitle, ResultCard} from '../components/Perfect';
 import {ProblemView, Rich, TopicPicture} from '../components/TopicParts';
+import {TopicBuddy, type TopicTalk} from '../components/FloatBuddy';
+import {buddyFor, usePrefs} from '../lib/prefs';
 import VideoEmbed from '../components/VideoEmbed';
 import {addMistakes, useMistakes} from '../lib/mistakes';
 import {focusOn} from '../lib/focus';
-import {Link, useLocation} from '../lib/router';
-import {useSession} from '../lib/session';
+import {Link, navigate, useLocation} from '../lib/router';
+import {useAllQuestions} from '../lib/classroom';
+import {askedOf, problemStats, StatBody, StatHead} from './admin/ProblemStats';
+import {useClasses, usePickedClass} from '../lib/classes';
+import {useLive} from '../lib/live';
+import {useSession, type Profile} from '../lib/session';
 import {topicTimeKey, useTimeOn} from '../lib/timeOn';
-import {forClassOf, problemNo, readKey, useMarks, useProgress, useRounds, useTopics, verdict, type Problem} from '../lib/topics';
+import {forClassOf, problemNo, readKey, useAllMarks, useAllProgress, useMarks, useProgress, useRounds, useTopics, verdict, type Problem, type Topic} from '../lib/topics';
 import Loading from '../components/Loading';
 
 /** How a problem went in one time at the topic. */
@@ -34,6 +40,10 @@ export default function TopicView({id}: {id: string}) {
   const [view, setView] = useState<number | null>(null);
   const mistakes = useMistakes(uid);
   const list = useRef<HTMLOListElement>(null);
+  // Бодоо in a corner while a student solves (not the teacher): if it is open to them, unless turned off (everywhere, or
+  // on topics).
+  const prefs = usePrefs();
+  const buddy = useRef<TopicTalk | null>(null);
   const t0 = topics?.find((x) => x.id === id);
   const last = Math.max(1, ...Object.keys(rounds ?? {}).map(Number).filter((n) => n > 1));
   const current = view ?? Math.max(last, next ?? 1);
@@ -45,12 +55,15 @@ export default function TopicView({id}: {id: string}) {
     return (t0?.problems ?? []).map((p, i) => ({el: kids[i] ?? null, key: p.id, open: !!progress && !progress[id]?.[p.id]}));
   });
   // Opened at one problem (?p=…, e.g. from a question about it): brought into view and lit up, once it is on screen.
-  const focus = useLocation().query.get('p');
+  const {query} = useLocation();
+  const focus = query.get('p');
+  // The teacher's «алдаатай нь» (?missed): only the problems someone got wrong, the most missed first.
+  const misses = useMisses(t0, !!session.admin && query.has('missed'));
   const focused = useRef<string | null>(null);
-  const loaded = !!topics && !!progress && !!marks && (!uid || !!rounds);
+  const loaded = !!topics && !!progress && !!marks && (!uid || !!rounds) && (!session.admin || !query.has('missed') || !!misses);
   useEffect(() => {
     if (!loaded || !focus || focused.current === focus || !t0) return;
-    const el = list.current?.children[t0.problems.findIndex((p) => p.id === focus)];
+    const el = list.current?.children[(misses ? misses.shown.map((x) => x.stat.p) : t0.problems).findIndex((p) => p.id === focus)];
     if (!(el instanceof HTMLElement)) return;
     focused.current = focus;
     focusOn(el);
@@ -75,7 +88,7 @@ export default function TopicView({id}: {id: string}) {
   if (!session.ready) return <Loading />;
   if (!session.user) return <LockedNote text="Сэдвийг үзэхийн тулд нэвтэрнэ үү." />;
   if (!session.admin && (!session.profile || session.profile.disabled)) return <InactiveNote blocked={!!session.profile?.disabled} />;
-  if (!topics || !progress || !marks || (uid && !rounds)) return <Loading />;
+  if (!topics || !progress || !marks || (uid && !rounds) || !loaded) return <Loading />;
 
   const t = t0;
   if (!t || (!session.admin && !forClassOf(t, session.profile?.class)))
@@ -123,19 +136,40 @@ export default function TopicView({id}: {id: string}) {
   };
   const jump = (i: number) => (list.current?.children[i] as HTMLElement | undefined)?.scrollIntoView({behavior: 'smooth', block: 'start'});
   const map = !session.admin && total > 0;
+  const buddyOn = student && !!uid && buddyFor(session) && !prefs.buddyOff && !prefs.buddyTopicOff && total > 0;
+  // The teacher came from the topic's results to show this problem to the class: back there, to the same problem.
+  const back = session.admin && query.get('from') === 'results' ? `/admin/topic/${t.id}?results${focus ? `=${encodeURIComponent(focus)}` : ''}` : null;
+  const shown = misses ? misses.shown.map((x) => ({p: x.stat.p, i: x.i, miss: x})) : t.problems.map((p, i) => ({p, i, miss: null}));
+  // Straight from there: one step back (so the phone's back button doesn't come here again); opened some other way: there.
+  const backOne = (e: MouseEvent) => {
+    if ((history.state as {fromResults?: boolean} | null)?.fromResults) {
+      e.preventDefault();
+      history.back();
+    }
+  };
 
   return (
     <div className={`mx-auto max-w-3xl py-4 sm:py-6 ${map ? 'lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start lg:gap-x-8' : ''}`}>
       <div className="min-w-0 lg:col-start-1">
-        <Link href="/topics" className="inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
-          <ArrowLeft size={16} /> Сэдвүүд
+        <Link href={back ?? '/topics'} onClick={back ? backOne : undefined} className="hit inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
+          <ArrowLeft size={16} /> {back ? 'Үр дүн рүү буцах' : 'Сэдвүүд'}
         </Link>
+        {back && (
+          <Link href={back} onClick={backOne} className="fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-4 z-30 flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-2.5 text-sm font-semibold text-black shadow-lg shadow-black/40 hover:bg-blue-400 print:hidden">
+            <ArrowLeft size={16} /> Буцах
+          </Link>
+        )}
         <header className="mt-3">
           <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold">
             {t.title}
             {!t.published && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-300">Ноорог</span>}
           </h1>
           {t.intro && <p className="mt-1 text-neutral-400">{t.intro}</p>}
+          {misses && (
+            <p className="mt-3 rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-200">
+              Алдаатай {misses.shown.length} бодлого, их алдсан нь эхэндээ · {misses.cls || 'Бүх анги'}, {misses.students} сурагч
+            </p>
+          )}
           {session.admin && (
             <Link href={`/admin/topic/${t.id}`} className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-neutral-800 px-4 py-1.5 text-sm font-medium hover:bg-neutral-700">
               <Pencil size={15} /> Засах
@@ -143,9 +177,9 @@ export default function TopicView({id}: {id: string}) {
           )}
         </header>
 
-        {t.lesson.length > 0 && (
+        {t.lesson.length > 0 && !misses && (
           <section className="mt-6 rounded-2xl bg-neutral-900 p-4 sm:p-6">
-            <h2 className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wider text-violet-300">
+            <h2 className="flex items-center gap-2 text-sm font-semibold text-violet-300">
               <BookOpen size={16} /> Хичээл
             </h2>
             <div className="mt-3 space-y-4">
@@ -179,11 +213,12 @@ export default function TopicView({id}: {id: string}) {
       )}
 
       <div className="min-w-0 lg:col-start-1">
-        {t.problems.length > 0 && (
+        {misses && !misses.shown.length && <p className="mt-6 rounded-2xl bg-neutral-900 p-6 text-center text-neutral-400">Одоогоор алдсан бодлого алга.</p>}
+        {shown.length > 0 && (
           <section className="mt-6">
             <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
               <h2 className="flex items-center gap-2 text-lg font-semibold">
-                <ListChecks size={18} /> Бодлого
+                <ListChecks size={18} /> {misses ? 'Алдаатай бодлого' : 'Бодлого'}
                 {current > 1 && <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-xs font-medium text-sky-200">{label(current)}</span>}
               </h2>
               {/* (How far, and the score: in the map.) Answers the teacher has yet to check, said here. */}
@@ -206,22 +241,39 @@ export default function TopicView({id}: {id: string}) {
               </ResultCard>
             )}
             <ol ref={list} className="space-y-4 [&>li]:scroll-mt-20">
-              {t.problems.map((p, i) => (
+              {shown.map(({p, i, miss}) => (
                 <ProblemView
                   key={`${current}/${p.id}`}
                   tid={t.id}
                   p={p}
-                  num={problemNo(p, i)}
+                  num={problemNo(t.problems, i)}
                   first={mine[p.id]}
                   mark={current === 1 ? marked[p.id] : undefined}
                   round={current > 1 ? current : undefined}
                   teacher={session.admin}
-                  ask={`${t.title} · ${problemNo(p, i)}-р бодлого`}
+                  ask={`${t.title} · ${problemNo(t.problems, i)}-р бодлого`}
+                  note={
+                    miss && (
+                      <div className="mt-4 space-y-3 border-t border-neutral-800 pt-3">
+                        <StatHead x={miss.stat} />
+                        <StatBody x={miss.stat} keyed={misses?.keys[p.id]} asked={misses?.asked[p.id]} go={navigate} fold />
+                      </div>
+                    )
+                  }
                   onOutcome={(o) => {
                     setKeys((m) => (m[p.id] === o.key ? m : {...m, [p.id]: o.key}));
                     // A wrong first answer goes into the mistakes notebook (once): wrong by the teacher's mark, else the key.
                     if (current === 1 && !session.admin && mistakes && o.key !== null && verdict(o.a, o.key, marked[p.id]) === false) addMistakes([{s: 'p', t: t.id, q: p.id}], mistakes).catch(() => {});
                   }}
+                  onTry={
+                    buddyOn
+                      ? (r) => {
+                          // `now` is from before this answer: the last problem answered ends this time at the topic.
+                          const end = !r.practice && now.done + 1 >= total ? {all: now.right + (r.ok ? 1 : 0) === total, wait: current === 1 && now.wait + (r.ok === null ? 1 : 0) > 0} : null;
+                          buddy.current?.tried(p.id, r.ok, r.practice, end, current > 1);
+                        }
+                      : undefined
+                  }
                 />
               ))}
             </ol>
@@ -229,6 +281,7 @@ export default function TopicView({id}: {id: string}) {
         )}
         {!t.lesson.length && !t.problems.length && <p className="mt-8 rounded-2xl bg-neutral-900 p-6 text-center text-neutral-400">Энэ сэдэвт одоогоор агуулга алга.</p>}
       </div>
+      {buddyOn && <TopicBuddy key={t.id} uid={uid} left={total - now.done} total={total} api={buddy} />}
     </div>
   );
 }
@@ -266,7 +319,7 @@ function TopicMap(props: {
     <div className="rounded-2xl bg-neutral-900 p-4">
       <button type="button" onClick={() => setShut(!shut)} aria-expanded={!shut} className="flex w-full items-center gap-2 text-left">
         <span className="min-w-0 flex-1">
-          <span className="block text-xs font-semibold uppercase tracking-wide text-neutral-400">Задаргаа · {title}</span>
+          <span className="block text-xs font-semibold text-neutral-300">Задаргаа · {title}</span>
           <span className="mt-0.5 block font-semibold">
             {complete ? (
               <>
@@ -303,10 +356,10 @@ function TopicMap(props: {
                   type="button"
                   role="listitem"
                   onClick={() => onJump(i)}
-                  title={`${problemNo(p, i)}-р бодлого: ${s === 'right' ? 'зөв' : s === 'wrong' ? 'буруу' : s === 'wait' ? 'шалгагдаж байна' : s === 'free' ? 'бодсон (шалгахгүй)' : 'бодоогүй'}`}
+                  title={`${problemNo(problems, i)}-р бодлого: ${s === 'right' ? 'зөв' : s === 'wrong' ? 'буруу' : s === 'wait' ? 'шалгагдаж байна' : s === 'free' ? 'бодсон (шалгахгүй)' : 'бодоогүй'}`}
                   className={`h-9 rounded-lg text-sm font-semibold tabular-nums hover:brightness-125 ${STATE[s]}`}
                 >
-                  {problemNo(p, i)}
+                  {problemNo(problems, i)}
                 </button>
               );
             })}
@@ -345,4 +398,34 @@ function TopicMap(props: {
       )}
     </div>
   );
+}
+
+/**
+ * The teacher's «алдаатай нь»: how each problem's first answers went among the students the topic is for (of the class
+ * picked on the dashboard; not the closed accounts), as in the topic's results, and the problems someone got wrong, the
+ * most wrong first (then the larger share wrong, then in order). Null while loading, or when not asked for.
+ */
+function useMisses(t: Topic | undefined, on: boolean) {
+  const users = useLive(on ? 'users' : null, (v) => (v ?? {}) as Record<string, Profile | null>);
+  const admins = useLive(on ? 'admins' : null, (v) => (v ?? {}) as Record<string, unknown>);
+  const keys = useLive(on && t ? `topicKeys/${t.id}` : null, (v) => (v ?? {}) as Record<string, string>);
+  const progress = useAllProgress(on);
+  const marks = useAllMarks(on);
+  const questions = useAllQuestions(on);
+  const classes = useClasses();
+  const picked = usePickedClass();
+  if (!on || !t || !users || !admins || !keys || !progress || !marks || !questions || !classes) return null;
+  const forTopic = (c: string | undefined) => !t.classes || !Object.keys(t.classes).length || (!!c && !!t.classes[c]);
+  const students = Object.entries(users)
+    .filter(([uid, u]) => !admins[uid] && !!u && typeof u.username === 'string' && !u.disabled && (!picked || u.class === picked) && forTopic(u.class))
+    .map(([uid, profile]) => ({uid, profile: profile!}));
+  const first = (uid: string, pid: string) => {
+    const a = progress[uid]?.[t.id]?.[pid];
+    return a ? {a: a.a, v: verdict(a.a, keys[pid], marks[uid]?.[t.id]?.[pid])} : undefined;
+  };
+  const shown = problemStats(t, students, first)
+    .map((stat, i) => ({stat, i}))
+    .filter((x) => x.stat.wrong > 0)
+    .sort((a, b) => b.stat.wrong - a.stat.wrong || b.stat.wrong / (b.stat.wrong + b.stat.right) - a.stat.wrong / (a.stat.wrong + a.stat.right) || a.i - b.i);
+  return {shown, keys, asked: askedOf(questions, t.id, students), students: students.length, cls: picked ? (classes.find((c) => c.id === picked)?.name ?? '') : ''};
 }

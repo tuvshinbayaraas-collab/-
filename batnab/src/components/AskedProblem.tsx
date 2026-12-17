@@ -38,7 +38,7 @@ export default function AskedProblem({ctx, href, children}: {ctx: About; href?: 
         <Link
           href={href}
           onClick={(e) => e.stopPropagation()}
-          className="mt-2 inline-flex items-center gap-0.5 text-xs font-semibold text-sky-300 hover:underline"
+          className="hit mt-2 inline-flex items-center gap-0.5 text-xs font-semibold text-sky-300 hover:underline"
         >
           Бодлого руу очих <ChevronRight size={14} />
         </Link>
@@ -59,7 +59,7 @@ function TopicProblem({ctx}: {ctx: About}) {
   return (
     <div className="space-y-2">
       <div className="flex gap-2 leading-relaxed">
-        <span className="shrink-0 font-bold">{problemNo(p, i)}.</span>
+        <span className="shrink-0 font-bold">{problemNo(t!.problems, i)}.</span>
         {p.text ? <Rich text={p.text} className="min-w-0 flex-1 text-neutral-100" /> : <span className="text-neutral-500">(зурагтай бодлого)</span>}
       </div>
       {p.img && (

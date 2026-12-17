@@ -168,7 +168,7 @@ function NewPoll({cls, slot, onClose}: {cls: string; slot: string | null; onClos
           Болих
         </button>
       </div>
-      <p className="text-xs text-neutral-500">Хэн гаргасныг ангийнхан харахгүй, зөвхөн багш харна. Нэг дор 3 хүртэл асуулга гаргаж болно.</p>
+      <p className="text-xs text-neutral-500">Хэн гаргасныг зөвхөн багш харна. Нэг дор 3 хүртэл.</p>
     </form>
   );
 }
@@ -274,7 +274,7 @@ function Card({poll, uid, votes, onDeclined}: {poll: ClassPoll; uid: string; vot
                     </span>
                   </div>
                   <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-neutral-800">
-                    <div className={`h-full rounded-full ${me ? 'bg-sky-300' : 'bg-sky-500/70'}`} style={{width: `${pct}%`}} />
+                    <div className={`bar h-full rounded-full ${me ? 'bg-sky-300' : 'bg-sky-500/70'}`} style={{transform: `translateX(${pct - 100}%)`}} />
                   </div>
                 </li>
               );

@@ -1,4 +1,4 @@
-import {BarChart3, BookOpen, Bot, CalendarClock, ClipboardList, KeyRound, MessageCircleQuestion, Printer, Settings2, Users} from 'lucide-react';
+import {BarChart3, BookOpen, Bot, CalendarClock, ClipboardList, Code2, Footprints, KeyRound, Library, MessageCircleQuestion, PlayCircle, Printer, Settings2, Users} from 'lucide-react';
 import {useEffect, useMemo, useRef} from 'react';
 import {CenterNote, LockedNote} from '../../components/Notices';
 import {Link, useLocation} from '../../lib/router';
@@ -8,9 +8,14 @@ import {usePickedClass} from '../../lib/classes';
 import {useSession} from '../../lib/session';
 import {ClassBar, forClass} from './Classes';
 import {useAdminData} from './data';
+import {useClassWorkFix} from './classWork';
 import AgentTab from './AgentTab';
+import BankTab from './BankTab';
+import VideoTab from './VideoTab';
+import CodeTab from './CodeTab';
 import Exams from './Exams';
 import Keys from './Keys';
+import LessonsTab from './LessonsTab';
 import Overview from './Overview';
 import QuestionsTab from './QuestionsTab';
 import Report from './Report';
@@ -21,12 +26,17 @@ import Students from './Students';
 import TopicEditor from './TopicEditor';
 import TopicsTab from './TopicsTab';
 import Loading from '../../components/Loading';
+import {kickOnOpen} from '../../lib/pushKick';
 
 const TABS = [
   {id: 'overview', label: 'Анализ', icon: BarChart3},
   {id: 'exams', label: 'Шалгалт', icon: CalendarClock},
   {id: 'students', label: 'Сурагчид', icon: Users},
   {id: 'topics', label: 'Сэдэв', icon: BookOpen},
+  {id: 'bank', label: 'Бодлого', icon: Library},
+  {id: 'video', label: 'Видео', icon: PlayCircle},
+  {id: 'lessons', label: 'Хичээл', icon: Footprints},
+  {id: 'code', label: 'C++', icon: Code2},
   {id: 'tasks', label: 'Даалгавар', icon: ClipboardList},
   {id: 'questions', label: 'Асуулт', icon: MessageCircleQuestion},
   {id: 'keys', label: 'Түлхүүр', icon: KeyRound},
@@ -39,6 +49,9 @@ export default function Admin({student, topic, report}: {student?: string; topic
   const session = useSession();
   const {query} = useLocation();
   const {data: all, error} = useAdminData();
+  // The class leaders' «started / done» put right from the real answers (./classWork).
+  useClassWorkFix(all);
+  useEffect(kickOnOpen, []);
   const picked = usePickedClass();
   const data = useMemo(() => (all ? forClass(all, picked) : null), [all, picked]);
   // On a phone the tabs scroll sideways: keep the open one in view.
@@ -61,8 +74,8 @@ export default function Admin({student, topic, report}: {student?: string; topic
   const tab = TABS.find((t) => t.id === query.get('tab'))?.id ?? 'overview';
   return (
     <div className="mx-auto max-w-5xl py-4">
-      <div className="flex items-center gap-3 print:hidden">
-        <h1 className="flex-1 text-xl font-bold sm:text-2xl">Багшийн самбар</h1>
+      <div className="flex flex-wrap items-center gap-3 print:hidden">
+        <h1 className="flex-auto text-xl font-bold sm:text-2xl">Багшийн самбар</h1>
         {!report && (
           <Link href="/admin/report" className="flex items-center gap-1.5 rounded-full bg-neutral-900 px-3.5 py-1.5 text-sm font-medium text-neutral-300 hover:bg-neutral-800">
             <Printer size={15} /> Тайлан
@@ -113,6 +126,14 @@ export default function Admin({student, topic, report}: {student?: string; topic
           <Students data={data} all={all} picked={picked} />
         ) : tab === 'keys' ? (
           <Keys data={data} initial={query.get('test') ?? undefined} />
+        ) : tab === 'bank' ? (
+          <BankTab />
+        ) : tab === 'video' ? (
+          <VideoTab />
+        ) : tab === 'lessons' ? (
+          <LessonsTab data={data} />
+        ) : tab === 'code' ? (
+          <CodeTab data={data} />
         ) : tab === 'agent' ? (
           <AgentTab />
         ) : tab === 'settings' ? (

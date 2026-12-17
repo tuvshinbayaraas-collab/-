@@ -1,21 +1,13 @@
-import {lazy, Suspense, useEffect} from 'react';
+import {Suspense, useEffect} from 'react';
 import Loading from '../components/Loading';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
+import {GAME, LOAD} from '../games/load';
 import GameShell from '../games/Shell';
-import {dailyGame, gameOf, ubDay, type GameId} from '../lib/games';
+import {dailyGame, gameOf, ubDay} from '../lib/games';
 import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
 import {useSettings} from '../lib/settings';
 import {GamesClosed} from './Games';
-
-const LOAD = {
-  sprint: () => import('../games/Sprint'),
-  g24: () => import('../games/Make24'),
-  graph: () => import('../games/GraphGuess'),
-  tf: () => import('../games/TrueFalse'),
-  ees: () => import('../games/Ees'),
-} satisfies Record<GameId, unknown>;
-const GAME = {sprint: lazy(LOAD.sprint), g24: lazy(LOAD.g24), graph: lazy(LOAD.graph), tf: lazy(LOAD.tf), ees: lazy(LOAD.ees)};
 
 /**
  * /games/{id}: one of the games (src/games), in its shell (the clock, the score, the week's board); /games/daily: the

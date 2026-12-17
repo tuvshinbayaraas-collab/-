@@ -251,7 +251,7 @@ function Overview({cls, uid, size, on, toHelp}: {cls: string; uid: string; size?
             <Power
               icon={<Bell size={16} />}
               title="Даалгаврын сануулга"
-              text="Хэд нь эхэлж, дуусгасныг, хэн эхлээгүйг харна. Бүх ангидаа эсвэл хүн бүрт тусад нь сануулга явуулна. 3 цагт нэг удаа явуулж болно."
+              text="Хэн эхэлж, дуусгасныг харж, сануулга явуулна (3 цагт нэг удаа)."
             />
           )}
           {on.notes && (
@@ -326,12 +326,14 @@ function Power({icon, title, text}: {icon: ReactNode; title: string; text: strin
 
 /** How far the class is with an assignment, by the classmates' own pages and the class's list. */
 function useProgressOf(cls: string, aid: string, roster: Record<string, string> | null, size?: number) {
-  const work = useClassWork(cls, aid);
-  if (!work) return null;
+  const all = useClassWork(cls, aid);
+  if (!all) return null;
+  const list = roster && Object.keys(roster).length ? roster : null;
+  // Only those on the class's list (as the teacher counts): one moved out or switched off doesn't count.
+  const work = list ? Object.fromEntries(Object.entries(all).filter(([u]) => u in list)) : all;
   const done = Object.values(work).filter((w) => w === 'done').length;
   const started = Object.values(work).filter((w) => w === 'started').length;
-  const list = roster && Object.keys(roster).length ? roster : null;
-  const total = Math.max(list ? Object.keys(list).length : (size ?? 0), done + started);
+  const total = list ? Object.keys(list).length : Math.max(size ?? 0, done + started);
   // Who hasn't started, by name (when the class's list is there), A to Я.
   const missing = list
     ? Object.entries(list)
@@ -433,7 +435,7 @@ function Tasks({cls, uid, name, size}: {cls: string; uid: string; name: string; 
     <Section
       icon={<Bell size={20} />}
       title="Даалгавар"
-      sub="Даалгавар бүрийг хэд нь эхэлж, дуусгасныг, хэн эхлээгүйг харна. Сануулгыг хүн бүрт тусад нь эсвэл дуусгаагүй бүх хүнд нэг дор явуулна. 3 цагт нэг удаа явуулж болно."
+      sub="Хэн эхэлж, дуусгасныг харж, сануулга явуулна (3 цагт нэг удаа)."
     >
       {!tasks.list.length ? (
         <Empty>Одоогоор ангид өгсөн даалгавар алга.</Empty>
@@ -576,7 +578,7 @@ function Notes({cls, uid, name}: {cls: string; uid: string; name: string}) {
     <Section
       icon={<Megaphone size={20} />}
       title="Ангийн зарлал"
-      sub="Зарлал таны нэртэйгээр ангийн бүх сурагчийн нүүр хуудас, хонхонд 7 хоног гарна. Багш харж, устгаж болно."
+      sub="Зарлал таны нэрээр ангийнхны нүүр хуудсанд 7 хоног гарна."
     >
       {mine.length < NOTES_EACH ? (
         <form onSubmit={post} className="space-y-2 rounded-2xl bg-neutral-900 p-4">
@@ -644,7 +646,7 @@ function Help({cls, uid, name}: {cls: string; uid: string; name: string}) {
     <Section
       icon={<HandHelping size={20} />}
       title="Ангийнхандаа туслах"
-      sub="Ангийнхан багшаас асуухдаа ангийн дарга ч тайлбарлаж болно гэж сонгосон асуултууд. Тайлбар шууд асуусан хүнд очно."
+      sub="Ангийн даргаас ч тайлбар авъя гэсэн асуултууд. Тайлбар шууд асуусан хүнд очно."
     >
       {!open.length ? <Empty>Одоогоор тайлбар хүлээж буй асуулт алга.</Empty> : <ul className="space-y-2">{open.map(row)}</ul>}
       {done.length > 0 && (
@@ -771,7 +773,7 @@ function Reports({uid, cls}: {uid: string; cls: string}) {
   const test = kind === 'test' ? TESTS.find((t) => t.id === ref) : undefined;
   const count = test?.count ?? topic?.problems.length ?? 0;
   // The problem picked, by its number: a test's by its place, a topic's by its own number.
-  const numberOf = (i: number) => (topic ? problemNo(topic.problems[i], i) : i + 1);
+  const numberOf = (i: number) => (topic ? problemNo(topic.problems, i) : i + 1);
   const label = n ? `${test?.title ?? topic?.title} · ${numberOf(n - 1)}-р бодлого` : '';
   const ctx = n ? (test ? {s: 't' as const, t: test.id, q: String(n - 1)} : topic ? {s: 'p' as const, t: topic.id, q: topic.problems[n - 1].id} : null) : null;
   const text = reportText(reason, words);
@@ -796,7 +798,7 @@ function Reports({uid, cls}: {uid: string; cls: string}) {
     <Section
       icon={<Bug size={20} />}
       title="Бодлогын алдаа мэдээлэх"
-      sub="Бодлого бүрийн доорх «Алдаа мэдээлэх» товчоор шууд мэдээлж болно. Эсвэл энд тест, сэдвээ сонгоод бодлогын дугаар дээр дарна."
+      sub="Тест, сэдвээ сонгоод бодлогын дугаар дээр дарна."
     >
       <form onSubmit={submit} className="space-y-3 rounded-2xl bg-neutral-900 p-4">
         <p className="text-sm font-semibold">1. Аль тест, сэдэв вэ?</p>

@@ -60,7 +60,7 @@ export default function StudentDetail({uid, data}: {uid: string; data: AdminData
 
   return (
     <div className="space-y-6">
-      <Link href="/admin?tab=students" className="inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
+      <Link href="/admin?tab=students" className="hit inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
         <ArrowLeft size={16} /> Сурагчид
       </Link>
       <section className="flex flex-wrap items-center gap-5 rounded-2xl bg-neutral-900 p-5">
@@ -91,7 +91,7 @@ export default function StudentDetail({uid, data}: {uid: string; data: AdminData
                   setEditing(true);
                 }}
                 aria-label="Нэр засах"
-                className="rounded-full p-1 text-neutral-500 hover:bg-neutral-800 hover:text-neutral-200"
+                className="rounded-full p-1.5 text-neutral-500 hover:bg-neutral-800 hover:text-neutral-200"
               >
                 <Pencil size={15} />
               </button>
@@ -120,13 +120,13 @@ export default function StudentDetail({uid, data}: {uid: string; data: AdminData
           </p>
           {p.createdAt && <p className="text-sm text-neutral-500">Бүртгэсэн: {formatDate(p.createdAt)}</p>}
           {classes.length > 0 && (
-            <label className="mt-1.5 flex items-center gap-2 text-sm text-neutral-400">
+            <label className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-neutral-400">
               Анги:
               <select
                 value={classes.some((c) => c.id === p.class) ? p.class : ''}
                 disabled={busy}
                 onChange={(e) => act(() => moveToClass(uid, e.target.value || null))}
-                className="rounded-lg border border-neutral-700 bg-neutral-950 px-2 py-1 text-neutral-100 outline-none focus:border-blue-500"
+                className="max-w-full rounded-lg border border-neutral-700 bg-neutral-950 px-2 py-1 text-neutral-100 outline-none focus:border-blue-500"
               >
                 <option value="">Ангигүй</option>
                 {classes.map((c) => (

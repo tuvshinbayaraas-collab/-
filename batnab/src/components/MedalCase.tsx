@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {seasonOf} from '../lib/englishBoard';
 import {animalOf, medalName, medalPeriod, PLACES, type Medal} from '../lib/leaderboard';
 import {kindOf, medalFor, type MedalKind} from '../lib/medals';
 import MedalBadge, {Art, METAL, testTitle} from './MedalBadge';
@@ -9,14 +10,17 @@ const KINDS: [MedalKind | 'all', string][] = [
   ['test', 'Тест'],
   ['order', 'Одон'],
   ['game', 'Тоглоом'],
+  ['english', 'Англи хэл'],
 ];
 /** What a kind of medal is called on its card. */
-export const KIND_NAMES: Record<MedalKind, string> = {test: 'Тестийн медаль', order: 'Шилдэгийн одон', game: 'Тоглоомын медаль'};
+export const KIND_NAMES: Record<MedalKind, string> = {test: 'Тестийн медаль', order: 'Шилдэгийн одон', game: 'Тоглоомын медаль', english: 'Англи хэлний медаль'};
 /** How many show before «Бүгдийг харах». */
 const FIRST = 6;
 
 /** How a medal is won, in a sentence, for its card. */
 export function howWon(m: Medal) {
+  if (m.english)
+    return `${seasonOf(m.week).of} улиралд ${m.score} англи үг сурч ${m.place}-р байр. 3 сар тутам эхний гурав медаль авдаг.`;
   if (m.game) return `14 хоногийн шилдэг оноогоор ${m.place}-р байр. Тоглоом бүрийн эхний гурав 14 хоног тутам медаль авдаг.`;
   if (m.top) return `Долоо хоногт өгсөн тест бүрийн хамгийн сайн оноог нэмээд ${m.place}-р байр. Шилдэг оноогоор эхний гурав одон авдаг.`;
   const week = m.round ? `${animalOf(m.round)[1]} долоо хоног (№${m.round}). ` : '';
@@ -92,8 +96,8 @@ export function MedalCard({m, onClose}: {m: Medal; onClose: () => void}) {
     <Sheet title={medalName(m)} sub={KIND_NAMES[kindOf(m)]} onClose={onClose}>
       <div className="flex flex-col items-center pb-2 text-center" data-medal-card={m.key}>
         <span className="relative flex items-center justify-center">
-          <span className={`absolute h-28 w-28 rounded-full blur-2xl ${PLACES[m.place].block}`} aria-hidden />
-          <span className="relative motion-safe:animate-[medal-in_.45s_ease-out]">
+          <span className={`absolute h-36 w-36 rounded-full bg-[radial-gradient(closest-side,currentColor,transparent)] opacity-30 ${PLACES[m.place].text}`} aria-hidden />
+          <span className="relative motion-safe:animate-[medal-in_.45s_var(--ease-out)]">
             <Art m={m} size={112} />
           </span>
         </span>

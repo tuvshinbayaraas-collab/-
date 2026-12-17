@@ -192,8 +192,13 @@ async function trim(url: string): Promise<Trimmed> {
   return {url: URL.createObjectURL(blob), width: out.width, height: out.height};
 }
 
-// Trimmed pictures, the last few kept (a topic's problems are seen again on going back).
+// Trimmed pictures, the last few kept (a topic's problems are seen again on going back); the finished ones also as they
+// are, so a picture seen before is drawn at once at its size instead of after a grey box.
 const cache = new Map<string, Promise<Trimmed>>();
+const done = new Map<string, Trimmed>();
+
+/** `url`'s trimmed picture if it is already worked out. */
+export const trimmedNow = (url: string) => done.get(url);
 
 /** `url`'s picture with its empty paper cut away; on any trouble, the picture itself. */
 export function trimmed(url: string) {
@@ -201,8 +206,13 @@ export function trimmed(url: string) {
   if (!p) {
     p = trim(url).catch(() => ({url, width: 0, height: 0}));
     cache.set(url, p);
+    p.then((t) => cache.has(url) && done.set(url, t));
     // Dropped from here only: a picture still on the page keeps its own.
-    if (cache.size > 60) cache.delete(cache.keys().next().value!);
+    if (cache.size > 60) {
+      const old = cache.keys().next().value!;
+      cache.delete(old);
+      done.delete(old);
+    }
   }
   return p;
 }

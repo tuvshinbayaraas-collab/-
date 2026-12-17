@@ -1,4 +1,5 @@
 import {useEffect, useState} from 'react';
+import {celebrate} from './Perfect';
 import {medalEnd, medalName, PLACES, type Medal} from '../lib/leaderboard';
 import {kindOf, medalFor, useMedals} from '../lib/medals';
 import {navigate} from '../lib/router';
@@ -42,6 +43,9 @@ export default function NewMedal({uid}: {uid: string}) {
     const show = unseen.filter((m) => now - medalEnd(m) < RECENT);
     if (show.length < unseen.length) note(uid, unseen.filter((m) => !show.includes(m)).map((m) => m.key));
     setFresh(show);
+    // Gold confetti once the sheet is up, so the two don't share the first frames.
+    const t = show.length ? setTimeout(() => celebrate(['#fde68a', '#fcd34d', '#fbbf24', '#f59e0b', '#e2e8f0', '#fdba74']), 450) : 0;
+    return () => clearTimeout(t);
     // `sig` stands for the medals (a new list each time it is read).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid, sig]);
@@ -57,8 +61,8 @@ export default function NewMedal({uid}: {uid: string}) {
         {fresh.slice(0, 6).map((m, i) => (
           <li key={m.key} className="flex flex-col items-center text-center">
             <span className="relative flex items-center justify-center">
-              <span className={`absolute rounded-full blur-2xl ${PLACES[m.place].block} ${one ? 'h-32 w-32' : 'h-20 w-20'}`} aria-hidden />
-              <span className="relative motion-safe:animate-[medal-in_.55s_ease-out_both]" style={{animationDelay: `${i * 120}ms`}}>
+              <span className={`absolute rounded-full bg-[radial-gradient(closest-side,currentColor,transparent)] opacity-30 ${PLACES[m.place].text} ${one ? 'h-40 w-40' : 'h-28 w-28'}`} aria-hidden />
+              <span className="relative motion-safe:animate-[medal-in_.55s_var(--ease-out)_both]" style={{animationDelay: `${i * 120}ms`}}>
                 <Art m={m} size={one ? 120 : 72} />
               </span>
             </span>
@@ -78,7 +82,7 @@ export default function NewMedal({uid}: {uid: string}) {
             close();
             navigate('/profile');
           }}
-          className="flex-1 rounded-xl bg-amber-400 py-2.5 font-semibold text-neutral-950 hover:bg-amber-300"
+          className="press flex-1 rounded-xl bg-amber-400 py-2.5 font-semibold text-neutral-950 hover:bg-amber-300"
         >
           Профайлд харах
         </button>

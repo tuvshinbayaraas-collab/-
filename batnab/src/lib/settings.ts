@@ -23,9 +23,11 @@ export interface Settings {
   leadHelp: boolean;
   /** Whether the math games (src/games) are open to students. */
   games: boolean;
+  /** Whether each class sees its week of daily practice together («Ангийн зорилго», lib/classGoal). */
+  classGoal: boolean;
 }
 
-const DEFAULTS: Settings = {trial: '1A', retakes: true, leaderboard: true, photos: true, shuffleChoices: true, studentPolls: true, leadRemind: true, leadNotes: true, leadReports: true, leadHelp: true, games: true};
+const DEFAULTS: Settings = {trial: '1A', retakes: true, leaderboard: true, photos: true, shuffleChoices: true, studentPolls: true, leadRemind: true, leadNotes: true, leadReports: true, leadHelp: true, games: true, classGoal: true};
 
 let current: Settings | null = null;
 const listeners = new Set<() => void>();
@@ -50,6 +52,7 @@ function start() {
         leadReports: v.leadReports !== false,
         leadHelp: v.leadHelp !== false,
         games: v.games !== false,
+        classGoal: v.classGoal !== false,
       };
       listeners.forEach((l) => l());
     },
@@ -68,6 +71,8 @@ const subscribe = (l: () => void) => {
 
 /** Whether a photo (not a ready-made picture) may be shown to classmates right now. */
 export const photosAllowed = () => current?.photos !== false;
+/** Whether the class goal is on right now (lib/classGoal). */
+export const classGoalOn = () => current?.classGoal !== false;
 
 /** Null while loading. */
 export const useSettings = () => useSyncExternalStore(subscribe, () => current);

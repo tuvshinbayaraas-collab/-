@@ -37,7 +37,7 @@ import {
 import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
 import {useNow} from '../lib/time';
-import {LETTER_CODES, LETTER_LABELS, normalize, problemNo, useTopics, type Letter} from '../lib/topics';
+import {LETTER_CODES, LETTER_LABELS, lettersOf, normalize, problemNo, useTopics, type Letter} from '../lib/topics';
 import Loading from '../components/Loading';
 
 /** /live: the teacher runs the quiz (on the board), a student plays it on their phone. */
@@ -168,7 +168,7 @@ function Setup() {
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {problems.map((p) => {
                   const on = !off.has(p.id);
-                  const no = problemNo(p, t.problems.indexOf(p));
+                  const no = problemNo(t.problems, t.problems.indexOf(p));
                   return (
                     <button
                       key={p.id}
@@ -353,7 +353,7 @@ function Board({quiz}: {quiz: LiveQuiz}) {
           <ul className="mt-5 flex flex-wrap justify-center gap-2">
             {!quiz.teams &&
               players.map((p) => (
-                <li key={p.uid} className="animate-[pop-in_.35s_ease-out] rounded-full bg-neutral-800 px-3 py-1.5 font-medium">
+                <li key={p.uid} className="animate-[pop-in_.35s_var(--ease-out)] rounded-full bg-neutral-800 px-3 py-1.5 font-medium">
                   {p.name}
                 </li>
               ))}
@@ -369,7 +369,7 @@ function Board({quiz}: {quiz: LiveQuiz}) {
                     </p>
                     <ul className="mt-2 flex flex-wrap gap-1.5">
                       {members.map((p) => (
-                        <li key={p.uid} className="animate-[pop-in_.35s_ease-out] rounded-full bg-neutral-800 px-2.5 py-1 text-sm">
+                        <li key={p.uid} className="animate-[pop-in_.35s_var(--ease-out)] rounded-full bg-neutral-800 px-2.5 py-1 text-sm">
                           {p.name}
                         </li>
                       ))}
@@ -476,7 +476,7 @@ function Choices({q, keyed, counts, big, picked, onPick, disabled}: {q: LiveQues
   const total = counts ? Object.values(counts).reduce((a, b) => a + b, 0) : 0;
   return (
     <div className="grid grid-cols-2 gap-2 sm:gap-3">
-      {LETTER_CODES.map((l) => {
+      {lettersOf(q).map((l) => {
         const text = q.choices?.[l];
         const right = keyed === l;
         const dim = keyed !== undefined && !right;
@@ -520,7 +520,7 @@ function TeamBars({teams}: {teams: ReturnType<typeof teamRanking>}) {
           <span className="w-5 text-right font-bold tabular-nums">{t.place}</span>
           <span className="w-24 truncate text-left font-semibold">{t.name}</span>
           <span className="h-5 flex-1 overflow-hidden rounded-full bg-neutral-800">
-            <span className={`block h-full rounded-full ${TEAM_COLORS[t.color]}`} style={{width: `${(t.avg / max) * 100}%`}} />
+            <span className={`bar block h-full rounded-full ${TEAM_COLORS[t.color]}`} style={{transform: `translateX(${((t.avg / max) * 100) - 100}%)`}} />
           </span>
           <span className="w-24 text-right text-sm tabular-nums" title={`${t.members} гишүүн, нийт ${t.total}`}>
             <b>{t.avg}</b> <span className="text-neutral-400">({t.members})</span>

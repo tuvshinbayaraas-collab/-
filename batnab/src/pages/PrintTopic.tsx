@@ -5,7 +5,7 @@ import {Rich} from '../components/TopicParts';
 import {useLive} from '../lib/live';
 import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
-import {LETTER_CODES, LETTER_LABELS, problemNo, useTopicImage, useTopics, type Letter, type Problem} from '../lib/topics';
+import {LETTER_CODES, LETTER_LABELS, lettersOf, problemNo, useTopicImage, useTopics, type Letter, type Problem} from '../lib/topics';
 import Loading from '../components/Loading';
 
 type Space = 'none' | 'small' | 'big';
@@ -55,7 +55,7 @@ export default function PrintTopic({id}: {id: string}) {
     <div className="mx-auto max-w-[210mm] space-y-4">
       <div className="space-y-3 rounded-2xl bg-neutral-900 p-4 text-sm print:hidden">
         <div className="flex flex-wrap items-center gap-3">
-          <Link href={`/admin/topic/${id}`} className="flex items-center gap-1 text-neutral-400 hover:text-neutral-200">
+          <Link href={`/admin/topic/${id}`} className="hit flex items-center gap-1 text-neutral-400 hover:text-neutral-200">
             <ArrowLeft size={16} /> Сэдэв
           </Link>
           <h1 className="mr-auto font-semibold">Дасгалын хуудас хэвлэх</h1>
@@ -106,7 +106,7 @@ export default function PrintTopic({id}: {id: string}) {
           {t.problems.map((p, i) => (
             <li key={p.id} className="mb-6 break-inside-avoid">
               <div className="flex gap-2">
-                <span className="shrink-0 font-bold">{problemNo(p, i)}.</span>
+                <span className="shrink-0 font-bold">{problemNo(t.problems, i)}.</span>
                 <div className="min-w-0 flex-1 space-y-2">
                   {p.text && <Rich text={p.text} />}
                   {p.img && <Picture tid={t.id} iid={p.img} onState={track} />}
@@ -127,7 +127,7 @@ export default function PrintTopic({id}: {id: string}) {
                 const shown = k ? (p.kind === 'choice' ? (LETTER_LABELS[k as Letter] ?? k) : k) : '—';
                 return (
                   <li key={p.id} className="break-inside-avoid text-sm">
-                    <span className="font-semibold">{problemNo(p, i)}.</span> {shown}
+                    <span className="font-semibold">{problemNo(t.problems, i)}.</span> {shown}
                     {solutions && (p.sol || p.solImg) && (
                       <div className="mt-1 space-y-1 pl-5">
                         {p.sol && <Rich text={p.sol} className="text-sm" />}
@@ -162,9 +162,9 @@ function Choices({p}: {p: Problem}) {
     );
   return (
     <ul className="grid grid-cols-2 gap-x-6 gap-y-1 pt-1 text-sm sm:grid-cols-3">
-      {LETTER_CODES.map((l, j) => (
+      {lettersOf(p).map((l) => (
         <li key={l}>
-          <span className="font-semibold">{LETTER_LABELS[l]})</span> {texts[j] ? <Rich text={texts[j]!} className="inline-block" /> : null}
+          <span className="font-semibold">{LETTER_LABELS[l]})</span> <Rich text={p.choices![l]!.trim()} className="inline-block" />
         </li>
       ))}
     </ul>

@@ -25,6 +25,10 @@ export interface FoundProblem {
   text: string;
   /** The parts of the page it covers, in reading order (two when it goes on in the next column). */
   regions: Region[];
+  /** It has something drawn (a graph, a figure, a table): kept as a picture. Known only for the agent's pages. */
+  drawing?: boolean;
+  /** It has choices А)–Д), as the agent read it (drawn ones too). Known only for the agent's pages. */
+  choice?: boolean;
 }
 
 /** A "word" that is only marks: the page edge's shadow, the column rule, specks. */
@@ -37,7 +41,8 @@ const real = (l: OcrLine) => l.words.filter((w) => !JUNK.test(w.text));
  */
 export function leadNumber(text: string): {n: number; sure: boolean; alt?: number} | null {
   const m = /^[^\p{L}\d]{0,4}(?:\d[.,])?(\d{1,3})\s?([.,)])/u.exec(text);
-  if (!m) return null;
+  // «(1)», «(2)»: a problem's parts, not a problem.
+  if (!m || (m[2] === ')' && m[0].includes('('))) return null;
   const sure = m[2] === '.';
   const n = Number(m[1]);
   const two = Number(m[1].slice(-2));
@@ -53,6 +58,7 @@ const LOOKALIKE: Record<string, string> = {Т: '7', T: '7', З: '3', з: '3', б
  * "Т." (for "7."), "4.18." (a speck before "18.").
  */
 function startsWith(text: string, n: number) {
+  if (/^[^\p{L}\d]{0,3}\(\s?\d{1,3}\s?\)/u.test(text)) return false;
   if (new RegExp(`^[^\\p{L}\\d]{0,4}(?:\\d[.,])?\\d?${n}(?:[\\s.,)]|$)`, 'u').test(text)) return true;
   // Its tens lost ("Т." or "7." for "17."), and only with the full stop after it.
   const m = /^[^\p{L}\d]{0,4}([\p{L}\d]{1,2})([.,)])/u.exec(text);
@@ -83,13 +89,20 @@ export function splitProblems(lines: OcrLine[], cols: {x0: number; x1: number}[]
   if (!read.length) return [];
   const width = cols.map((c) => c.x1 - c.x0);
   const tol = (c: number) => Math.max(18, width[c] * 0.05);
-  // Each column's left margin: where most of its lines start (a problem's number sits there).
+  // Each column's left margin: where most of its lines start (a problem's number sits there). When the problems' text is
+  // set in from their numbers (most lines start further right), where two or more numbers «12.» line up, left of that.
   const margin = cols.map((_, c) => {
-    const xs = read
-      .filter((l) => l.col === c)
+    const mine = read.filter((l) => l.col === c);
+    const xs = mine.map((l) => real(l)[0].bbox.x0).sort((a, b) => a - b);
+    if (!xs.length) return 0;
+    const most = xs[Math.floor(xs.length * 0.15)];
+    const nums = mine
+      .filter((l) => leadNumber(l.text)?.sure)
       .map((l) => real(l)[0].bbox.x0)
+      .filter((x) => x < most - tol(c))
       .sort((a, b) => a - b);
-    return xs.length ? xs[Math.floor(xs.length * 0.15)] : 0;
+    for (let i = 0; i + 1 < nums.length; i++) if (nums[i + 1] - nums[i] <= tol(c) / 2) return nums[i];
+    return most;
   });
   // Each line as its words, less specks out in the margin before them (the page's edge, a "+." left of "3."), and
   // its box from those (marks at the page's edge would stretch it). Reading order: column by column, top to bottom.
@@ -260,6 +273,56 @@ export function splitProblems(lines: OcrLine[], cols: {x0: number; x1: number}[]
   });
 }
 
+/**
+ * A PDF's printed words as lines, each in its column: words side by side (a raised power with them) make a line; a
+ * fraction's top and bottom are lines of their own, as when read by eye.
+ */
+export function wordsToLines(words: {text: string; x0: number; y0: number; x1: number; y1: number}[], colOf: (b: Box) => number): OcrLine[] {
+  const lines: {col: number; bbox: Box; words: {text: string; bbox: Box}[]}[] = [];
+  for (const w of [...words].sort((a, b) => (a.y0 + a.y1) / 2 - (b.y0 + b.y1) / 2)) {
+    const bbox = {x0: w.x0, y0: w.y0, x1: w.x1, y1: w.y1};
+    const col = colOf(bbox);
+    const h = w.y1 - w.y0;
+    // The latest line it sits on (older phones have no findLast).
+    let line: (typeof lines)[number] | undefined;
+    for (let k = lines.length - 1; k >= 0 && !line; k--) {
+      const l = lines[k];
+      if (l.col === col && Math.min(l.bbox.y1, w.y1) - Math.max(l.bbox.y0, w.y0) >= 0.5 * Math.min(h, l.bbox.y1 - l.bbox.y0)) line = l;
+    }
+    if (line) {
+      line.words.push({text: w.text, bbox});
+      line.bbox = {x0: Math.min(line.bbox.x0, w.x0), y0: Math.min(line.bbox.y0, w.y0), x1: Math.max(line.bbox.x1, w.x1), y1: Math.max(line.bbox.y1, w.y1)};
+    } else lines.push({col, bbox, words: [{text: w.text, bbox}]});
+  }
+  return lines.map((l) => {
+    const ws = l.words.sort((a, b) => a.bbox.x0 - b.bbox.x0);
+    const h = l.bbox.y1 - l.bbox.y0;
+    // Runs printed apart in the PDF but with no space between them ("1" "." ) go together.
+    const text = ws.map((w, i) => (i && w.bbox.x0 - ws[i - 1].bbox.x1 > h * 0.15 ? ' ' : '') + w.text).join('');
+    return {col: l.col, text, bbox: l.bbox, words: ws};
+  });
+}
+
+/**
+ * The page's header and footer (a title or page number set apart at the top or bottom edge, repeated on each page) left
+ * out of the lines, and how far down the problems go (`floor`: a logo beside the footer is no part of the last one).
+ */
+export function withoutMargins(lines: OcrLine[], H: number): {lines: OcrLine[]; floor: number} {
+  if (lines.length < 3) return {lines, floor: H};
+  const h = median(lines.map((l) => l.bbox.y1 - l.bbox.y0)) || 20;
+  const inTop = (l: OcrLine) => l.bbox.y1 < H * 0.09;
+  const inBottom = (l: OcrLine) => l.bbox.y0 > H * 0.91;
+  const body = lines.filter((l) => !inTop(l) && !inBottom(l));
+  if (!body.length) return {lines, floor: H};
+  const bodyTop = Math.min(...body.map((l) => l.bbox.y0));
+  const bodyBottom = Math.max(...body.map((l) => l.bbox.y1));
+  const header = (l: OcrLine) => inTop(l) && bodyTop - l.bbox.y1 > h * 1.2 && !leadNumber(l.text);
+  const footer = (l: OcrLine) => inBottom(l) && l.bbox.y0 - bodyBottom > h * 1.2 && !leadNumber(l.text);
+  const feet = lines.filter(footer);
+  const floor = feet.length ? Math.max(bodyBottom + h * 0.3, Math.min(...feet.map((l) => l.bbox.y0)) - h * 2) : H;
+  return {lines: lines.filter((l) => !header(l) && !footer(l)), floor};
+}
+
 // ---- the page's picture: `dark[y * w + x]` is 1 where there is ink ----
 
 /**
@@ -341,6 +404,49 @@ export function findGutter(dark: Uint8Array, w: number, h: number): {x: number; 
   const left = inked.filter((v, x) => v && x < best.x).length;
   const total = inked.filter(Boolean).length;
   return left >= total * 0.25 && left <= total * 0.75 ? {x: best.x, slope: best.slope} : null;
+}
+
+/**
+ * The gutter near `hx` (where another reading of the page, the agent's, puts the columns apart), for when
+ * `findGutter` finds none: often a rule printed down it, thick in a photo. The straightest band with the least ink
+ * within 5% of the width either side, a long upright stroke (that rule) not counted as ink.
+ */
+export function gutterNear(dark: Uint8Array, w: number, h: number, hx: number): {x: number; slope: number} {
+  const reach = Math.ceil(h * 0.015) + 2;
+  const lo = Math.max(0, Math.round(hx - w * 0.05));
+  const hi = Math.min(w - 1, Math.round(hx + w * 0.05));
+  const long = Math.max(8, Math.round(h * 0.03));
+  // Each dark pixel near the gutter, unless it is part of an upright run longer than `long`.
+  const ink = new Uint8Array(dark.length);
+  for (let x = Math.max(0, lo - reach); x <= Math.min(w - 1, hi + reach); x++) {
+    for (let y = 0; y < h; ) {
+      if (!dark[y * w + x]) {
+        y++;
+        continue;
+      }
+      let e = y;
+      while (e < h && dark[e * w + x]) e++;
+      if (e - y <= long) for (let k = y; k < e; k++) ink[k * w + x] = 1;
+      y = e;
+    }
+  }
+  const win = Math.max(4, Math.round(w / 150));
+  let best = {x: Math.round(hx), slope: 0, sum: Infinity};
+  for (let k = -6; k <= 6; k++) {
+    const slope = k * 0.005;
+    const raw = new Array<number>(w).fill(0);
+    for (let y = 0; y < h; y += 2) {
+      const dx = Math.round(slope * (y - h / 2));
+      for (let x = lo; x <= hi; x++) if (x + dx >= 0 && x + dx < w && ink[y * w + x + dx]) raw[x]++;
+    }
+    for (let x = lo; x + win <= hi; x++) {
+      let sum = 0;
+      for (let j = 0; j < win; j++) sum += raw[x + j];
+      // The same emptiness: the one nearer where it was thought to be.
+      if (sum < best.sum || (sum === best.sum && Math.abs(x + win / 2 - hx) < Math.abs(best.x - hx))) best = {x: x + Math.round(win / 2), slope, sum};
+    }
+  }
+  return {x: best.x, slope: best.slope};
 }
 
 /** The widest run of blank rows inside y0…y1 (where to split a box holding two problems), from each row's ink. */

@@ -13,6 +13,7 @@ import {LETTERS, type Question, type Test} from '../../tests/types';
 import {gradeOf, mean, reports, testReport, timeAgo, type AdminData, type QuestionStat, type Student, type TestReport} from './data';
 import {useTest} from './useTest';
 import WeekBanner from './WeekBanner';
+import ClassGoals from './ClassGoals';
 import CopyCheck from './CopyCheck';
 import TestsNow from './TestsNow';
 import WeakTopics from './WeakTopics';
@@ -126,6 +127,8 @@ export default function Overview({data, test}: {data: AdminData; test?: string})
         <Stat label="Оролдлого" value={data.results.length} sub="энэ долоо хоногт" />
         <Stat label="Дундаж оноо" value={pct(mean(graded))} sub="эхний оролдлогоор" />
       </div>
+
+      <ClassGoals />
 
       {keyless.map((r) => (
         <Link key={r.info.id} href={`/admin?tab=keys&test=${r.info.id}`} className="flex items-center gap-3 rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-amber-200 hover:bg-amber-500/15">
@@ -270,8 +273,8 @@ function ClassTable({data}: {data: AdminData}) {
             <tr className="text-xs text-neutral-400">
               <th className="sticky left-0 z-10 bg-neutral-900 px-2 py-2 text-left font-medium">Сурагч</th>
               {all.map((r) => (
-                <th key={r.info.id} className="min-w-10 px-1 py-2 font-medium">
-                  <Link href={`/admin?tab=overview&test=${r.info.id}`} className="hover:text-neutral-100">
+                <th key={r.info.id} className="min-w-10 p-0 font-medium">
+                  <Link href={`/admin?tab=overview&test=${r.info.id}`} className="block px-1 py-2 hover:text-neutral-100">
                     {short(r.info)}
                   </Link>
                 </th>
@@ -285,8 +288,8 @@ function ClassTable({data}: {data: AdminData}) {
           <tbody className="tabular-nums">
             {rows.map(({s, cells, avg}) => (
               <tr key={s.uid}>
-                <th className="sticky left-0 z-10 max-w-28 bg-neutral-900 px-2 py-1 text-left font-normal sm:max-w-64">
-                  <Link href={`/admin/student/${s.uid}`} className="block truncate hover:underline" title={s.profile.name}>
+                <th className="sticky left-0 z-10 max-w-28 bg-neutral-900 p-0 text-left font-normal sm:max-w-64">
+                  <Link href={`/admin/student/${s.uid}`} className="block truncate px-2 py-1.5 hover:underline" title={s.profile.name}>
                     <span className="sm:hidden">{shortName(s.profile.name)}</span>
                     <span className="hidden sm:inline">{s.profile.name}</span>
                   </Link>
@@ -345,7 +348,7 @@ function TestDetail({report}: {report: TestReport}) {
 
   return (
     <div className="space-y-5">
-      <div className="sticky top-14 z-20 -mx-4 space-y-2 border-b border-neutral-800 bg-page/95 px-4 pb-2.5 pt-1.5 backdrop-blur sm:-mx-6 sm:px-6">
+      <div className="sticky top-14 z-20 -mx-4 space-y-2 border-b border-neutral-800 bg-page px-4 pb-2.5 pt-1.5 sm:-mx-6 sm:px-6">
         <div className="flex items-center gap-1.5">
           <Link href="/admin?tab=overview" aria-label="Бүх тест" title="Бүх тест" className="shrink-0 rounded-full p-1.5 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
             <ArrowLeft size={18} />

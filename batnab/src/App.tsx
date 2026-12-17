@@ -4,10 +4,13 @@ import ErrorBoundary from './components/ErrorBoundary';
 import {InstallHelpHost} from './components/GetApp';
 import GuideHost from './components/Guide';
 import Header from './components/Header';
+import SectionBar from './components/SectionBar';
+import BottomBar from './components/BottomBar';
 import {LogoMark} from './components/Logo';
 import {CenterNote} from './components/Notices';
 import Home from './pages/Home';
 import {Link, useLocation} from './lib/router';
+import {useUsage} from './lib/usage';
 import {useDbLost} from './lib/connection';
 import {safePage, useStale} from './lib/newVersion';
 import {useKept} from './lib/outbox';
@@ -16,6 +19,8 @@ import {useSession} from './lib/session';
 import {loadTest} from './tests';
 import Loading from './components/Loading';
 import WorkSync from './components/WorkSync';
+import PhoneFullscreen from './components/PhoneFullscreen';
+import PushAsk from './components/PushAsk';
 
 // The test pages carry the questions, figures and KaTeX, so they load on first visit.
 const TestPage = lazy(() => import('./pages/TestPage'));
@@ -44,6 +49,11 @@ const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 const PublicProfile = lazy(() => import('./pages/PublicProfile'));
 const People = lazy(() => import('./pages/People'));
 const Topics = lazy(() => import('./pages/Topics'));
+const Bank = lazy(() => import('./pages/Bank'));
+const Videos = lazy(() => import('./pages/Videos'));
+const Code = lazy(() => import('./pages/Code'));
+const English = lazy(() => import('./pages/English'));
+const Books = lazy(() => import('./pages/Books'));
 const TopicView = lazy(() => import('./pages/TopicView'));
 const Mistakes = lazy(() => import('./pages/Mistakes'));
 const Daily = lazy(() => import('./pages/Daily'));
@@ -53,8 +63,11 @@ const Live = lazy(() => import('./pages/Live'));
 const PrintTopic = lazy(() => import('./pages/PrintTopic'));
 const Games = lazy(() => import('./pages/Games'));
 const GamePage = lazy(() => import('./pages/GamePage'));
+const DuelPage = lazy(() => import('./pages/DuelPage'));
 const NewMedal = lazy(() => import('./components/NewMedal'));
+const AgentKick = lazy(() => import('./components/AgentKick'));
 const Learn = lazy(() => import('./pages/Learn'));
+const Lessons = lazy(() => import('./pages/Lessons'));
 
 export default function App() {
   const {path, query} = useLocation();
@@ -87,6 +100,9 @@ export default function App() {
     document.documentElement.style.fontSize = bigText ? '112.5%' : '';
   }, [bigText]);
 
+  // Which places students open, counted for the site's upkeep (lib/usage).
+  useUsage(path, query);
+
   let page;
   if (path === '/') page = <Home />;
   else if (parts[0] === 'test' && parts.length === 2) page = <TestPage id={parts[1]} />;
@@ -100,6 +116,11 @@ export default function App() {
   else if (parts[0] === 'u' && parts.length === 2) page = <PublicProfile uid={parts[1]} />;
   else if (path === '/people') page = <People />;
   else if (path === '/topics') page = <Topics />;
+  else if (path === '/bank') page = <Bank />;
+  else if (path === '/videos') page = <Videos />;
+  else if (path === '/code') page = <Code />;
+  else if (path === '/english') page = <English />;
+  else if (path === '/books') page = <Books />;
   else if (path === '/mistakes') page = <Mistakes />;
   else if (path === '/daily') page = <Daily />;
   else if (path === '/questions') page = <Questions />;
@@ -107,7 +128,10 @@ export default function App() {
   else if (path === '/live') page = <Live />;
   else if (path === '/games') page = <Games />;
   else if (path === '/learn') page = <Learn />;
+  else if (path === '/lessons') page = <Lessons />;
   else if (parts[0] === 'learn' && parts.length === 2) page = <Learn test={parts[1]} />;
+  else if (parts[0] === 'lessons' && parts.length === 2) page = <Lessons id={parts[1]} />;
+  else if (parts[0] === 'games' && parts[1] === 'duel' && parts.length === 3) page = <DuelPage id={parts[2]} />;
   else if (parts[0] === 'games' && parts.length === 2) page = <GamePage id={parts[1]} />;
   else if (parts[0] === 'print' && parts[1] === 'topic' && parts.length === 3) page = <PrintTopic id={parts[2]} />;
   else if (parts[0] === 'topics' && parts.length === 2) page = <TopicView id={parts[1]} />;
@@ -128,7 +152,10 @@ export default function App() {
       <Header />
       <OfflineBar />
       <UpdateBar path={path} />
-      <main className="flex-1 px-4 pb-6 pt-4 sm:px-6 sm:pb-10">
+      <PushAsk path={path} />
+      {/* At least a screen tall: the footer starts below it, so a page filling in never pushes it about. */}
+      <main className="min-h-screen flex-1 px-4 pb-6 pt-4 supports-[min-height:100dvh]:min-h-dvh sm:px-6 sm:pb-10">
+        <SectionBar path={path} />
         <ErrorBoundary resetKey={path}>
           <Suspense fallback={<Loading />}>{page}</Suspense>
         </ErrorBoundary>
@@ -142,17 +169,31 @@ export default function App() {
               <span className="font-semibold text-neutral-300">Batnab</span>
               <span>· Ангийн математикийн тест, дасгал</span>
             </p>
-            <Link href="/credits" onPointerEnter={warmCredits} onTouchStart={warmCredits} onFocus={warmCredits} className="hover:text-neutral-300">
+            <Link href="/credits" onPointerEnter={warmCredits} onTouchStart={warmCredits} onFocus={warmCredits} className="hit hover:text-neutral-300">
               © {new Date().getFullYear()} Batnab · Бүтээсэн: Баттүшиг
             </Link>
           </div>
         </footer>
       )}
+      <BottomBar />
       <WorkSync />
       <GuideHost />
       <InstallHelpHost />
       <MedalMoment path={path} />
+      <TeacherAgent />
+      <PhoneFullscreen />
     </div>
+  );
+}
+
+/** The teacher's open site starts the agent while a student's essay or review waits (components/AgentKick). */
+function TeacherAgent() {
+  const {admin} = useSession();
+  if (!admin) return null;
+  return (
+    <Suspense fallback={null}>
+      <AgentKick />
+    </Suspense>
   );
 }
 
@@ -187,7 +228,9 @@ function OfflineBar() {
       window.removeEventListener('offline', off);
     };
   }, []);
-  if (online && !lost) return null;
+  // Held: on a flaky line the bar doesn't blink in and out, shoving the page each time.
+  const shown = useHeld(!online || lost, 1500, 4000);
+  if (!shown) return null;
   return (
     <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 bg-amber-500/15 px-4 py-2 text-center text-sm text-amber-200">
       <WifiOff size={16} className="shrink-0" />
@@ -200,6 +243,17 @@ function OfflineBar() {
       )}
     </p>
   );
+}
+
+/** `on`, held: it turns true once it has been true for `rise` ms, and false once it has been false for `fall` ms. */
+function useHeld(on: boolean, rise: number, fall: number) {
+  const [held, setHeld] = useState(on);
+  useEffect(() => {
+    if (on === held) return;
+    const t = setTimeout(() => setHeld(on), on ? rise : fall);
+    return () => clearTimeout(t);
+  }, [on, held, rise, fall]);
+  return held;
 }
 
 /** A newer version of the site is out than this page runs (lib/newVersion): a line to load it. */

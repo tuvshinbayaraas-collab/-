@@ -54,6 +54,49 @@ export const BANNERS: Banner[] = [
   {id: 'lead', name: 'Ангийн дарга', bg: `${STRIPES}, linear-gradient(135deg, #134e4a, #0d9488)`, earn: {lead: true, hint: 'Багш таныг ангийн дарга болгоход'}},
 ];
 
+/** A CSS background's layers, split at the commas between them (not those inside a gradient or a picture). */
+function layersOf(bg: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let quote = '';
+  let from = 0;
+  for (let i = 0; i < bg.length; i++) {
+    const c = bg[i];
+    if (quote) {
+      if (c === quote) quote = '';
+    } else if (c === '"' || c === "'") quote = c;
+    else if (c === '(') depth++;
+    else if (c === ')') depth--;
+    else if (c === ',' && depth === 0) {
+      out.push(bg.slice(from, i).trim());
+      from = i + 1;
+    }
+  }
+  out.push(bg.slice(from).trim());
+  return out;
+}
+
+/**
+ * A moving banner as two parts: what stays (`base`) and the first layer, which moves on a layer of its own (`moving`,
+ * the picture alone): sliding it costs the phone nothing, where moving it inside the background repaints the banner
+ * every frame (index.css).
+ */
+export function bannerParts(b: Banner): {base: string; moving?: string} {
+  if (b.fx !== 'drift' && b.fx !== 'shine') return {base: b.bg};
+  const [first, ...rest] = layersOf(b.bg);
+  // The picture without its place and size («linear-gradient(…) 160% 0 / 220% 100% no-repeat»).
+  let depth = 0;
+  let end = first.length;
+  for (let i = 0; i < first.length; i++) {
+    if (first[i] === '(') depth++;
+    else if (first[i] === ')' && --depth === 0) {
+      end = i + 1;
+      break;
+    }
+  }
+  return {base: rest.join(', '), moving: first.slice(0, end)};
+}
+
 export const bannerOf = (id: string | null | undefined) => (id ? (BANNERS.find((b) => b.id === id) ?? null) : null);
 
 /** The banner without one picked: a quiet one (its colours from the look, index.css). */

@@ -13,6 +13,7 @@ import {onValue, ref} from 'firebase/database';
 import {useSyncExternalStore} from 'react';
 import {auth, db} from './firebase';
 import type {PrefKey} from './prefs';
+import {forgetPushDevice} from './push';
 
 export interface Profile {
   /** Login name, lower case. */
@@ -48,29 +49,78 @@ export interface Profile {
 }
 
 export interface Session {
-  /** False until the sign-in state and the profile are known. */
+  /** False until the sign-in state and the profile are known (from the database, or as this device kept them). */
   ready: boolean;
+  /** The profile and the teacher's mark came from the database this time, not from what this device kept. */
+  live: boolean;
   user: User | null;
   profile: Profile | null;
   admin: boolean;
 }
 
-let state: Session = {ready: false, user: null, profile: null, admin: false};
+let state: Session = {ready: false, live: false, user: null, profile: null, admin: false};
 const listeners = new Set<() => void>();
 const emit = (s: Session) => {
   state = s;
+  remember(s);
+  keep(s);
   listeners.forEach((l) => l());
 };
+
+// The profile and the teacher's mark as they last came, kept on this device: the next visit shows its pages at once
+// with them (the database takes a few seconds to answer on a phone) and puts them right when they come. What may be
+// done is still decided by the database's rules.
+const KEEP = 'batnab.session';
+function kept(uid: string): {profile: Profile; admin: boolean} | null {
+  try {
+    const k = JSON.parse(localStorage.getItem(KEEP) ?? 'null');
+    return k && k.uid === uid && k.profile && typeof k.profile === 'object' ? {profile: k.profile, admin: k.admin === true} : null;
+  } catch {
+    return null;
+  }
+}
+function keep(s: Session) {
+  if (!s.ready || (s.user && !s.live)) return;
+  try {
+    if (s.user && s.profile) localStorage.setItem(KEEP, JSON.stringify({uid: s.user.uid, profile: s.profile, admin: s.admin}));
+    else localStorage.removeItem(KEEP);
+  } catch {
+    // (Storage off or full: the next visit waits for the database.)
+  }
+}
+
+// Who was signed in on this device last time, so a page holds the room a student's bars and greeting take while the
+// account is still loading (nothing jumps when it comes). Only for the look: what may be done is read from the session.
+const WHO = 'batnab.who';
+function lastWho(): string {
+  try {
+    return localStorage.getItem(WHO) ?? '';
+  } catch {
+    return '';
+  }
+}
+function remember(s: Session) {
+  if (!s.ready) return;
+  const student = isStudent(s);
+  const who = !s.user ? '' : s.admin ? (student ? 'teacher-student' : 'teacher') : student ? 'student' : '';
+  try {
+    if (who) localStorage.setItem(WHO, who);
+    else localStorage.removeItem(WHO);
+  } catch {
+    // (Storage off: the bars just come with the account.)
+  }
+}
 
 let stop: (() => void)[] = [];
 onAuthStateChanged(auth, (user) => {
   stop.forEach((f) => f());
   stop = [];
-  if (!user) return emit({ready: true, user: null, profile: null, admin: false});
-  emit({ready: false, user, profile: null, admin: false});
+  if (!user) return emit({ready: true, live: false, user: null, profile: null, admin: false});
+  const was = kept(user.uid);
+  emit(was ? {ready: true, live: false, user, ...was} : {ready: false, live: false, user, profile: null, admin: false});
   let profile: Profile | null | undefined;
   let admin: boolean | undefined;
-  const update = () => profile !== undefined && admin !== undefined && emit({ready: true, user, profile, admin});
+  const update = () => profile !== undefined && admin !== undefined && emit({ready: true, live: true, user, profile, admin});
   stop.push(
     onValue(
       ref(db, `users/${user.uid}`),
@@ -91,9 +141,24 @@ const subscribe = (l: () => void) => {
 };
 
 export const useSession = () => useSyncExternalStore(subscribe, () => state);
+/** The session as it is now, outside a component. */
+export const currentSession = () => state;
 
 /** A student who may take tests and save results. */
 export const isStudent = (s: Session) => !!s.user && !!s.profile && !s.profile.disabled;
+
+/** What the session is, or while the account loads, what it likely will be (this device's last one): only for the look. */
+export function likely(s: Session): {user: boolean; student: boolean; admin: boolean} {
+  if (s.ready) return {user: !!s.user, student: isStudent(s), admin: s.admin};
+  const who = lastWho();
+  return {user: !!s.user || !!who, student: who === 'student' || who === 'teacher-student', admin: who.startsWith('teacher')};
+}
+
+/** A student's page layout (their bars along the top and the foot): known, or likely while the account loads. */
+export const looksStudent = (s: Session) => {
+  const l = likely(s);
+  return l.student && !l.admin;
+};
 
 // Firebase Auth needs an e-mail address; usernames map to addresses on the site's own domain (nothing is ever sent there).
 export const emailFor = (username: string) => `${username.trim().toLowerCase()}@batnab.web.app`;
@@ -116,7 +181,8 @@ export async function logIn(username: string, password: string) {
   await signInWithEmailAndPassword(auth, emailFor(username), password);
 }
 
-export const logOut = () => signOut(auth);
+// This device stops getting the account's notifications first (lib/push).
+export const logOut = () => forgetPushDevice().then(() => signOut(auth));
 
 export async function changePassword(current: string, next: string) {
   const user = auth.currentUser;

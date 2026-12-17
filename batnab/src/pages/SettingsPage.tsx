@@ -1,14 +1,17 @@
-import {ChevronRight, CircleHelp, Clock, Forward, LayoutList, Medal, Monitor, Moon, Settings2, Sun, Trophy, Type, UserRound} from 'lucide-react';
+import {Bell, BellOff, ChevronRight, CircleHelp, Clock, Forward, LayoutList, Medal, Monitor, Moon, Move, PanelTop, Settings2, Smile, Sun, Trophy, Type, UserRound} from 'lucide-react';
 import {useState, type ReactNode} from 'react';
 import {useGuideRole} from '../components/Guide';
 import {InactiveNote, LockedNote} from '../components/Notices';
 import Switch, {SavedNote, useSavedNote} from '../components/Switch';
 import {showGuideAgain} from '../lib/guide';
+import {dropEntry} from '../lib/englishBoard';
 import {withdrawGames} from '../lib/games';
 import {grade, useKeys} from '../lib/keys';
 import {compare, refreshMine, submitScore, withdraw, type Entry} from '../lib/leaderboard';
 import {syncMine} from '../lib/people';
-import {savePref, usePrefs, type PrefKey} from '../lib/prefs';
+import {buddyFor, savePref, usePrefs, type PrefKey} from '../lib/prefs';
+import {pushSupport, turnOnPush} from '../lib/push';
+import {hidePushBar, usePushBarHidden} from '../lib/pushBar';
 import {useMyResults} from '../lib/results';
 import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
@@ -51,7 +54,7 @@ export default function SettingsPage() {
     setBusy(key);
     try {
       await save;
-      if (on) await Promise.all([withdraw(), withdrawGames()]);
+      if (on) await Promise.all([withdraw(), withdrawGames(), ...(session.user ? [dropEntry(session.user.uid).catch(() => {})] : [])]);
       // Back on the leaderboard: this week's best score of each test goes up again.
       if (!on) {
         const best = new Map<string, Entry>();
@@ -102,7 +105,7 @@ export default function SettingsPage() {
             'blue',
             <UserRound size={18} />,
             'Профайлаа бусдад харуулах',
-            'Бусад сурагчид таныг Сурагчид хэсгээс хайж олоод профайлыг үзнэ. Ангийнхан жинхэнэ нэрийг тань, бусад нь nickname-ийг харна.',
+            'Ангийнхан жинхэнэ нэрийг тань, бусад нь nickname-ийг харна.',
             true,
           )}
         </Group>
@@ -125,7 +128,7 @@ export default function SettingsPage() {
                 'amber',
                 <Trophy size={18} />,
                 'Оноогоо leaderboard-д харуулах',
-                'Бусад сурагчид таны nickname, зураг, оноог харна. Жинхэнэ нэр харагдахгүй. Унтраавал энэ долоо хоногийн оноо жагсаалтаас хасагдаж, медаль авахгүй.',
+                'Бусдад nickname, зураг, оноо тань харагдана. Унтраавал медаль авахгүй.',
                 true,
               )}
               {toggle('lbHideRank', 'amber', <Medal size={18} />, 'Тест дуусахад байраа харуулах', 'Тестээ дуусгахад leaderboard-д хэддүгээрт явааг харуулна.', true)}
@@ -135,9 +138,16 @@ export default function SettingsPage() {
       )}
 
       <Group title="Тест өгөх">
-        {toggle('hideTimer', 'green', <Clock size={18} />, 'Цаг харуулах', 'Тест өгөх үед хэдэн минут болсныг дээд талд харуулна. Шалгалтын үлдсэн хугацаа үргэлж харагдана.', true)}
+        {toggle('hideTimer', 'green', <Clock size={18} />, 'Цаг харуулах', 'Тест өгөх үед хэдэн минут болсныг дээд талд харуулна.', true)}
         {toggle('autoNext', 'green', <Forward size={18} />, 'Дараагийн бодлого руу шилжих', 'Хариултаа сонгомогц дараагийн бодлого руу өөрөө гүйлгэнэ.')}
       </Group>
+
+      {buddyFor(session) && (
+        <Group title="Бодоо">
+          {toggle('buddyOff', 'blue', <Smile size={18} />, 'Бодоог харуулах', 'Хичээл, сэдэв дээр хариулт бүрт Бодоо үг хэлж, хөдөлнө, чамайг санана. Аль үг нь тусалдгийг нэргүй тоолно.', true)}
+          {!prefs.buddyOff && toggle('buddyTopicOff', 'blue', <Move size={18} />, 'Сэдэв дээр ч харуулах', 'Бодлого бодох үед буланд сууна. Удаан дараад хүссэн газраа зөөнө.', true)}
+        </Group>
+      )}
 
       <Group title="Харагдац">
         <div className="flex flex-wrap items-center gap-3 px-4 py-4">
@@ -145,7 +155,7 @@ export default function SettingsPage() {
           <span className="min-w-0 flex-1">
             <span className="block font-semibold">Загвар</span>
             <span className="mt-0.5 block text-[13px] leading-snug text-neutral-400">
-              {lightSupported ? 'Бараан эсвэл гэрэлтэй. Гэрэлтэй нь проектор дээр сайн харагдана. Зөвхөн энэ төхөөрөмж дээр хадгалагдана.' : 'Энэ хөтөч гэрэлтэй загварыг харуулж чадахгүй. Хөтчөө шинэчилбэл болно.'}
+              {lightSupported ? 'Гэрэлтэй нь проектор дээр сайн харагдана.' : 'Энэ хөтөч гэрэлтэй загварыг харуулж чадахгүй. Хөтчөө шинэчилбэл болно.'}
             </span>
           </span>
           <div className="grid w-full grid-cols-3 rounded-full bg-neutral-800 p-1 text-sm sm:flex sm:w-auto" role="radiogroup" aria-label="Загвар">
@@ -158,7 +168,7 @@ export default function SettingsPage() {
                 disabled={t !== 'dark' && !lightSupported}
                 onClick={() => setTheme(t)}
                 title={t === 'auto' ? 'Төхөөрөмжийн өдөр/шөнийн тохиргоог дагана' : undefined}
-                className={`flex min-w-0 items-center justify-center gap-1.5 rounded-full px-2 py-1.5 font-medium disabled:opacity-40 sm:px-3 ${theme === t ? 'bg-neutral-600 text-neutral-50' : 'text-neutral-400 hover:text-neutral-200'}`}
+                className={`hit flex min-w-0 items-center justify-center gap-1.5 rounded-full px-2 py-1.5 font-medium disabled:opacity-40 sm:px-3 ${theme === t ? 'bg-neutral-600 text-neutral-50' : 'text-neutral-400 hover:text-neutral-200'}`}
               >
                 {icon} {label}
               </button>
@@ -172,9 +182,11 @@ export default function SettingsPage() {
             'violet',
             <LayoutList size={18} />,
             'Нүүр хуудсыг дэлгэрэнгүй харуулах',
-            'Нүүр хуудсанд Өдрийн дасгал, Алдааны дэвтэр, Асуултууд том картаар гарна. Унтраавал зөвхөн дүрс нь харагдана.',
+            'Унтраавал нүүр хуудсанд зөвхөн дүрс нь харагдана.',
           )}
       </Group>
+
+      <PushGroup />
 
       {guideRole && (
         <Group title="Тусламж">
@@ -202,6 +214,59 @@ export default function SettingsPage() {
   );
 }
 
+/** Notifications on this device: on or off (turned on here), and the line at the top of the site that asks for them. */
+function PushGroup() {
+  const support = pushSupport();
+  const [state, setState] = useState(() => (typeof Notification === 'function' ? Notification.permission : 'default'));
+  const [busy, setBusy] = useState(false);
+  const hidden = usePushBarHidden();
+  if (support === 'no') return null;
+  const on = state === 'granted';
+  const turnOn = () => {
+    setBusy(true);
+    turnOnPush()
+      .then(setState, () => {})
+      .finally(() => setBusy(false));
+  };
+  const button = 'shrink-0 rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-60';
+  return (
+    <Group title="Мэдэгдэл">
+      <div className="flex items-center gap-3 px-4 py-4">
+        <Icon tone="blue">{on ? <Bell size={18} /> : <BellOff size={18} />}</Icon>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold">Утсанд ирэх мэдэгдэл</span>
+          <span className="mt-0.5 block text-[13px] leading-snug text-neutral-400">
+            {on ? 'Энэ төхөөрөмж дээр асаалттай.' : support === 'home' ? 'iPhone дээр эхлээд сайтыг нүүр дэлгэцэндээ нэмнэ.' : state === 'denied' ? 'Хаалттай. Утасныхаа тохиргооноос зөвшөөрнө.' : 'Энэ төхөөрөмж дээр унтраатай.'}
+          </span>
+        </span>
+        {!on &&
+          (support === 'home' ? (
+            <Link href="/?app" className={button}>
+              Яаж
+            </Link>
+          ) : (
+            state !== 'denied' && (
+              <button type="button" onClick={turnOn} disabled={busy} className={button}>
+                Асаах
+              </button>
+            )
+          ))}
+      </div>
+      {!on && (
+        <Switch on={!hidden} onChange={(v) => hidePushBar(!v)} className="px-4 py-4">
+          <Icon tone="blue">
+            <PanelTop size={18} />
+          </Icon>
+          <span className="min-w-0 flex-1">
+            <span className="block font-semibold">Дээд талд сануулах</span>
+            <span className="mt-0.5 block text-[13px] leading-snug text-neutral-400">Сайтын дээд талд «Мэдэгдэл унтраатай» мөр гарна. Зөвхөн энэ төхөөрөмж дээр.</span>
+          </span>
+        </Switch>
+      )}
+    </Group>
+  );
+}
+
 const THEMES: [Theme, string, ReactNode][] = [
   ['dark', 'Бараан', <Moon key="d" size={14} />],
   ['light', 'Гэрэлтэй', <Sun key="l" size={14} />],
@@ -219,7 +284,7 @@ type Tone = keyof typeof TONES;
 function Group({title, children}: {title: string; children: ReactNode}) {
   return (
     <section>
-      <h2 className="mb-2 px-1 text-xs font-semibold uppercase tracking-wider text-neutral-500">{title}</h2>
+      <h2 className="mb-2 px-1 text-xs font-semibold text-neutral-400">{title}</h2>
       <div className="divide-y divide-neutral-800 overflow-hidden rounded-2xl bg-neutral-900">{children}</div>
     </section>
   );

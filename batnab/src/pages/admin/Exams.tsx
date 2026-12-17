@@ -212,7 +212,7 @@ function ExamDetail({data, test, exam, now}: {data: AdminData; test: string; exa
   return (
     <div className="space-y-6">
       <div>
-        <Link href="/admin?tab=exams" className="inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
+        <Link href="/admin?tab=exams" className="hit inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
           <ArrowLeft size={16} /> Бүх шалгалт
         </Link>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">

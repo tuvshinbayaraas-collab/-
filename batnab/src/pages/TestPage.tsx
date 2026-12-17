@@ -1,7 +1,8 @@
-import {Clock, Eye, FlaskConical, Flag, RotateCcw} from 'lucide-react';
+import {Clock, Eye, Flag, FlaskConical, RotateCcw} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
 import Loading from '../components/Loading';
 import {CenterNote, InactiveNote, LockedNote, LoginButton} from '../components/Notices';
+import RollUp from '../components/RollUp';
 import {isPerfect, perfectText, PerfectTitle, ResultCard} from '../components/Perfect';
 import QuestionCard from '../components/QuestionCard';
 import {QuestionList, useJump} from '../components/QuestionList';
@@ -272,6 +273,15 @@ function Runner(props: {
   const correctOf = (qi: number) => (g ? choiceAt(key, qi) : null);
   const missed = attempt.order.filter((qi) => correctOf(qi) !== null && attempt.answers[qi] !== correctOf(qi));
 
+  // «Дараа эргэх»: questions the student wants to come back to, marked in the number bar until the test is handed in.
+  const flags = new Set(finished ? [] : (attempt.flags ?? []));
+  const flag = (qi: number) => {
+    if (finished) return;
+    const next = new Set(flags);
+    if (!next.delete(qi)) next.add(qi);
+    update({...attempt, flags: [...next]});
+  };
+
   const choose = (qi: number, ci: number) => {
     if (finished) return;
     const answers = [...attempt.answers];
@@ -282,19 +292,9 @@ function Runner(props: {
     if (prefs.autoNext && answers[qi] !== null && pos + 1 < total) setTimeout(() => jump(pos + 1), 250);
   };
 
-  // «Дараа эргэх»: a mark the student puts on a question to come back to it. Kept on this device only.
-  const flag = (qi: number) =>
-    !finished &&
-    bump((a) => {
-      const f = a.flagged ?? [];
-      return {...a, flagged: f.includes(qi) ? f.filter((x) => x !== qi) : [...f, qi]};
-    });
-  const flagged = (qi: number) => !finished && !!attempt.flagged?.includes(qi);
-
   const finish = () => {
     const left = total - answered;
-    const marked = attempt.flagged?.length ?? 0;
-    const notes = [left ? `${left} бодлого хариулаагүй байна.` : '', marked ? `${marked} бодлогыг дараа эргэхээр тэмдэглэсэн.` : ''].filter(Boolean);
+    const notes = [left ? `${left} бодлого хариулаагүй байна.` : '', flags.size ? `${flags.size} бодлогыг дараа эргэхээр тэмдэглэсэн.` : ''].filter(Boolean);
     if (notes.length && !ask(`${notes.join(' ')} Тестээ дуусгах уу?`)) return;
     update({...attempt, finished: Date.now()});
     window.scrollTo({top: 0, behavior: 'smooth'});
@@ -316,12 +316,17 @@ function Runner(props: {
           {mode === 'trial' ? 'Туршилтаар өгч байна. Дүн хадгалагдахгүй.' : 'Багшаар нэвтэрсэн тул дүн хадгалагдахгүй.'}
         </p>
       )}
-      <div className="sticky top-14 z-20 -mx-4 border-b border-neutral-800 bg-page/95 px-4 pb-3 pt-2 backdrop-blur sm:-mx-6 sm:px-6">
+      <div className="sticky top-14 z-20 -mx-4 border-b border-neutral-800 bg-page px-4 pb-3 pt-2 sm:-mx-6 sm:px-6">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <h1 className="text-lg font-bold">{test.title}</h1>
           <span className="text-sm text-neutral-400">
             {answered}/{total} хариулсан
           </span>
+          {flags.size > 0 && (
+            <span className="flex items-center gap-1 text-sm text-amber-300" title="Дараа эргэх">
+              <Flag size={14} aria-hidden /> {flags.size} дараа эргэх
+            </span>
+          )}
           {!prefs.hideTimer && (
             <span className="flex items-center gap-1 text-sm tabular-nums text-neutral-400">
               <Clock size={14} /> {formatTime(elapsed)}
@@ -353,14 +358,16 @@ function Runner(props: {
                 : chosen !== null
                   ? 'bg-blue-500 text-black'
                   : 'bg-neutral-800 text-neutral-300';
+            const marked = flags.has(qi);
             return (
               <button
                 key={qi}
                 onClick={() => jump(pos)}
-                className={`h-7 min-w-7 shrink-0 rounded-md px-1 text-xs font-semibold ${style} ${flagged(qi) ? 'ring-2 ring-inset ring-amber-400' : ''}`}
-                aria-label={flagged(qi) ? `${pos + 1}-р бодлого, дараа эргэх` : `${pos + 1}-р бодлого`}
+                className={`relative h-7 min-w-7 shrink-0 rounded-md px-1 text-xs font-semibold ${style} ${marked ? 'ring-2 ring-inset ring-amber-400' : ''}`}
+                aria-label={`${pos + 1}-р бодлого${marked ? ', дараа эргэх' : ''}`}
               >
                 {pos + 1}
+                {marked && <span aria-hidden className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-amber-400" />}
               </button>
             );
           })}
@@ -409,8 +416,10 @@ function Runner(props: {
                 </p>
               ) : (
                 <p className="mt-1 text-4xl font-bold">
-                  {g.score} <span className="text-2xl text-neutral-400">/ {g.total}</span>
-                  <span className="ml-3 text-xl text-neutral-300">{percent(g)}%</span>
+                  <RollUp to={g.score} /> <span className="text-2xl text-neutral-400">/ {g.total}</span>
+                  <span className="ml-3 text-xl text-neutral-300">
+                    <RollUp to={percent(g)} />%
+                  </span>
                 </p>
               )}
               {perfect && <p className="mt-1 text-sm text-neutral-300">Бүх бодлогыг зөв бодлоо!</p>}
@@ -484,10 +493,10 @@ function Runner(props: {
                   <button
                     type="button"
                     onClick={() => flag(qi)}
-                    aria-pressed={flagged(qi)}
-                    className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm ${flagged(qi) ? 'bg-amber-500/10 text-amber-300' : 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200'}`}
+                    aria-pressed={flags.has(qi)}
+                    className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${flags.has(qi) ? 'bg-amber-500/15 text-amber-200' : 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200'}`}
                   >
-                    <Flag size={15} /> {flagged(qi) ? 'Тэмдэглэсэн' : 'Дараа эргэх'}
+                    <Flag size={13} aria-hidden /> {flags.has(qi) ? 'Дараа эргэнэ' : 'Дараа эргэх'}
                   </button>
                 )
               }

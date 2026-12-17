@@ -152,7 +152,7 @@ export default function Leaderboard() {
             </p>
           ) : mine < 0 ? (
             taken.length > 0 && taken.every((r) => keys[r.test] === null) ? (
-              <p className="text-neutral-400">Багш түлхүүрээ оруулаагүй байгаа тул оноо одоохондоо бодогдоогүй. Оруулмагц энд гарна.</p>
+              <p className="text-neutral-400">Багш зөв хариултаа оруулмагц оноо энд гарна.</p>
             ) : (
               <div className="flex flex-wrap items-center gap-3">
                 <span className="min-w-0 flex-1">
@@ -242,7 +242,7 @@ function Podium({top, sum, me, badge}: {top: Entry[]; sum: boolean; me: string; 
             <p className="text-xs text-neutral-400">{e ? (sum ? `${e.score} оноо` : `${e.score}/${e.total} · ${percentOf(e)}%`) : ' '}</p>
             {sum && e && <p className="w-full truncate text-[11px] text-neutral-500">{e.tests?.length ?? 1} тест</p>}
             {e && (
-              <Link href={`/u/${e.uid}`} className="mt-1 text-[11px] font-medium text-blue-400 hover:underline">
+              <Link href={`/u/${e.uid}`} className="hit mt-1 text-xs font-medium text-blue-400 hover:underline">
                 Профайл харах
               </Link>
             )}
@@ -266,22 +266,19 @@ function Rules({onClose}: {onClose: () => void}) {
   return (
     <>
       <div className="fixed inset-0 z-20" onClick={onClose} aria-hidden />
-      <div role="dialog" aria-label="Эрэмбийн дүрэм" className="absolute right-0 top-12 z-30 w-[min(22rem,calc(100vw-2rem))] rounded-2xl bg-neutral-800 p-4 text-sm shadow-xl">
+      <div role="dialog" aria-label="Эрэмбийн дүрэм" className="menu-in absolute right-0 top-12 z-30 origin-top-right w-[min(22rem,calc(100vw-2rem))] rounded-2xl bg-neutral-800 p-4 text-sm shadow-xl">
         <p className="font-semibold">Эрэмбийн дүрэм</p>
         <ul className="mt-2 list-disc space-y-1.5 pl-5 text-neutral-300 marker:text-neutral-500">
           <li>
-            <b>Тест тус бүрээр</b>: тест бүрийн энэ долоо хоногийн хамгийн сайн оролдлого орно. Эхлээд <b>хувиар</b>, тэнцвэл <b>зөв хариултын тоогоор</b> эрэмбэлнэ. Тэр нь ч тэнцвэл тэр оноог{' '}
-            <b>түрүүлж авсан</b> нь дээр.
+            <b>Тест тус бүрээр</b>: долоо хоногийн хамгийн сайн оролдлого. Тэнцвэл <b>түрүүлж авсан</b> нь дээр.
           </li>
           <li>
-            <b>Шилдэг оноогоор</b>: энэ долоо хоногт өгсөн тест бүрийн хамгийн сайн оноог <b>нэмж</b> тооцно. Олон тест өгөх тусам оноо өснө. Эхлээд <b>нийт оноогоор</b>, тэнцвэл <b>хувиар</b> эрэмбэлнэ.
-            Тэр нь ч тэнцвэл <b>түрүүлж хүрсэн</b> нь дээр.
+            <b>Шилдэг оноогоор</b>: долоо хоногт өгсөн тест бүрийн хамгийн сайн оноог <b>нэмнэ</b>.
           </li>
           <li>
-            <b>Медаль</b>: долоо хоног дуусахад тест бүрийн эхний гурав тэр долоо хоногийн амьтантай алт, мөнгө, хүрэл медаль авна. Шилдэг оноогоор эхний гурав нь
-            <b> Шилдэгийн одон</b> авна.
+            <b>Медаль</b>: тест бүрийн эхний гурав медаль, шилдэг оноогоор эхний гурав <b>одон</b> авна.
           </li>
-          <li>0 оноо болон түлхүүргүй тестийн оноо орохгүй. Бусдад зөвхөн nickname харагдана.</li>
+          <li>Бусдад зөвхөн nickname харагдана.</li>
         </ul>
       </div>
     </>

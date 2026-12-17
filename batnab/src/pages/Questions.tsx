@@ -54,7 +54,7 @@ export default function Questions() {
               <li key={q.id} className={`rounded-2xl bg-neutral-900 p-4 ${(q.reply || q.peer) && !q.seen ? 'ring-1 ring-sky-400/50' : ''}`}>
                 <div className="flex items-start gap-2">
                   {href ? (
-                    <Link href={href} className="min-w-0 flex-1 text-sm font-medium text-blue-300 hover:underline">
+                    <Link href={href} className="hit min-w-0 flex-1 text-sm font-medium text-blue-300 hover:underline">
                       {q.ctx.label}
                     </Link>
                   ) : (

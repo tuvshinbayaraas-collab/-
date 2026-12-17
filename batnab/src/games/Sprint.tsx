@@ -1,5 +1,6 @@
 import {Delete} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
+import Fit from '../components/Fit';
 import {climb, ladder} from './adapt';
 import type {Play} from './Shell';
 import {levelAfter, nextSum, type Sum} from './sprint';
@@ -80,11 +81,14 @@ export default function Sprint({play}: {play: Play}) {
         className={`rounded-2xl p-5 text-center transition-colors ${shown ? (shown.good ? 'bg-green-500/15' : 'bg-red-500/15') : 'bg-neutral-900'}`}
         aria-live="polite"
       >
-        <p className="text-xs font-semibold uppercase tracking-wider text-neutral-500">{sum.level}-р түвшин</p>
-        <p className="mt-1 break-words text-3xl font-bold sm:text-4xl" data-sum>
-          {sum.text}
-        </p>
-        <p className={`mt-3 min-h-12 text-4xl font-extrabold tabular-nums ${shown && !shown.good ? 'text-red-300' : ''}`} data-typed>
+        <p className="text-xs font-semibold text-neutral-400">{sum.level}-р түвшин</p>
+        {/* A fixed box: a long sum gets smaller, the keypad stays where it is. */}
+        <div key={i} className="mt-1 animate-[q-in_.18s_var(--ease-out)]">
+          <Fit nowrap className="h-10 text-3xl font-bold sm:h-12 sm:text-4xl" data-sum>
+            {sum.text}
+          </Fit>
+        </div>
+        <Fit nowrap className={`mt-3 h-12 text-4xl font-extrabold tabular-nums ${shown && !shown.good ? 'text-red-300' : ''}`} data-typed>
           {shown && !shown.good ? (
             <>
               <span className="line-through opacity-60">{typed.replace('-', '−')}</span> <span className="text-green-300">{String(shown.answer).replace('-', '−')}</span>
@@ -92,7 +96,7 @@ export default function Sprint({play}: {play: Play}) {
           ) : (
             typed.replace('-', '−') || <span className="text-neutral-600">?</span>
           )}
-        </p>
+        </Fit>
       </div>
       <div className="grid grid-cols-3 gap-2" role="group" aria-label="Тоо бичих">
         {['7', '8', '9', '4', '5', '6', '1', '2', '3', '−', '0', '⌫'].map((k) => (
@@ -101,7 +105,7 @@ export default function Sprint({play}: {play: Play}) {
             type="button"
             onClick={() => key(k)}
             aria-label={k === '⌫' ? 'Арилгах' : k === '−' ? 'Хасах тэмдэг' : k}
-            className="flex h-14 items-center justify-center rounded-xl bg-neutral-800 text-2xl font-semibold hover:bg-neutral-700 active:scale-95"
+            className="press flex h-14 items-center justify-center rounded-xl bg-neutral-800 text-2xl font-semibold hover:bg-neutral-700"
           >
             {k === '⌫' ? <Delete size={22} /> : k}
           </button>
@@ -111,7 +115,7 @@ export default function Sprint({play}: {play: Play}) {
         type="button"
         onClick={() => send(typed)}
         disabled={typed === '' || typed === '-'}
-        className="h-14 w-full rounded-xl bg-blue-500 text-lg font-bold text-black hover:bg-blue-400 disabled:opacity-50"
+        className="press h-14 w-full rounded-xl bg-blue-500 text-lg font-bold text-black hover:bg-blue-400 disabled:opacity-50"
       >
         OK
       </button>

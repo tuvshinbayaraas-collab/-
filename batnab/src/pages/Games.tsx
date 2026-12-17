@@ -1,4 +1,5 @@
 import {CalendarDays, ChevronRight, Flame, Gamepad2, Medal} from 'lucide-react';
+import DuelSection from '../components/Duels';
 import Loading from '../components/Loading';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import {classTotals, dailyGame, GAMES, liveStreak, ubDay, untilMedals, useDailyBoard, useGameBoard, useStreak, useTry, type GameInfo} from '../lib/games';
@@ -7,7 +8,10 @@ import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
 import {useSettings} from '../lib/settings';
 
-/** /games — «Тоглоом»: the day's challenge, the medals every 14 days, then the five games, each with the student's best this round and who leads. */
+/**
+ * /games — «Тоглоом»: the day's challenge, duels with classmates, the medals every 14 days, then the five games, each with
+ * the student's best this round and who leads.
+ */
 export default function Games() {
   const session = useSession();
   const settings = useSettings();
@@ -32,13 +36,14 @@ export default function Games() {
         <p className="mt-3 rounded-xl bg-amber-500/10 px-3 py-2 text-sm text-amber-200">Сурагчдад хаалттай байна. Багшийн самбарын Тохиргоо хэсгээс нээнэ.</p>
       )}
       <Daily />
+      <DuelSection />
       <p className="mt-3 flex items-start gap-2 text-sm text-neutral-300" data-medal-info>
         <Medal size={16} className="mt-0.5 shrink-0 text-amber-300" aria-hidden />
         <span>
           Тоглоом бүрийн эхний гурав 14 хоног тутам медаль авна. Медаль олгоход <b className="whitespace-nowrap text-neutral-100">{untilMedals()}</b> үлдлээ.
         </span>
       </p>
-      <ul className="mt-3 grid gap-3 sm:grid-cols-2">
+      <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
         {GAMES.map((g) => (
           <Tile key={g.id} game={g} />
         ))}
@@ -62,14 +67,14 @@ function Daily() {
   return (
     <Link
       href="/games/daily"
-      className="mt-4 flex items-center gap-3 rounded-2xl border border-amber-500/30 bg-gradient-to-br from-amber-500/15 to-transparent p-4 hover:brightness-110"
+      className="press mt-4 flex items-center gap-3 rounded-2xl border border-amber-500/30 bg-gradient-to-br from-amber-500/15 to-transparent p-4 hover:brightness-110"
       data-daily-card
     >
       <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-500/15 text-3xl" aria-hidden>
         {game.sign}
       </span>
       <span className="min-w-0 flex-1">
-        <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-amber-300">
+        <span className="flex items-center gap-1.5 text-xs font-semibold text-amber-300">
           <CalendarDays size={13} /> Өнөөдрийн сорил
         </span>
         <span className="block text-lg font-bold text-neutral-50">{game.title}</span>
@@ -101,7 +106,7 @@ function Tile({game}: {game: GameInfo}) {
   const topClass = board ? classTotals(board)[0] : undefined;
   return (
     <li>
-      <Link href={`/games/${game.id}`} className={`flex h-full items-center gap-3 rounded-2xl bg-gradient-to-br p-4 hover:brightness-110 ${game.tone}`} data-game-tile={game.id}>
+      <Link href={`/games/${game.id}`} className={`press flex h-full items-center gap-3 rounded-2xl bg-gradient-to-br p-4 hover:brightness-110 ${game.tone}`} data-game-tile={game.id}>
         <span className="text-4xl" aria-hidden>
           {game.sign}
         </span>

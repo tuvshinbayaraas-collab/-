@@ -9,6 +9,8 @@ import {get, ref, set, update} from 'firebase/database';
 import {auth, db} from './firebase';
 import {entries, useLive} from './live';
 import {serverNow} from './time';
+import type {Topic} from './topics';
+import {testInfo} from '../tests';
 
 export interface Mistake {
   id: string;
@@ -38,6 +40,16 @@ const DAY = 86_400_000;
 /** Days until a problem comes back, by box (box 0: right away). */
 const WAIT = [0, 1, 3, 7];
 export const LAST_BOX = WAIT.length - 1;
+/** Days a problem waits in a box before it comes back. */
+export const daysAt = (box: number) => WAIT[Math.max(0, Math.min(box, LAST_BOX))];
+/** How many times right it takes to be learned (one per box). */
+export const STEPS = LAST_BOX + 1;
+
+/** When a problem comes back, in words: «одоо», «маргааш», «3 өдрийн дараа». */
+export const whenNext = (next: number, now: number) => {
+  const d = Math.ceil((next - now) / DAY);
+  return next <= now ? 'одоо' : d <= 1 ? 'маргааш' : `${d} өдрийн дараа`;
+};
 
 /** A short id for a problem, the same every time (so a mistake is only listed once). */
 export function mistakeId(s: 'p' | 't', t: string, q: string) {
@@ -50,6 +62,14 @@ export const useMistakes = (uid: string | undefined) =>
   useLive(uid ? `mistakes/${uid}` : null, (v) => entries<Omit<Mistake, 'id'>>(v).filter((m) => (m.s === 'p' || m.s === 't') && typeof m.next === 'number'));
 
 export const isDue = (m: Mistake, now = serverNow()) => !m.done && m.next <= now;
+
+/** Whether a notebook problem can still be solved again: it's there, and (a topic's) still has a right answer to check against. */
+export const mistakeExists = (m: Mistake, topics: Topic[]) =>
+  m.s === 't' ? !!testInfo(m.t) && Number(m.q) < testInfo(m.t)!.count : !!topics.find((t) => t.id === m.t)?.problems.some((p) => p.id === m.q && p.k);
+
+/** Due now and can be solved: what the notebook lists today (a problem taken off since is left out). */
+export const dueCount = (mistakes: Mistake[] | null, topics: Topic[] | null) =>
+  mistakes && topics ? mistakes.filter((m) => isDue(m) && mistakeExists(m, topics)).length : 0;
 /** Still in the notebook (not learned yet). */
 export const open = (m: Mistake) => !m.done;
 

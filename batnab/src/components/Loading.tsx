@@ -37,7 +37,7 @@ export default function Loading({what = 'Ачаалж байна…', small, ret
         <Loader2 size={18} className="animate-spin text-blue-400 motion-reduce:animate-none" /> {what}
       </p>
       {slow && (
-        <div className="mt-4 animate-[saved-in_.3s_ease-out] space-y-3">
+        <div className="mt-4 animate-[saved-in_.3s_var(--ease-out)] space-y-3">
           <p className="flex items-start justify-center gap-2 text-sm text-neutral-300">
             {!online && <WifiOff size={16} className="mt-0.5 shrink-0 text-amber-300" />}
             <span>Удаж байна. {why} Хариулт, дүн устахгүй.</span>

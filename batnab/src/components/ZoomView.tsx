@@ -138,7 +138,7 @@ export default function ZoomView({url, children, label = 'Зураг', onClose}:
   const btn = 'flex h-10 w-10 items-center justify-center rounded-full bg-neutral-900/85 text-neutral-100 hover:bg-neutral-800 disabled:opacity-40';
   // On top of everything, also when opened from inside a panel.
   return createPortal(
-    <div className="fixed inset-0 z-[70] bg-black/90" role="dialog" aria-modal="true" aria-label={label}>
+    <div className="backdrop-in fixed inset-0 z-[70] bg-black/90" role="dialog" aria-modal="true" aria-label={label}>
       <div
         ref={box}
         onPointerDown={down}

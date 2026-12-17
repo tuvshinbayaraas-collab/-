@@ -2,12 +2,12 @@ import {BookOpenCheck, Check, CheckCheck, NotebookPen, Shuffle, X} from 'lucide-
 import {useEffect, useState, type ReactNode} from 'react';
 import {auth} from '../lib/firebase';
 import {choiceAt, useKeys} from '../lib/keys';
-import {useSolutions} from '../lib/learn';
-import {addMistakes, isDue, LAST_BOX, mistakeId, NOTE_MAX, reviewed, setNote, setWhy, useMistakes, WHYS, type Mistake} from '../lib/mistakes';
+import {useLearnIndex} from '../lib/learn';
+import {addMistakes, isDue, LAST_BOX, mistakeId, NOTE_MAX, reviewed, setNote, setWhy, STEPS, daysAt, useMistakes, whenNext, WHYS, type Mistake, mistakeExists} from '../lib/mistakes';
 import {useMyResults} from '../lib/results';
-import {Link} from '../lib/router';
 import {learnedOne, type Stats} from '../lib/stats';
 import {dayLabel} from '../lib/time';
+import {Link} from '../lib/router';
 import {problemNo, useProgress, type Problem, type Topic} from '../lib/topics';
 import {loadTest, testInfo} from '../tests';
 import {hintOf} from '../tests/hints';
@@ -54,7 +54,7 @@ export function mistakeLabel(m: {s: 'p' | 't'; t: string; q: string}, topics: To
   if (m.s === 't') return `${testInfo(m.t)?.title ?? m.t} · ${Number(m.q) + 1}-р бодлого`;
   const t = topics?.find((x) => x.id === m.t);
   const i = t?.problems.findIndex((p) => p.id === m.q) ?? -1;
-  return t && i >= 0 ? `${t.title} · ${problemNo(t.problems[i], i)}-р бодлого` : 'Сэдвийн бодлого';
+  return t && i >= 0 ? `${t.title} · ${problemNo(t.problems, i)}-р бодлого` : 'Сэдвийн бодлого';
 }
 
 /** What a notebook problem is on, to group and filter by: a test question's topic, or the teacher's topic. */
@@ -66,9 +66,7 @@ export function mistakeTopic(m: Mistake, topics: Topic[] | null): {key: string; 
   return {key: `p:${m.t}`, name: topics?.find((t) => t.id === m.t)?.title ?? 'Сэдэв'};
 }
 
-/** Whether a notebook problem can still be solved again: it's there, and (a topic's) still has a right answer to check against. */
-export const mistakeExists = (m: Mistake, topics: Topic[]) =>
-  m.s === 't' ? !!testInfo(m.t) && Number(m.q) < testInfo(m.t)!.count : !!topics.find((t) => t.id === m.t)?.problems.some((p) => p.id === m.q && p.k);
+export {mistakeExists} from '../lib/mistakes';
 
 /** A number from an id, the same every time (to pick the same similar problem on every visit). */
 const pickFrom = <T,>(id: string, list: T[]) => {
@@ -114,8 +112,9 @@ function useSimilar(m: Mistake, on: boolean, topics: Topic[]) {
   return p ? {s: 'p' as const, t: m.t, q: p.id, twin: false} : null;
 }
 
-/** What a notebook problem showed and how its answer was counted (`right` unknown: counted on another page or device). */
-type Counted = {it: {s: 'p' | 't'; t: string; q: string; twin: boolean}; last: boolean; right?: boolean; learned?: boolean};
+/** What a notebook problem showed and how its answer was counted (`right` unknown: counted on another page or device),
+ * and the step it moved to. */
+type Counted = {it: {s: 'p' | 't'; t: string; q: string; twin: boolean}; last: boolean; right?: boolean; learned?: boolean; box?: number};
 // The notebook problems answered during this visit (by student and mistake id). An answer counts once: seen again (on
 // another tile, with a topic picked, back on the page), the problem says how it was counted, and is only practice.
 const countedNow = new Map<string, Counted>();
@@ -162,7 +161,7 @@ export function MistakeItem({
   const simKeys = useKeys(it.s === 't' && it.t !== m.t ? [it.t] : []);
   const finish = async (right: boolean) => {
     if (practice || before || countedNow.has(key) || !isDue(m)) return onDone?.(right, false);
-    const c: Counted = {it, last, right};
+    const c: Counted = {it, last, right, box: right ? Math.min(m.box + 1, STEPS) : 0};
     countedNow.set(key, c);
     setMine(c);
     const learned = await reviewed(m, right).catch(() => false);
@@ -176,11 +175,18 @@ export function MistakeItem({
     onDone?.(right, learned);
   };
   const label = mistakeLabel(m, topics);
+  // How far on the way to «Сурсан» (learned: every step).
+  const step = m.done ? STEPS : m.box;
   const boxes = (
-    <span className="flex gap-0.5" title={`${m.box}/${LAST_BOX + 1} шат`} aria-label={`${m.box} шат давсан`}>
-      {Array.from({length: LAST_BOX + 1}, (_, i) => (
-        <span key={i} className={`h-1.5 w-4 rounded-full ${i < m.box ? 'bg-violet-400' : 'bg-neutral-700'}`} />
-      ))}
+    <span className="flex items-center gap-1.5">
+      <span className="flex gap-0.5" aria-hidden>
+        {Array.from({length: STEPS}, (_, i) => (
+          <span key={i} className={`h-1.5 w-4 rounded-full ${i < step ? 'bg-violet-400' : 'bg-neutral-700'}`} />
+        ))}
+      </span>
+      <span className="text-xs tabular-nums text-neutral-400">
+        {step}/{STEPS} шат
+      </span>
     </span>
   );
   if (!counted && lastNow && similar === undefined) return <div className="h-40 animate-pulse rounded-2xl bg-neutral-900" />;
@@ -198,11 +204,17 @@ export function MistakeItem({
       : before.learned || (before.right === undefined && m.done)
         ? 'Энэ бодлогыг сурсанд тооцсон.'
         : before.right
-          ? 'Энэ удаагийнх зөв гэж тоологдсон. Дараа дахин давтана.'
+          ? `Энэ удаагийнх зөв гэж тоологдсон. Дараагийн давталт: ${dayLabel(m.next)}.`
           : `Энэ бодлогыг давтсан. Дараагийн давталт: ${dayLabel(m.next)}.`);
   const heading = other ? `Төстэй бодлого · ${mistakeLabel(it, topics)}` : label;
+  // Counted just now: where it went (wrong: the problem itself says tomorrow).
+  const moved =
+    mine?.right &&
+    (mine.learned
+      ? 'Сурсанд орлоо. «Сурсан» хэсгээс хүссэн үедээ дахин харж болно.'
+      : `Шат ${mine.box}/${STEPS}. Дараагийн давталт: ${whenNext(Date.now() + daysAt(mine.box ?? 0) * 86_400_000 - 1000, Date.now())}.${mine.box === LAST_BOX ? ' Тэр үед төстэй бодлого гарна, зөв бодвол «Сурсан»-д орно.' : ''}`);
   return (
-    <div className="space-y-2">
+    <div className="space-y-2" role="group" aria-label={heading}>
       {was ? (
         <p className="flex items-start gap-2 rounded-xl bg-neutral-800/70 px-3 py-2 text-sm text-neutral-200">
           <CheckCheck size={16} className="mt-0.5 shrink-0 text-neutral-400" />
@@ -215,6 +227,12 @@ export function MistakeItem({
         <TopicProblem tid={it.t} pid={it.q} topics={topics} heading={heading} boxes={boxes} onAnswered={finish} practice={practice || !!before} />
       ) : (
         <TestQuestion test={it.t} q={Number(it.q)} label={heading} testKey={it.t === m.t ? testKey : simKeys[it.t]} boxes={boxes} onAnswered={finish} practice={practice || !!before} />
+      )}
+      {moved && (
+        <p role="status" className={`flex items-start gap-2 rounded-xl px-3 py-2 text-sm ${mine?.learned ? 'bg-green-500/10 text-green-200' : 'bg-violet-500/10 text-violet-100'}`}>
+          <CheckCheck size={16} className={`mt-0.5 shrink-0 ${mine?.learned ? 'text-green-300' : 'text-violet-300'}`} />
+          <span>{moved}</span>
+        </p>
       )}
       {!practice && <NotebookTools m={m} />}
     </div>
@@ -245,7 +263,7 @@ function TopicProblem({
     <div className="space-y-1">
       <div className="flex items-center justify-end px-1">{boxes}</div>
       <ol>
-        <ProblemView tid={t.id} p={p} num={0} heading={heading} review={onAnswered} ask={heading} stepped={!practice} />
+        <ProblemView tid={t.id} p={p} num={0} heading={heading} review={onAnswered} counts={!practice} ask={heading} stepped={!practice} />
       </ol>
     </div>
   );
@@ -253,7 +271,8 @@ function TopicProblem({
 
 /**
  * A test question in the notebook: pick, check (the first check counts); wrong, a hint, then the steps, and a try
- * again (practice). Tests never show their right answers, so neither does this.
+ * again (practice). Tests never show their right answers, so neither does this card: after the steps, when the test has
+ * solutions in «Сурах», a link opens the whole solution there.
  */
 function TestQuestion({
   test: tid,
@@ -278,9 +297,9 @@ function TestQuestion({
   // The first check is what counts; later tries are practice.
   const [counted, setCounted] = useState(false);
   const [help, setHelp] = useState(0);
-  // The full solution, read only once a checked answer is wrong.
-  const wrong = checked && testKey !== undefined && pick !== (testKey ? choiceAt(testKey, qi) : null);
-  const sol = useSolutions(wrong ? tid : undefined);
+  const learn = useLearnIndex();
+  // Pressed before picking: says what's missing instead of being greyed out unexplained.
+  const [need, setNeed] = useState(false);
   if (test === undefined || testKey === undefined) return <div className="h-40 animate-pulse rounded-2xl bg-neutral-900" />;
   const q = test?.questions[qi];
   if (!q) return null;
@@ -288,6 +307,7 @@ function TestQuestion({
   const ok = checked && pick === right;
   const hint = hintOf(tid, qi);
   const check = () => {
+    if (pick === null) return setNeed(true);
     setChecked(true);
     if (!counted) {
       setCounted(true);
@@ -319,12 +339,19 @@ function TestQuestion({
                 {!checked ? (
                   <>
                     <button
-                      disabled={pick === null || right === null}
+                      disabled={right === null}
+                      aria-disabled={pick === null || undefined}
+                      aria-label={`Шалгах: ${label}`}
                       onClick={check}
-                      className="rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:bg-neutral-800 disabled:text-neutral-500"
+                      className={`hit rounded-full px-5 py-2 text-sm font-semibold disabled:bg-neutral-800 disabled:text-neutral-500 ${pick === null ? 'bg-neutral-800 text-neutral-500' : 'bg-blue-500 text-black hover:bg-blue-400'}`}
                     >
                       Шалгах
                     </button>
+                    {need && pick === null && right !== null && (
+                      <span role="status" className="text-sm text-amber-300">
+                        Эхлээд хариултаа сонгоорой.
+                      </span>
+                    )}
                     {counted && <span className="rounded-full bg-neutral-800 px-2 py-0.5 text-[11px] text-neutral-400">дасгал</span>}
                     {right === null ? (
                       <span className="text-sm text-neutral-500">Энэ тестийн хариултыг одоо шалгах боломжгүй.</span>
@@ -340,9 +367,7 @@ function TestQuestion({
                         ? 'Зөв!'
                         : 'Буруу.'
                       : ok
-                        ? counted && help
-                          ? 'Зөв! Сануулга харсан тул дараа дахин давтана.'
-                          : 'Дараа дахин давтана.'
+                        ? 'Зөв!'
                         : 'Маргааш дахин гарна. Доорх тусламжийг үзээрэй.'}
                   </p>
                 )}
@@ -352,16 +377,23 @@ function TestQuestion({
                 </span>
               </div>
               {checked && !ok && (
-                <>
-                  <HelpLadder hint={hint?.hint} steps={hint?.steps} help={help} setHelp={setHelp} onRetry={retry} />
-                  {sol && sol !== 'locked' && sol[qi + 1] && (
-                    <div className="flex flex-wrap">
-                      <Link href={`/learn/${tid}?n=${qi + 1}`} className="flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-medium text-emerald-300 hover:bg-emerald-500/10">
-                        <BookOpenCheck size={15} /> Бүтэн бодолт
+                <HelpLadder
+                  hint={hint?.hint}
+                  steps={hint?.steps}
+                  help={help}
+                  setHelp={setHelp}
+                  onRetry={retry}
+                  last={
+                    learn?.[tid] ? (
+                      <Link
+                        href={`/learn/${tid}?n=${qi + 1}`}
+                        className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/15 px-3.5 py-1.5 text-sm font-medium text-blue-300 hover:bg-blue-500/25"
+                      >
+                        <BookOpenCheck size={15} /> Бүтэн бодолт «Сурах»-д
                       </Link>
-                    </div>
-                  )}
-                </>
+                    ) : undefined
+                  }
+                />
               )}
             </div>
           }
@@ -384,7 +416,7 @@ export function NotebookTools({m}: {m: Mistake}) {
     );
   return (
     <div className="space-y-2 px-1">
-      <div className="flex flex-wrap items-center gap-1.5 text-xs" role="group" aria-label="Яагаад алдсан бэ?">
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-6 text-xs" role="group" aria-label="Яагаад алдсан бэ?">
         {picking ? (
           <>
             <span className="mr-1 text-neutral-500">Яагаад алдсан бэ?</span>
@@ -397,18 +429,18 @@ export function NotebookTools({m}: {m: Mistake}) {
                   setPicking(false);
                   void setWhy(m, id).catch((e) => setError((e as Error).message));
                 }}
-                className={`rounded-full px-2.5 py-1 font-medium ${m.why === id ? 'bg-rose-500/20 text-rose-200 ring-1 ring-rose-400/60' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
+                className={`hit rounded-full px-2.5 py-1 font-medium ${m.why === id ? 'bg-rose-500/20 text-rose-200 ring-1 ring-rose-400/60' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
               >
                 {name}
               </button>
             ))}
           </>
         ) : m.why ? (
-          <button type="button" onClick={() => setPicking(true)} title="Шалтгаанаа өөрчлөх" className="rounded-full bg-rose-500/15 px-2.5 py-1 font-medium text-rose-200 hover:bg-rose-500/25">
+          <button type="button" onClick={() => setPicking(true)} title="Шалтгаанаа өөрчлөх" className="hit rounded-full bg-rose-500/15 px-2.5 py-1 font-medium text-rose-200 hover:bg-rose-500/25">
             Шалтгаан: {WHYS.find((w) => w[0] === m.why)?.[1]}
           </button>
         ) : (
-          <button type="button" onClick={() => setPicking(true)} className="rounded-full px-2.5 py-1 font-medium text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
+          <button type="button" onClick={() => setPicking(true)} className="hit rounded-full px-2.5 py-1 font-medium text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
             Яагаад алдсан бэ?
           </button>
         )}
@@ -416,7 +448,7 @@ export function NotebookTools({m}: {m: Mistake}) {
           <button
             type="button"
             onClick={() => setEditing(true)}
-            className="flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200"
+            className="hit flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200"
           >
             <NotebookPen size={13} /> Тэмдэглэл нэмэх
           </button>
@@ -434,7 +466,7 @@ export function NotebookTools({m}: {m: Mistake}) {
             className="w-full resize-y rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm outline-none focus:border-blue-500"
           />
           <div className="flex items-center gap-2 text-sm">
-            <button type="button" onClick={save} className="rounded-full bg-blue-500 px-4 py-1.5 font-semibold text-black hover:bg-blue-400">
+            <button type="button" onClick={save} className="hit rounded-full bg-blue-500 px-4 py-1.5 font-semibold text-black hover:bg-blue-400">
               Хадгалах
             </button>
             <button
@@ -443,7 +475,7 @@ export function NotebookTools({m}: {m: Mistake}) {
                 setEditing(false);
                 setText(m.note ?? '');
               }}
-              className="rounded-full px-3 py-1.5 text-neutral-400 hover:bg-neutral-800"
+              className="hit rounded-full px-3 py-1.5 text-neutral-400 hover:bg-neutral-800"
             >
               Болих
             </button>
@@ -456,7 +488,7 @@ export function NotebookTools({m}: {m: Mistake}) {
         <button
           type="button"
           onClick={() => setEditing(true)}
-          className="flex w-full items-start gap-2 rounded-xl bg-amber-500/10 px-3 py-2 text-left text-sm text-amber-50 hover:bg-amber-500/15"
+          className="hit flex w-full items-start gap-2 rounded-xl bg-amber-500/10 px-3 py-2 text-left text-sm text-amber-50 hover:bg-amber-500/15"
           title="Тэмдэглэлээ засах"
         >
           <NotebookPen size={15} className="mt-0.5 shrink-0 text-amber-300" />

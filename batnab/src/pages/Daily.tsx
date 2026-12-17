@@ -1,5 +1,6 @@
 import {Flame} from 'lucide-react';
 import {useEffect, useMemo, useRef, useState} from 'react';
+import {ClassGoalNote} from '../components/ClassGoal';
 import {InactiveNote, LockedNote} from '../components/Notices';
 import {ResultCard} from '../components/Perfect';
 import {MistakeItem, mistakeExists, useLastSeen} from '../components/Practice';
@@ -90,6 +91,20 @@ export default function Daily() {
     setSaved((v) => (!v || v.done.includes(item) ? v : {...v, done: [...v.done, item]}));
   };
 
+  // Done somewhere else since today's set was picked (on the notebook's page, the topic's, another device): counted
+  // here too, so the set can still be finished.
+  useEffect(() => {
+    if (!saved || !mistakes || !progress) return;
+    for (const item of saved.items) {
+      if (saved.done.includes(item)) continue;
+      const rest = item.slice(2);
+      const [tid, pid] = rest.split('/');
+      const m = item[0] === 'm' ? mistakes.find((x) => x.id === rest) : undefined;
+      if ((m && !isDue(m)) || (item[0] === 'n' && progress[tid]?.[pid])) markDone(item);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [saved, mistakes, progress]);
+
   // All done: the streak moves on (once a day).
   const counted = useRef(false);
   const finished = !!saved && saved.items.length > 0 && saved.items.every((i) => saved.done.includes(i));
@@ -132,17 +147,20 @@ export default function Daily() {
         <>
           <div className="mt-5 flex items-center gap-3">
             <div className="h-2 flex-1 overflow-hidden rounded-full bg-neutral-800">
-              <div className="h-full rounded-full bg-orange-400 transition-[width]" style={{width: `${(saved.done.length / saved.items.length) * 100}%`}} />
+              <div className="bar h-full rounded-full bg-orange-400" style={{transform: `translateX(${((saved.done.length / saved.items.length) * 100) - 100}%)`}} />
             </div>
             <span className="text-sm tabular-nums text-neutral-400">
               {saved.done.length}/{saved.items.length}
             </span>
           </div>
-          {finished && (
+          {finished ? (
             <ResultCard perfect="exam" id={`daily-${uid}-${day}`} className="mt-4">
               <p className="text-lg font-bold">🔥 {Math.max(streak, 1)} өдөр дараалан!</p>
               <p className="mt-1 text-sm text-neutral-300">Өнөөдрийн дасгал дууслаа. Маргааш дахиад ирээрэй.</p>
+              <ClassGoalNote uid={uid} cls={session.profile?.class} />
             </ResultCard>
+          ) : (
+            <ClassGoalNote uid={uid} cls={session.profile?.class} />
           )}
           <div className="mt-5 space-y-5">
             {saved.items.map((item, i) => {
@@ -157,7 +175,7 @@ export default function Daily() {
               const p = t?.problems.find((x) => x.id === pid);
               // Gone, or (solving again) its right answer taken off since: can't be checked, so it can be skipped.
               if (!t || !p || (kind === 'a' && !p.k)) return saved.done.includes(item) ? null : <Skip key={item} onSkip={() => markDone(item)} />;
-              const label = `${t.title} · ${problemNo(p, t.problems.indexOf(p))}-р бодлого`;
+              const label = `${t.title} · ${problemNo(t.problems, t.problems.indexOf(p))}-р бодлого`;
               return kind === 'n' ? (
                 <ol key={item}>
                   <ProblemView

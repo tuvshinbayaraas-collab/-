@@ -161,7 +161,7 @@ function Group({qs, names, data}: {qs: Question[]; names: Map<string, string>; d
     <li className={`rounded-2xl bg-neutral-900 p-4 ${open.length ? 'ring-1 ring-sky-400/40' : ''}`}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
         <Users size={16} className="shrink-0 text-sky-300" />
-        <Link href={where} className="min-w-0 truncate font-semibold text-blue-300 hover:underline">
+        <Link href={where} className="-my-1 min-w-0 truncate py-1 font-semibold text-blue-300 hover:underline">
           {first.ctx.label}
         </Link>
         <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-xs text-sky-200">
@@ -169,7 +169,7 @@ function Group({qs, names, data}: {qs: Question[]; names: Map<string, string>; d
         </span>
       </div>
       {first.ctx.q !== undefined && (
-        <button type="button" onClick={() => setProblem((x) => !x)} aria-expanded={problem} className="mt-2 flex items-center gap-1 text-xs text-neutral-400 hover:text-neutral-200">
+        <button type="button" onClick={() => setProblem((x) => !x)} aria-expanded={problem} className="hit mt-2 flex items-center gap-1 text-xs text-neutral-400 hover:text-neutral-200">
           <ChevronDown size={14} className={`transition-transform ${problem ? 'rotate-180' : ''}`} /> {problem ? 'Бодлогыг нуух' : 'Бодлогыг харах'}
         </button>
       )}
@@ -183,7 +183,7 @@ function Group({qs, names, data}: {qs: Question[]; names: Map<string, string>; d
                 <input type="checkbox" checked={picked.has(idOf(q))} onChange={() => tick(q)} className="mt-1 h-4 w-4 shrink-0 accent-blue-500" aria-label={`${names.get(q.uid)} сонгох`} />
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <Link href={`/admin/student/${q.uid}`} className="font-semibold hover:underline">
+                    <Link href={`/admin/student/${q.uid}`} className="hit font-semibold hover:underline">
                       {names.get(q.uid)}
                     </Link>
                     {a && <span className="text-xs text-neutral-500">хариулт: {a}</span>}
@@ -262,11 +262,11 @@ function Item({q, name, data}: {q: Question; name: string; data: AdminData}) {
   return (
     <li className={`rounded-2xl bg-neutral-900 p-4 ${!q.reply ? 'ring-1 ring-sky-400/40' : ''}`}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
-        <Link href={`/admin/student/${q.uid}`} className="font-semibold hover:underline">
+        <Link href={`/admin/student/${q.uid}`} className="hit font-semibold hover:underline">
           {name}
         </Link>
         <span className="text-neutral-600">·</span>
-        <Link href={where} className="min-w-0 truncate text-blue-300 hover:underline">
+        <Link href={where} className="-my-1 min-w-0 truncate py-1 text-blue-300 hover:underline">
           {q.ctx.label}
         </Link>
         <span className="ml-auto text-xs text-neutral-500">{formatDate(q.at)}</span>
@@ -281,7 +281,7 @@ function Item({q, name, data}: {q: Question; name: string; data: AdminData}) {
         </div>
       )}
       {q.ctx.q !== undefined && (
-        <button type="button" onClick={() => setProblem((x) => !x)} aria-expanded={problem} className="mt-2 flex items-center gap-1 text-xs text-neutral-400 hover:text-neutral-200">
+        <button type="button" onClick={() => setProblem((x) => !x)} aria-expanded={problem} className="hit mt-2 flex items-center gap-1 text-xs text-neutral-400 hover:text-neutral-200">
           <ChevronDown size={14} className={`transition-transform ${problem ? 'rotate-180' : ''}`} /> {problem ? 'Бодлогыг нуух' : 'Бодлогыг харах'}
         </button>
       )}
@@ -294,6 +294,7 @@ function Item({q, name, data}: {q: Question; name: string; data: AdminData}) {
             rows={3}
             onChange={(e) => setText(e.target.value)}
             placeholder="Хариулт… (томьёо: $2^3 = 8$)"
+            aria-label="Хариулт"
             className="w-full resize-y rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm outline-none focus:border-blue-500"
           />
           <div className="flex flex-wrap gap-2">
@@ -336,7 +337,7 @@ function ProblemPreview({q, data, mine = true, href}: {q: Question; data: AdminD
     <div className="mt-2 rounded-xl border border-neutral-800 bg-neutral-950/40 p-2">
       {q.ctx.s === 't' ? <TestProblem q={q} data={data} mine={mine} /> : <TopicProblem q={q} mine={mine} />}
       {href && (
-        <Link href={href} className="mx-2 mb-1 inline-flex items-center gap-0.5 text-xs font-semibold text-sky-300 hover:underline">
+        <Link href={href} className="hit mx-2 mb-1 inline-flex items-center gap-0.5 text-xs font-semibold text-sky-300 hover:underline">
           Бодлого руу очих <ChevronRight size={14} />
         </Link>
       )}

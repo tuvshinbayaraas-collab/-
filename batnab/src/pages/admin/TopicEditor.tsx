@@ -1,8 +1,9 @@
-import {ArrowDown, ArrowLeft, ArrowUp, BarChart3, Check, ChevronsDownUp, ChevronsUpDown, ChevronUp, ClipboardCheck, Copy, Eye, ImagePlus, Images, ListChecks, Pencil, Plus, RotateCcw, ScanText, Printer, School, Trash2, Type, Video, X, Zap} from 'lucide-react';
+import {ArrowDown, ArrowLeft, ArrowUp, BarChart3, Check, ChevronsDownUp, ChevronsUpDown, ChevronUp, ClipboardCheck, Copy, Eye, ImagePlus, Images, Library, ListChecks, Pencil, Plus, RotateCcw, ScanText, Printer, School, Trash2, Type, Video, X, XCircle, Zap} from 'lucide-react';
 import {useEffect, useRef, useState, type DragEvent, type ReactNode} from 'react';
 import Switch, {SavedNote, useSavedNote} from '../../components/Switch';
 import {Rich, TopicPicture} from '../../components/TopicParts';
 import VideoEmbed, {videoSource} from '../../components/VideoEmbed';
+import {useAllQuestions} from '../../lib/classroom';
 import {useClasses} from '../../lib/classes';
 import {chunks} from '../../lib/ocr';
 import {imageFile} from '../../lib/photo';
@@ -41,8 +42,13 @@ import BulkAnswers from './BulkAnswers';
 import {field, MathArea} from './MathField';
 import OcrDialog, {type OcrAction} from './OcrDialog';
 import ProblemsDialog from './ProblemsDialog';
+import {AgentSplitButton, AgentSplits, PAGE_FILES} from './AgentSplit';
+import BankPicker from './BankPicker';
+import {usePageFiles} from './PdfRange';
+import {finishTask, loadPages, pageAdded, type AgentTask} from '../../lib/agents';
+import {agentPage} from '../../lib/pageSplit';
 import TextProblems, {applyText} from './TextProblems';
-import ProblemStats, {problemStats} from './ProblemStats';
+import ProblemStats, {askedOf, problemStats} from './ProblemStats';
 import TopicCheck, {waitingIn} from './TopicCheck';
 import Loading from '../../components/Loading';
 import {dayLabel} from '../../lib/time';
@@ -79,13 +85,21 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
   const [draft, setDraft] = useState<Topic>(() => structuredClone(topic));
   const [answers, setAnswers] = useState<Record<string, string>>(() => ({...keys}));
   const [saved, setSaved] = useState(() => snapshot(topic, keys));
-  const [mode, setMode] = useState<'edit' | 'check' | 'results'>(() => (new URLSearchParams(location.search).has('check') ? 'check' : 'edit'));
-  // Sent to "Шалгах" while already here (the bell's "answers to check"): there it goes.
+  const [mode, setMode] = useState<'edit' | 'check' | 'results'>(() => {
+    const q = new URLSearchParams(location.search);
+    return q.has('check') ? 'check' : q.has('results') ? 'results' : 'edit';
+  });
+  // Sent to "Шалгах" while already here (the bell's "answers to check"): there it goes. ?results (the class report),
+  // ?results={problem} (back from that problem): "Үр дүн", at that problem.
   const {query} = useLocation();
   const toCheck = query.has('check');
+  const toResults = query.get('results');
   useEffect(() => {
     if (toCheck) setMode('check');
   }, [toCheck]);
+  useEffect(() => {
+    if (toResults !== null) setMode('results');
+  }, [toResults]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [note, flash] = useSavedNote();
@@ -93,7 +107,12 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
   const [pages, setPages] = useState<File[] | null>(null);
   const [bulk, setBulk] = useState(false);
   const [typed, setTyped] = useState(false);
+  // A page split by the agent, open to check and add.
+  const [agentOpen, setAgentOpen] = useState<{task: AgentTask; pages: Promise<string[]>} | null>(null);
   const pagesRef = useRef<HTMLInputElement>(null);
+  // Photos or a PDF's pages to cut here, and «Сангаас нэмэх».
+  const pageFiles = usePageFiles(setPages);
+  const [fromBank, setFromBank] = useState(false);
   // Problems open for editing; the rest show as their picture and the А–Д row. Empty ones start open.
   const [opened, setOpened] = useState(() => new Set(topic.problems.filter((p) => !p.text && !p.img).map((p) => p.id)));
   // Pictures the topic used when opened, and the ones added since: whatever of these the topic no longer uses is
@@ -226,6 +245,14 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
     if (dirty && !((draft.title.trim() && (await save())) || confirm('Өөрчлөлтийг хадгалж чадсангүй, алга болно. Гарах уу?'))) return;
     navigate(href);
   };
+  // To the topic's page from the results; back (the phone's or the browser's) comes here again, to that problem.
+  const fromResults = (pid: string | null, href: string) => {
+    history.replaceState(history.state, '', `/admin/topic/${draft.id}?results${pid ? `=${encodeURIComponent(pid)}` : ''}`);
+    void leave(href).then(() => {
+      // The topic's page knows the results are one step back (its «Буцах» goes back, not forward).
+      if (location.pathname === `/topics/${draft.id}`) history.replaceState({...(history.state ?? {}), fromResults: true}, '');
+    });
+  };
   const open = draft.problems.filter((p) => !answers[p.id]).length;
   const waiting = progress && marks ? waitingIn(draft, data.students, progress, marks, answers) : 0;
   const toggle = (id: string) =>
@@ -238,7 +265,7 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
 
   return (
     <div className="space-y-5 pb-24">
-      <button onClick={() => leave('/admin?tab=topics')} className="inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
+      <button onClick={() => leave('/admin?tab=topics')} className="hit inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
         <ArrowLeft size={16} /> Сэдвүүд
       </button>
 
@@ -268,7 +295,7 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex rounded-full bg-neutral-900 p-1" role="tablist">
+        <div className="flex flex-wrap rounded-3xl bg-neutral-900 p-1" role="tablist">
           {(
             [
               ['edit', 'Засах', Pencil],
@@ -286,6 +313,11 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
           <Eye size={15} /> Сурагчаар харах
         </button>
         {draft.problems.length > 0 && (
+          <button onClick={() => (mode === 'results' ? fromResults(null, `/topics/${draft.id}?missed&from=results`) : void leave(`/topics/${draft.id}?missed`))} className={`${small} text-red-200`} title="Алдаатай бодлогууд, их алдсан нь эхэндээ">
+            <XCircle size={15} /> Сурагчаар · алдаатай нь
+          </button>
+        )}
+        {draft.problems.length > 0 && (
           <button onClick={() => leave(`/print/topic/${draft.id}`)} className={small} title="Бодлогуудыг цаасан дасгалын хуудас болгож хэвлэх (PDF)">
             <Printer size={15} /> Хэвлэх
           </button>
@@ -298,7 +330,15 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
       </div>
 
       {mode === 'results' ? (
-        <Results topic={draft} answers={answers} data={data} />
+        <Results
+          topic={draft}
+          answers={answers}
+          data={data}
+          focus={toResults || undefined}
+          go={(href) => void leave(href)}
+          onOpen={(pid) => fromResults(pid, `/topics/${draft.id}?p=${encodeURIComponent(pid)}&from=results`)}
+          onMissed={(pid) => fromResults(pid, `/topics/${draft.id}?missed&p=${encodeURIComponent(pid)}&from=results`)}
+        />
       ) : mode === 'check' ? (
         progress && marks ? (
           <TopicCheck topic={draft} students={data.students} progress={progress} marks={marks} keys={answers} onKey={(pid, k) => setAnswers((x) => ({...x, [pid]: k}))} />
@@ -364,6 +404,7 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
                 tid={draft.id}
                 p={p}
                 num={i + 1}
+                no={problemNo(draft.problems, i)}
                 count={draft.problems.length}
                 open={opened.has(p.id)}
                 onToggle={() => toggle(p.id)}
@@ -372,7 +413,7 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
                 onChange={(f) => change((t) => ({...t, problems: t.problems.map((x) => (x.id === p.id ? f(x) : x))}))}
                 onAnswer={(a) => setAnswers((k) => ({...k, [p.id]: a}))}
                 onMove={(to) => change((t) => ({...t, problems: moveTo(t.problems, i, to)}))}
-                onRemove={() => confirm(`${problemNo(p, i)}-р бодлогыг устгах уу?`) && change((t) => ({...t, problems: t.problems.filter((x) => x.id !== p.id)}))}
+                onRemove={() => confirm(`${problemNo(draft.problems, i)}-р бодлогыг устгах уу?`) && change((t) => ({...t, problems: t.problems.filter((x) => x.id !== p.id)}))}
                 onCopy={() => {
                   const id = newId();
                   change((t) => ({...t, problems: [...t.problems.slice(0, i + 1), {...structuredClone(p), id}, ...t.problems.slice(i + 1)]}));
@@ -380,7 +421,7 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
                 }}
               />
             ))}
-            <div className="grid gap-2 sm:grid-cols-3">
+            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
               <button
                 onClick={() => {
                   const id = newId();
@@ -391,29 +432,49 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
               >
                 <Plus size={18} /> Бодлого нэмэх
               </button>
-              <button onClick={() => pagesRef.current?.click()} className={addButton}>
-                <Images size={18} /> Зургаас бодлогууд
+              <button onClick={() => pagesRef.current?.click()} disabled={!!pageFiles.busy} className={`${addButton} disabled:opacity-60`}>
+                <Images size={18} /> {pageFiles.busy || 'Зургаас бодлогууд'}
               </button>
               <button onClick={() => setTyped(true)} className={addButton}>
                 <Type size={18} /> Текстээр оруулах
               </button>
+              <AgentSplitButton target={{topic: draft.id, title: draft.title}} className={addButton} />
+              <button onClick={() => setFromBank(true)} className={addButton}>
+                <Library size={18} /> Сангаас нэмэх
+              </button>
             </div>
+            {pageFiles.error && <p className="text-sm text-red-300">{pageFiles.error}</p>}
+            <AgentSplits target={{topic: draft.id}} onOpen={(task) => setAgentOpen({task, pages: loadPages(task.id)})} />
             <p className="text-xs text-neutral-500">
-              «Зургаас бодлогууд» нь номын хуудасны зургаас дугаартай бодлого бүрийг тасдаж нэмнэ. Хэд хэдэн зураг зэрэг оруулж болно.
+              «Зургаас бодлогууд» нь номын хуудасны зураг эсвэл PDF-ээс дугаартай бодлого бүрийг тасдаж нэмнэ. Хэд хэдэн зураг зэрэг оруулж болно.
               «Текстээр оруулах» нь бодлогуудыг бичвэрээр нэг дор оруулна. Ийм бодлого утсан дээр тод уншигддаг.
+              «Agent-аар хуваах» нь хуудасны зураг эсвэл PDF-ийг Claude-аар уншуулж бодлого бүрээр хуваана. Хэдэн минутын дараа энд гарахад шалгаад нэмнэ.
+              «Сангаас нэмэх» нь «Бодлого» хэсгийн сангаас бодлого сонгож нэмнэ.
             </p>
             <input
               ref={pagesRef}
               type="file"
-              accept="image/*"
+              accept={PAGE_FILES}
               multiple
               hidden
+              data-pages-input
               onChange={(e) => {
-                const fs = [...(e.target.files ?? [])].filter((f) => f.type.startsWith('image/'));
-                if (fs.length) setPages(fs);
+                pageFiles.choose([...(e.target.files ?? [])]);
                 e.target.value = '';
               }}
             />
+            {pageFiles.sheet}
+            {fromBank && (
+              <BankPicker
+                tid={draft.id}
+                onUploaded={uploaded}
+                onAdd={(ps, ks) => {
+                  change((t) => ({...t, problems: [...t.problems, ...ps]}));
+                  setAnswers((k) => ({...k, ...ks}));
+                }}
+                onClose={() => setFromBank(false)}
+              />
+            )}
             {pages && (
               <ProblemsDialog
                 files={pages}
@@ -424,6 +485,28 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
                   setAnswers((k) => ({...k, ...ks}));
                 }}
                 onClose={() => setPages(null)}
+              />
+            )}
+            {agentOpen && (
+              <ProblemsDialog
+                files={[]}
+                agent={{
+                  pages: agentOpen.task.pages,
+                  start: Math.min(agentOpen.task.added, agentOpen.task.pages - 1),
+                  load: async (at) => {
+                    const pages = await agentOpen.pages;
+                    if (!pages[at]) throw new Error('Энэ хуудасны зураг олдсонгүй.');
+                    return agentPage(pages[at], agentOpen.task.problems.filter((p) => p.page === at));
+                  },
+                  onPage: (at) => void (at + 1 >= agentOpen.task.pages ? finishTask(agentOpen.task.id) : pageAdded(agentOpen.task.id, at + 1)).catch(() => {}),
+                }}
+                tid={draft.id}
+                onUploaded={uploaded}
+                onAdd={(ps, ks) => {
+                  change((t) => ({...t, problems: [...t.problems, ...ps]}));
+                  setAnswers((k) => ({...k, ...ks}));
+                }}
+                onClose={() => setAgentOpen(null)}
               />
             )}
             {typed && <TextProblems problems={draft.problems} onApply={(x) => change((t) => ({...t, problems: applyText(t.problems, x, newId)}))} onClose={() => setTyped(false)} />}
@@ -445,10 +528,10 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
             }}
           />
           <div className="flex flex-wrap gap-4">
-            <button onClick={copy} className="flex items-center gap-1.5 text-sm text-neutral-300 hover:underline">
+            <button onClick={copy} className="hit flex items-center gap-1.5 text-sm text-neutral-300 hover:underline">
               <Copy size={15} /> Сэдвийг хуулбарлах (өөр ангид)
             </button>
-            <button onClick={remove} className="flex items-center gap-1.5 text-sm text-red-400 hover:underline">
+            <button onClick={remove} className="hit flex items-center gap-1.5 text-sm text-red-400 hover:underline">
               <Trash2 size={15} /> Сэдвийг устгах
             </button>
           </div>
@@ -457,7 +540,7 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
 
       {/* Over the page only while there's something to save; saved, it keeps out of the way. */}
       {dirty || busy || error ? (
-        <div className="sticky bottom-3 z-20 flex flex-wrap items-center gap-3 rounded-2xl border border-neutral-800 bg-neutral-900/95 px-4 py-3 shadow-xl backdrop-blur">
+        <div className="sticky bottom-3 z-20 flex flex-wrap items-center gap-3 rounded-2xl border border-neutral-800 bg-neutral-900 px-4 py-3 shadow-xl">
           <span className={`min-w-0 flex-1 text-sm ${error ? 'text-red-400' : 'text-amber-300'}`}>
             {error ? `Хадгалж чадсангүй: ${error}` : busy ? 'Хадгалж байна…' : draft.title.trim() ? 'Удахгүй өөрөө хадгална…' : 'Сэдвийн нэрийг бичнэ үү'}
           </span>
@@ -566,9 +649,9 @@ function Lesson({topic, onChange, onAdd, onUploaded}: {topic: Topic; onChange: (
       </div>
       {blocks.map((b, i) => (
         <div key={i} className="rounded-2xl bg-neutral-900 p-4">
-          <div className="mb-2 flex items-center gap-1 text-xs text-neutral-500">
+          <div className="mb-2 flex flex-wrap items-center gap-1 text-xs text-neutral-500">
             {b.t === 'text' ? <Type size={14} /> : b.t === 'img' ? <ImagePlus size={14} /> : <Video size={14} />} {b.t === 'text' ? 'Бичвэр' : b.t === 'img' ? 'Зураг' : 'Видео'}
-            <span className="ml-auto flex">
+            <span className="ml-auto flex flex-wrap justify-end">
               <button onClick={() => onChange(swap(blocks, i, i - 1))} disabled={i === 0} aria-label="Дээш" className={icon}>
                 <ArrowUp size={15} />
               </button>
@@ -581,7 +664,7 @@ function Lesson({topic, onChange, onAdd, onUploaded}: {topic: Topic; onChange: (
             </span>
           </div>
           {b.t === 'text' ? (
-            <MathArea value={b.text} onChange={(text) => set(i, {t: 'text', text})} rows={4} max={LESSON_MAX} placeholder="Хичээлийн бичвэр…" />
+            <MathArea value={b.text} onChange={(text) => set(i, {t: 'text', text})} rows={4} max={LESSON_MAX} placeholder="Хичээлийн бичвэр…" label="Хичээлийн бичвэр" />
           ) : b.t === 'vid' ? (
             <VideoLink value={b.url} onChange={(url) => set(i, {t: 'vid', url})} />
           ) : (
@@ -673,7 +756,7 @@ function VideoLink({value, onChange}: {value: string; onChange: (v: string) => v
         value={value}
         maxLength={500}
         onChange={(e) => onChange(e.target.value)}
-        placeholder="Видео тайлбарын холбоос: YouTube, Google Drive…"
+        placeholder="Видео тайлбарын холбоос: YouTube, Google Drive, Facebook…"
         aria-label="Видео холбоос"
         className={`${field} py-2 text-sm`}
       />
@@ -860,6 +943,8 @@ function ProblemEditor(props: {
   tid: string;
   p: Problem;
   num: number;
+  /** The number students see it by (problemNos). */
+  no: number;
   count: number;
   open: boolean;
   onToggle: () => void;
@@ -890,13 +975,13 @@ function ProblemEditor(props: {
     onChange((x) => ({...x, kind: k}));
     onAnswer('');
   };
-  const no = problemNo(p, num - 1);
+  const no = props.no;
   return (
     <div className={`rounded-2xl bg-neutral-900 p-4 sm:p-5 ${open ? 'ring-1 ring-neutral-700' : ''}`}>
-      <div className="flex items-center gap-1">
+      <div className="flex flex-wrap items-center gap-1">
         <Place no={no} num={num} count={count} onMove={onMove} />
         {!answer && <span className="ml-1 rounded-full bg-violet-500/15 px-2 py-0.5 text-[11px] text-violet-200">багш шалгана</span>}
-        <span className="ml-auto flex">
+        <span className="ml-auto flex flex-wrap justify-end">
           <button onClick={() => onMove(num - 2)} disabled={num === 1} aria-label="Дээш" className={icon}>
             <ArrowUp size={15} />
           </button>
@@ -918,7 +1003,7 @@ function ProblemEditor(props: {
       {!open ? (
         <div className="mt-2 space-y-3">
           {p.text && (
-            <button type="button" onClick={onToggle} className="block w-full text-left" aria-label="Засах">
+            <button type="button" onClick={onToggle} className="hit block w-full text-left" aria-label="Засах">
               <Rich text={p.text} className="line-clamp-3 text-sm text-neutral-300" />
             </button>
           )}
@@ -990,7 +1075,7 @@ function ProblemEditor(props: {
               aria-label="Номын дугаар"
               className={`${field} w-24 py-1.5`}
             />
-            <span className="text-xs text-neutral-500">Сурагчид «{no}-р бодлого» гэж харна. Хоосон бол дарааллаар нь.</span>
+            <span className="text-xs text-neutral-500">Сурагчид «{no}-р бодлого» гэж харна. Бүх бодлогын номын дугаар дараалсан (12, 13, 14…) бол тэгж, үгүй бол 1-ээс дарааллаар.</span>
           </label>
 
           <details className="rounded-xl bg-neutral-800/40 p-3" open={!!(p.sol || p.solImg || p.vid)}>
@@ -1018,10 +1103,11 @@ function ProblemEditor(props: {
 }
 
 /** How the picked class did: each student's first answers (against the key or the teacher's mark), and each problem. */
-function Results({topic, answers, data}: {topic: Topic; answers: Record<string, string>; data: AdminData}) {
+function Results({topic, answers, data, focus, onOpen, onMissed, go}: {topic: Topic; answers: Record<string, string>; data: AdminData; focus?: string; onOpen: (pid: string) => void; onMissed: (pid: string) => void; go: (href: string) => void}) {
   const progress = useAllProgress();
   const marks = useAllMarks();
   const rounds = useAllRounds();
+  const questions = useAllQuestions();
   if (!progress || !marks || !rounds) return <Loading small />;
   // The times a student did the topic again from the start (each one's right answers; the first still counts).
   const againOf = (uid: string) =>
@@ -1048,6 +1134,8 @@ function Results({topic, answers, data}: {topic: Topic; answers: Record<string, 
     const a = progress[uid]?.[topic.id]?.[pid];
     return a ? {a: a.a, v: judge(uid, pid) ?? null} : undefined;
   };
+  // The students (of those it is for) who asked the teacher about a problem, and how many of those are still unanswered.
+  const asked = askedOf(questions, topic.id, seeing);
   const judged = rows.reduce((a, r) => a + r.done - r.waiting, 0);
 
   return (
@@ -1065,7 +1153,7 @@ function Results({topic, answers, data}: {topic: Topic; answers: Record<string, 
         </div>
       </div>
 
-      {n > 0 && <ProblemStats topic={topic} stats={problemStats(topic, seeing, first)} keys={answers} />}
+      {n > 0 && <ProblemStats topic={topic} stats={problemStats(topic, seeing, first)} keys={answers} asked={asked} focus={focus} onOpen={onOpen} onMissed={onMissed} go={go} />}
 
       <section>
         <h2 className="mb-2 font-semibold">Сурагч бүрээр</h2>
@@ -1120,7 +1208,7 @@ function Trash({tid, problems, onBack}: {tid: string; problems: Problem[]; onBac
   const where = (x: Trashed) => {
     if (!x.pid) return 'Хичээлийн зураг';
     const i = problems.findIndex((p) => p.id === x.pid);
-    return i < 0 ? 'Устгасан бодлогын зураг (хичээлд тавигдана)' : `${problemNo(problems[i], i)}-р бодлогын ${x.field === 'solImg' ? 'бодолтын ' : ''}зураг`;
+    return i < 0 ? 'Устгасан бодлогын зураг (хичээлд тавигдана)' : `${problemNo(problems, i)}-р бодлогын ${x.field === 'solImg' ? 'бодолтын ' : ''}зураг`;
   };
   return (
     <Card>

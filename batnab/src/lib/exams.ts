@@ -12,6 +12,7 @@ import {auth, db, emulators, firebaseConfig} from './firebase';
 import {useSignIns} from './live';
 import type {LeaveWhy} from './leaves';
 import type {Result} from './results';
+import {kicked} from './pushKick';
 
 export interface Exam {
   start: number;
@@ -69,7 +70,7 @@ export const useExams = () => useSyncExternalStore(subscribe, () => exams);
 
 /** Schedules (or reschedules) a test's exam; the answers of an earlier exam of that test are removed. */
 export const scheduleExam = (test: string, start: number, end: number) =>
-  update(ref(db), {[`exams/${test}`]: {start, end, createdAt: serverTimestamp()}, [`examAnswers/${test}`]: null, [`examEvents/${test}`]: null});
+  kicked(update(ref(db), {[`exams/${test}`]: {start, end, createdAt: serverTimestamp()}, [`examAnswers/${test}`]: null, [`examEvents/${test}`]: null}));
 
 export const cancelExam = (test: string) => update(ref(db), {[`exams/${test}`]: null, [`examAnswers/${test}`]: null, [`examEvents/${test}`]: null});
 

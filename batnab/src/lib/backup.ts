@@ -9,6 +9,7 @@ import {isDrawn} from './avatars';
 /** Every part saved: [the database node, how deep its records are (topics/{tid}: 1, results/{uid}/{test}/{id}: 3)]. */
 const NODES: [string, number][] = [
   ['settings', 1],
+  ['agentNotes', 1],
   ['classes', 1],
   ['users', 1],
   ['keys', 1],
@@ -16,6 +17,20 @@ const NODES: [string, number][] = [
   ['learnIndex', 1],
   ['topics', 1],
   ['topicImages', 2],
+  ['bankFolders', 1],
+  ['bankProblems', 2],
+  ['bankKeys', 2],
+  ['bankImages', 1],
+  ['videoFolders', 1],
+  ['videos', 2],
+  ['videoKeys', 2],
+  ['lessonList', 1],
+  ['lessons', 1],
+  ['codeProblems', 1],
+  ['codeTests', 2],
+  ['codeOuts', 2],
+  ['englishSets', 1],
+  ['englishSetWords', 2],
   ['topicKeys', 2],
   ['topicProgress', 3],
   ['topicMarks', 3],
@@ -26,6 +41,8 @@ const NODES: [string, number][] = [
   ['medals', 2],
   ['gameMedals', 2],
   ['gameRounds', 1],
+  ['englishMedals', 2],
+  ['englishRounds', 1],
   ['exams', 1],
   ['examAnswers', 2],
   ['examEvents', 2],
@@ -43,7 +60,22 @@ const NODES: [string, number][] = [
   ['pollIdeas', 0],
   ['pollPicks', 0],
   ['classWork', 0],
+  ['bankAnswers', 0],
+  ['videoAnswers', 0],
+  ['videoWatched', 0],
+  ['lessonDone', 0],
+  ['buddyStats', 0],
+  ['buddyMine', 0],
+  ['codeSubs', 0],
+  ['englishMine', 0],
+  ['englishWords', 0],
+  ['englishLearn', 0],
+  ['englishDays', 0],
+  ['englishStats', 0],
+  ['englishEssays', 0],
+  ['englishReviews', 0],
   ['classRoster', 0],
+  ['classDays', 0],
   ['classNudges', 0],
   ['classReminders', 0],
   ['classNotes', 0],
@@ -55,6 +87,10 @@ const NODES: [string, number][] = [
   ['gameScores', 0],
   ['gameTries', 0],
   ['gameDaily', 0],
+  ['duels', 0],
+  ['duelsOf', 0],
+  ['duelLast', 0],
+  ['englishBoard', 0],
   ['pub', 0],
   // The teacher's requests to the agents: saved, not put back (their state is the runner's, with branches on GitHub).
   ['agentTasks', 0],
@@ -63,14 +99,19 @@ const NODES: [string, number][] = [
 /** What can be put back, in the parts the teacher picks from. */
 export const PARTS = [
   {id: 'topics', label: 'Сэдвүүд', sub: 'хичээл, бодлого, зураг, зөв хариулт', nodes: ['topics', 'topicImages', 'topicKeys']},
+  {id: 'bank', label: 'Бодлогын сан', sub: 'хавтас, бодлого, зураг, зөв хариулт', nodes: ['bankFolders', 'bankProblems', 'bankKeys', 'bankImages']},
+  {id: 'videos', label: 'Видео хичээл', sub: 'хавтас, видеоны холбоос, тэмдэг, бодлого', nodes: ['videoFolders', 'videos', 'videoKeys']},
+  {id: 'lessons', label: 'Алхамт хичээл', sub: 'алхам, асуулт, график', nodes: ['lessonList', 'lessons']},
+  {id: 'code', label: 'C++ бодлого', sub: 'нөхцөл, тест (далд тестийн хариутай)', nodes: ['codeProblems', 'codeTests', 'codeOuts']},
+  {id: 'english', label: 'Англи үгс', sub: 'багшийн ангид бэлдсэн үгс', nodes: ['englishSets', 'englishSetWords']},
   {id: 'classes', label: 'Ангиуд', sub: '', nodes: ['classes']},
   {id: 'users', label: 'Сурагчдын бүртгэл', sub: 'нэр, анги (нэвтрэх нууц үг биш)', nodes: ['users']},
-  {id: 'work', label: 'Сурагчдын хариулт, дүн', sub: 'тест, сэдэв, багшийн шалгалт, түүх, медаль', nodes: ['results', 'history', 'topicProgress', 'topicMarks', 'topicWork', 'topicRounds', 'medals', 'gameMedals', 'gameRounds']},
+  {id: 'work', label: 'Сурагчдын хариулт, дүн', sub: 'тест, сэдэв, багшийн шалгалт, түүх, медаль', nodes: ['results', 'history', 'topicProgress', 'topicMarks', 'topicWork', 'topicRounds', 'medals', 'gameMedals', 'gameRounds', 'englishMedals', 'englishRounds']},
   {id: 'tasks', label: 'Даалгавар, мэдээ, асуулт', sub: 'санал асуулга ч', nodes: ['assignments', 'announcements', 'polls', 'questions']},
   {id: 'keys', label: 'Тестүүдийн түлхүүр', sub: '', nodes: ['keys']},
   {id: 'learn', label: 'Тестийн бодолт', sub: '«Сурах» хэсэг', nodes: ['learn', 'learnIndex']},
   {id: 'exams', label: 'Шалгалтууд', sub: 'товлол, хариулт', nodes: ['exams', 'examAnswers', 'examEvents']},
-  {id: 'settings', label: 'Тохиргоо', sub: '', nodes: ['settings']},
+  {id: 'settings', label: 'Тохиргоо', sub: 'Agent-д өгсөн заавар ч', nodes: ['settings', 'agentNotes']},
 ] as const;
 export type PartId = (typeof PARTS)[number]['id'];
 
@@ -176,15 +217,24 @@ export async function restoreBackup(b: Backup, parts: PartId[], onStep?: (done: 
       if (b.data[node] === undefined) continue;
       for (const [path, raw] of records(node, b.data[node], depth)) {
         // A topic put back goes without its save stamps (they'd be refused over a later save; editors take it in).
-        const v = node === 'users' ? fitUser(raw, classes, photosNow !== false) : node === 'topics' ? withoutStamp(raw) : raw;
-        const n = JSON.stringify(v ?? null).length + path.length;
-        if (size && size + n > LIMIT) {
-          jobs.push({part, batch: cur});
-          cur = {};
-          size = 0;
+        let v = node === 'users' ? fitUser(raw, classes, photosNow !== false) : node === 'topics' ? withoutStamp(raw) : raw;
+        // A bank problem from an older file still carries its right answer: that goes to bankKeys (out of students' reach).
+        const extra: [string, unknown][] = [];
+        if (node === 'bankProblems' && v && typeof v === 'object' && 'key' in (v as object)) {
+          const {key, ...rest} = v as Record<string, unknown>;
+          v = rest;
+          if (typeof key === 'string' && key) extra.push([path.replace(/^bankProblems\//, 'bankKeys/'), key]);
         }
-        cur[path] = v;
-        size += n;
+        for (const [p, x] of [[path, v] as [string, unknown], ...extra]) {
+          const n = JSON.stringify(x ?? null).length + p.length;
+          if (size && size + n > LIMIT) {
+            jobs.push({part, batch: cur});
+            cur = {};
+            size = 0;
+          }
+          cur[p] = x;
+          size += n;
+        }
       }
     }
     if (size) jobs.push({part, batch: cur});

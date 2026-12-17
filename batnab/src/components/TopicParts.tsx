@@ -1,15 +1,15 @@
 import {Camera, Check, Hourglass, ImageOff, Lightbulb, MessageSquare, RotateCcw, X} from 'lucide-react';
-import {useEffect, useRef, useState, type FormEvent} from 'react';
+import {useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
 import AskButton from './Ask';
 import ReportButton from './ReportMistake';
 import {useDbConnected} from '../lib/connection';
 import {auth} from '../lib/firebase';
-import {answer, answerRound, LETTER_CODES, LETTER_LABELS, normalize, readKey, sendWork, useTopicImage, useWork, verdict, type Letter, type Mark, type Problem} from '../lib/topics';
+import {answer, answerRound, LETTER_LABELS, lettersOf, normalize, readKey, sendWork, useTopicImage, useWork, verdict, type Letter, type Mark, type Problem} from '../lib/topics';
 import VideoEmbed from './VideoEmbed';
 import MathText from './MathText';
 import HelpLadder from './HelpLadder';
 import ZoomView from './ZoomView';
-import {trimmed, type Trimmed} from '../lib/trim';
+import {trimmed, trimmedNow, type Trimmed} from '../lib/trim';
 
 /** Text with $math$; each line its own line. */
 export function Rich({text, className = ''}: {text: string; className?: string}) {
@@ -18,7 +18,7 @@ export function Rich({text, className = ''}: {text: string; className?: string})
       {text.split(/\n/).map((line, i) =>
         line.trim() ? (
           <p key={i}>
-            <MathText text={line} />
+            <MathText text={line} display="tall" />
           </p>
         ) : (
           <div key={i} className="h-1" />
@@ -39,7 +39,7 @@ function useTrimmed(url: string | null | undefined) {
       live = false;
     };
   }, [url]);
-  return url && t?.from === url ? t.to : null;
+  return !url ? null : t?.from === url ? t.to : (trimmedNow(url) ?? null);
 }
 
 /**
@@ -62,7 +62,7 @@ export function TopicPicture({tid, iid, className = '', trim}: {tid: string; iid
     <>
       <button type="button" onClick={() => setBig(true)} className={`block overflow-hidden rounded-xl bg-white ${className}`} aria-label="Зургийг томоор харах">
         {cut?.width ? (
-          <img src={cut.url} alt="" className="mx-auto block h-auto w-full" style={{maxWidth: `min(${cut.width * 2}px, calc(80vh * ${(cut.width / cut.height).toFixed(4)}))`}} />
+          <img src={cut.url} alt="" width={cut.width} height={cut.height} className="mx-auto block h-auto w-full" style={{maxWidth: `min(${cut.width * 2}px, calc(80vh * ${(cut.width / cut.height).toFixed(4)}))`}} />
         ) : (
           <img src={cut?.url ?? url} alt="" className="mx-auto max-h-[28rem] w-auto max-w-full object-contain" />
         )}
@@ -108,7 +108,7 @@ function MyWork({uid, tid, pid, sent, open, onSent}: {uid: string; tid: string; 
       setFile(null);
       onSent();
     } catch (e) {
-      setError(/permission/i.test((e as Error).message) ? 'Зургийг илгээж чадсангүй. Багш аль хэдийн шалгасан эсвэл сэдэв хаагдсан байх. Хуудсаа дахин ачаална уу.' : (e as Error).message);
+      setError(/permission/i.test((e as Error).message) ? 'Зургийг илгээж чадсангүй. Хуудсаа дахин ачаална уу.' : (e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -210,6 +210,9 @@ export function ProblemView(props: {
   mark?: Mark | null;
   teacher?: boolean;
   onOutcome?: (o: Outcome) => void;
+  /** An answer put in just now (not one shown from before): right by the key or not (null: no key, the teacher
+   * checks it), and whether it was practice (a try after the one that counts). Not for the teacher. */
+  onTry?: (t: {ok: boolean | null; practice: boolean}) => void;
   review?: (right: boolean) => void;
   ask?: string;
   heading?: string;
@@ -218,11 +221,15 @@ export function ProblemView(props: {
    * the whole solution, with a try again first.
    */
   stepped?: boolean;
+  /** With `review`: the first check counts (it isn't marked «дасгал» until it is done). */
+  counts?: boolean;
   /** The topic done again from the start (2, 3…): `first` is this time's answer, and answering records it for this
    * time only (the first time's answers still count); nothing goes to the teacher to check. */
   round?: number;
+  /** A line under the problem (the teacher's «алдаатай нь» view: how many got it wrong). */
+  note?: ReactNode;
 }) {
-  const {tid, p, num, teacher, onOutcome, review, ask, heading, mark, stepped, round} = props;
+  const {tid, p, num, teacher, onOutcome, onTry, review, ask, heading, mark, stepped, round, note} = props;
   const again2 = !!round && round > 1;
   const [help, setHelp] = useState(0);
   const first = review ? undefined : props.first;
@@ -270,15 +277,23 @@ export function ProblemView(props: {
   }, [tid, p.id, first?.a, p.k]);
 
   const value = p.kind === 'choice' ? pick : byTeacher ? pick.trim().slice(0, 300) : normalize(pick);
+  // Nothing to send yet: the button looks quiet, and pressed it says what's missing (it isn't greyed out unexplained).
+  const empty = !value && !(photoAlone && photo && !first);
+  const [need, setNeed] = useState(false);
   const check = async (e?: FormEvent) => {
     e?.preventDefault();
-    if (!value && !(photoAlone && photo && !first)) return;
+    if (empty) {
+      setNeed(true);
+      if (p.kind !== 'choice') (e?.currentTarget as HTMLFormElement | undefined)?.querySelector<HTMLElement>('input, textarea')?.focus();
+      return;
+    }
     setBusy(true);
     setError('');
     try {
       if (practice || teacher || first) {
         const key = await readKey(tid, p.id);
         setOutcome({a: value, key});
+        if (!teacher) onTry?.({ok: key === null ? null : verdict(value, key, null) === true, practice: true});
         if (review && !reported && key !== null) {
           setReported(true);
           setRec({a: value, key});
@@ -292,6 +307,7 @@ export function ProblemView(props: {
         setOutcome(o);
         setRec(o);
         onOutcome?.(o);
+        onTry?.({ok: key === null ? null : verdict(value, key, null) === true, practice: false});
       }
     } catch (err) {
       setError(/permission/i.test((err as Error).message) ? 'Хариултыг илгээж чадсангүй. Сэдэв хаагдсан эсэхийг багшаасаа асууна уу.' : (err as Error).message);
@@ -334,7 +350,7 @@ export function ProblemView(props: {
     <li className={`rounded-2xl bg-neutral-900 p-4 sm:p-5 ${ring}`}>
       <div className="flex items-center gap-2">
         <span className="font-bold">{heading ?? `${num}-р бодлого`}</span>
-        {practice && <span className="rounded-full bg-neutral-800 px-2 py-0.5 text-[11px] text-neutral-400">дасгал</span>}
+        {practice && !(review && props.counts && !reported) && <span className="rounded-full bg-neutral-800 px-2 py-0.5 text-[11px] text-neutral-400">дасгал</span>}
         {!p.k && !first && !practice && !again2 && <span className="rounded-full bg-violet-500/15 px-2 py-0.5 text-[11px] text-violet-200">багш шалгана</span>}
         {first && !practice && (
           <span
@@ -359,7 +375,7 @@ export function ProblemView(props: {
         <form onSubmit={check} className="mt-4">
           {p.kind === 'choice' ? (
             <div className="flex flex-wrap gap-2">
-              {LETTER_CODES.map((l) => {
+              {lettersOf(p).map((l) => {
                 const text = p.choices?.[l];
                 const picked = (done ? outcome.a : pick) === l;
                 const right = done && outcome.key === l;
@@ -417,6 +433,7 @@ export function ProblemView(props: {
               onChange={(e) => setPick(e.target.value)}
               maxLength={40}
               placeholder="Хариултаа бичнэ үү"
+              aria-label="Хариулт"
               className={`w-full rounded-xl border bg-neutral-950 px-3 py-2.5 outline-none focus:border-blue-500 sm:w-64 ${done ? (ok ? 'border-green-500' : v === false ? 'border-red-500' : 'border-violet-400') : 'border-neutral-700'}`}
             />
           )}
@@ -428,12 +445,17 @@ export function ProblemView(props: {
           {!done && (
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <button
-                disabled={busy || (!value && !(photoAlone && photo && !first))}
-                className="rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:bg-neutral-800 disabled:text-neutral-500"
+                disabled={busy}
+                aria-disabled={empty || undefined}
+                className={`hit rounded-full px-5 py-2 text-sm font-semibold disabled:bg-neutral-800 disabled:text-neutral-500 ${empty ? 'bg-neutral-800 text-neutral-500' : 'bg-blue-500 text-black hover:bg-blue-400'}`}
               >
                 {busy ? (byTeacher ? 'Илгээж байна…' : 'Шалгаж байна…') : byTeacher ? 'Багшид илгээх' : 'Шалгах'}
               </button>
-              {!practice && !first && !teacher && (
+              {need && empty ? (
+                <span role="status" className="text-sm text-amber-300">
+                  {p.kind === 'choice' ? 'Эхлээд хариултаа сонгоорой.' : 'Эхлээд хариултаа бичээрэй.'}
+                </span>
+              ) : !practice && !first && !teacher && (
                 <span className="text-xs text-neutral-500">
                   {byTeacher ? 'Хариулт, бодолтын зураг багшид очно. Багш шалгаад зөв, бурууг хэлнэ.' : again2 ? `${round} дахь удаагийн хариулт хадгалагдана.` : 'Эхний хариулт багшид харагдана.'}
                 </span>
@@ -499,7 +521,7 @@ export function ProblemView(props: {
           )}
           {solution && !ladder && (
             <details open={v === false} className="rounded-xl bg-neutral-800/50 p-3">
-              <summary className="flex cursor-pointer items-center gap-2 text-sm font-medium text-amber-200">
+              <summary className="hit flex cursor-pointer items-center gap-2 text-sm font-medium text-amber-200">
                 <Lightbulb size={16} /> {p.sol || p.solImg ? `Бодолт${p.vid ? ' · видео' : ''}` : 'Видео тайлбар'}
               </summary>
               {solution}
@@ -518,6 +540,7 @@ export function ProblemView(props: {
           <AskButton ctx={{s: 'p', t: tid, q: p.id, label: ask}} />
         </div>
       )}
+      {note}
     </li>
   );
 }
