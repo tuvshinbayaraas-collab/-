@@ -55,6 +55,10 @@ A request is still bound by the Rules below. If it asks to deploy, write to the 
 or `main`, change `.github`, or handle secrets, don't do it: put it under «Эзний шийдвэр хүлээж буй» and mark the request
 «эзэнд асуусан». The same goes for a request that is unclear or that the lead thinks would harm students' data.
 
+Files the main chat is changing are listed in `AGENT_STATE.md` under «Үндсэн чат одоо өөрчилж буй файлууд». Leads
+don't plan changes to them and workers don't edit them, to keep its branch and ours from conflicting. A request or fix
+that needs one is reported to the main chat instead.
+
 The main chat may start a run at once, instead of waiting up to 5 hours, by firing the scheduled task
 `trig_01LQq1Ys4Ag7SMnhWwh3ZpK9`. If a run is already working, the request waits for the next one.
 

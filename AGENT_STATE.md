@@ -13,6 +13,16 @@
 
 (Одоогоор хүсэлт ирээгүй.)
 
+## Үндсэн чат одоо өөрчилж буй файлууд
+
+Агентууд эдгээрт хүрэхгүй (2026-12-17-нд үндсэн чат хэлсэн). Ажил эдгээрийг өөрчлөхийг шаардвал хийхгүй, үндсэн
+чатад мэдэгдэж, «эзэнд асуусан» гэж тэмдэглэнэ. Жагсаалтыг үндсэн чат шинэчилнэ.
+
+- batnab/src/pages/Home.tsx, batnab/src/components/Today.tsx, batnab/src/components/ClassGoal.tsx,
+  batnab/src/components/WorkSync.tsx
+- batnab/src/lib/session.ts, batnab/src/service-worker.js
+- batnab/check/run.cjs, batnab/check/insights.cjs, batnab/scripts/insights.mjs, batnab/README.md
+
 ## Дараалал
 
 Эзний зөвшөөрсөн ажил, хийх дарааллаараа. Ээлж бүр «хүлээгдэж буй» эхнийхийг авна; «хийгдэж байна» гэснийг
