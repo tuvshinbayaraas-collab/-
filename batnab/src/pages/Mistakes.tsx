@@ -117,10 +117,11 @@ export default function Mistakes() {
       </div>
 
       {ready && (chips.length > 1 || whys.length > 0 || !!topic) && (
-        <details className="mt-3 rounded-2xl bg-neutral-900 text-sm">
-          <summary className="hit flex min-h-[44px] cursor-pointer items-center gap-2 px-4 py-2 font-medium">
+        <details className="group mt-3 rounded-2xl bg-neutral-900 text-sm">
+          <summary className="hit flex min-h-[44px] cursor-pointer list-none items-center gap-2 px-4 py-2 font-medium [&::-webkit-details-marker]:hidden">
             <span>Шүүлтүүр ба шалтгаан</span>
             {topic && <span className="min-w-0 rounded-full bg-rose-500/20 px-2.5 py-0.5 text-xs text-rose-100 [overflow-wrap:anywhere]">{byTopic.get(topic)?.name ?? 'Сэдэв'}</span>}
+            <ChevronDown size={16} className="ml-auto shrink-0 text-neutral-500 transition-transform group-open:rotate-180" />
           </summary>
           <div className="px-4 pb-4">
             {chips.length > 1 && (

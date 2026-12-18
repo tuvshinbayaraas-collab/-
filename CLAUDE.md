@@ -149,7 +149,13 @@ It holds the site's code, the team's files and `AGENT_STATE.md` (queue, work don
 proposed, last check). One run:
 
 1. Read `AGENT_STATE.md`. Take in the newest site code: `git fetch origin claude/youtube-site-batnab-jfgjry && git merge
-   --no-edit FETCH_HEAD`. On a conflict, stop and report it. Then read `AGENT_INBOX.md`, if it exists. Each request
+   --no-edit FETCH_HEAD`. On a conflict outside `batnab/`, stop and tell the main chat.
+   On a conflict inside `batnab/` the site's branch is the truth. If the agents' branch has work there that the main chat
+   has not accepted (`git log --no-merges $(git merge-base FETCH_HEAD HEAD)..HEAD -- batnab` lists commits the site
+   lacks), ask the main chat with `send_message` and wait. If not, take the site's version: `git merge --no-commit
+   FETCH_HEAD`, then `git checkout FETCH_HEAD -- batnab`, check that `git diff FETCH_HEAD -- batnab` is empty, and commit.
+   Don't use `-X theirs` for the whole merge: it would also overwrite this file's agent part. Whenever a run stops
+   before its work is done, tell the main chat with `send_message`, not only the owner. Then read `AGENT_INBOX.md`, if it exists. Each request
    not yet in «Үндсэн чатын хүсэлтүүд» goes there as «хүлээн авсан».
 2. **Stop early when there is nothing to do:** no site commits since «Шалгасан сайтын commit», and no main-chat request
    left to do. Then send the one-line report and end, so the owner's usage limit goes to real work.

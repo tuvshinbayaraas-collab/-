@@ -383,6 +383,8 @@ function TestQuestion({
                 </span>
               </div>
               {checked && !ok && (
+                // Its own wait: the help loads on the first wrong answer, without hiding the problem meanwhile.
+                <Suspense fallback={null}>
                 <HelpLadder
                   hint={hint?.hint}
                   steps={hint?.steps}
@@ -400,6 +402,7 @@ function TestQuestion({
                     ) : undefined
                   }
                 />
+                </Suspense>
               )}
             </div>
           }

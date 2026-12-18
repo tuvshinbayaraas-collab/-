@@ -2,7 +2,8 @@
 //   npm run check            small: typecheck, build, every page as a student (phone, dark) and the teacher (computer,
 //                            light): no page errors or error screens, axe (serious and critical), no sideways scroll at 320px.
 //   npm run check -- --big   also both looks for both, 200% text, the database rules' main locks, the page counts
-//                            (lib/usage), the week's problem numbers (scripts/insights.mjs) and a few flows (answer a
+//                            (lib/usage), the week's problem numbers (scripts/insights.mjs), the agent runner's start
+//                            of a request (scripts/agent.mjs) and a few flows (answer a
 //                            problem, the notebook, the class goal, the home page before the database answers, change
 //                            the profile and undo, the «Ойлголоо» marks, a game's best per account on a shared phone,
 //                            the teacher's key sheet when a key changes elsewhere);
@@ -544,6 +545,33 @@ async function keysFlow(b) {
   }
 }
 
+// The «Agent» runner (scripts/agent.mjs plan, as on its runs): a new split request starts; one the teacher dropped
+// stays dropped, and one with pages missing fails. The start is one step (a transaction), so a request dropped or removed
+// while the runner reads the list is not started or brought back.
+async function agentClaim() {
+  const tmp = fs.mkdtempSync(require('path').join(require('os').tmpdir(), 'agent-'));
+  const env = {...process.env, FIREBASE_DATABASE_EMULATOR_HOST: '127.0.0.1:9000', CLAUDE: 'true', PROMPT_FILE: `${tmp}/split.md`, PAGES_DIR: `${tmp}/pages`};
+  delete env.GITHUB_OUTPUT;
+  const plan = () => execSync('node scripts/agent.mjs plan', {cwd: __dirname + '/..', env, encoding: 'utf8'});
+  const img = 'data:image/jpeg;base64,eA==';
+  const split = (title, pages, at, status) => ({kind: 'split', title, pages, at, status});
+  try {
+    await owner('PUT', 'agentTasks', {chkag1: split('a', 1, 1, 'rejected'), chkag2: split('b', 1, 2, 'new')});
+    await owner('PUT', 'agentPages', {chkag1: {p1: img}, chkag2: {p1: img}});
+    const out = plan();
+    const t = (await owner('GET', 'agentTasks')) ?? {};
+    check('agent runner: a new request starts, a dropped one stays dropped', /task=chkag2/.test(out) && t.chkag2?.status === 'working' && typeof t.chkag2?.startedAt === 'number' && t.chkag2?.title === 'b' && t.chkag1?.status === 'rejected', out + JSON.stringify(t));
+    await owner('PUT', 'agentTasks', {chkag3: split('c', 2, 3, 'new')});
+    await owner('PUT', 'agentPages', {chkag3: {p1: img}});
+    plan();
+    const c = (await owner('GET', 'agentTasks/chkag3')) ?? {};
+    check('agent runner: a request with pages missing fails, and keeps its fields', c.status === 'failed' && c.title === 'c' && c.kind === 'split', JSON.stringify(c));
+  } finally {
+    for (const p of ['agentTasks', 'agentPages', 'agentRunner', 'insights']) await owner('DELETE', p);
+    fs.rmSync(tmp, {recursive: true, force: true});
+  }
+}
+
 // The week's problem numbers (scripts/insights.mjs, as on the agent's runs) from made-up students' tests, and the report
 // on them (check/insights.cjs): a share only from 3 students up.
 async function insights() {
@@ -616,6 +644,7 @@ async function main() {
       await rules(o);
       await usage();
       await insights();
+      await agentClaim();
       await flows(b, o);
       await learnFlow(b, o);
       await gameFlow(b, o);
