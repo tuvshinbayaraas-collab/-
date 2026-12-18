@@ -71,6 +71,24 @@ export default function TestPage({id}: {id: string}) {
   return <Runner key={`${owner}/${id}`} id={id} owner={owner} mode={mode} canRetake={mode !== 'student' || settings.retakes} taken={taken ? {test: id, id: taken.id} : null} saved={saved} />;
 }
 
+/**
+ * Tells the page how tall its sticky bar is (--test-bar, on the box around it), so a jump to a question lands under the
+ * bar whatever it holds (a heading on two lines, text at 200%).
+ */
+function watchBar(bar: HTMLDivElement | null): (() => void) | undefined {
+  const page = bar?.parentElement;
+  if (!bar || !page) return undefined;
+  const set = () => page.style.setProperty('--test-bar', `${bar.offsetHeight}px`);
+  set();
+  if (typeof ResizeObserver === 'undefined') {
+    window.addEventListener('resize', set);
+    return () => window.removeEventListener('resize', set);
+  }
+  const watch = new ResizeObserver(set);
+  watch.observe(bar);
+  return () => watch.disconnect();
+}
+
 function Runner(props: {
   id: string;
   owner: string;
@@ -248,7 +266,7 @@ function Runner(props: {
       <CenterNote title="Та энэ тестийг өгсөн байна">
         <p>Багш дахин өгөхийг хаасан байна.</p>
         {taken && (
-          <Link href={`/review/${taken.test}/${taken.id}`} className="mt-4 inline-block text-blue-400 hover:underline">
+          <Link href={`/review/${taken.test}/${taken.id}`} className="hit mt-4 inline-block text-blue-400 hover:underline">
             Хариултаа харах
           </Link>
         )}
@@ -258,7 +276,7 @@ function Runner(props: {
     return (
       <CenterNote title="Тестийг ачаалж чадсангүй">
         <p className="text-neutral-400">Интернэтээ шалгаад дахин оролдоно уу. Бөглөсөн хариултууд хадгалагдсан байгаа.</p>
-        <button onClick={() => location.reload()} className="mt-4 rounded-full bg-blue-500 px-5 py-2 font-semibold text-black hover:bg-blue-400">
+        <button onClick={() => location.reload()} className="mt-4 min-h-[44px] rounded-full bg-blue-500 px-5 py-2 font-semibold text-black hover:bg-blue-400">
           Дахин оролдох
         </button>
       </CenterNote>
@@ -316,37 +334,39 @@ function Runner(props: {
           {mode === 'trial' ? 'Туршилтаар өгч байна. Дүн хадгалагдахгүй.' : 'Багшаар нэвтэрсэн тул дүн хадгалагдахгүй.'}
         </p>
       )}
-      <div className="sticky top-14 z-20 -mx-4 border-b border-neutral-800 bg-page px-4 pb-3 pt-2 sm:-mx-6 sm:px-6">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <h1 className="text-lg font-bold">{test.title}</h1>
-          <span className="text-sm text-neutral-400">
-            {answered}/{total} хариулсан
+      <div ref={watchBar} className="sticky top-14 z-20 -mx-4 border-b border-neutral-800 bg-page px-4 pb-2 pt-2 sm:-mx-6 sm:px-6">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-[400px]:gap-x-3">
+          <h1 className="min-w-0 text-lg font-bold [overflow-wrap:anywhere]">{test.title}</h1>
+          <span className="text-sm tabular-nums text-neutral-400">
+            {answered}/{total}
+            <span className="sr-only"> хариулсан</span>
           </span>
           {flags.size > 0 && (
-            <span className="flex items-center gap-1 text-sm text-amber-300" title="Дараа эргэх">
-              <Flag size={14} aria-hidden /> {flags.size} дараа эргэх
+            <span className="flex items-center gap-1 text-sm tabular-nums text-amber-300">
+              <Flag size={14} aria-hidden /> {flags.size}
+              <span className="sr-only"> дараа эргэх</span>
             </span>
           )}
-          {!prefs.hideTimer && (
+          {!prefs.hideTimer && !(finished && g) && (
             <span className="flex items-center gap-1 text-sm tabular-nums text-neutral-400">
-              <Clock size={14} /> {formatTime(elapsed)}
+              <Clock size={14} aria-hidden /> {formatTime(elapsed)}
             </span>
           )}
           <div className="ml-auto">
             {!finished ? (
-              <button onClick={finish} className="rounded-full bg-blue-500 px-5 py-1.5 text-sm font-semibold text-black hover:bg-blue-400">
+              <button onClick={finish} className="min-h-[44px] rounded-full bg-blue-500 px-3.5 text-sm font-semibold text-black hover:bg-blue-400">
                 Дуусгах
               </button>
             ) : (
               canRetake && (
-                <button onClick={restart} className="flex items-center gap-2 rounded-full bg-neutral-800 px-4 py-1.5 text-sm font-semibold hover:bg-neutral-700">
+                <button onClick={restart} className="flex min-h-[44px] items-center gap-2 rounded-full bg-neutral-800 px-4 text-sm font-semibold hover:bg-neutral-700">
                   <RotateCcw size={16} /> Дахин өгөх
                 </button>
               )
             )}
           </div>
         </div>
-        <div className="mt-2 flex gap-1 overflow-x-auto pb-1 [scrollbar-width:thin] sm:flex-wrap sm:overflow-visible">
+        <div className="mt-1 flex gap-1 overflow-x-auto pt-0.5 [scrollbar-width:thin] sm:flex-wrap sm:overflow-visible">
           {attempt.order.map((qi, pos) => {
             const chosen = attempt.answers[qi];
             const correct = correctOf(qi);
@@ -363,8 +383,8 @@ function Runner(props: {
               <button
                 key={qi}
                 onClick={() => jump(pos)}
-                className={`relative h-7 min-w-7 shrink-0 rounded-md px-1 text-xs font-semibold ${style} ${marked ? 'ring-2 ring-inset ring-amber-400' : ''}`}
-                aria-label={`${pos + 1}-р бодлого${marked ? ', дараа эргэх' : ''}`}
+                className={`relative h-[44px] min-w-[44px] shrink-0 rounded-lg px-1 text-sm font-semibold ${style} ${marked ? 'ring-2 ring-inset ring-amber-400' : ''}`}
+                aria-label={`${pos + 1}-р бодлого${chosen !== null ? ', хариулсан' : ''}${marked ? ', дараа эргэх' : ''}`}
               >
                 {pos + 1}
                 {marked && <span aria-hidden className="absolute -right-0.5 -top-0.5 h-2 w-2 rounded-full bg-amber-400" />}
@@ -380,7 +400,7 @@ function Runner(props: {
             saveError ? (
               <div>
                 <p className="text-red-400">Хариултыг хадгалж чадсангүй: {saveError}</p>
-                <button onClick={() => setSaveTry((n) => n + 1)} className="mt-3 rounded-full bg-blue-500 px-5 py-1.5 text-sm font-semibold text-black hover:bg-blue-400">
+                <button onClick={() => setSaveTry((n) => n + 1)} className="mt-3 min-h-[44px] rounded-full bg-blue-500 px-5 text-sm font-semibold text-black hover:bg-blue-400">
                   Дахин хадгалах
                 </button>
               </div>
@@ -399,7 +419,7 @@ function Runner(props: {
               <p className="font-semibold">Хариултууд хадгалагдлаа.</p>
               <p className="mt-1 text-sm text-neutral-400">
                 Багш энэ тестийн зөв хариултыг оруулаагүй байна. Оруулсны дараа дүн{' '}
-                <Link href="/results" className="text-blue-400 hover:underline">
+                <Link href="/results" className="hit text-blue-400 hover:underline">
                   Миний дүнгүүд
                 </Link>{' '}
                 хэсэгт гарна.
@@ -408,34 +428,59 @@ function Runner(props: {
           ) : (
             <div>
               {perfect && <PerfectTitle kind="test" />}
-              <p className={`text-sm text-neutral-400 ${perfect ? 'mt-2' : ''}`}>Таны оноо</p>
               {perfect ? (
                 <p className={`mt-1 text-5xl font-extrabold ${perfectText('test')}`}>
+                  <span className="sr-only">Таны оноо </span>
                   {g.score} <span className="text-3xl">/ {g.total}</span>
                   <span className="ml-3 text-2xl">{percent(g)}%</span>
                 </p>
               ) : (
-                <p className="mt-1 text-4xl font-bold">
-                  <RollUp to={g.score} /> <span className="text-2xl text-neutral-400">/ {g.total}</span>
+                <p className="text-4xl font-bold">
+                  <span className="sr-only">Таны оноо </span>
+                  {/* The rolling digits (RollUp) carry empty room above and below; taken back so the line is as tall as its text. */}
+                  <span className="-my-2.5 inline-block align-baseline">
+                    <RollUp to={g.score} />
+                  </span>{' '}
+                  <span className="text-2xl text-neutral-400">/ {g.total}</span>
                   <span className="ml-3 text-xl text-neutral-300">
-                    <RollUp to={percent(g)} />%
+                    <span className="-my-2.5 inline-block align-baseline">
+                      <RollUp to={percent(g)} />
+                    </span>
+                    %
                   </span>
                 </p>
               )}
-              {perfect && <p className="mt-1 text-sm text-neutral-300">Бүх бодлогыг зөв бодлоо!</p>}
-              <p className="mt-1 text-sm text-neutral-400">Зарцуулсан хугацаа: {formatDuration(elapsed)}</p>
+              <p className="mt-1 flex flex-wrap items-center gap-x-2 text-sm text-neutral-400">
+                {mode === 'student' && (
+                  <>
+                    <span>Дүн хадгалагдлаа</span>
+                    <span aria-hidden>·</span>
+                  </>
+                )}
+                <span className="flex items-center gap-1">
+                  <Clock size={14} aria-hidden />
+                  <span className="sr-only">Зарцуулсан </span>
+                  {formatDuration(elapsed)}
+                </span>
+                {mode === 'student' && (
+                  <>
+                    <span aria-hidden>·</span>
+                    <Link href="/results" className="hit text-blue-400 hover:underline">
+                      Миний дүнгүүд
+                    </Link>
+                  </>
+                )}
+              </p>
               {g.total < g.count && <p className="mt-1 text-sm text-amber-300">{g.count - g.total} бодлогын зөв хариултыг багш оруулаагүй тул тооцоогүй.</p>}
               {missed.length > 0 && (
-                <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-                  <p className="text-sm">
-                    <span className="font-medium text-red-300">{missed.length} бодлого дээр алдсан</span>
-                  </p>
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                  <p className="min-w-0 flex-[1_1_7rem] text-sm font-medium text-red-300">{missed.length} бодлого дээр алдсан</p>
                   <button
                     onClick={() => {
                       setOnlyWrong((o) => !o);
                       setSkill(null);
                     }}
-                    className="rounded-full bg-neutral-800 px-3.5 py-1 text-sm font-medium hover:bg-neutral-700"
+                    className="min-h-[44px] rounded-full bg-neutral-800 px-3.5 text-sm font-medium hover:bg-neutral-700"
                     aria-pressed={onlyWrong}
                   >
                     {onlyWrong ? 'Бүх бодлогыг харах' : 'Зөвхөн алдсанаа харах'}
@@ -451,15 +496,8 @@ function Runner(props: {
                   setOnlyWrong(false);
                 }}
                 notebook={mode === 'student'}
+                fold
               />
-              {mode === 'student' && (
-                <p className="mt-3 text-sm text-neutral-400">
-                  Дүн хадгалагдлаа.{' '}
-                  <Link href="/results" className="text-blue-400 hover:underline">
-                    Миний дүнгүүд
-                  </Link>
-                </p>
-              )}
               {onBoard && !prefs.lbHideRank && attempt.resultId && <RankLine test={id} uid={owner} rid={attempt.resultId} />}
             </div>
           )}
@@ -488,15 +526,26 @@ function Runner(props: {
               reveal={mode === 'preview'}
               perm={attempt.perms?.[qi] ?? undefined}
               onChoose={finished ? undefined : (ci) => choose(qi, ci)}
-              footer={
+              dense
+              action={
                 finished ? undefined : (
+                  // A 44px target around a smaller pill: the button takes no more room than a line of the question.
                   <button
                     type="button"
                     onClick={() => flag(qi)}
                     aria-pressed={flags.has(qi)}
-                    className={`flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${flags.has(qi) ? 'bg-amber-500/15 text-amber-200' : 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200'}`}
+                    aria-label={flags.has(qi) ? 'Дараа эргэнэ' : 'Дараа эргэх'}
+                    title={flags.has(qi) ? 'Дараа эргэнэ' : 'Дараа эргэх'}
+                    className="group -my-2.5 -mr-2.5 flex h-[44px] min-w-[44px] items-center justify-center text-xs font-medium"
                   >
-                    <Flag size={13} aria-hidden /> {flags.has(qi) ? 'Дараа эргэнэ' : 'Дараа эргэх'}
+                    <span
+                      className={`flex h-8 min-w-8 items-center justify-center gap-1.5 rounded-full px-2 ${flags.has(qi) ? 'bg-amber-500 text-black' : 'text-neutral-400 group-hover:bg-neutral-800 group-hover:text-neutral-200'}`}
+                    >
+                      <Flag size={18} aria-hidden className={flags.has(qi) ? 'fill-current' : ''} />
+                      <span aria-hidden className="hidden sm:inline">
+                        {flags.has(qi) ? 'Дараа эргэнэ' : 'Дараа эргэх'}
+                      </span>
+                    </span>
                   </button>
                 )
               }
@@ -507,7 +556,7 @@ function Runner(props: {
 
       {!finished && (
         <div className="mt-6 flex justify-center">
-          <button onClick={finish} className="rounded-full bg-blue-500 px-8 py-2.5 font-semibold text-black hover:bg-blue-400">
+          <button onClick={finish} className="min-h-[44px] rounded-full bg-blue-500 px-8 py-2.5 font-semibold text-black hover:bg-blue-400">
             Тестээ дуусгах
           </button>
         </div>
