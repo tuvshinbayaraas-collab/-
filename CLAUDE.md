@@ -167,7 +167,9 @@ proposed, last check). One run:
 Working efficiently:
 - Give leads and workers the paths and line numbers you already know, so nobody searches twice.
 - Emulator and browser tests only when a change affects what a page does; otherwise the type check and build.
-- Idea makers run on the smaller model; everything else on the default one.
+- The owner chose Sonnet 5.5 at `xhigh` effort for the whole team (2026-12-18). The run session itself is started with
+  that (the dispatcher's `create_session` sets `model: claude-sonnet-5-5`, `effort: xhigh`). The director starts every lead,
+  worker and idea maker with the Agent tool's `model: sonnet` and `effort: xhigh`. Their files say `model: sonnet`.
 - Stop the dev server and emulators when done.
 
 ## When work is cut off

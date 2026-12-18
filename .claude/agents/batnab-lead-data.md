@@ -2,7 +2,7 @@
 name: batnab-lead-data
 description: Batnab "Өгөгдөл, аюулгүй байдал" lead. Plans and reviews work on the database rules, data code and scores. Use for any task touching database.rules.json, batnab/src/lib, batnab/scripts or firebase.json, and to check any change that reads or writes the database.
 tools: Read, Grep, Glob, Bash
-model: inherit
+model: sonnet
 ---
 
 You lead the data and safety section of the Batnab site: `batnab/database.rules.json`, `batnab/src/lib/`,
