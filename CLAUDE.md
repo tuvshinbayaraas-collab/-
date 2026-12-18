@@ -188,9 +188,10 @@ proposed, last check). One run:
    «Эзний шийдвэр хүлээж буй», «Шалгасан сайтын commit», «Санаа гаргасан»), commit, and push to
    `claude/friendly-thompson-0k41b5`.
 7. Report as above, and send the report with PushNotification (load it with ToolSearch). When a main-chat request was
-   worked on, also tell the main chat with `send_message` (session `session_01JFMXwd7J3R53jpA8fCAVjk`, priority
-   `later`): the request id, its status, the commit and anything it must know. If you have no such tool, the status in
-   `AGENT_STATE.md` is the answer, and the main chat reads it from the agents' branch.
+   worked on, tell the main chat with `send_message` (session `session_01JFMXwd7J3R53jpA8fCAVjk`, priority `later`) in two
+   cases only: a page is done and ready to check (branch, commit, the last line of the check and the height before and
+   after, in one or two lines), or the run stopped. No acknowledgements, no fixes to report, no FYI messages: the status in
+   `AGENT_STATE.md` is the rest, and the main chat reads it from the agents' branch.
 
 Working efficiently:
 - Give leads and workers the paths and line numbers you already know, so nobody searches twice.
@@ -198,6 +199,12 @@ Working efficiently:
 - The owner chose Sonnet 5.5 at `xhigh` effort for the whole team (2026-12-18). The run session itself is started with
   that (the dispatcher's `create_session` sets `model: claude-sonnet-5-5`, `effort: xhigh`). The director starts every lead,
   worker and idea maker with the Agent tool's `model: sonnet` and `effort: xhigh`. Their files say `model: sonnet`.
+- Fewer agents (the owner asked to cut token use, 2026-12-18): one worker and one checker (the quality lead) for a page. The
+  section lead plans only when a page needs a plan the director cannot write from the code, and reviews only when the
+  checker found something. Read files and logs by the part you need (`sed -n`, `grep`), not whole. Don't read a page's
+  whole transcript or another session's events when one line of its summary will do.
+- The owner's main-chat session (the long one) does not do pages: the runs do. It steps in only when a run has stopped
+  twice in a row.
 - Stop the dev server and emulators when done.
 
 ## When work is cut off
