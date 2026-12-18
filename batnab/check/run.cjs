@@ -4,8 +4,8 @@
 //   npm run check -- --big   also both looks for both, 200% text, the database rules' main locks, the page counts
 //                            (lib/usage), the week's problem numbers (scripts/insights.mjs), the agent runner's start
 //                            of a request (scripts/agent.mjs) and a few flows (answer a
-//                            problem, the notebook, the class goal, the home page before the database answers, change
-//                            the profile and undo, the «Ойлголоо» marks, a game's best per account on a shared phone,
+//                            problem, the notebook, the class goal, the home page and the topics page before the database
+//                            answers, change the profile and undo, the «Ойлголоо» marks, a game's best per account on a shared phone,
 //                            the teacher's key sheet when a key changes elsewhere);
 //                            notes the student's buttons under 44px (not a failure: the list to work down).
 // Needs firebase-tools (npx fetches it) and Playwright with its Chromium. Exit code 1 when anything failed.
@@ -374,7 +374,66 @@ async function flows(b, o) {
     .waitFor({timeout: 4000})
     .then(() => Date.now() - t0, () => null);
   check('flow: a student opening the site again sees the home page before the database answers', shown !== null, `not within 4s`);
+  // The topics page the same way: its frame (the heading and the loading note) shows at once.
+  const t1 = Date.now();
+  await slow.goto(`${B}/topics`);
+  const frame = await slow
+    .locator('[data-topics] h1')
+    .waitFor({timeout: 4000})
+    .then(() => Date.now() - t1, () => null);
+  check('flow: a student opening /topics again sees the page before the database answers', frame !== null, `not within 4s`);
   await slow.close();
+  // The list comes at once but the student's answers (topicProgress) 6s later: a topic they have begun shows no count, no
+  // bar and above all no «Шинэ» until their answers are there (a pulse in the count's place), then how many they've
+  // answered; «Дэлгэрэнгүй» adds what the topic holds. The answers' push and its «ok» reply are held together, in order:
+  // held apart, the SDK would take the early reply for an empty answer and show a false «Шинэ».
+  const late = await p.context().newPage();
+  const asked = new Set();
+  await late.routeWebSocket(/127\.0\.0\.1:9000/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((msg) => {
+      try {
+        const j = JSON.parse(msg);
+        if (j.d?.a === 'q' && String(j.d.b?.p).includes('topicProgress')) asked.add(j.d.r);
+      } catch {
+        // not JSON: passed on as it is
+      }
+      server.send(msg);
+    });
+    server.onMessage((msg) => {
+      let hold = typeof msg === 'string' && msg.includes('topicProgress');
+      try {
+        if (asked.has(JSON.parse(msg).d?.r)) hold = true;
+      } catch {
+        // not JSON
+      }
+      if (hold) setTimeout(() => ws.send(msg), 6000);
+      else ws.send(msg);
+    });
+  });
+  await late.addInitScript(() => {
+    // The pages above that were cut off before their websocket opened left the SDK's note that websockets failed, and it then
+    // starts with long polling, which this can't hold back: take the note away, so this page uses a websocket only.
+    localStorage.removeItem('firebase:previous_websocket_failure');
+    new MutationObserver(() => {
+      if (document.querySelector('[data-topics]')?.textContent?.includes('Шинэ')) window.__newPill = true;
+    }).observe(document, {childList: true, subtree: true, characterData: true});
+  });
+  const answered = Object.keys((await owner('GET', `topicProgress/${o.A.localId}/CHK`)) ?? {}).length;
+  await late.goto(`${B}/topics`);
+  const row = late.locator('[data-topics-list] li', {hasText: 'Шалгах сэдэв'});
+  const listed = await row.waitFor({timeout: 5000}).then(() => true, () => false);
+  const early = listed ? (await row.innerText()).replace(/\s+/g, ' ') : '';
+  check('flow: /topics: a topic on screen before the student\'s answers come shows no «Шинэ» and no count', listed && !/Шинэ|\d+\/\d+/.test(early) && (await row.locator('.animate-pulse').count()) === 1 && asked.size > 0, `listed: ${listed}; asked: ${asked.size}; the row: ${early}`);
+  const counted = await row
+    .getByText(/^\d+\/\d+$/)
+    .waitFor({timeout: 15000})
+    .then(() => true, () => false);
+  const rowText = counted ? (await row.innerText()).replace(/\s+/g, ' ') : '';
+  check('flow: /topics: a topic begun shows how many are answered, and was never called «Шинэ»', answered > 0 && rowText.includes(`${answered}/3`) && !rowText.includes('Шинэ') && !(await late.evaluate(() => window.__newPill)), `${answered} answered; the row: ${rowText}`);
+  await late.getByRole('button', {name: 'Дэлгэрэнгүй'}).click();
+  check('flow: /topics: «Дэлгэрэнгүй» shows what the topic holds', await row.getByText('3 бодлого').waitFor({timeout: 3000}).then(() => true, () => false), (await row.innerText().catch(() => '')).replace(/\s+/g, ' '));
+  await late.close();
   // The profile: as others see it; change the nickname, back to the view, undo.
   await p.goto(`${B}/profile`);
   await p.locator('[data-profile-view]').waitFor();
