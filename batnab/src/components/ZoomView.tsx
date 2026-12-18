@@ -135,7 +135,7 @@ export default function ZoomView({url, children, label = 'Зураг', onClose}:
   }, [onClose]);
 
   const zoomed = view.s > 1.05;
-  const btn = 'flex h-10 w-10 items-center justify-center rounded-full bg-neutral-900/85 text-neutral-100 hover:bg-neutral-800 disabled:opacity-40';
+  const btn = 'flex h-[44px] w-[44px] items-center justify-center rounded-full bg-neutral-900/85 text-neutral-100 hover:bg-neutral-800 disabled:opacity-40';
   // On top of everything, also when opened from inside a panel.
   return createPortal(
     <div className="backdrop-in fixed inset-0 z-[70] bg-black/90" role="dialog" aria-modal="true" aria-label={label}>
@@ -180,7 +180,7 @@ export default function ZoomView({url, children, label = 'Зураг', onClose}:
         </button>
         <button
           onClick={() => apply(ONE, true)}
-          className="h-10 min-w-16 rounded-full bg-neutral-900/85 px-3 text-sm font-semibold tabular-nums text-neutral-100 hover:bg-neutral-800"
+          className="h-[44px] min-w-16 rounded-full bg-neutral-900/85 px-3 text-sm font-semibold tabular-nums text-neutral-100 hover:bg-neutral-800"
           aria-label="Анхны хэмжээ"
         >
           {Math.round(view.s * 100)}%
@@ -189,7 +189,7 @@ export default function ZoomView({url, children, label = 'Зураг', onClose}:
           <Plus size={18} />
         </button>
       </div>
-      {!zoomed && <p className="pointer-events-none absolute bottom-16 left-0 right-0 px-4 text-center text-xs text-neutral-400">Хоёр хуруугаар эсвэл хулганы дугуйгаар томруулна · давхар товшино</p>}
+      {!zoomed && <p className="pointer-events-none absolute bottom-[4.5rem] left-0 right-0 px-4 text-center text-xs text-neutral-400">Хоёр хуруугаар эсвэл хулганы дугуйгаар томруулна · давхар товшино</p>}
     </div>,
     document.body,
   );
