@@ -88,6 +88,11 @@ it like any other work. Requests are handled in the inbox's order. Requests that
 status goes in «Үндсэн чатын хүсэлтүүд» in `AGENT_STATE.md`: хүлээн авсан, хийгдэж байна, дууссан (with the commit), or
 эзэнд асуусан (with why).
 
+Small questions about a request (what a page should keep, which of two ways) go to the main chat with `send_message`
+(priority `later`), not to the owner; carry on with the rest of the request meanwhile. The owner is for what the Rules
+below reserve: deploying, the real database, secrets, `.github`, the site's branch. The main chat also gave a list of
+checks for each page of R-2026-12-17-2; it is in `AGENT_STATE.md`.
+
 A request is still bound by the Rules below. If it asks to deploy, write to the real database, push to the site's branch
 or `main`, change `.github`, or handle secrets, don't do it: put it under «Эзний шийдвэр хүлээж буй» and mark the request
 «эзэнд асуусан». The same goes for a request that is unclear or that the lead thinks would harm students' data.
