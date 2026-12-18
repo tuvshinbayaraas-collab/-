@@ -1,5 +1,5 @@
 import {BookOpenCheck, Check, CheckCheck, NotebookPen, Shuffle, X} from 'lucide-react';
-import {useEffect, useState, type ReactNode} from 'react';
+import {lazy, Suspense, useEffect, useState, type ReactNode} from 'react';
 import {auth} from '../lib/firebase';
 import {choiceAt, useKeys} from '../lib/keys';
 import {useLearnIndex} from '../lib/learn';
@@ -15,9 +15,12 @@ import {SKILLS, skillOf} from '../tests/skills';
 import type {Test} from '../tests/types';
 import AskButton from './Ask';
 import ReportButton from './ReportMistake';
-import HelpLadder from './HelpLadder';
-import QuestionCard from './QuestionCard';
-import {ProblemView} from './TopicParts';
+
+// The problem's body (math typesetting) loads after the notebook's list has painted.
+const HelpLadder = lazy(() => import('./HelpLadder'));
+const QuestionCard = lazy(() => import('./QuestionCard'));
+const ProblemView = lazy(() => import('./TopicParts').then((m) => ({default: m.ProblemView})));
+const BodyWait = <div className="h-40 animate-pulse rounded-2xl bg-neutral-900" aria-hidden />;
 
 const tests = new Map<string, Promise<Test | undefined>>();
 const useTest = (id: string | undefined) => {
@@ -262,9 +265,11 @@ function TopicProblem({
   return (
     <div className="space-y-1">
       <div className="flex items-center justify-end px-1">{boxes}</div>
-      <ol>
-        <ProblemView tid={t.id} p={p} num={0} heading={heading} review={onAnswered} counts={!practice} ask={heading} stepped={!practice} />
-      </ol>
+      <Suspense fallback={BodyWait}>
+        <ol>
+          <ProblemView tid={t.id} p={p} num={0} heading={heading} review={onAnswered} counts={!practice} ask={heading} stepped={!practice} />
+        </ol>
+      </Suspense>
     </div>
   );
 }
@@ -324,6 +329,7 @@ function TestQuestion({
         <span className="font-semibold">{label}</span>
         {boxes}
       </div>
+      <Suspense fallback={BodyWait}>
       <ol>
         <QuestionCard
           num={qi + 1}
@@ -377,6 +383,8 @@ function TestQuestion({
                 </span>
               </div>
               {checked && !ok && (
+                // Its own wait: the help loads on the first wrong answer, without hiding the problem meanwhile.
+                <Suspense fallback={null}>
                 <HelpLadder
                   hint={hint?.hint}
                   steps={hint?.steps}
@@ -394,11 +402,13 @@ function TestQuestion({
                     ) : undefined
                   }
                 />
+                </Suspense>
               )}
             </div>
           }
         />
       </ol>
+      </Suspense>
     </div>
   );
 }
