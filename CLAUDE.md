@@ -104,6 +104,23 @@ that needs one is reported to the main chat instead.
 The main chat may start a run at once, instead of waiting up to 5 hours, by firing the scheduled task
 `trig_01LQq1Ys4Ag7SMnhWwh3ZpK9`. If a run is already working, the request waits for the next one.
 
+## Decisions: the main chat answers, the owner is not waited for
+
+From 2026-12-18 the owner works elsewhere and may not answer. They confirmed this themselves in the main chat and in the
+chat that runs the team: the work and the merges go on without them. So a run does not stop to wait for the owner:
+
+- A decision the work needs goes to the main chat with `send_message` (priority `later`); it decides. Keep working on
+  what doesn't depend on it, or take the next request. A small choice you can make yourself: make it, and say in the
+  report's «Юу хийсэн» what you chose and why.
+- The owner gets only what only they can do: secret keys, writes to or cleaning of the real database, the teacher's
+  settings. The report's «Таны шийдэх зүйл» line lists only those; otherwise «Байхгүй». It does not ask the owner to
+  approve a choice.
+- When a run stops before its work is done, tell the main chat with `send_message`, always.
+- The main chat checks the pages, pushes them to its branch and merges its pull requests into `main` itself. It looks
+  at the runs four times a day and starts one that has stopped.
+- The Rules below do not change: the team never deploys, never writes to the real database, never pushes to `main` or to
+  the site's branch, never touches `.github` or secrets.
+
 ## Ideas
 
 Turned off by the owner on 2026-12-17, while the team works only on the main chat's requests. Run this only when the
@@ -136,7 +153,7 @@ paths unless asked):
 - Юу хийсэн: <хэсэг бүрээр нэг мөр>
 - Үр дүн: <шалгалт давсан эсэх, юу өөрчлөгдсөн>
 - Санаа: <шүүгдсэн санаа бүрээр нэг мөр; санаа гараагүй бол энэ мөрийг бичихгүй>
-- Таны шийдэх зүйл: <зөвшөөрөх, сонгох зүйл; байхгүй бол «Байхгүй»>
+- Таны шийдэх зүйл: <зөвхөн эзэн л хийж чадах зүйл: нууц түлхүүр, жинхэнэ өгөгдлийн сан, багшийн тохиргоо; байхгүй бол «Байхгүй»>
 - Branch: <нэр> (сайт руу хараахан ороогүй)
 ```
 
