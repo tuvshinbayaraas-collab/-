@@ -7,7 +7,8 @@
 //                            problem, the notebook, the class goal, the home page, the topics page and a topic before the
 //                            database answers (a topic's answers late: its map folded on a phone), change the profile and
 //                            undo, the «Ойлголоо» marks, a game's best per account on a shared phone,
-//                            the teacher's key sheet when a key changes elsewhere);
+//                            the teacher's key sheet when a key changes elsewhere, a test taken: its answers kept and stored
+//                            once, the number bar, the page left counted, the score, the teacher's preview);
 //                            notes the student's buttons under 44px (not a failure: the list to work down).
 // Needs firebase-tools (npx fetches it) and Playwright with its Chromium. Exit code 1 when anything failed.
 const {spawn, execSync} = require('child_process');
@@ -693,6 +694,239 @@ async function keysFlow(b) {
   }
 }
 
+// The test page (TestPage) at /test/1A, with a made-up key (never a real one): a student's attempt is kept on the device
+// (order, choices, «Дараа эргэх») and stored once when handed in, even after a reload; the number bar's jump lands under
+// the sticky bar; the page left is counted; no right or wrong, no key, while answering; the score and «Зөвхөн алдсанаа
+// харах» after; the teacher's preview writes nothing and shows the right answers. Guards what a change to how the page
+// looks must keep.
+async function testFlow(b, o) {
+  const [A, T] = [o.A.localId, o.T.localId];
+  const N = 30;
+  const KEY = 'ABCDE'.repeat(6); // made up: question i's right choice is i % 5
+  const mine = `batnab.attempt.${A}.1A`;
+  const right = (i) => i % 5;
+  const stored = (pg, k) => pg.evaluate((x) => JSON.parse(localStorage.getItem(x) ?? 'null'), k);
+  const mainText = (pg) => textOf(pg.locator('main'));
+  const answered = async (pg) => +((await mainText(pg)).match(/(\d+)\s*\/\s*30/)?.[1] ?? -1);
+  // The bar that sticks above the questions (the number bar's nearest sticky box), and the head's text.
+  const bar = (pg) =>
+    pg.evaluate(() => {
+      for (let e = document.querySelector('button[aria-label^="1-р бодлого"]'); e; e = e.parentElement)
+        if (['sticky', 'fixed'].includes(getComputedStyle(e).position)) return {bottom: e.getBoundingClientRect().bottom, text: e.innerText.replace(/\s+/g, ' ')};
+      return null;
+    });
+  // Where the choices of the question shown at place `pos` are among its buttons: the ones that start with a letter (the
+  // «Дараа эргэх» button isn't one). textContent, for a card not yet laid out has no innerText.
+  const choicesOf = (pg, pos) => pg.evaluate((n) => [...document.querySelectorAll(`#q${n} button`)].flatMap((x, i) => (/^[АБВГД]$/.test(x.firstElementChild?.textContent.trim() ?? '') ? [i] : [])), pos);
+  const tap = async (pg, pos, k) => {
+    const at = await choicesOf(pg, pos);
+    await pg.locator(`#q${pos} button`).nth(at[Math.min(k, at.length - 1)]).click();
+    return at.length;
+  };
+  const flagButton = (pg, pos) => pg.locator(`#q${pos}`).getByRole('button', {name: /^Дараа эргэ(х|нэ)$/});
+  const cell = (pg, n) => pg.locator(`button[aria-label^="${n}-р бодлого"]`);
+  // A smooth scroll has come to rest.
+  const settle = async (pg) => {
+    let last = -1;
+    await sleep(150);
+    for (let i = 0; i < 40; i++) {
+      const y = await pg.evaluate(() => Math.round(scrollY));
+      if (y === last) return;
+      last = y;
+      await sleep(150);
+    }
+  };
+  // How many green and red things the question cards show (what colour they are, whatever the class that gives it).
+  const tints = (pg) =>
+    pg.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 1;
+      const g = c.getContext('2d', {willReadFrequently: true});
+      const rgba = (css) => {
+        g.clearRect(0, 0, 1, 1);
+        g.fillStyle = '#000';
+        g.fillStyle = css;
+        g.fillRect(0, 0, 1, 1);
+        return [...g.getImageData(0, 0, 1, 1).data];
+      };
+      const kind = ([r, gr, bl, a]) => (a < 60 ? null : gr > 100 && gr > r * 1.3 && gr > bl * 1.3 ? 'green' : r > 120 && r > gr * 1.8 && r > bl * 1.8 ? 'red' : null);
+      const n = {green: 0, red: 0};
+      for (const card of document.querySelectorAll('[id^=q]')) {
+        if (!/^q\d+$/.test(card.id)) continue;
+        for (const e of [card, ...card.querySelectorAll('*')]) {
+          const s = getComputedStyle(e);
+          const shadow = s.boxShadow.match(/^(.*?\))\s+-?\d/)?.[1];
+          const seen = new Set([s.color, s.backgroundColor, s.borderTopColor, shadow].filter(Boolean).map((x) => kind(rgba(x))).filter(Boolean));
+          for (const k of seen) n[k]++;
+        }
+      }
+      return n;
+    });
+  // The page hidden, as a phone does when another app comes up (document.visibilityState is what the page reads).
+  const visibility = (pg, state) =>
+    pg.evaluate((v) => {
+      Object.defineProperty(document, 'visibilityState', {get: () => v, configurable: true});
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, state);
+  const open = async (pg) => {
+    await pg.goto(`${B}/test/1A`);
+    await pg.locator('#q29').waitFor({state: 'attached', timeout: 20000});
+    await sleep(1500);
+  };
+  // What the emulator holds that this flow changes (the leaderboard and the time on each question come with handing in a
+  // test), put back at the end.
+  const keep = [`mistakes/${A}`, `mistakeTests/${A}`, 'settings/trial', 'leaderboard', `pub/${A}`, `timeOn/${A}`, `results/${T}`, `testLive/${T}`];
+  const was = {};
+  for (const x of keep) was[x] = await owner('GET', x);
+  // (A test with questions in the notebook keeps its key readable too: mistakeTests.)
+  for (const x of [`results/${A}/1A`, `testLive/${A}`, `mistakeTests/${A}/1A`]) await owner('DELETE', x);
+  await owner('PUT', 'keys/1A', KEY);
+  // Anyone may read the trial test's key (1A, unless the teacher names another): with another one, 1A's key opens only to
+  // a student who has handed the test in.
+  await owner('PUT', 'settings/trial', '8A');
+  let p;
+  let t;
+  try {
+    p = await login(b, 'chk1', devices['Pixel 7'], 'dark');
+    const said = [];
+    p.on('dialog', (d) => said.push(d.message()));
+    await open(p);
+    // 30 cards, the attempt kept on the device: the questions in a shuffled order, nothing answered, the choices' order.
+    let a = await stored(p, mine);
+    const cards = await p.evaluate((n) => Array.from({length: n}, (_, i) => !!document.getElementById(`q${i}`)).every(Boolean), N);
+    const perm = Array.isArray(a?.order) && a.order.length === N && [...a.order].sort((x, y) => x - y).every((x, i) => x === i);
+    check('flow: test: 30 cards, the attempt kept on the device (a shuffled order, nothing answered, the choices\' order)', cards && perm && a.answers?.length === N && a.answers.every((x) => x === null) && Array.isArray(a.perms), JSON.stringify(a).slice(0, 300));
+    const order = a.order;
+    const want = Array(N).fill(null); // the book's choice for each question, by what was tapped
+    const book = (pos, k) => a.perms?.[order[pos]]?.[k] ?? k;
+    // The second choice shown: kept as the book's choice it stands for; tapped again, taken back; another one replaces it.
+    const q0 = order[0];
+    await tap(p, 0, 1);
+    a = await until(() => stored(p, mine), (x) => x.answers[q0] !== null, 3000);
+    const one = a.answers[q0] === book(0, 1) && (await until(() => answered(p), (v) => v === 1, 3000)) === 1;
+    await tap(p, 0, 1);
+    a = await until(() => stored(p, mine), (x) => x.answers[q0] === null, 3000);
+    const off = a.answers[q0] === null && (await until(() => answered(p), (v) => v === 0, 3000)) === 0;
+    await tap(p, 0, 1);
+    await tap(p, 0, 2);
+    a = await until(() => stored(p, mine), (x) => x.answers[q0] === book(0, 2), 3000);
+    want[q0] = book(0, 2);
+    const swapped = a.answers[q0] === book(0, 2) && (await until(() => answered(p), (v) => v === 1, 3000)) === 1;
+    check('flow: test: a tap on the second choice is kept as the book\'s choice, again takes it back, another replaces it, the head\'s count follows', one && off && swapped, JSON.stringify({one, off, swapped, answers: a.answers[q0], book1: book(0, 1), book2: book(0, 2)}));
+    // «Дараа эргэх»: in the attempt, counted in the head, said in the number's label; again takes it off.
+    const q3 = order[3];
+    await flagButton(p, 3).click();
+    a = await until(() => stored(p, mine), (x) => (x.flags ?? []).includes(q3), 3000);
+    const on = (a.flags ?? []).includes(q3) && /\b1 дараа эргэх/.test((await bar(p))?.text ?? '') && /дараа эргэх/.test((await cell(p, 4).getAttribute('aria-label')) ?? '');
+    await flagButton(p, 3).click();
+    a = await until(() => stored(p, mine), (x) => !(x.flags ?? []).includes(q3), 3000);
+    const gone = !(a.flags ?? []).includes(q3) && !/дараа эргэх/.test((await bar(p))?.text ?? '') && !/дараа эргэх/.test((await cell(p, 4).getAttribute('aria-label')) ?? '');
+    check('flow: test: «Дараа эргэх» goes in the attempt, the head and the number\'s label, and again takes it off', on && gone, JSON.stringify({on, gone, flags: a.flags, bar: await bar(p)}));
+    // One mark stays for the reload and for handing in.
+    const q5 = order[5];
+    await flagButton(p, 5).click();
+    await until(() => stored(p, mine), (x) => (x.flags ?? []).includes(q5), 3000);
+    // The page left (another app): counted once, in the attempt and for the teacher's live view; back, the time away.
+    await visibility(p, 'hidden');
+    a = await until(() => stored(p, mine), (x) => x.leaves === 1, 3000);
+    const live = await until(() => owner('GET', `testLive/${A}`), (v) => v?.leaves === 1 && v?.out > 0, 5000);
+    await sleep(600);
+    await visibility(p, 'visible');
+    const back = await until(() => owner('GET', `testLive/${A}`), (v) => v?.out === 0, 5000);
+    a = await stored(p, mine);
+    await p.evaluate(() => delete document.visibilityState);
+    check('flow: test: the page left once is counted once (the attempt and testLive), then back', a.leaves === 1 && a.away > 0 && live?.leaves === 1 && live?.out > 0 && back?.leaves === 1 && back?.out === 0, JSON.stringify({attempt: [a.leaves, a.away], live, back}));
+    // A reload keeps the order, the answers and the marks, and the page shows them.
+    const snap = (x) => JSON.stringify([x.order, x.answers, x.flags ?? []]);
+    const before = snap(a);
+    await p.reload();
+    await p.locator('#q29').waitFor({state: 'attached', timeout: 20000});
+    await sleep(1500);
+    a = await stored(p, mine);
+    check('flow: test: a reload keeps the order, the answers and the «Дараа эргэх» marks, and the page shows them', snap(a) === before && (await answered(p)) === 1 && /\b1 дараа эргэх/.test((await bar(p))?.text ?? '') && /дараа эргэх/.test((await cell(p, 6).getAttribute('aria-label')) ?? ''), `${before} ${snap(a)} ${JSON.stringify(await bar(p))}`);
+    // The number bar: a tap on a number brings its question onto the screen. Not hidden under the sticky bar is only a note
+    // for now: the page lands a few px short of it, and more with the head on two lines (its scroll margin is a fixed 9rem).
+    const lands = [];
+    for (const n of [17, 30, 1, 9, 25]) {
+      await cell(p, n).click();
+      await settle(p);
+      lands.push({n, ...(await p.evaluate((n) => ((r) => ({top: Math.round(r.top), bottom: Math.round(r.bottom), vh: innerHeight}))(document.getElementById(`q${n - 1}`).getBoundingClientRect()), n)), bar: Math.round((await bar(p)).bottom)});
+    }
+    check('flow: test: a tap on a number brings its question onto the screen', lands.every((x) => x.top < x.vh && x.bottom > x.bar), JSON.stringify(lands));
+    const hidden = lands.filter((x) => x.top < x.bar - 1);
+    if (hidden.length) note(`test: a tap on a number leaves the question under the sticky bar: ${hidden.map((x) => `${x.n}: ${x.bar - x.top}px`).join(', ')}`);
+    // Twenty answered, some right and some wrong (by the made-up key); ten left.
+    for (let pos = 1; pos < 20; pos++) {
+      const qi = order[pos];
+      const rightAt = a.perms?.[qi] ? a.perms[qi].indexOf(right(qi)) : right(qi);
+      const k = pos % 2 ? rightAt : rightAt === 0 ? 1 : 0;
+      await tap(p, pos, k);
+      want[qi] = book(pos, k);
+    }
+    a = await until(() => stored(p, mine), (x) => JSON.stringify(x.answers) === JSON.stringify(want), 4000);
+    const colours = await tints(p);
+    const text = await mainText(p);
+    check('flow: test: while answering, no green or red and no right answer on the cards, and the student can\'t read the key', JSON.stringify(a.answers) === JSON.stringify(want) && (await answered(p)) === 20 && !colours.green && !colours.red && !/Зөв хариулт|Энэ бодлого дээр алдсан/.test(text) && (await as(o.A.idToken, 'GET', 'keys/1A')) === 401 && (await as(null, 'GET', 'keys/1A')) === 401, JSON.stringify({colours, answered: await answered(p), key: await as(o.A.idToken, 'GET', 'keys/1A')}));
+    // Handed in with questions left: asked first (the dialog says so), then stored once, as tapped.
+    await p.getByRole('button', {name: 'Дуусгах', exact: true}).click();
+    const asked = said.at(-1) ?? '';
+    const stored1 = await until(() => owner('GET', `results/${A}/1A`), (v) => !!v, 8000);
+    const ids = Object.keys(stored1 ?? {});
+    const text1 = ids.length ? stored1[ids[0]].answers : '';
+    const code = want.map((x) => (x === null ? '-' : 'ABCDE'[x])).join('');
+    a = await until(() => stored(p, mine), (x) => !!x.resultId, 5000);
+    check('flow: test: «Дуусгах» with questions left asks first, then stores one result with the answers tapped', /хариулаагүй/.test(asked) && !!a.finished && ids.length === 1 && text1 === code && a.resultId === ids[0], JSON.stringify({asked, finished: a.finished, ids, text1, code, resultId: a.resultId}));
+    // Not stored a second time: not while the page stays, not after a reload.
+    await sleep(3000);
+    const n1 = Object.keys((await owner('GET', `results/${A}/1A`)) ?? {}).length;
+    await p.reload();
+    await p.locator('#q29').waitFor({state: 'attached', timeout: 20000});
+    await sleep(3000);
+    const n2 = Object.keys((await owner('GET', `results/${A}/1A`)) ?? {}).length;
+    const again = await stored(p, mine);
+    check('flow: test: the result is stored once: not twice after 3s, not after a reload', n1 === 1 && n2 === 1 && again.resultId === ids[0] && again.finished === a.finished, JSON.stringify({n1, n2, resultId: again.resultId, finished: [a.finished, again.finished]}));
+    // The score is the key's, the wrong ones are listed and can be picked out; the student is not shown the right answer.
+    const score = want.filter((x, i) => x === right(i)).length;
+    const wrongTapped = want.filter((x, i) => x !== null && x !== right(i)).length;
+    const missed = N - score;
+    const head = await until(() => mainText(p), (v) => new RegExp(`Таны оноо\\s*${score}\\s*/\\s*${N}`).test(v), 8000);
+    const marked = await tints(p);
+    const lines = (await mainText(p)).includes(`${missed} бодлого дээр алдсан`);
+    await p.getByRole('button', {name: 'Зөвхөн алдсанаа харах'}).click();
+    await sleep(500);
+    const only = await p.locator('main ol > li').count();
+    await p.getByRole('button', {name: 'Бүх бодлогыг харах'}).click();
+    await sleep(500);
+    const allBack = await p.locator('main ol > li').count();
+    const fin = await mainText(p);
+    check('flow: test: after handing in the score is the key\'s, «Зөвхөн алдсанаа харах» lists just the missed, no right answer is shown', new RegExp(`Таны оноо\\s*${score}\\s*/\\s*${N}`).test(head) && lines && only === missed && allBack === N && !/Зөв хариулт:/.test(fin) && marked.green > 0 && marked.red > 0, JSON.stringify({score, missed, only, allBack, marked, head: head.slice(0, 200)}));
+    const readKey = await as(o.A.idToken, 'GET', 'keys/1A');
+    const notebook = await until(() => owner('GET', `mistakes/${A}`), (v) => Object.values(v ?? {}).filter((m) => m?.t === '1A').length === wrongTapped, 8000);
+    const listed = Object.values(notebook ?? {}).filter((m) => m?.t === '1A').length;
+    check('flow: test: once handed in the student reads the key, and the questions answered wrong go into the notebook', readKey === 200 && wrongTapped > 0 && listed === wrongTapped, JSON.stringify({readKey, wrongTapped, listed}));
+    // The teacher's preview: says so, writes no result and no live entry, shows the right answers at the end.
+    t = await login(b, 'chkt', {viewport: {width: 1280, height: 900}}, 'light');
+    await open(t);
+    const saysSo = /дүн хадгалагдахгүй/.test(await mainText(t));
+    await tap(t, 0, 1);
+    await tap(t, 1, 2);
+    await sleep(2500);
+    const during = [await owner('GET', `testLive/${T}`), await owner('GET', `results/${T}`)];
+    await t.getByRole('button', {name: 'Дуусгах', exact: true}).click();
+    const shown = await until(() => mainText(t), (v) => /Зөв хариулт:/.test(v), 8000);
+    await sleep(2000);
+    const after = [await owner('GET', `testLive/${T}`), await owner('GET', `results/${T}`)];
+    const students = Object.keys((await owner('GET', `results/${A}/1A`)) ?? {}).length;
+    check('flow: test: the teacher\'s preview says «дүн хадгалагдахгүй», writes nothing to results or testLive, and shows «Зөв хариулт:» at the end', saysSo && JSON.stringify(during) === JSON.stringify([was[`testLive/${T}`], was[`results/${T}`]]) && JSON.stringify(after) === JSON.stringify(during) && students === 1 && /Зөв хариулт:/.test(shown), JSON.stringify({saysSo, during, after, students}));
+    check('flow: test: no page errors (the student, the teacher)', !p.errs.length && !t.errs.length, [...p.errs, ...t.errs].join(' | '));
+  } finally {
+    await p?.context().close();
+    await t?.context().close();
+    for (const x of ['keys/1A', `results/${A}/1A`, `testLive/${A}`]) await owner('DELETE', x);
+    for (const [x, v] of Object.entries(was)) await (v === null ? owner('DELETE', x) : owner('PUT', x, v));
+  }
+}
+
 // The «Agent» runner (scripts/agent.mjs plan, as on its runs): a new split request starts; one the teacher dropped
 // stays dropped, and one with pages missing fails. The start is one step (a transaction), so a request dropped or removed
 // while the runner reads the list is not started or brought back.
@@ -797,6 +1031,7 @@ async function main() {
       await learnFlow(b, o);
       await gameFlow(b, o);
       await keysFlow(b);
+      await testFlow(b, o);
     }
   } finally {
     await b.close();
@@ -813,4 +1048,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {serve, stop, seed, login, sweep, STUDENT, TEACHER, sleep, B, DB, NS, up};
+module.exports = {serve, stop, seed, login, sweep, testFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};
