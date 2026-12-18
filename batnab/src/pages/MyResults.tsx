@@ -1,4 +1,5 @@
-import {ChevronRight, RefreshCw} from 'lucide-react';
+import {ChevronDown, ChevronRight, RefreshCw} from 'lucide-react';
+import {useEffect, useRef, useState} from 'react';
 import Loading from '../components/Loading';
 import {InactiveNote, LockedNote} from '../components/Notices';
 import SkillBreakdown from '../components/SkillBreakdown';
@@ -12,10 +13,22 @@ import {useSession} from '../lib/session';
 import {TESTS, testInfo} from '../tests';
 import {untilReset} from '../lib/week';
 
+/** The attempts shown before «Бүгдийг харах». */
+const FIRST = 6;
+
+/** Where a number will be while its key is still on the way. */
+const Pulse = ({className}: {className: string}) => <span aria-hidden className={`inline-block animate-pulse rounded bg-neutral-800 align-middle ${className}`} />;
+
 export default function MyResults() {
   const session = useSession();
   const results = useMyResults();
   const keys = useKeys(results ? results.map((r) => r.test) : []);
+  const [all, setAll] = useState(false);
+  const list = useRef<HTMLUListElement>(null);
+  // «Бүгдийг харах» goes once it is tapped: keyboard focus moves on to the first row it added, not to the top of the page.
+  useEffect(() => {
+    if (all) list.current?.querySelectorAll('a')[FIRST]?.focus();
+  }, [all]);
 
   if (session.ready && !session.user) return <LockedNote text="Дүнгээ харахын тулд нэвтэрнэ үү." />;
   if (session.ready && !session.profile) return <InactiveNote />;
@@ -28,77 +41,106 @@ export default function MyResults() {
     .filter((x) => !!x)
     .map((x) => ({test: x.r.test, answers: x.r.answers, key: keys[x.r.test], g: x.g!}));
   const latestScore = latest.reduce((a, x) => ({score: a.score + x.g.score, total: a.total + x.g.total}), {score: 0, total: 0});
+  // A verdict from some of the keys would be a false one: it waits for all.
+  const keysKnown = taken.every((t) => keys[t.id] !== undefined);
+  const shown = all ? graded : graded.slice(0, FIRST);
 
   return (
-    <div className="mx-auto max-w-3xl py-6">
+    <div data-results className="mx-auto max-w-3xl py-6">
       <h1 className="text-2xl font-bold">Миний дүнгүүд</h1>
       <p className="mt-1 flex items-center gap-1.5 text-sm text-neutral-400">
-        <RefreshCw size={14} /> Энэ долоо хоногийн дүн. Шинэчлэгдэхэд {untilReset()} үлдлээ.
+        <RefreshCw size={14} className="shrink-0" /> Энэ долоо хоногийн дүн. Шинэчлэгдэхэд {untilReset()} үлдлээ.
       </p>
       {results === null ? (
         <Loading what="Дүнг ачаалж байна…" small />
       ) : !results.length ? (
-        <p className="mt-6 text-neutral-400">
-          Одоогоор дүн алга.{' '}
-          <Link href="/" className="text-blue-400 hover:underline">
+        <div className="mt-6">
+          <p className="text-neutral-400">Одоогоор дүн алга.</p>
+          <Link href="/" className="mt-3 inline-flex min-h-[44px] items-center rounded-full bg-blue-500 px-5 font-semibold text-black hover:bg-blue-400">
             Тест өгөх
           </Link>
-        </p>
+        </div>
       ) : (
         <>
-          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {taken.map((t) => {
-              const mine = graded.filter((x) => x.r.test === t.id);
-              const best = mine.reduce<number | null>((b, x) => (x.g && (b === null || percent(x.g) > b) ? percent(x.g) : b), null);
-              const perfect = mine.some((x) => isPerfect(x.g));
-              return (
-                <div key={t.id} className="rounded-2xl bg-neutral-900 p-4">
-                  <p className="text-sm text-neutral-400">{t.title}</p>
-                  <p className={`mt-1 text-2xl font-bold ${perfect ? perfectText('test') : ''}`}>{best === null ? '—' : `${best}%`}</p>
-                  <p className="text-xs text-neutral-500">шилдэг • {mine.length} удаа</p>
-                </div>
-              );
-            })}
-          </div>
-
-          {latest.length > 0 && (
-            <div className="mt-4 rounded-2xl bg-neutral-900 p-5">
-              <h2 className="text-sm font-semibold text-neutral-300">Юуг давтах вэ</h2>
-              <p className="mt-1 text-xs text-neutral-500">Тест бүрийн сүүлийн оролдлогоор сэдэв тус бүрт хэдийг зөв бодсоныг харуулна.</p>
-              <SkillBreakdown stats={skillStats(latest)} percent={Math.round((latestScore.score / Math.max(1, latestScore.total)) * 100)} notebook />
-            </div>
-          )}
-
-          <h2 className="mb-2 mt-8 text-sm font-semibold text-neutral-300">Бүх оролдлого</h2>
-          <ul className="divide-y divide-neutral-800 rounded-2xl bg-neutral-900">
-            {graded.map(({r, g}) => (
+          <h2 className="mb-2 mt-5 text-sm font-semibold text-neutral-300">Оролдлогууд</h2>
+          <ul ref={list} data-results-list className="divide-y divide-neutral-800 rounded-2xl bg-neutral-900">
+            {shown.map(({r, g}) => (
               <li key={r.id}>
-                <Link href={`/review/${r.test}/${r.id}`} className="flex items-center gap-4 px-4 py-3 hover:bg-neutral-800/60">
-                  <div className="min-w-0 flex-1">
-                    <p className="flex flex-wrap items-center gap-x-2 font-semibold">
-                      {testInfo(r.test)?.title ?? r.test} {isPerfect(g) && <PerfectBadge kind="test" />}
-                    </p>
-                    <p className="text-sm text-neutral-400">
-                      {formatDate(r.at)} • {formatDuration(r.seconds)}
+                <Link href={`/review/${r.test}/${r.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-neutral-800/60">
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
+                    <div className="min-w-0 flex-1 basis-36">
+                      <p className="flex flex-wrap items-center gap-x-2 font-semibold">
+                        {testInfo(r.test)?.title ?? r.test} {isPerfect(g) && <PerfectBadge kind="test" />}
+                      </p>
+                      <p className="text-sm text-neutral-400">
+                        {formatDate(r.at)} • {formatDuration(r.seconds)}
+                      </p>
+                    </div>
+                    <p className="text-right">
+                      {g ? (
+                        <>
+                          <span className="text-lg font-bold">
+                            {g.score}/{g.total}
+                          </span>
+                          <span className="ml-2 text-sm text-neutral-400">{percent(g)}%</span>
+                        </>
+                      ) : keys[r.test] === undefined ? (
+                        <Pulse className="h-6 w-20" />
+                      ) : (
+                        <span className="text-sm text-neutral-400">Түлхүүр хүлээж байна</span>
+                      )}
                     </p>
                   </div>
-                  <p className="text-right">
-                    {g ? (
-                      <>
-                        <span className="text-lg font-bold">
-                          {g.score}/{g.total}
-                        </span>
-                        <span className="ml-2 text-sm text-neutral-400">{percent(g)}%</span>
-                      </>
-                    ) : (
-                      <span className="text-sm text-neutral-400">{keys[r.test] === undefined ? '…' : 'Түлхүүр хүлээж байна'}</span>
-                    )}
-                  </p>
                   <ChevronRight size={16} className="shrink-0 text-neutral-500" />
                 </Link>
               </li>
             ))}
           </ul>
+          {graded.length > FIRST && !all && (
+            <button
+              type="button"
+              data-results-more
+              onClick={() => setAll(true)}
+              className="hit mt-2 flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-2xl bg-neutral-900 px-4 text-sm font-medium text-blue-400 hover:bg-neutral-800"
+            >
+              Бүгдийг харах ({graded.length}) <ChevronDown size={16} aria-hidden className="shrink-0" />
+            </button>
+          )}
+
+          {keysKnown && latest.length > 0 && (
+            <div className="mt-3 rounded-2xl bg-neutral-900 p-4">
+              <h2 className="text-sm font-semibold text-neutral-300">Юуг давтах вэ</h2>
+              <p className="text-xs text-neutral-500">Тест бүрийн сүүлийн оролдлогоор.</p>
+              <SkillBreakdown stats={skillStats(latest)} percent={Math.round((latestScore.score / Math.max(1, latestScore.total)) * 100)} notebook fold />
+            </div>
+          )}
+
+          {graded.length > 1 && (
+            <details className="group mt-3 rounded-2xl bg-neutral-900 px-4">
+              <summary className="hit flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-neutral-300 [&::-webkit-details-marker]:hidden">
+                Тест тус бүрээр
+                <ChevronDown size={18} aria-hidden className="shrink-0 text-neutral-400 transition-transform group-open:rotate-180" />
+              </summary>
+              <ul className="divide-y divide-neutral-800 pb-2">
+                {taken.map((t) => {
+                  const mine = graded.filter((x) => x.r.test === t.id);
+                  const best = mine.reduce<number | null>((b, x) => (x.g && (b === null || percent(x.g) > b) ? percent(x.g) : b), null);
+                  const perfect = mine.some((x) => isPerfect(x.g));
+                  return (
+                    <li key={t.id} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2.5">
+                      <span className="min-w-0 text-sm font-medium">{t.title}</span>
+                      <span className="flex items-baseline gap-3">
+                        <span className={`text-lg font-bold ${perfect ? perfectText('test') : ''}`}>
+                          {keys[t.id] === undefined ? <Pulse className="h-5 w-12" /> : best === null ? '—' : `${best}%`}
+                        </span>
+                        <span className="text-sm text-neutral-400">шилдэг · {mine.length} удаа</span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </details>
+          )}
         </>
       )}
     </div>
