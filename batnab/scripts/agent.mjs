@@ -114,6 +114,20 @@ function writePrompt(prompt) {
   writeFileSync(out, prompt);
 }
 
+/**
+ * Moves a split request from new to working in one step, so one the teacher dropped or removed meanwhile is neither
+ * started nor brought back. Whether it was claimed.
+ */
+async function claim(id) {
+  const r = await tasks.child(id).transaction((t) => {
+    // null: not read yet (it is then called again with the stored value), or removed.
+    if (t === null) return null;
+    if (t.status !== 'new') return;
+    return {...t, status: 'working', startedAt: Date.now(), error: null};
+  });
+  return r.committed && r.snapshot.val()?.status === 'working';
+}
+
 async function plan() {
   await db.ref('agentRunner').set({lastSeen: ServerValue.TIMESTAMP, claude: process.env.CLAUDE === 'true'});
   const now = Date.now();
@@ -133,12 +147,13 @@ async function plan() {
   if (next.kind === 'essay') return startEssay(next);
   if (next.kind === 'review') return startReview(next);
   const {id, t} = next;
+  // The teacher may have dropped or removed it since the list was read: started only if it is still new.
+  if (!(await claim(id))) return 'dropped';
   const pages = Object.values((await db.ref(`agentPages/${id}`).get()).val() ?? {}).filter((p) => typeof p === 'string' && p.startsWith('data:image/jpeg;base64,'));
   if (!pages.length || pages.length !== t.pages) {
-    await tasks.child(id).update({status: 'failed', error: 'Хуудасны зураг дутуу байна. Дахин илгээнэ үү.'});
+    await tasks.child(id).transaction((x) => (x ? {...x, status: 'failed', error: 'Хуудасны зураг дутуу байна. Дахин илгээнэ үү.'} : null));
     return 'dropped';
   }
-  await tasks.child(id).update({status: 'working', startedAt: ServerValue.TIMESTAMP, error: null});
   await log(id, 'Agent хуудсыг уншиж байна.');
   const dir = process.env.PAGES_DIR ?? '.agent/pages';
   mkdirSync(dir, {recursive: true});
