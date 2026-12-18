@@ -9,7 +9,8 @@
 //                            undo, the «Ойлголоо» marks, a game's best per account on a shared phone,
 //                            the teacher's key sheet when a key changes elsewhere, a test taken: its answers kept and stored
 //                            once, the number bar and the sticky bar, the page left counted, the score, the finished page
-//                            (short, no sideways scroll, no tap under 44px), the teacher's preview);
+//                            (short, no sideways scroll, no tap under 44px), the teacher's preview, the results page with a
+//                            week's attempts: short, the list first, six rows and «Бүгдийг харах», folds, keys held back);
 //                            notes the student's buttons under 44px (not a failure: the list to work down).
 // Needs firebase-tools (npx fetches it) and Playwright with its Chromium. Exit code 1 when anything failed.
 const {spawn, execSync} = require('child_process');
@@ -993,6 +994,224 @@ async function testFlow(b, o) {
   }
 }
 
+// A week's attempts for «Миний дүнгүүд»: 7 at four tests (3 at 1A, one of them perfect; 2 at 2A; 1 each at 3A and 4A), each
+// with different answers, all in the last half minute (the page shows only this week's: a few minutes back could fall before the
+// week's reset), and made-up keys (never real ones). seedResults puts them in, clearResults takes
+// all of it out again (learnFlow and testFlow count results/A/1A).
+const RESULT_KEYS = {'1A': 'ABCDE'.repeat(6), '2A': 'BCDEA'.repeat(6), '3A': 'CDEAB'.repeat(6), '4A': 'DEABC'.repeat(6)};
+async function seedResults(o) {
+  const now = Date.now();
+  // [test, id, seconds ago, how many of the first answers are wrong]; the newest first: 1A is perfect, 4A is the oldest.
+  const tries = [
+    ['1A', 'chkR1', 3, 0],
+    ['2A', 'chkR2', 6, 7],
+    ['1A', 'chkR3', 9, 4],
+    ['3A', 'chkR4', 12, 11],
+    ['2A', 'chkR5', 15, 13],
+    ['1A', 'chkR6', 18, 9],
+    ['4A', 'chkR7', 21, 16],
+  ];
+  const wrong = (key, n, shift) => [...key].map((c, i) => (i < n ? 'ABCDE'[('ABCDE'.indexOf(c) + 1 + ((i + shift) % 4)) % 5] : c)).join('');
+  for (const [t, k] of Object.entries(RESULT_KEYS)) await owner('PUT', `keys/${t}`, k);
+  for (const [i, [t, id, ago, n]] of tries.entries()) await owner('PUT', `results/${o.A.localId}/${t}/${id}`, {answers: wrong(RESULT_KEYS[t], n, i), seconds: 900 + 97 * i, at: now - ago * 1000});
+}
+async function clearResults(o) {
+  await owner('DELETE', `results/${o.A.localId}`);
+  for (const t of Object.keys(RESULT_KEYS)) await owner('DELETE', `keys/${t}`);
+}
+
+// «Миний дүнгүүд» (/results) with those 7 attempts, on a phone: short, the list first (the page's main action: a row opens
+// that attempt), six rows and «Бүгдийг харах (7)», the per-test numbers and the topics in closed folds, no tap under 44px, the
+// headings in order, nothing shown from keys not yet read (a pulse, never «—» or «…», and no «Юуг давтах вэ» from some of the
+// keys), no sideways scroll, in both looks; and no heavy part (a problem's text, the PDF reader, the English page, the
+// buddy numbers) loaded for it.
+async function resultsFlow(b, o) {
+  const A = o.A.localId;
+  const phone = devices['Pixel 7'];
+  const mainOf = (pg) => textOf(pg.locator('main'));
+  const rowsOf = (pg) => pg.locator('main a[href^="/review/"]');
+  const height = (pg) => pg.evaluate(() => document.documentElement.scrollHeight);
+  const heads = (pg) => pg.evaluate(() => [...document.querySelectorAll('main h1, main h2, main h3, main h4, main h5, main h6')].map((h) => ({level: +h.tagName[1], text: h.innerText.replace(/\s+/g, ' ').trim()})));
+  const open = async (pg) => {
+    await pg.goto(`${B}/results`);
+    await rowsOf(pg).first().waitFor({timeout: 15000});
+    await sleep(2500);
+  };
+  // The page's folds, by their summary's words.
+  const fold = (pg, name) => pg.locator('main details', {has: pg.locator('summary', {hasText: name})});
+  const axeBad = async (pg) => {
+    await pg.addScriptTag({content: AXE}).catch(() => {});
+    const ax = await pg.evaluate(async () => {
+      const r = await window.axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']}, resultTypes: ['violations']});
+      return r.violations.map((v) => ({id: v.id, impact: v.impact, where: v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(', ')}));
+    });
+    return ax.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}(${v.impact}) ${v.where}`);
+  };
+  // The page wider than the screen (0: fits), at 320px and at 390px with 200% text; the size is put back.
+  const sideways = async (pg) => {
+    const vp = pg.viewportSize();
+    const wide = () => pg.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    await pg.setViewportSize({width: 320, height: 640});
+    await sleep(400);
+    const w320 = await wide();
+    await pg.setViewportSize({width: 390, height: 664});
+    await pg.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+    await sleep(500);
+    const w200 = await wide();
+    await pg.evaluate(() => (document.documentElement.style.fontSize = ''));
+    await pg.setViewportSize(vp);
+    await sleep(300);
+    return {w320, w200};
+  };
+  await clearResults(o);
+  let dark;
+  let light;
+  let late;
+  let one;
+  try {
+    // No attempt yet: it says so, and «Тест өгөх» is a 44px button to the home page.
+    dark = await login(b, 'chk1', phone, 'dark');
+    await dark.goto(`${B}/results`);
+    const start = dark.locator('main a[href="/"]', {hasText: 'Тест өгөх'});
+    await start.waitFor({timeout: 10000}).catch(() => {});
+    const startBox = await start.boundingBox({timeout: 3000}).catch(() => null);
+    const none = await mainOf(dark);
+    note(`results: no attempt: page ${await height(dark)}px`);
+    check('flow: results: with no attempt the page says so, and «Тест өгөх» is a 44px button to the home page', !!startBox && startBox.height >= 44 && /Одоогоор дүн алга\./.test(none), `${JSON.stringify(startBox)} ${none.slice(0, 200)}`);
+    await seedResults(o);
+    // What the page asks for (requests on a load), for the guard below.
+    const asked = [];
+    dark.on('request', (r) => asked.push(r.url()));
+    await open(dark);
+    note(`results: 7 attempts, 412px dark: page ${await height(dark)}px, main ${await dark.locator('main').evaluate((e) => Math.round(e.getBoundingClientRect().height))}px`);
+    // Short: the page's height is bounded.
+    const page = await height(dark);
+    check('flow: results: the page is 1400px or less at 412px (7 attempts, dark)', page <= 1400, `${page}px`);
+    // The list first: the first attempt is near the top (the header and the heading above it only).
+    const top = await rowsOf(dark).first().evaluate((e) => Math.round(e.getBoundingClientRect().top + scrollY));
+    check('flow: results: the first attempt is within 400px of the top of the page (412px)', top <= 400, `${top}px`);
+    // Six rows, «Бүгдийг харах (7)», one tap and all seven.
+    const six = await rowsOf(dark).count();
+    const more = dark.locator('[data-results-more]');
+    const moreBox = await more.boundingBox({timeout: 3000}).catch(() => null);
+    const moreText = await textOf(more);
+    check('flow: results: six attempts show first, then «Бүгдийг харах (7)», a 44px button', six === 6 && /^Бүгдийг харах \(7\)$/.test(moreText) && !!moreBox && moreBox.height >= 44, JSON.stringify({six, moreText, moreBox}));
+    const hadMore = (await more.count()) === 1;
+    await more.click({timeout: 3000}).catch(() => {});
+    await sleep(300);
+    const seven = await rowsOf(dark).count();
+    check('flow: results: one tap on «Бүгдийг харах (7)» shows all seven, and the button goes', hadMore && seven === 7 && (await more.count()) === 0, `${hadMore}; ${seven} rows, ${await more.count()} buttons`);
+    // The button went: keyboard focus is on the first row it added (the 7th), not lost.
+    const focusAt = await dark.evaluate(() => [...document.querySelectorAll('main a[href^="/review/"]')].indexOf(document.activeElement));
+    check('flow: results: after «Бүгдийг харах (7)» keyboard focus is on the 7th row', hadMore && focusAt === 6, `focus on row ${focusAt} (6 is the 7th; -1: none)`);
+    await dark.reload();
+    await rowsOf(dark).first().waitFor({timeout: 15000});
+    await sleep(2000);
+    // The folds: shut, each with a chevron; the first holds the tests with their best and the times taken, the second the topics.
+    const info = (name) => fold(dark, name).evaluateAll((els) => els.map((d) => ({open: d.open, chevron: !!d.querySelector('summary svg'), summary: d.querySelector('summary').getBoundingClientRect().height})));
+    const f1 = await info('Тест тус бүрээр');
+    const f2 = await info('Сэдвээр');
+    check('flow: results: «Тест тус бүрээр» and «Сэдвээр» are shut at first, each with a chevron and a 44px summary', f1.length === 1 && f2.length === 1 && [...f1, ...f2].every((x) => !x.open && x.chevron && x.summary >= 43.5), JSON.stringify({f1, f2}));
+    await fold(dark, 'Тест тус бүрээр').locator('summary').click({timeout: 3000}).catch(() => {});
+    await sleep(200);
+    const tests = await textOf(fold(dark, 'Тест тус бүрээр'));
+    await fold(dark, 'Сэдвээр').locator('summary').click({timeout: 3000}).catch(() => {});
+    await sleep(200);
+    const topics = await textOf(fold(dark, 'Сэдвээр'));
+    check('flow: results: «Тест тус бүрээр» opened shows «Тест 1.А», its best (100%, «шилдэг») and «3 удаа»; «Сэдвээр» opened shows the topics and «зөв»', /Тест 1\.А/.test(tests) && /100%/.test(tests) && /шилдэг/.test(tests) && /3 удаа/.test(tests) && /2 удаа/.test(tests) && /Тоо, илэрхийлэл/.test(topics) && /\d+\/\d+ зөв/.test(topics), `${tests.slice(0, 200)} ## ${topics.slice(0, 200)}`);
+    // No tap under 44px in the page's own part, the folds shut and then open (all seven rows, too).
+    await dark.reload();
+    await rowsOf(dark).first().waitFor({timeout: 15000});
+    await sleep(2000);
+    const shut = await smallTaps(dark, 'main');
+    check('flow: results: no tap under 44px in the page (the folds shut)', !shut.length, shut.slice(0, 8).join(', '));
+    await dark.locator('[data-results-more]').click({timeout: 3000}).catch(() => {});
+    for (const name of ['Тест тус бүрээр', 'Сэдвээр']) await fold(dark, name).locator('summary').click({timeout: 3000}).catch(() => {});
+    await sleep(300);
+    const opened = await smallTaps(dark, 'main');
+    check('flow: results: no tap under 44px in the page (the folds open, all seven rows)', !opened.length, opened.slice(0, 8).join(', '));
+    // A tablet (768px) too: the notebook link there is one line, not two.
+    const wideView = dark.viewportSize();
+    await dark.setViewportSize({width: 768, height: 1024});
+    await sleep(400);
+    const tablet = await smallTaps(dark, 'main');
+    await dark.setViewportSize(wideView);
+    await sleep(300);
+    check('flow: results: no tap under 44px at 768px either (the folds open, all seven rows)', !tablet.length, tablet.slice(0, 8).join(', '));
+    const darkSide = await sideways(dark);
+    check('flow: results: everything open doesn\'t scroll sideways at 320px or at 200% text (dark)', darkSide.w320 <= 1 && darkSide.w200 <= 1, JSON.stringify(darkSide));
+    // The headings: one h1, h2s under it, in the order of the page, none skipped.
+    await open(dark);
+    const hs = await heads(dark);
+    const seen = hs.map((h) => `h${h.level} ${h.text}`).join(' | ');
+    check('flow: results: one h1 «Миний дүнгүүд», then h2 «Оролдлогууд» and «Юуг давтах вэ», no heading level skipped', seen === 'h1 Миний дүнгүүд | h2 Оролдлогууд | h2 Юуг давтах вэ', seen);
+    // The guard (passes before the change too): the page loads nothing heavy.
+    check('flow: results: the page loads no problem text, PDF reader, English page or buddy numbers', !asked.some((u) => /MathText|pdf|English|buddyStats/.test(u)), asked.filter((u) => /MathText|pdf|English|buddyStats/.test(u)).join(' '));
+    check('flow: results: no page errors (dark)', !dark.errs.length, dark.errs.join(' | '));
+    await sweep(dark, '/results', 'student dark /results (7 attempts)', {text200: true});
+    await dark.context().close();
+    dark = null;
+    // The keys 6s late (the results come at once): the rows show with a pulse for each score, never «—» or «…», and no
+    // verdict yet; then the scores and the card. A card from some of the keys would give a false verdict.
+    late = await login(b, 'chk1', phone, 'dark');
+    const held = await holdBack(late, 'keys');
+    const t0 = Date.now();
+    await late.goto(`${B}/results`);
+    const early = await rowsOf(late)
+      .first()
+      .waitFor({timeout: 4000})
+      .then(() => Date.now() - t0, () => null);
+    const pulses = early === null ? [] : await rowsOf(late).evaluateAll((els) => els.map((e) => e.querySelectorAll('.animate-pulse').length));
+    const soon = early === null ? '' : await mainOf(late);
+    const ahead = early !== null && held.size > 0 && pulses.length > 0 && pulses.every((n) => n === 1) && !/[—…]/.test(soon) && !/Юуг давтах вэ/.test(soon);
+    const full = await until(() => mainOf(late), (v) => /Юуг давтах вэ/.test(v), 12000);
+    const scored = await rowsOf(late).evaluateAll((els) => els.map((e) => ({pulse: e.querySelectorAll('.animate-pulse').length, score: /\d+\/30/.test(e.innerText)})));
+    check('flow: results: keys late: the rows come first with a pulse for each score (no «—», no «…», no «Юуг давтах вэ»), then the scores and the card', ahead && /Юуг давтах вэ/.test(full) && scored.length > 0 && scored.every((x) => !x.pulse && x.score) && !/[—…]/.test(full), `${early}ms; asked ${held.size}; pulses ${JSON.stringify(pulses)}; before: ${soon.slice(0, 300)}; after: ${JSON.stringify(scored)} ${full.slice(0, 300)}`);
+    check('flow: results: keys late: no page errors', !late.errs.length, late.errs.join(' | '));
+    await late.context().close();
+    late = null;
+    // One key late (3A's, behind the 4th row), the other three there at once: the other rows show their scores, 3A's row a pulse,
+    // and no «Юуг давтах вэ» (a verdict from three of the four keys would be a false one) until the last key comes.
+    one = await login(b, 'chk1', phone, 'dark');
+    const heldOne = await holdBack(one, 'keys/3A');
+    const t1 = Date.now();
+    await one.goto(`${B}/results`);
+    const rowState = () => rowsOf(one).evaluateAll((els) => els.map((e) => ({title: e.innerText.split('\n')[0].trim(), pulse: e.querySelectorAll('.animate-pulse').length, score: /\d+\/30/.test(e.innerText)})));
+    const settled = (v) => v.length === 6 && v.every((x) => (x.title.startsWith('Тест 3.А') ? x.pulse === 1 && !x.score : !x.pulse && x.score));
+    const some = await until(rowState, settled, 4000);
+    await sleep(800);
+    const wait = await mainOf(one);
+    const stillSome = await rowState();
+    const stillHeld = Date.now() - t1 < 5500;
+    const rest = await until(() => mainOf(one), (v) => /Юуг давтах вэ/.test(v), 12000);
+    const all3 = await rowState();
+    check(
+      'flow: results: one key late: the other rows show scores, the late one a pulse, no «Юуг давтах вэ» until it comes, then the card',
+      heldOne.size > 0 && stillHeld && settled(some) && settled(stillSome) && !/Юуг давтах вэ/.test(wait) && !/[—…]/.test(wait) && /Юуг давтах вэ/.test(rest) && all3.length === 6 && all3.every((x) => !x.pulse && x.score),
+      `asked ${heldOne.size}; held ${stillHeld}; rows ${JSON.stringify(some)}; then ${JSON.stringify(stillSome)}; text ${wait.slice(0, 300)}; after ${JSON.stringify(all3)} ${rest.slice(0, 120)}`,
+    );
+    check('flow: results: one key late: no page errors', !one.errs.length, one.errs.join(' | '));
+    await one.context().close();
+    one = null;
+    // The light look: the folds open and readable, no tap under 44px, no sideways scroll, axe.
+    light = await login(b, 'chk1', phone, 'light');
+    await open(light);
+    await light.locator('[data-results-more]').click({timeout: 3000}).catch(() => {});
+    for (const name of ['Тест тус бүрээр', 'Сэдвээр']) await fold(light, name).locator('summary').click({timeout: 3000}).catch(() => {});
+    await sleep(300);
+    const lightText = await mainOf(light);
+    const lightSmall = await smallTaps(light, 'main');
+    const lightAxe = await axeBad(light);
+    const lightSide = await sideways(light);
+    check('flow: results: the light look: seven rows and both folds open, no tap under 44px, no axe problem, no sideways scroll at 320px or at 200% text', (lightText.match(/\d+\/30/g) ?? []).length >= 7 && /100%/.test(lightText) && /\d+\/\d+ зөв/.test(lightText) && !lightSmall.length && !lightAxe.length && lightSide.w320 <= 1 && lightSide.w200 <= 1, JSON.stringify({rows: (lightText.match(/\d+\/30/g) ?? []).length, lightSmall, lightAxe, lightSide}));
+    await sweep(light, '/results', 'student light /results (7 attempts)', {text200: true});
+    check('flow: results: no page errors (light)', !light.errs.length, light.errs.join(' | '));
+  } finally {
+    for (const pg of [dark, late, one, light]) await pg?.context().close();
+    await clearResults(o);
+  }
+}
+
 // The «Agent» runner (scripts/agent.mjs plan, as on its runs): a new split request starts; one the teacher dropped
 // stays dropped, and one with pages missing fails. The start is one step (a transaction), so a request dropped or removed
 // while the runner reads the list is not started or brought back.
@@ -1094,6 +1313,7 @@ async function main() {
       await insights();
       await agentClaim();
       await flows(b, o);
+      await resultsFlow(b, o);
       await learnFlow(b, o);
       await gameFlow(b, o);
       await keysFlow(b);
@@ -1114,4 +1334,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {serve, stop, seed, login, sweep, testFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};
+module.exports = {serve, stop, seed, seedResults, clearResults, login, sweep, testFlow, resultsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};
