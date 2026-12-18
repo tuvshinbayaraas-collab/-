@@ -10,7 +10,9 @@
 //                            the teacher's key sheet when a key changes elsewhere, a test taken: its answers kept and stored
 //                            once, the number bar and the sticky bar, the page left counted, the score, the finished page
 //                            (short, no sideways scroll, no tap under 44px), the teacher's preview, the results page with a
-//                            week's attempts: short, the list first, six rows and «Бүгдийг харах», folds, keys held back);
+//                            week's attempts: short, the list first, six rows and «Бүгдийг харах», folds, keys held back, the
+//                            games page with its duels and boards: short, no tap under 44px, a long name wrapping, nothing wrong
+//                            shown while its data is late, its heading at once, nothing written by opening it);
 //                            notes the student's buttons under 44px (not a failure: the list to work down).
 // Needs firebase-tools (npx fetches it) and Playwright with its Chromium. Exit code 1 when anything failed.
 const {spawn, execSync} = require('child_process');
@@ -326,24 +328,25 @@ async function usage() {
   check('usage: pages a student opened are counted, the teacher\'s not', !!topics && topics.u >= 1 && topics.n >= 1 && !s.rows.some((r) => r.place.startsWith('admin')), s.text.slice(0, 400));
 }
 
-// Holds back what one page's database says about `what` (a word of a path) by `ms`: a query's push and its «ok» reply are held
+// Holds back what one page's database says about `what` (a word of a path, or a pattern for several) by `ms`: a query's push and its «ok» reply are held
 // together, in order (held apart, the SDK would take the early reply for an empty answer); the rest goes through at once.
 // Gives back the set of queries asked about `what` (empty: nothing was asked, so nothing held).
 async function holdBack(page, what, ms = 6000) {
   const asked = new Set();
+  const has = (text) => (what instanceof RegExp ? what.test(text) : text.includes(what));
   await page.routeWebSocket(/127\.0\.0\.1:9000/, (ws) => {
     const server = ws.connectToServer();
     ws.onMessage((msg) => {
       try {
         const j = JSON.parse(msg);
-        if (j.d?.a === 'q' && String(j.d.b?.p).includes(what)) asked.add(j.d.r);
+        if (j.d?.a === 'q' && has(String(j.d.b?.p))) asked.add(j.d.r);
       } catch {
         // not JSON: passed on as it is
       }
       server.send(msg);
     });
     server.onMessage((msg) => {
-      let hold = typeof msg === 'string' && msg.includes(what);
+      let hold = typeof msg === 'string' && has(msg);
       try {
         if (asked.has(JSON.parse(msg).d?.r)) hold = true;
       } catch {
@@ -1020,6 +1023,57 @@ async function clearResults(o) {
   for (const t of Object.keys(RESULT_KEYS)) await owner('DELETE', `keys/${t}`);
 }
 
+// What «Тоглоом» (/games) shows, made up: today's challenge tried (420, second place) with 6 days in a row; this round's boards in
+// sprint, g24 and graph from students of two classes (tf and ees empty); and student 1's duels: one invitation, two going (one with
+// a long classmate name), five over (2 won, 1 lost, 1 drawn, 1 turned down). seedGames puts them in and gives back what was there,
+// clearGames puts that back (other flows read stats/A and the class roster, and count the rest).
+const GAME_IDS = ['sprint', 'g24', 'graph', 'tf', 'ees'];
+const LONG_NAME = 'Баярмагнайцэцэгмөнхтөгөлдөр Цогтсайхан';
+const gameDay = () => Math.floor((Date.now() + 8 * 3600e3) / DAY);
+const gameRound = () => String(Date.now() - ((Date.now() - 144_000_000) % (14 * DAY)));
+async function seedGames(o) {
+  const [A, day, round, now, H] = [o.A.localId, gameDay(), gameRound(), Date.now(), 3600e3];
+  const today = GAME_IDS[day % GAME_IDS.length];
+  const was = {};
+  for (const x of [`stats/${A}`, `gameTries/${A}`, `duelsOf/${A}`, 'classRoster/CA', `gameScores/${round}`, `gameDaily/${day}`]) was[x] = await owner('GET', x);
+  const who = {[A]: ['Нэгээ', 'CA'], chkg1: ['Дорж', 'CA'], chkg2: ['Болд', 'CB'], chkg3: ['Тулга', 'CB'], chkg4: ['Сарнай', 'CA'], chkg6: ['Оюу', 'CB']};
+  const entry = (uid, s, g) => ({s, at: now - 600e3, name: who[uid][0], cls: who[uid][1], ...(g ? {g} : {})});
+  const board = (scores) => Object.fromEntries(Object.entries(scores).map(([uid, s]) => [uid, entry(uid, s)]));
+  await owner('PUT', `gameScores/${round}`, {
+    sprint: board({[A]: 340, chkg1: 410, chkg2: 520, chkg3: 300, chkg4: 280, chkg6: 450}),
+    g24: board({[A]: 90, chkg1: 120, chkg3: 100}),
+    graph: board({chkg4: 60, chkg3: 70}),
+  });
+  await owner('PUT', `gameDaily/${day}`, Object.fromEntries(Object.entries({[A]: 420, chkg1: 500, chkg2: 380}).map(([uid, s]) => [uid, entry(uid, s, today)])));
+  await owner('PUT', `gameTries/${A}`, {[day]: {g: today, at: now - H, s: 420}});
+  await owner('PATCH', `stats/${A}`, {gameStreak: 6, gameBestStreak: 9, gameLast: day});
+  await owner('PUT', 'classRoster/CA', {
+    [A]: 'Нэг Сурагч',
+    chkg1: 'Дорж',
+    chkg4: 'Сарнай',
+    chkg5: LONG_NAME,
+    ...Object.fromEntries(['Анар', 'Билгүүн', 'Гэрэл', 'Дөлгөөн', 'Ундраа', 'Мөнх', 'Тэмүүлэн'].map((n, i) => [`chkh${i}`, n])),
+  });
+  const go = (at, s) => ({at, s, end: at + 70e3});
+  const duels = {
+    chkd1: {a: 'chkg1', b: A, g: 'g24', at: now - 1 * H},
+    chkd2: {a: A, b: 'chkg4', g: 'sprint', at: now - 2 * H, p: {[A]: go(now - 2 * H + 60e3, 310)}},
+    chkd3: {a: A, b: 'chkg5', g: 'tf', at: now - 3 * H},
+    chkd4: {a: A, b: 'chkg1', g: 'sprint', at: now - 5 * H, p: {[A]: go(now - 5 * H + 60e3, 400), chkg1: go(now - 5 * H + 90e3, 350)}},
+    chkd5: {a: 'chkg4', b: A, g: 'g24', at: now - 6 * H, p: {[A]: go(now - 6 * H + 60e3, 80), chkg4: go(now - 6 * H + 90e3, 120)}},
+    chkd6: {a: A, b: 'chkg1', g: 'graph', at: now - 7 * H, p: {[A]: go(now - 7 * H + 60e3, 50), chkg1: go(now - 7 * H + 90e3, 50)}},
+    chkd7: {a: A, b: 'chkg4', g: 'ees', at: now - 8 * H, no: {by: 'chkg4', at: now - 8 * H + 60e3}},
+    chkd8: {a: 'chkg5', b: A, g: 'tf', at: now - 9 * H, p: {[A]: go(now - 9 * H + 60e3, 12), chkg5: go(now - 9 * H + 90e3, 9)}},
+  };
+  for (const [id, d] of Object.entries(duels)) await owner('PUT', `duels/${id}`, d);
+  await owner('PUT', `duelsOf/${A}`, Object.fromEntries(Object.entries(duels).map(([id, d]) => [id, d.at])));
+  return was;
+}
+async function clearGames(o, was) {
+  for (let i = 1; i <= 8; i++) await owner('DELETE', `duels/chkd${i}`);
+  for (const [x, v] of Object.entries(was)) await (v === null ? owner('DELETE', x) : owner('PUT', x, v));
+}
+
 // «Миний дүнгүүд» (/results) with those 7 attempts, on a phone: short, the list first (the page's main action: a row opens
 // that attempt), six rows and «Бүгдийг харах (7)», the per-test numbers and the topics in closed folds, no tap under 44px, the
 // headings in order, nothing shown from keys not yet read (a pulse, never «—» or «…», and no «Юуг давтах вэ» from some of the
@@ -1212,6 +1266,260 @@ async function resultsFlow(b, o) {
   }
 }
 
+// What the page asks and writes on a load, for the guards: every request, and what goes up the database's websocket (a
+// listen is `q`, a write `p`, `m` or `o`). The page opens with it from the saved session, so nothing before it is missed.
+async function watchSocket(page, sent) {
+  await page.routeWebSocket(/127\.0\.0\.1:9000/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((msg) => {
+      try {
+        const j = JSON.parse(msg);
+        if (['q', 'p', 'm', 'o'].includes(j.d?.a)) sent.push({a: j.d.a, p: String(j.d.b?.p), keys: Object.keys(j.d.b?.d ?? {}).join(',')});
+      } catch {
+        // not JSON: passed on as it is
+      }
+      server.send(msg);
+    });
+    server.onMessage((msg) => ws.send(msg));
+  });
+  await page.addInitScript(() => localStorage.removeItem('firebase:previous_websocket_failure'));
+}
+
+// «Тоглоом» (/games) with that data, on a phone: short (the height at 412px, the daily card first, the first game not far down),
+// the headings in order, the right numbers and names, no tap under 44px (the page, the fold of last results open, a tablet, the
+// invite sheet), no sideways scroll (320px, 200% text; the sheet too), a long classmate name wrapping and never cut with «…»,
+// both looks; nothing wrong shown while the boards, the class list or the settings are on the way (a pulse, and the heading from
+// the saved session, even with the database 5s late), no games flashed at a student when they are off; and no heavy part loaded
+// and nothing written by opening it.
+async function gamesFlow(b, o) {
+  const phone = devices['Pixel 7'];
+  const day = gameDay();
+  const todayTitle = {sprint: 'Хурдан тооцоо', g24: '24 тоглоом', graph: 'График таах', tf: 'Зөв үү, буруу юу?', ees: 'ЭЕШ сорил'}[GAME_IDS[day % GAME_IDS.length]];
+  const mainOf = (pg) => textOf(pg.locator('main'));
+  const height = (pg) => pg.evaluate(() => document.documentElement.scrollHeight);
+  const topOf = (pg, sel) => pg.locator(sel).first().evaluate((e) => Math.round(e.getBoundingClientRect().top + scrollY)).catch(() => -1);
+  const heads = (pg) => pg.evaluate(() => [...document.querySelectorAll('main h1, main h2, main h3, main h4, main h5, main h6')].map((h) => ({level: +h.tagName[1], text: h.innerText.replace(/\s+/g, ' ').trim()})));
+  // Everything that has come once the boards, the duels and the class list are all in.
+  const arrived = (v) => /Таны оноо: 420/.test(v) && /2 ялалт/.test(v) && /11_2/.test(v) && /Дорж урилаа/.test(v) && /Сарнай/.test(v);
+  const open = async (pg) => {
+    await pg.goto(`${B}/games`);
+    await until(() => mainOf(pg), arrived, 15000);
+    await sleep(1200);
+  };
+  // What sticks out of the page or is cut short, in the page's own part and in the sheet when it is open: the page wider than the
+  // screen, a box that scrolls sideways, a line cut with «…».
+  const fits = (pg) =>
+    pg.evaluate(() => {
+      const roots = [document.querySelector('main'), document.querySelector('[role=dialog]')].filter(Boolean);
+      const cut = [];
+      const wide = [];
+      for (const root of roots)
+        for (const e of root.querySelectorAll('*')) {
+          if (getComputedStyle(e).textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1) cut.push((e.innerText || '').slice(0, 30));
+          // (A `hit` button's reach, drawn past a small button, makes its row look wider: not counted.)
+          if (e.clientWidth > 2 && e.scrollWidth > e.clientWidth + 1 && !(e instanceof SVGElement) && !e.matches('.hit') && ![...e.children].some((c) => c.matches('.hit'))) wide.push(`${e.tagName.toLowerCase()} «${(e.innerText || '').slice(0, 20)}»`);
+        }
+      return {page: document.documentElement.scrollWidth - document.documentElement.clientWidth, cut, wide: wide.slice(0, 4)};
+    });
+  // `fits` at 320px and at 390px with 200% text; the size is put back.
+  const sideways = async (pg) => {
+    const vp = pg.viewportSize();
+    await pg.setViewportSize({width: 320, height: 640});
+    await sleep(500);
+    const w320 = await fits(pg);
+    await pg.setViewportSize({width: 390, height: 664});
+    await pg.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+    await sleep(600);
+    const w200 = await fits(pg);
+    await pg.evaluate(() => (document.documentElement.style.fontSize = ''));
+    await pg.setViewportSize(vp);
+    await sleep(300);
+    return {w320, w200};
+  };
+  const loose = (x) => x.page > 1 || x.cut.length > 0 || x.wide.length > 0;
+  const axeBad = async (pg) => {
+    await pg.addScriptTag({content: AXE}).catch(() => {});
+    const ax = await pg.evaluate(async () => {
+      const r = await window.axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']}, resultTypes: ['violations']});
+      return r.violations.map((v) => ({id: v.id, impact: v.impact, where: v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(', ')}));
+    });
+    return ax.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}(${v.impact}) ${v.where}`);
+  };
+  const was = await seedGames(o);
+  const pages = [];
+  const login2 = async (look) => {
+    const pg = await login(b, 'chk1', phone, look);
+    pages.push(pg);
+    return pg;
+  };
+  try {
+    const dark = await login2('dark');
+    const asked = [];
+    const sent = [];
+    dark.on('request', (r) => asked.push(r.url()));
+    await watchSocket(dark, sent);
+    await open(dark);
+    // Short: the page's height at 412px is bounded, the daily card comes first, then the duels, and the first game is near the top.
+    const page = await height(dark);
+    const [dailyTop, duelsTop, tileTop] = [await topOf(dark, '[data-daily-card]'), await topOf(dark, '[data-duels]'), await topOf(dark, '[data-game-tile]')];
+    note(`games: 412px dark, 1 invitation, 2 going, 5 over, 3 games played: page ${page}px; daily card at ${dailyTop}px, duels at ${duelsTop}px, first game at ${tileTop}px`);
+    check('flow: games: the page is 1260px or less at 412px (the made-up duels and boards, dark)', page <= 1260, `${page}px`);
+    check('flow: games: the daily card comes first (within 160px of the top), then the duels, and the first game is within 650px (412px)', dailyTop > 0 && dailyTop <= 160 && dailyTop < duelsTop && duelsTop < tileTop && tileTop <= 650, `daily ${dailyTop}, duels ${duelsTop}, first game ${tileTop}`);
+    // The numbers and names that came: the daily try and its place, the streak, the tally, the invitation, each game's best, its
+    // leader in the class and the class that leads; the games nobody played; the medals line with the time left.
+    const card = await textOf(dark.locator('[data-daily-card]'));
+    const streak = await textOf(dark.locator('[data-streak]'));
+    const tallyText = await textOf(dark.locator('[data-duel-tally]'));
+    const g = {};
+    for (const id of GAME_IDS) g[id] = await textOf(dark.locator(`[data-game-tile=${id}]`));
+    const medals = await textOf(dark.locator('[data-medal-info]'));
+    check(
+      'flow: games: the daily card says today\'s game, «Таны оноо: 420», 2nd place, 6 days in a row; the tally is 2 wins, 1 loss, 1 draw; an invitation from Дорж',
+      card.includes(todayTitle) && /Таны оноо: 420 · 2-р байр/.test(card) && /^6\b/.test(streak) && /2 ялалт · 1 ялагдал · 1 тэнцээ/.test(tallyText) && /Дорж урилаа/.test(await textOf(dark.locator('[data-duel-invite=chkd1]'))),
+      `${card} ## ${streak} ## ${tallyText}`,
+    );
+    check(
+      'flow: games: each game shows the student\'s best, who leads their class and the class that leads (and «тоглосон хүн алга» when no one played)',
+      /340/.test(g.sprint) && /Дорж \(410\)/.test(g.sprint) && /11_2/.test(g.sprint) &&
+        /\b90\b/.test(g.g24) && /Дорж \(120\)/.test(g.g24) && /11_1/.test(g.g24) &&
+        /Сарнай \(60\)/.test(g.graph) && /11_2/.test(g.graph) && !/Таны оноо|Энэ 14 хоногт:/.test(g.graph) &&
+        /тоглосон хүн алга/.test(g.tf) && /тоглосон хүн алга/.test(g.ees) && /үлдлээ/.test(medals) && /\d/.test(medals),
+      JSON.stringify({...g, medals}),
+    );
+    // The duels: the two going (one with the long name) show, the last results are in a shut fold with a chevron.
+    const goingRows = await dark.locator('[data-duels] [data-duel-row]:visible').count();
+    const fold = dark.locator('[data-duel-last]');
+    const foldInfo = await fold.evaluate((d) => ({open: d.open, chevron: !!d.querySelector('summary svg'), summary: d.querySelector('summary').getBoundingClientRect().height, text: d.querySelector('summary').innerText.trim()})).catch(() => null);
+    check('flow: games: two duels under way show, the last results are in a shut fold «Сүүлийн дүн (5)» with a chevron and a 44px summary', goingRows === 2 && !!foldInfo && !foldInfo.open && foldInfo.chevron && foldInfo.summary >= 43.5 && foldInfo.text === 'Сүүлийн дүн (5)', JSON.stringify({goingRows, foldInfo}));
+    // The headings: one h1, h2s under it, none skipped.
+    const hs = await heads(dark);
+    const seen = hs.map((h) => `h${h.level} ${h.text}`).join(' | ');
+    check('flow: games: one h1 «Тоглоом», then h2 «Тулаан» and «Тоглоомууд», no heading level skipped', seen === 'h1 Тоглоом | h2 Тулаан | h2 Тоглоомууд', seen);
+    // No tap under 44px in the page's own part: the fold shut, then open (all five results), and at 768px.
+    const shut = await smallTaps(dark, 'main');
+    check('flow: games: no tap under 44px in the page (the fold shut)', !shut.length, shut.slice(0, 8).join(', '));
+    await fold.locator('summary').click({timeout: 3000}).catch(() => {});
+    await sleep(300);
+    const lastRows = await fold.locator('[data-duel-row]').count();
+    const opened = await smallTaps(dark, 'main');
+    check('flow: games: no tap under 44px in the page (the fold open, five results)', lastRows === 5 && !opened.length, `${lastRows} rows; ${opened.slice(0, 8).join(', ')}`);
+    const view = dark.viewportSize();
+    await dark.setViewportSize({width: 768, height: 1024});
+    await sleep(400);
+    const tablet = await smallTaps(dark, 'main');
+    await dark.setViewportSize(view);
+    await sleep(300);
+    check('flow: games: no tap under 44px at 768px either', !tablet.length, tablet.slice(0, 8).join(', '));
+    // No sideways scroll and nothing cut with «…» at 412px, 320px and 200% text (the fold open, the long name in a row).
+    const here = await fits(dark);
+    const side = await sideways(dark);
+    check('flow: games: the long classmate name wraps: nothing is cut with «…» and nothing sticks out at 412px, 320px or 200% text', !loose(here) && !loose(side.w320) && !loose(side.w200), JSON.stringify({here, side}));
+    // The invite sheet: 44px choices, the search field and the classmates' rows (the long name wraps there too), no sideways scroll.
+    await dark.locator('[data-duel-new]').click();
+    await dark.locator('[role=dialog]').waitFor({timeout: 5000});
+    await sleep(800);
+    const sheetSmall = await smallTaps(dark, '[role=dialog]');
+    const search = await dark.locator('[role=dialog] input[aria-label="Нэрээр хайх"]').boundingBox({timeout: 3000}).catch(() => null);
+    const whoText = await textOf(dark.locator('[data-duel-who=chkg5]'));
+    check('flow: games: no tap under 44px in the invite sheet (the games, the search field, the classmates)', !sheetSmall.length && !!search && search.height >= 43.5 && whoText.includes(LONG_NAME), `${sheetSmall.slice(0, 8).join(', ')}; search ${JSON.stringify(search)}; ${whoText}`);
+    const sheetSide = await sideways(dark);
+    check('flow: games: the invite sheet doesn\'t scroll sideways or cut a name with «…» at 320px or 200% text', !loose(sheetSide.w320) && !loose(sheetSide.w200), JSON.stringify(sheetSide));
+    await dark.keyboard.press('Escape');
+    await dark.locator('[role=dialog]').waitFor({state: 'detached', timeout: 5000}).catch(() => {});
+    // The guards (they pass before the change too): nothing heavy is loaded for the page, and opening it writes nothing of its own.
+    const heavy = asked.filter((u) => /MathText|pdf|English|buddyStats/.test(u));
+    check('flow: games: the page loads no problem text, PDF reader, English page or buddy numbers', !heavy.length, heavy.join(' '));
+    const writes = sent.filter((x) => x.a !== 'q' && !/^\/?usage\//.test(x.p) && /game|duel|stats\//i.test(`${x.p} ${x.keys}`));
+    check('flow: games: opening the page only reads: no write to the games, duels or stats', sent.some((x) => x.a === 'q' && /gameScores/.test(x.p)) && !writes.length, JSON.stringify(writes));
+    check('flow: games: no page errors (dark)', !dark.errs.length, dark.errs.join(' | '));
+    await sweep(dark, '/games', 'student dark /games (duels, boards)', {text200: true, taps: true});
+    // The light look: the same numbers, no tap under 44px, no axe problem, nothing sideways or cut.
+    const light = await login2('light');
+    await open(light);
+    await light.locator('[data-duel-last] summary').click({timeout: 3000}).catch(() => {});
+    await sleep(300);
+    const lightSmall = await smallTaps(light, 'main');
+    const lightSide = await sideways(light);
+    const lightAxe = await axeBad(light);
+    check('flow: games: the light look: the numbers, no tap under 44px, no axe problem, nothing sideways or cut at 320px or 200% text', arrived(await mainOf(light)) && !lightSmall.length && !lightAxe.length && !loose(lightSide.w320) && !loose(lightSide.w200), JSON.stringify({lightSmall, lightAxe, lightSide}));
+    await sweep(light, '/games', 'student light /games (duels, boards)', {text200: true});
+    check('flow: games: no page errors (light)', !light.errs.length, light.errs.join(' | '));
+
+    // The boards, the day's try, the streak, the duels and the class list 6s late (the settings come at once): the heading and the
+    // frame show, every game and the daily card with a pulse in the place of what is not known, and never a sentence that would
+    // be wrong («тоглосон хүн алга», «бүгдэд ижил бодлого», the tally's invitation, a stand-in name) or «…»; then the right text.
+    const wrong = /тоглосон хүн алга|бүгдэд ижил бодлого|Өнөөдрийн оролдлогоо хийсэн|Ангийнхантайгаа ижил бодлогоор|Ангийн сурагч/;
+    const late = await login2('dark');
+    const held = await holdBack(late, /gameScores|gameDaily|gameTries|stats\/|classes|duelsOf|classRoster/);
+    await late.addInitScript((src) => {
+      new MutationObserver(() => {
+        const t = document.querySelector('main')?.textContent ?? '';
+        // Only while the answers are held (the hold is 6s from the request): the games nobody played say so once they come.
+        if (performance.now() < 5000 && new RegExp(src).test(t)) window.__wrong = (window.__wrong ?? '') + (t.match(new RegExp(src))?.[0] ?? '') + ' | ';
+      }).observe(document, {childList: true, subtree: true, characterData: true});
+    }, wrong.source);
+    const t0 = Date.now();
+    await late.goto(`${B}/games`);
+    const frame = await late.locator('main h1').waitFor({timeout: 4000}).then(() => Date.now() - t0, () => null);
+    await sleep(1500);
+    const early = frame === null ? '' : await mainOf(late);
+    const pulses = frame === null ? 0 : await late.locator('main .animate-pulse').count();
+    const tilesEarly = await late.locator('[data-game-tile]').count();
+    check('flow: games: boards late: the heading shows at once, the games and the daily card with pulses, and no wrong sentence or «…» is ever shown', frame !== null && held.size > 0 && tilesEarly === 5 && pulses >= 6 && !wrong.test(early) && !/…/.test(early) && !(await late.evaluate(() => window.__wrong)), `${frame}ms; asked ${held.size}; ${tilesEarly} games; ${pulses} pulses; wrong: ${await late.evaluate(() => window.__wrong)}; ${early.slice(0, 300)}`);
+    const there = await until(() => mainOf(late), arrived, 20000);
+    await sleep(500);
+    check('flow: games: boards late: then the right text comes (best, leader, class, place, streak, tally), and nothing wrong was shown on the way', arrived(there) && /340/.test(await textOf(late.locator('[data-game-tile=sprint]'))) && !(await late.evaluate(() => window.__wrong)), `${there.slice(0, 300)}; wrong: ${await late.evaluate(() => window.__wrong)}`);
+    check('flow: games: boards late: no page errors', !late.errs.length, late.errs.join(' | '));
+    // Only the class list late: the duels' rows are there with a pulse for each name, never «Ангийн сурагч» in its place.
+    const names = await login2('dark');
+    await holdBack(names, 'classRoster');
+    await names.addInitScript(() => {
+      new MutationObserver(() => {
+        if (/Ангийн сурагч/.test(document.querySelector('main')?.textContent ?? '')) window.__stand = true;
+      }).observe(document, {childList: true, subtree: true, characterData: true});
+    });
+    await names.goto(`${B}/games`);
+    const invite = names.locator('[data-duel-invite=chkd1]');
+    const shown = await invite.waitFor({timeout: 5000}).then(() => true, () => false);
+    const inviteEarly = shown ? await textOf(invite) : '';
+    const namePulses = shown ? await invite.locator('.animate-pulse').count() : 0;
+    const standIn = await names.evaluate(() => window.__stand === true);
+    const named = await until(() => textOf(names.locator('[data-duel-invite=chkd1]')), (v) => /Дорж урилаа/.test(v), 15000);
+    check('flow: games: class list late: an invitation shows with a pulse for the name, never «Ангийн сурагч», then «Дорж урилаа»', shown && namePulses === 1 && !standIn && !/Ангийн сурагч|Дорж/.test(inviteEarly) && /Дорж урилаа/.test(named), `${shown}; pulses ${namePulses}; stand-in ${standIn}; ${inviteEarly} → ${named}`);
+
+    // The database 5s late: the heading shows at once from the saved session (not a loading page until the settings come).
+    const slow = await login2('dark');
+    await slow.routeWebSocket(/127\.0\.0\.1:9000/, async (ws) => {
+      await sleep(5000);
+      ws.connectToServer();
+    });
+    await slow.addInitScript(() => localStorage.removeItem('firebase:previous_websocket_failure'));
+    const t1 = Date.now();
+    await slow.goto(`${B}/games`);
+    const slowFrame = await slow.locator('main h1').waitFor({timeout: 4000}).then(() => Date.now() - t1, () => null);
+    const slowTiles = slowFrame === null ? -1 : await slow.locator('[data-game-tile]:visible').count();
+    check('flow: games: a student opening /games again sees the heading before the database answers (and no game before the settings)', slowFrame !== null && slowTiles === 0, `${slowFrame}ms; ${slowTiles} games on screen`);
+
+    // The games switched off: a student never sees the games and then the closed note (the settings come last, 3s late).
+    await owner('PUT', 'settings/games', false);
+    const off = await login2('dark');
+    await holdBack(off, 'settings', 3000);
+    await off.addInitScript(() => {
+      new MutationObserver(() => {
+        const t = document.querySelector('[data-game-tile]');
+        if (t && t.getClientRects().length) window.__flash = true;
+      }).observe(document, {childList: true, subtree: true, attributes: true});
+    });
+    await off.goto(`${B}/games`);
+    const closed = await off.getByText('Тоглоом түр хаалттай').first().waitFor({timeout: 12000}).then(() => true, () => false);
+    check('flow: games: with the games off a student never sees a game on the way to «Тоглоом түр хаалттай»', closed && !(await off.evaluate(() => window.__flash)) && (await off.locator('[data-game-tile]').count()) === 0, `closed ${closed}; flash ${await off.evaluate(() => window.__flash)}`);
+  } finally {
+    await owner('PUT', 'settings/games', true);
+    for (const pg of pages) await pg.context().close().catch(() => {});
+    await clearGames(o, was);
+  }
+}
+
 // The «Agent» runner (scripts/agent.mjs plan, as on its runs): a new split request starts; one the teacher dropped
 // stays dropped, and one with pages missing fails. The start is one step (a transaction), so a request dropped or removed
 // while the runner reads the list is not started or brought back.
@@ -1314,6 +1622,7 @@ async function main() {
       await agentClaim();
       await flows(b, o);
       await resultsFlow(b, o);
+      await gamesFlow(b, o);
       await learnFlow(b, o);
       await gameFlow(b, o);
       await keysFlow(b);
@@ -1334,4 +1643,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {serve, stop, seed, seedResults, clearResults, login, sweep, testFlow, resultsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};
+module.exports = {serve, stop, seed, seedResults, clearResults, seedGames, clearGames, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, gameFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};
