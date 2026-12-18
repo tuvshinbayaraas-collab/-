@@ -112,9 +112,8 @@ chat that runs the team: the work and the merges go on without them. So a run do
 - A decision the work needs goes to the main chat with `send_message` (priority `later`); it decides. Keep working on
   what doesn't depend on it, or take the next request. A small choice you can make yourself: make it, and say in the
   report's «Юу хийсэн» what you chose and why.
-- The owner gets only what only they can do: secret keys, writes to or cleaning of the real database, the teacher's
-  settings. The report's «Таны шийдэх зүйл» line lists only those; otherwise «Байхгүй». It does not ask the owner to
-  approve a choice.
+- What only the owner can do goes to the main chat, which tells the owner: secret keys, writes to or cleaning of the real
+  database, the teacher's settings. A choice is never put to the owner for approval, and nothing is sent to them directly.
 - When a run stops before its work is done, tell the main chat with `send_message`, always.
 - The main chat checks the pages, pushes them to its branch and merges its pull requests into `main` itself. It looks
   at the runs four times a day and starts one that has stopped.
@@ -145,13 +144,14 @@ owner or the main chat asks for ideas:
 
 ## Report to the owner
 
-From 2026-12-18, by the owner's own word to the chat that runs the team: **no report and no PushNotification to the
-owner**, except when something only they can do is needed: secret keys, writes to or cleaning of the real database, the
-teacher's settings. Then one short push in Mongolian, saying what is needed and where. Nothing else goes to the owner:
-no end-of-run report, no «done», no «nothing to do». The main chat gets the messages described in «Each run».
+From 2026-12-18, by the owner's own word (twice, in the chat that runs the team): **nothing goes to the owner**: no
+report, no PushNotification, no «done», no «nothing to do». Everything goes to the main chat with `send_message`: the
+messages described in «Each run» and, when something only the owner can do is needed (secret keys, writes to or
+cleaning of the real database, the teacher's settings), one short message saying what is needed and where. The main
+chat tells the owner if it has to.
 
-For that one case, the format (a short report in Mongolian, at most about ten lines, in plain words, no code, no file
-paths unless asked):
+The old report format below is not used; keep a message to the main chat to one or two lines. (Shape, if a longer one
+is ever asked for: short Mongolian, plain words, no code, no file paths unless asked.)
 
 ```
 **Товч тайлан** (огноо)
@@ -192,10 +192,10 @@ proposed, last check). One run:
    хүсэлтүүд», «Хийгдсэн» with the commit,
    «Эзний шийдвэр хүлээж буй», «Шалгасан сайтын commit», «Санаа гаргасан»), commit, and push to
    `claude/friendly-thompson-0k41b5`.
-7. No report and no PushNotification to the owner, unless something only they can do is needed (see «Report to the
-   owner»; load PushNotification with ToolSearch then). When a main-chat request was worked on, tell the main chat with `send_message` (session `session_01JFMXwd7J3R53jpA8fCAVjk`, priority `later`) in two
-   cases only: a page is done and ready to check (branch, commit, the last line of the check and the height before and
-   after, in one or two lines), or the run stopped. No acknowledgements, no fixes to report, no FYI messages: the status in
+7. Nothing to the owner (no report, no PushNotification). When a main-chat request was worked on, tell the main chat
+   with `send_message` (session `session_01JFMXwd7J3R53jpA8fCAVjk`, priority `later`) in these cases only: a page is done
+   and ready to check (branch, commit, the last line of the check and the height before and after, in one or two
+   lines), the run stopped, or something only the owner can do is needed (say what and where). No acknowledgements, no fixes to report, no FYI messages: the status in
    `AGENT_STATE.md` is the rest, and the main chat reads it from the agents' branch.
 
 Working efficiently:
