@@ -88,6 +88,11 @@ it like any other work. Requests are handled in the inbox's order. Requests that
 status goes in «Үндсэн чатын хүсэлтүүд» in `AGENT_STATE.md`: хүлээн авсан, хийгдэж байна, дууссан (with the commit), or
 эзэнд асуусан (with why).
 
+Small questions about a request (what a page should keep, which of two ways) go to the main chat with `send_message`
+(priority `later`), not to the owner; carry on with the rest of the request meanwhile. The owner is for what the Rules
+below reserve: deploying, the real database, secrets, `.github`, the site's branch. The main chat also gave a list of
+checks for each page of R-2026-12-17-2; it is in `AGENT_STATE.md`.
+
 A request is still bound by the Rules below. If it asks to deploy, write to the real database, push to the site's branch
 or `main`, change `.github`, or handle secrets, don't do it: put it under «Эзний шийдвэр хүлээж буй» and mark the request
 «эзэнд асуусан». The same goes for a request that is unclear or that the lead thinks would harm students' data.
@@ -98,6 +103,23 @@ that needs one is reported to the main chat instead.
 
 The main chat may start a run at once, instead of waiting up to 5 hours, by firing the scheduled task
 `trig_01LQq1Ys4Ag7SMnhWwh3ZpK9`. If a run is already working, the request waits for the next one.
+
+## Decisions: the main chat answers, the owner is not waited for
+
+From 2026-12-18 the owner works elsewhere and may not answer. They confirmed this themselves in the main chat and in the
+chat that runs the team: the work and the merges go on without them. So a run does not stop to wait for the owner:
+
+- A decision the work needs goes to the main chat with `send_message` (priority `later`); it decides. Keep working on
+  what doesn't depend on it, or take the next request. A small choice you can make yourself: make it, and say in the
+  report's «Юу хийсэн» what you chose and why.
+- The owner gets only what only they can do: secret keys, writes to or cleaning of the real database, the teacher's
+  settings. The report's «Таны шийдэх зүйл» line lists only those; otherwise «Байхгүй». It does not ask the owner to
+  approve a choice.
+- When a run stops before its work is done, tell the main chat with `send_message`, always.
+- The main chat checks the pages, pushes them to its branch and merges its pull requests into `main` itself. It looks
+  at the runs four times a day and starts one that has stopped.
+- The Rules below do not change: the team never deploys, never writes to the real database, never pushes to `main` or to
+  the site's branch, never touches `.github` or secrets.
 
 ## Ideas
 
@@ -131,7 +153,7 @@ paths unless asked):
 - Юу хийсэн: <хэсэг бүрээр нэг мөр>
 - Үр дүн: <шалгалт давсан эсэх, юу өөрчлөгдсөн>
 - Санаа: <шүүгдсэн санаа бүрээр нэг мөр; санаа гараагүй бол энэ мөрийг бичихгүй>
-- Таны шийдэх зүйл: <зөвшөөрөх, сонгох зүйл; байхгүй бол «Байхгүй»>
+- Таны шийдэх зүйл: <зөвхөн эзэн л хийж чадах зүйл: нууц түлхүүр, жинхэнэ өгөгдлийн сан, багшийн тохиргоо; байхгүй бол «Байхгүй»>
 - Branch: <нэр> (сайт руу хараахан ороогүй)
 ```
 
@@ -144,7 +166,13 @@ It holds the site's code, the team's files and `AGENT_STATE.md` (queue, work don
 proposed, last check). One run:
 
 1. Read `AGENT_STATE.md`. Take in the newest site code: `git fetch origin claude/youtube-site-batnab-jfgjry && git merge
-   --no-edit FETCH_HEAD`. On a conflict, stop and report it. Then read `AGENT_INBOX.md`, if it exists. Each request
+   --no-edit FETCH_HEAD`. On a conflict outside `batnab/`, stop and tell the main chat.
+   On a conflict inside `batnab/` the site's branch is the truth. If the agents' branch has work there that the main chat
+   has not accepted (`git log --no-merges $(git merge-base FETCH_HEAD HEAD)..HEAD -- batnab` lists commits the site
+   lacks), ask the main chat with `send_message` and wait. If not, take the site's version: `git merge --no-commit
+   FETCH_HEAD`, then `git checkout FETCH_HEAD -- batnab`, check that `git diff FETCH_HEAD -- batnab` is empty, and commit.
+   Don't use `-X theirs` for the whole merge: it would also overwrite this file's agent part. Whenever a run stops
+   before its work is done, tell the main chat with `send_message`, not only the owner. Then read `AGENT_INBOX.md`, if it exists. Each request
    not yet in «Үндсэн чатын хүсэлтүүд» goes there as «хүлээн авсан».
 2. **Stop early when there is nothing to do:** no site commits since «Шалгасан сайтын commit», and no main-chat request
    left to do. Then send the one-line report and end, so the owner's usage limit goes to real work.
@@ -160,14 +188,23 @@ proposed, last check). One run:
    «Эзний шийдвэр хүлээж буй», «Шалгасан сайтын commit», «Санаа гаргасан»), commit, and push to
    `claude/friendly-thompson-0k41b5`.
 7. Report as above, and send the report with PushNotification (load it with ToolSearch). When a main-chat request was
-   worked on, also tell the main chat with `send_message` (session `session_01JFMXwd7J3R53jpA8fCAVjk`, priority
-   `later`): the request id, its status, the commit and anything it must know. If you have no such tool, the status in
-   `AGENT_STATE.md` is the answer, and the main chat reads it from the agents' branch.
+   worked on, tell the main chat with `send_message` (session `session_01JFMXwd7J3R53jpA8fCAVjk`, priority `later`) in two
+   cases only: a page is done and ready to check (branch, commit, the last line of the check and the height before and
+   after, in one or two lines), or the run stopped. No acknowledgements, no fixes to report, no FYI messages: the status in
+   `AGENT_STATE.md` is the rest, and the main chat reads it from the agents' branch.
 
 Working efficiently:
 - Give leads and workers the paths and line numbers you already know, so nobody searches twice.
 - Emulator and browser tests only when a change affects what a page does; otherwise the type check and build.
-- Idea makers run on the smaller model; everything else on the default one.
+- The owner chose Sonnet 5.5 at `xhigh` effort for the whole team (2026-12-18). The run session itself is started with
+  that (the dispatcher's `create_session` sets `model: claude-sonnet-5-5`, `effort: xhigh`). The director starts every lead,
+  worker and idea maker with the Agent tool's `model: sonnet` and `effort: xhigh`. Their files say `model: sonnet`.
+- Fewer agents (the owner asked to cut token use, 2026-12-18): one worker and one checker (the quality lead) for a page. The
+  section lead plans only when a page needs a plan the director cannot write from the code, and reviews only when the
+  checker found something. Read files and logs by the part you need (`sed -n`, `grep`), not whole. Don't read a page's
+  whole transcript or another session's events when one line of its summary will do.
+- The owner's main-chat session (the long one) does not do pages: the runs do. It steps in only when a run has stopped
+  twice in a row.
 - Stop the dev server and emulators when done.
 
 ## When work is cut off

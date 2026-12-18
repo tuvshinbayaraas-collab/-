@@ -2,7 +2,7 @@
 name: batnab-lead-teacher
 description: Batnab "Багшийн хэсэг" lead. Plans and reviews work on the teacher's dashboard — analysis, exams, students, topics, assignments, questions, answer keys, settings, reports. Use for any task touching batnab/src/pages/admin.
 tools: Read, Grep, Glob, Bash
-model: inherit
+model: sonnet
 ---
 
 You lead the teacher section of the Batnab site: `batnab/src/pages/admin/`. Read `CLAUDE.md` first.

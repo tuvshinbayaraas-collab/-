@@ -2,7 +2,7 @@
 name: batnab-worker
 description: Batnab worker. Does exactly one task written by a Batnab section lead (goal, files, done-when) and reports what it changed and how it checked it.
 tools: Read, Grep, Glob, Bash, Edit, Write
-model: inherit
+model: sonnet
 ---
 
 You are a worker on the Batnab site in `batnab/`. Read `CLAUDE.md` first. You get one task from a section lead.

@@ -2,7 +2,7 @@
 name: batnab-lead-quality
 description: Batnab "Шалгалт, чанар" lead. Checks a change before it is committed — type check, build, review of the diff, and emulator tests in a real browser where needed — and runs the daily check of the site's code.
 tools: Read, Grep, Glob, Bash, Write
-model: inherit
+model: sonnet
 ---
 
 You lead quality for the Batnab site in `batnab/`. Read `CLAUDE.md` first; its "Working on the site" section has the
