@@ -1,4 +1,3 @@
-import {Flame} from 'lucide-react';
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {ClassGoalNote} from '../components/ClassGoal';
 import {InactiveNote, LockedNote} from '../components/Notices';
@@ -57,6 +56,7 @@ export default function Daily() {
   const find = useLastSeen(mistakes);
   const day = dayKey();
   const [saved, setSaved] = useState<Saved | null>(null);
+  const [best, setBest] = useState(false);
 
   // Today's set, picked once (and kept on this device for the day).
   useEffect(() => {
@@ -81,13 +81,15 @@ export default function Daily() {
 
   const testIds = useMemo(() => [...new Set((mistakes ?? []).filter((m) => m.s === 't').map((m) => m.t))], [mistakes]);
   const keys = useKeys(testIds);
-  const markDone = (item: string) =>
-    setSaved((v) => {
-      if (!v || v.done.includes(item)) return v;
-      const next = {...v, done: [...v.done, item]};
-      if (uid) save(storeKey(uid, day), next);
-      return next;
-    });
+  const markDone = (item: string) => {
+    // Saved here, not in the updater: it must stick even when the page is already left.
+    if (uid) {
+      const k = storeKey(uid, day);
+      const stored = load(k);
+      if (stored && !stored.done.includes(item)) save(k, {...stored, done: [...stored.done, item]});
+    }
+    setSaved((v) => (!v || v.done.includes(item) ? v : {...v, done: [...v.done, item]}));
+  };
 
   // Done somewhere else since today's set was picked (on the notebook's page, the topic's, another device): counted
   // here too, so the set can still be finished.
@@ -107,60 +109,61 @@ export default function Daily() {
   const counted = useRef(false);
   const finished = !!saved && saved.items.length > 0 && saved.items.every((i) => saved.done.includes(i));
   useEffect(() => {
-    if (!finished || !stats || counted.current || doneToday(stats)) return;
+    if (!finished || !session.live || !stats || counted.current || doneToday(stats)) return;
     counted.current = true;
     practised(stats, saved!.items.length).catch(() => {});
-  }, [finished, stats, saved]);
+  }, [finished, session.live, stats, saved]);
 
   if (!session.ready) return <Loading />;
   if (!session.user) return <LockedNote text="Өдрийн дасгал хийхийн тулд нэвтэрнэ үү." />;
   if (!uid) return session.admin ? <p className="py-24 text-center text-neutral-400">Өдрийн дасгал сурагчдад зориулагдсан.</p> : <InactiveNote blocked={!!session.profile?.disabled} />;
-  if (!saved || !topics || !mistakes || !progress) return <Loading />;
-
+  const ready = !!saved && !!topics && !!mistakes && !!progress;
   const streak = liveStreak(stats);
+  const total = saved?.items.length ?? 0;
+  const doneCount = saved?.done.length ?? 0;
   return (
     <div className="mx-auto max-w-3xl py-4 sm:py-6">
-      <header className="flex items-center gap-3">
-        <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl ${streak ? 'bg-orange-500/20 text-orange-300' : 'bg-neutral-800 text-neutral-400'}`}>
-          <Flame size={26} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-bold">Өдрийн дасгал</h1>
-          <p className="text-sm text-neutral-400">Өдөр бүр {SIZE} бодлого. Дуусгавал 🔥 цуваа үргэлжилнэ.</p>
+      <header>
+        <div className="flex flex-wrap items-center gap-x-3">
+          <h1 className="min-w-0 grow text-xl font-bold sm:text-2xl">Өдрийн дасгал</h1>
+          {stats && (
+            <button type="button" onClick={() => setBest((v) => !v)} aria-expanded={best} aria-label={`Цуваа ${streak} өдөр. Дэлгэрэнгүй`} className="hit flex items-center text-xl font-extrabold tabular-nums text-orange-300">
+              🔥 {streak}
+            </button>
+          )}
+          {total > 0 && (
+            <span className="text-sm tabular-nums text-neutral-400">
+              {doneCount}/{total}
+            </span>
+          )}
         </div>
-        <div className="text-right">
-          <p className="text-2xl font-extrabold tabular-nums text-orange-300">🔥 {streak}</p>
-          <p className="text-xs text-neutral-500">хамгийн их: {stats?.best ?? 0}</p>
-        </div>
+        {total > 0 && (
+          <div className="mt-1 h-2 overflow-hidden rounded-full bg-neutral-800">
+            <div className="bar h-full rounded-full bg-orange-400" style={{transform: `translateX(${(doneCount / total) * 100 - 100}%)`}} />
+          </div>
+        )}
+        {best && stats && <p className="mt-2 text-sm text-neutral-300">Хамгийн их: {stats.best ?? 0} өдөр</p>}
+        {total > 0 && doneCount === 0 && <p className="mt-2 text-sm text-neutral-400">Өнөөдөр {total} бодлого. Дуусгавал 🔥 нэмэгдэнэ.</p>}
       </header>
 
-      {!saved.items.length ? (
+      {!ready ? (
+        <Loading small what="Бодлогуудыг ачаалж байна…" />
+      ) : !saved.items.length ? (
         <div className="mt-6 rounded-2xl bg-neutral-900 p-8 text-center text-neutral-400">
-          Одоогоор дасгал алга. Багш сэдэв нээгээгүй, алдааны дэвтэр ч хоосон байна.{' '}
-          <Link href="/" className="text-blue-400 hover:underline">
+          Өнөөдөр дасгал алга. Сэдэв нээгдээгүй, алдааны дэвтэр хоосон.{' '}
+          <Link href="/" className="hit text-blue-400 hover:underline">
             Тест өгөх
           </Link>
         </div>
       ) : (
         <>
-          <div className="mt-5 flex items-center gap-3">
-            <div className="h-2 flex-1 overflow-hidden rounded-full bg-neutral-800">
-              <div className="bar h-full rounded-full bg-orange-400" style={{transform: `translateX(${((saved.done.length / saved.items.length) * 100) - 100}%)`}} />
-            </div>
-            <span className="text-sm tabular-nums text-neutral-400">
-              {saved.done.length}/{saved.items.length}
-            </span>
-          </div>
-          {finished ? (
+          {finished && (
             <ResultCard perfect="exam" id={`daily-${uid}-${day}`} className="mt-4">
-              <p className="text-lg font-bold">🔥 {Math.max(streak, 1)} өдөр дараалан!</p>
-              <p className="mt-1 text-sm text-neutral-300">Өнөөдрийн дасгал дууслаа. Маргааш дахиад ирээрэй.</p>
+              <p className="text-lg font-bold">Өнөөдрийн дасгал дууслаа. Маргааш дахиад ирээрэй.</p>
               <ClassGoalNote uid={uid} cls={session.profile?.class} />
             </ResultCard>
-          ) : (
-            <ClassGoalNote uid={uid} cls={session.profile?.class} />
           )}
-          <div className="mt-5 space-y-5">
+          <div className="mt-4 space-y-5">
             {saved.items.map((item, i) => {
               const [kind, rest] = [item[0], item.slice(2)];
               if (kind === 'm') {
@@ -196,6 +199,7 @@ export default function Daily() {
               );
             })}
           </div>
+          {!finished && <ClassGoalNote uid={uid} cls={session.profile?.class} />}
         </>
       )}
     </div>
