@@ -8,7 +8,8 @@
 //                            database answers (a topic's answers late: its map folded on a phone), change the profile and
 //                            undo, the «Ойлголоо» marks, a game's best per account on a shared phone,
 //                            the teacher's key sheet when a key changes elsewhere, a test taken: its answers kept and stored
-//                            once, the number bar, the page left counted, the score, the teacher's preview);
+//                            once, the number bar and the sticky bar, the page left counted, the score, the finished page
+//                            (short, no sideways scroll, no tap under 44px), the teacher's preview);
 //                            notes the student's buttons under 44px (not a failure: the list to work down).
 // Needs firebase-tools (npx fetches it) and Playwright with its Chromium. Exit code 1 when anything failed.
 const {spawn, execSync} = require('child_process');
@@ -160,11 +161,12 @@ async function login(b, user, device, theme, local = {}) {
 
 const BROKEN = /Алдаа гарлаа|Хуудсыг ачаалж чадсангүй|Хуудас олдсонгүй/;
 // Buttons and links a finger can't reach 44px each way (CLAUDE.md), with the `hit` reach counted; an inline link in
-// running text is left out (WCAG 2.5.8). A note, not a failure: the list to work down.
-const smallTaps = (page) =>
-  page.evaluate(() => {
+// running text is left out (WCAG 2.5.8). A note, not a failure: the list to work down. `scope`: the box to look in (a
+// selector; the page's `main` leaves out the shell's header and footer).
+const smallTaps = (page, scope = 'body') =>
+  page.evaluate((scope) => {
     const out = new Set();
-    for (const e of document.querySelectorAll('button, a[href], [role=button], [role=tab], [role=radio], input:not([type=hidden]), select, summary')) {
+    for (const e of document.querySelector(scope).querySelectorAll('button, a[href], [role=button], [role=tab], [role=radio], input:not([type=hidden]), select, summary')) {
       const r = e.getBoundingClientRect();
       if (!r.width || !r.height || getComputedStyle(e).visibility === 'hidden' || e.closest('[aria-hidden=true],[inert]')) continue;
       if (r.width >= 43.5 && r.height >= 43.5) continue;
@@ -174,7 +176,7 @@ const smallTaps = (page) =>
       out.add(`${Math.round(r.width)}x${Math.round(r.height)} «${(e.innerText || e.getAttribute('aria-label') || e.title || '').trim().slice(0, 20).replace(/\s+/g, ' ')}»`);
     }
     return [...out];
-  });
+  }, scope);
 
 async function sweep(page, url, label, {text200 = false, taps = false} = {}) {
   page.errs.length = 0;
@@ -696,9 +698,10 @@ async function keysFlow(b) {
 
 // The test page (TestPage) at /test/1A, with a made-up key (never a real one): a student's attempt is kept on the device
 // (order, choices, «Дараа эргэх») and stored once when handed in, even after a reload; the number bar's jump lands under
-// the sticky bar; the page left is counted; no right or wrong, no key, while answering; the score and «Зөвхөн алдсанаа
-// харах» after; the teacher's preview writes nothing and shows the right answers. Guards what a change to how the page
-// looks must keep.
+// the sticky bar (at 412px and 320px); the sticky bar stays short; the page left is counted; no right or wrong, no key,
+// while answering; the score and «Зөвхөн алдсанаа харах» after; the finished page doesn't scroll sideways (320px, 200%
+// text), is short, and has no tap under 44px; the teacher's preview writes nothing and shows the right answers. Guards
+// what a change to how the page looks must keep.
 async function testFlow(b, o) {
   const [A, T] = [o.A.localId, o.T.localId];
   const N = 30;
@@ -712,7 +715,7 @@ async function testFlow(b, o) {
   const bar = (pg) =>
     pg.evaluate(() => {
       for (let e = document.querySelector('button[aria-label^="1-р бодлого"]'); e; e = e.parentElement)
-        if (['sticky', 'fixed'].includes(getComputedStyle(e).position)) return {bottom: e.getBoundingClientRect().bottom, text: e.innerText.replace(/\s+/g, ' ')};
+        if (['sticky', 'fixed'].includes(getComputedStyle(e).position)) return {bottom: e.getBoundingClientRect().bottom, height: e.getBoundingClientRect().height, text: e.innerText.replace(/\s+/g, ' ')};
       return null;
     });
   // Where the choices of the question shown at place `pos` are among its buttons: the ones that start with a letter (the
@@ -725,6 +728,35 @@ async function testFlow(b, o) {
   };
   const flagButton = (pg, pos) => pg.locator(`#q${pos}`).getByRole('button', {name: /^Дараа эргэ(х|нэ)$/});
   const cell = (pg, n) => pg.locator(`button[aria-label^="${n}-р бодлого"]`);
+  // Where the question of number `n` lands after a tap on its number, against the bottom of the sticky bar.
+  const land = async (pg, n) => {
+    await cell(pg, n).click();
+    await settle(pg);
+    return {n, ...(await pg.evaluate((n) => ((r) => ({top: Math.round(r.top), bottom: Math.round(r.bottom), vh: innerHeight}))(document.getElementById(`q${n - 1}`).getBoundingClientRect()), n)), bar: Math.round((await bar(pg)).bottom)};
+  };
+  // The page wider than the screen, by how much (0: fits). Every card is laid out first (a card not yet scrolled to is
+  // skipped and holds back what sticks out of it; after a tap on a number they all are).
+  const wide = (pg) => pg.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const sideways = async (pg) => {
+    await pg.addStyleTag({content: 'ol > li { content-visibility: visible !important; }'});
+    const vp = pg.viewportSize();
+    await pg.setViewportSize({width: 320, height: 640});
+    await sleep(400);
+    const w320 = await wide(pg);
+    await pg.setViewportSize({width: 390, height: 664});
+    await pg.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+    await sleep(500);
+    const w200 = await wide(pg);
+    await pg.evaluate(() => (document.documentElement.style.fontSize = ''));
+    await pg.setViewportSize(vp);
+    await sleep(300);
+    return {w320, w200};
+  };
+  // Taps under 44px in the page's own part (the shell's header and footer have their own list: the sweeps' notes).
+  const noSmall = async (pg, what) => {
+    const small = await smallTaps(pg, 'main');
+    check(`flow: test: no tap under 44px in the test page: ${what}`, !small.length, small.slice(0, 8).join(', '));
+  };
   // A smooth scroll has come to rest.
   const settle = async (pg) => {
     let last = -1;
@@ -796,6 +828,14 @@ async function testFlow(b, o) {
     const cards = await p.evaluate((n) => Array.from({length: n}, (_, i) => !!document.getElementById(`q${i}`)).every(Boolean), N);
     const perm = Array.isArray(a?.order) && a.order.length === N && [...a.order].sort((x, y) => x - y).every((x, i) => x === i);
     check('flow: test: 30 cards, the attempt kept on the device (a shuffled order, nothing answered, the choices\' order)', cards && perm && a.answers?.length === N && a.answers.every((x) => x === null) && Array.isArray(a.perms), JSON.stringify(a).slice(0, 300));
+    await noSmall(p, 'a fresh test (the student)');
+    // A figure on the whole screen (ZoomView, a layer over the page): its close and zoom buttons are 44px too. Esc closes it.
+    await p.locator('main [aria-label="Зургийг томруулж харах"]').first().click();
+    await p.locator('[role=dialog]').waitFor({timeout: 5000});
+    const zoomSmall = await smallTaps(p, '[role=dialog]');
+    check('flow: test: no tap under 44px in the zoom of a figure', !zoomSmall.length, zoomSmall.join(', '));
+    await p.keyboard.press('Escape');
+    await p.locator('[role=dialog]').waitFor({state: 'detached', timeout: 5000});
     const order = a.order;
     const want = Array(N).fill(null); // the book's choice for each question, by what was tapped
     const book = (pos, k) => a.perms?.[order[pos]]?.[k] ?? k;
@@ -844,17 +884,23 @@ async function testFlow(b, o) {
     await sleep(1500);
     a = await stored(p, mine);
     check('flow: test: a reload keeps the order, the answers and the «Дараа эргэх» marks, and the page shows them', snap(a) === before && (await answered(p)) === 1 && /\b1 дараа эргэх/.test((await bar(p))?.text ?? '') && /дараа эргэх/.test((await cell(p, 6).getAttribute('aria-label')) ?? ''), `${before} ${snap(a)} ${JSON.stringify(await bar(p))}`);
-    // The number bar: a tap on a number brings its question onto the screen. Not hidden under the sticky bar is only a note
-    // for now: the page lands a few px short of it, and more with the head on two lines (its scroll margin is a fixed 9rem).
+    // The sticky bar on a phone (412px: the time, one «Дараа эргэх»): short. It was 129px; a taller bar takes the screen
+    // from the questions.
+    const barNow = await bar(p);
+    check('flow: test: the sticky bar is 129px or less at 412px (the time, one «Дараа эргэх»)', barNow.height <= 129, JSON.stringify(barNow));
+    // The number bar: a tap on a number brings its question onto the screen, under the sticky bar (not behind it), with a
+    // «Дараа эргэх» marked, at 412px, and at 320px where the head may fold onto more lines.
     const lands = [];
-    for (const n of [17, 30, 1, 9, 25]) {
-      await cell(p, n).click();
-      await settle(p);
-      lands.push({n, ...(await p.evaluate((n) => ((r) => ({top: Math.round(r.top), bottom: Math.round(r.bottom), vh: innerHeight}))(document.getElementById(`q${n - 1}`).getBoundingClientRect()), n)), bar: Math.round((await bar(p)).bottom)});
-    }
+    for (const n of [17, 30, 1, 9, 25]) lands.push(await land(p, n));
     check('flow: test: a tap on a number brings its question onto the screen', lands.every((x) => x.top < x.vh && x.bottom > x.bar), JSON.stringify(lands));
-    const hidden = lands.filter((x) => x.top < x.bar - 1);
-    if (hidden.length) note(`test: a tap on a number leaves the question under the sticky bar: ${hidden.map((x) => `${x.n}: ${x.bar - x.top}px`).join(', ')}`);
+    check('flow: test: a tap on a number leaves its question under the sticky bar, not behind it (412px, one «Дараа эргэх»)', lands.every((x) => x.top >= x.bar - 1), JSON.stringify(lands));
+    const phone = p.viewportSize();
+    await p.setViewportSize({width: 320, height: 640});
+    await sleep(400);
+    const narrow = [await land(p, 30), await land(p, 1)];
+    await p.setViewportSize(phone);
+    await sleep(300);
+    check('flow: test: the same at 320px, the last number and the first (one «Дараа эргэх»)', narrow.every((x) => x.top >= x.bar - 1), JSON.stringify(narrow));
     // Twenty answered, some right and some wrong (by the made-up key); ten left.
     for (let pos = 1; pos < 20; pos++) {
       const qi = order[pos];
@@ -867,6 +913,7 @@ async function testFlow(b, o) {
     const colours = await tints(p);
     const text = await mainText(p);
     check('flow: test: while answering, no green or red and no right answer on the cards, and the student can\'t read the key', JSON.stringify(a.answers) === JSON.stringify(want) && (await answered(p)) === 20 && !colours.green && !colours.red && !/Зөв хариулт|Энэ бодлого дээр алдсан/.test(text) && (await as(o.A.idToken, 'GET', 'keys/1A')) === 401 && (await as(null, 'GET', 'keys/1A')) === 401, JSON.stringify({colours, answered: await answered(p), key: await as(o.A.idToken, 'GET', 'keys/1A')}));
+    await noSmall(p, '20 answered, some «Дараа эргэх» marked');
     // Handed in with questions left: asked first (the dialog says so), then stored once, as tapped.
     await p.getByRole('button', {name: 'Дуусгах', exact: true}).click();
     const asked = said.at(-1) ?? '';
@@ -900,6 +947,22 @@ async function testFlow(b, o) {
     const allBack = await p.locator('main ol > li').count();
     const fin = await mainText(p);
     check('flow: test: after handing in the score is the key\'s, «Зөвхөн алдсанаа харах» lists just the missed, no right answer is shown', new RegExp(`Таны оноо\\s*${score}\\s*/\\s*${N}`).test(head) && lines && only === missed && allBack === N && !/Зөв хариулт:/.test(fin) && marked.green > 0 && marked.red > 0, JSON.stringify({score, missed, only, allBack, marked, head: head.slice(0, 200)}));
+    // The finished page on a phone: short (the first question not far down), nothing under 44px (the topics' fold shut,
+    // then open), and no sideways scroll at 320px or at 200% text. (The student is on the dark look.)
+    await p.evaluate(() => scrollTo(0, 0));
+    await sleep(600);
+    const q0Top = await p.evaluate(() => Math.round(document.getElementById('q0').getBoundingClientRect().top + scrollY));
+    check('flow: test: the finished page puts its first question 700px down or less at 412px (the score, the topics shut)', q0Top <= 700, `q0 at ${q0Top}px`);
+    await noSmall(p, 'finished (the student)');
+    const fold = p.locator('main details > summary');
+    if (await fold.count()) {
+      await fold.first().click();
+      await sleep(300);
+      await noSmall(p, 'finished, the topics open (the student)');
+      await fold.first().click();
+    }
+    const side = await sideways(p);
+    check('flow: test: the finished page doesn\'t scroll sideways at 320px or at 200% text (the student)', side.w320 <= 1 && side.w200 <= 1, JSON.stringify(side));
     const readKey = await as(o.A.idToken, 'GET', 'keys/1A');
     const notebook = await until(() => owner('GET', `mistakes/${A}`), (v) => Object.values(v ?? {}).filter((m) => m?.t === '1A').length === wrongTapped, 8000);
     const listed = Object.values(notebook ?? {}).filter((m) => m?.t === '1A').length;
@@ -916,6 +979,9 @@ async function testFlow(b, o) {
     const shown = await until(() => mainText(t), (v) => /Зөв хариулт:/.test(v), 8000);
     await sleep(2000);
     const after = [await owner('GET', `testLive/${T}`), await owner('GET', `results/${T}`)];
+    await noSmall(t, 'finished (the teacher\'s preview)');
+    const sideT = await sideways(t);
+    check('flow: test: the finished preview doesn\'t scroll sideways at 320px or at 200% text (the teacher)', sideT.w320 <= 1 && sideT.w200 <= 1, JSON.stringify(sideT));
     const students = Object.keys((await owner('GET', `results/${A}/1A`)) ?? {}).length;
     check('flow: test: the teacher\'s preview says «дүн хадгалагдахгүй», writes nothing to results or testLive, and shows «Зөв хариулт:» at the end', saysSo && JSON.stringify(during) === JSON.stringify([was[`testLive/${T}`], was[`results/${T}`]]) && JSON.stringify(after) === JSON.stringify(during) && students === 1 && /Зөв хариулт:/.test(shown), JSON.stringify({saysSo, during, after, students}));
     check('flow: test: no page errors (the student, the teacher)', !p.errs.length && !t.errs.length, [...p.errs, ...t.errs].join(' | '));

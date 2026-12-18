@@ -30,8 +30,15 @@ export default function QuestionCard(props: {
    * `chosen` and `correct` stay the book's.
    */
   perm?: number[];
+  /**
+   * The test page's short card: choices 44px high and as many in a row as fit, the «Алдсан» / «Зөв» tag up beside the
+   * number (with `reveal`, a right one only), a jump landing under the page's sticky bar (`--test-bar`, its height).
+   */
+  dense?: boolean;
+  /** At the right of the question's first line (dense: a 44px button that reaches into the card's padding). */
+  action?: ReactNode;
 }) {
-  const {num, q, chosen, checked, correct = null, reveal, whose = 'Таны', keyMode, onChoose, id, footer, perm} = props;
+  const {num, q, chosen, checked, correct = null, reveal, whose = 'Таны', keyMode, onChoose, id, footer, perm, dense, action} = props;
   const order = perm && perm.length === q.c.length ? perm : q.c.map((_, i) => i);
   /** The letter a book's choice has on this card. */
   const letterOf = (ci: number) => LETTERS[order.indexOf(ci)];
@@ -41,12 +48,38 @@ export default function QuestionCard(props: {
   const render = (c: string | ReactNode) => (typeof c === 'string' ? <MathText text={c} display /> : c);
   // A figure (or the choices drawn as graphs) on the whole screen, to read its numbers.
   const [zoom, setZoom] = useState<'fig' | 'choices' | null>(null);
+  // Dense: how the card did, said up beside its number (words as well as colour).
+  const tag = dense && graded && (right || !reveal) ? (right ? 'right' : chosen === null ? 'none' : 'wrong') : null;
 
   return (
-    <li id={id} className={`scroll-mt-36 rounded-2xl bg-neutral-900 p-4 sm:p-5 ${graded && !right ? 'ring-1 ring-red-500/40' : ''}`}>
+    <li
+      id={id}
+      className={`${dense ? '@container scroll-mt-[calc(3.5rem+var(--test-bar,5rem)+0.5rem)]' : 'scroll-mt-36'} rounded-2xl bg-neutral-900 p-4 sm:p-5 ${graded && !right ? 'ring-1 ring-red-500/40' : ''}`}
+    >
       <div className="flex gap-2 leading-relaxed">
         <span className="shrink-0 font-bold">{num}.</span>
-        <MathText text={q.q} className="min-w-0 [overflow-wrap:anywhere]" />
+        {action || tag ? (
+          // The tag or button floats at the right: the question's first line goes round it, the rest runs the full width.
+          <div className="min-w-0 flex-1">
+            <span className="float-right ml-2 flex items-start">
+              {tag === 'right' && (
+                <span className="flex items-center gap-1 text-sm text-green-400">
+                  <CheckCircle2 size={16} aria-hidden /> Зөв
+                </span>
+              )}
+              {tag === 'wrong' && (
+                <span className="flex items-center gap-1 text-sm text-red-300">
+                  <XCircle size={16} aria-hidden /> Алдсан
+                </span>
+              )}
+              {tag === 'none' && <span className="text-sm text-neutral-400">Хариулаагүй</span>}
+              {action}
+            </span>
+            <MathText text={q.q} className="[overflow-wrap:anywhere]" />
+          </div>
+        ) : (
+          <MathText text={q.q} className="min-w-0 [overflow-wrap:anywhere]" />
+        )}
       </div>
       {q.fig && (
         // Not a <button>: the card's buttons are its choices (А first).
@@ -65,7 +98,7 @@ export default function QuestionCard(props: {
           </span>
         </div>
       )}
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className={`mt-4 flex flex-wrap ${dense ? 'gap-1.5' : 'gap-2'}`}>
         {order.map((ci, at) => {
           const c = q.c[ci];
           const picked = chosen === ci;
@@ -88,10 +121,11 @@ export default function QuestionCard(props: {
               onClick={() => onChoose?.(ci)}
               disabled={!onChoose}
               aria-pressed={picked}
-              className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left transition-colors ${figures ? 'flex-[1_1_9rem] flex-col' : 'min-w-[5.5rem] flex-[1_1_auto]'} ${style}`}
+              className={`flex items-center ${dense ? 'gap-1.5' : 'gap-2'} rounded-xl border ${dense ? 'min-h-[44px] max-w-full px-2 py-1.5' : 'px-3 py-2'} text-left transition-colors ${figures ? 'flex-[1_1_9rem] flex-col' : `${dense ? 'min-w-[3.5rem]' : 'min-w-[5.5rem]'} flex-[1_1_auto]`} ${style}`}
             >
               <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${badge}`}>{LETTERS[at]}</span>
-              <span className="whitespace-nowrap">{render(c)}</span>
+              {/* Dense, on a narrow card (large text, 16rem or less): a choice wider than it scrolls inside its own button, not the page. */}
+              <span className={`whitespace-nowrap${dense ? ' min-w-0 max-w-full @max-[16rem]:overflow-x-auto @max-[16rem]:overflow-y-hidden' : ''}`}>{render(c)}</span>
             </button>
           );
         })}
@@ -100,7 +134,7 @@ export default function QuestionCard(props: {
         <button
           type="button"
           onClick={() => setZoom('choices')}
-          className="mt-2 flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200"
+          className={`mt-2 flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200${dense ? ' hit' : ''}`}
         >
           <Maximize2 size={13} /> Сонголтуудыг томоор харах
         </button>
@@ -121,7 +155,7 @@ export default function QuestionCard(props: {
           )}
         </ZoomView>
       )}
-      {graded && !right && (
+      {graded && !right && !tag && (
         <p className="mt-3 flex flex-wrap items-center gap-2 text-sm">
           {chosen === null ? (
             <span className="text-neutral-400">Хариулаагүй.</span>
@@ -137,7 +171,7 @@ export default function QuestionCard(props: {
           {reveal && <span className="text-green-400">Зөв хариулт: {letterOf(correct!)}</span>}
         </p>
       )}
-      {right && (
+      {right && !tag && (
         <p className="mt-3 flex items-center gap-2 text-sm text-green-400">
           <CheckCircle2 size={16} /> Зөв
         </p>
