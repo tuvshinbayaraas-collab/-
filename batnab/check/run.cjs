@@ -375,6 +375,26 @@ async function flows(b, o) {
   await p.locator('main').waitFor();
   await sleep(2000);
   check('flow: the notebook lists the problem missed', /Гуравдугаар/.test(await p.locator('main').innerText()));
+  // A topic picked, then all of its problems solved while another topic has one left: «Бүх сэдэв» is still there to clear it.
+  const now2 = Date.now();
+  const other = `mistakes/${o.A.localId}/${mid('p', 'CHK2', 'd1')}`;
+  await owner('PUT', 'topics/CHK2', {title: 'Хоёр дахь сэдэв', published: true, order: now2 + 1, createdAt: now2, lesson: [{t: 'text', text: 'Хичээл'}], problems: [{id: 'd1', kind: 'answer', k: true, text: 'Дөрөвдүгээр: $3+3=?$'}]});
+  await owner('PUT', 'topicKeys/CHK2', {d1: '6'});
+  await owner('PUT', other, {s: 'p', t: 'CHK2', q: 'd1', box: 0, next: now2 - 1000, at: now2 - 6 * DAY});
+  await p.goto(`${B}/mistakes`);
+  await p.locator('main').waitFor();
+  await sleep(2000);
+  await p.locator('main details summary', {hasText: 'Шүүлтүүр ба шалтгаан'}).click();
+  await p.getByRole('button', {name: /^Хоёр дахь сэдэв · /}).click();
+  await owner('PUT', other, {s: 'p', t: 'CHK2', q: 'd1', box: 3, next: now2 + 30 * DAY, at: now2 - 6 * DAY, done: now2});
+  await sleep(1500);
+  const all = p.getByRole('button', {name: 'Бүх сэдэв'});
+  const allBox = await all.boundingBox({timeout: 3000}).catch(() => null);
+  check('flow: the notebook: a picked topic with nothing left still shows «Бүх сэдэв» (44px)', !!allBox && allBox.height >= 44, JSON.stringify(allBox));
+  await all.click({timeout: 3000}).catch(() => {});
+  await sleep(800);
+  check('flow: the notebook: «Бүх сэдэв» clears the topic and lists the other topic\'s problem', /Гуравдугаар/.test(await textOf(p.locator('main'))));
+  for (const x of ['topics/CHK2', 'topicKeys/CHK2', other]) await owner('DELETE', x);
   // The class goal: a classmate's day with their name; a day already practised (on another phone, say) goes in for the
   // class from the home page.
   const day = Math.floor((Date.now() + 8 * 3600e3) / DAY);

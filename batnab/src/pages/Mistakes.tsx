@@ -124,7 +124,7 @@ export default function Mistakes() {
             <ChevronDown size={16} className="ml-auto shrink-0 text-neutral-500 transition-transform group-open:rotate-180" />
           </summary>
           <div className="px-4 pb-4">
-            {chips.length > 1 && (
+            {(chips.length > 1 || !!topic) && (
               <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Сэдвээр шүүх">
                 <button
                   type="button"
