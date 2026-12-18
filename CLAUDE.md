@@ -145,7 +145,12 @@ owner or the main chat asks for ideas:
 
 ## Report to the owner
 
-Every piece of work ends with a short report in Mongolian, at most about ten lines, in plain words (no code, no file
+From 2026-12-18, by the owner's own word to the chat that runs the team: **no report and no PushNotification to the
+owner**, except when something only they can do is needed: secret keys, writes to or cleaning of the real database, the
+teacher's settings. Then one short push in Mongolian, saying what is needed and where. Nothing else goes to the owner:
+no end-of-run report, no «done», no «nothing to do». The main chat gets the messages described in «Each run».
+
+For that one case, the format (a short report in Mongolian, at most about ten lines, in plain words, no code, no file
 paths unless asked):
 
 ```
@@ -175,7 +180,7 @@ proposed, last check). One run:
    before its work is done, tell the main chat with `send_message`, not only the owner. Then read `AGENT_INBOX.md`, if it exists. Each request
    not yet in «Үндсэн чатын хүсэлтүүд» goes there as «хүлээн авсан».
 2. **Stop early when there is nothing to do:** no site commits since «Шалгасан сайтын commit», and no main-chat request
-   left to do. Then send the one-line report and end, so the owner's usage limit goes to real work.
+   left to do. Then end, so the owner's usage limit goes to real work (no report to the owner).
 3. **Check:** if the site has new commits, the quality lead reads only those, with the type check and build. Each real
    problem goes to its section's lead, workers, review and the quality lead, as above.
 4. **Build:** take the first main-chat request («хийгдэж байна» before «хүлээн авсан»; urgent ones first), mark it
@@ -187,8 +192,8 @@ proposed, last check). One run:
    хүсэлтүүд», «Хийгдсэн» with the commit,
    «Эзний шийдвэр хүлээж буй», «Шалгасан сайтын commit», «Санаа гаргасан»), commit, and push to
    `claude/friendly-thompson-0k41b5`.
-7. Report as above, and send the report with PushNotification (load it with ToolSearch). When a main-chat request was
-   worked on, tell the main chat with `send_message` (session `session_01JFMXwd7J3R53jpA8fCAVjk`, priority `later`) in two
+7. No report and no PushNotification to the owner, unless something only they can do is needed (see «Report to the
+   owner»; load PushNotification with ToolSearch then). When a main-chat request was worked on, tell the main chat with `send_message` (session `session_01JFMXwd7J3R53jpA8fCAVjk`, priority `later`) in two
    cases only: a page is done and ready to check (branch, commit, the last line of the check and the height before and
    after, in one or two lines), or the run stopped. No acknowledgements, no fixes to report, no FYI messages: the status in
    `AGENT_STATE.md` is the rest, and the main chat reads it from the agents' branch.
