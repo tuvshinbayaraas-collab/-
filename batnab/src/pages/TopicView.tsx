@@ -1,9 +1,9 @@
 import {ArrowLeft, BookOpen, ChevronDown, ListChecks, Pencil, RotateCcw} from 'lucide-react';
-import {useEffect, useRef, useState, type MouseEvent} from 'react';
+import {lazy, Suspense, useEffect, useRef, useState, type MouseEvent} from 'react';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import {isPerfect, PerfectTitle, ResultCard} from '../components/Perfect';
 import {ProblemView, Rich, TopicPicture} from '../components/TopicParts';
-import {TopicBuddy, type TopicTalk} from '../components/FloatBuddy';
+import type {TopicTalk} from '../components/FloatBuddy';
 import {buddyFor, usePrefs} from '../lib/prefs';
 import VideoEmbed from '../components/VideoEmbed';
 import {addMistakes, useMistakes} from '../lib/mistakes';
@@ -18,13 +18,17 @@ import {topicTimeKey, useTimeOn} from '../lib/timeOn';
 import {forClassOf, problemNo, readKey, useAllMarks, useAllProgress, useMarks, useProgress, useRounds, useTopics, verdict, type Problem, type Topic} from '../lib/topics';
 import Loading from '../components/Loading';
 
+// Бодоо comes after the page is on screen (its code and what it reads are not needed to read or solve a problem).
+const TopicBuddy = lazy(() => import('../components/FloatBuddy').then((m) => ({default: m.TopicBuddy})));
+
 /** How a problem went in one time at the topic. */
 type State = 'right' | 'wrong' | 'wait' | 'free' | 'todo';
 
 /**
  * /topics/{id}: the lesson, then the problems one under another, with a map of them beside (on a phone, above): how
  * each went, a tap goes to it. Every problem answered, the score; then the topic can be done again from the start
- * (time 2, 3…, kept apart: the first time is the one that counts), each time's score kept.
+ * (time 2, 3…, kept apart: the first time is the one that counts), each time's score kept. The page's frame shows at
+ * once, the title and the lesson with the topics, the map and the problems with the student's answers.
  */
 export default function TopicView({id}: {id: string}) {
   const session = useSession();
@@ -50,7 +54,8 @@ export default function TopicView({id}: {id: string}) {
   // How long they spend here, and on each problem until it is answered, the first time: for the teacher only (lib/timeOn).
   const student = !!session.user && !session.admin && !!session.profile && !session.profile.disabled;
   const open = !!t0 && forClassOf(t0, session.profile?.class);
-  useTimeOn(student && open && current === 1 ? `timeOn/${session.user!.uid}/${topicTimeKey(id)}` : null, () => {
+  // Only once the session is confirmed (`live`), not from the profile this device kept.
+  useTimeOn(student && open && current === 1 && session.live ? `timeOn/${session.user!.uid}/${topicTimeKey(id)}` : null, () => {
     const kids = list.current ? [...list.current.children] : [];
     return (t0?.problems ?? []).map((p, i) => ({el: kids[i] ?? null, key: p.id, open: !!progress && !progress[id]?.[p.id]}));
   });
@@ -58,9 +63,10 @@ export default function TopicView({id}: {id: string}) {
   const {query} = useLocation();
   const focus = query.get('p');
   // The teacher's «алдаатай нь» (?missed): only the problems someone got wrong, the most missed first.
-  const misses = useMisses(t0, !!session.admin && query.has('missed'));
+  const missed = !!session.admin && query.has('missed');
+  const misses = useMisses(t0, missed);
   const focused = useRef<string | null>(null);
-  const loaded = !!topics && !!progress && !!marks && (!uid || !!rounds) && (!session.admin || !query.has('missed') || !!misses);
+  const loaded = !!topics && !!progress && !!marks && (!uid || !!rounds) && (!missed || !!misses);
   useEffect(() => {
     if (!loaded || !focus || focused.current === focus || !t0) return;
     const el = list.current?.children[(misses ? misses.shown.map((x) => x.stat.p) : t0.problems).findIndex((p) => p.id === focus)];
@@ -88,7 +94,36 @@ export default function TopicView({id}: {id: string}) {
   if (!session.ready) return <Loading />;
   if (!session.user) return <LockedNote text="Сэдвийг үзэхийн тулд нэвтэрнэ үү." />;
   if (!session.admin && (!session.profile || session.profile.disabled)) return <InactiveNote blocked={!!session.profile?.disabled} />;
-  if (!topics || !progress || !marks || (uid && !rounds) || !loaded) return <Loading />;
+
+  // The teacher came from the topic's results to show this problem to the class: back there, to the same problem.
+  const back = session.admin && query.get('from') === 'results' ? `/admin/topic/${id}?results${focus ? `=${encodeURIComponent(focus)}` : ''}` : null;
+  // Straight from there: one step back (so the phone's back button doesn't come here again); opened some other way: there.
+  const backOne = (e: MouseEvent) => {
+    if ((history.state as {fromResults?: boolean} | null)?.fromResults) {
+      e.preventDefault();
+      history.back();
+    }
+  };
+  const top = (
+    <>
+      <Link href={back ?? '/topics'} onClick={back ? backOne : undefined} className="hit inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
+        <ArrowLeft size={16} /> {back ? 'Үр дүн рүү буцах' : 'Сэдвүүд'}
+      </Link>
+      {back && (
+        <Link href={back} onClick={backOne} className="fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-4 z-30 flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-2.5 text-sm font-semibold text-black shadow-lg shadow-black/40 hover:bg-blue-400 print:hidden">
+          <ArrowLeft size={16} /> Буцах
+        </Link>
+      )}
+    </>
+  );
+  // The frame is on screen before the database answers; the title and the lesson come with the topics.
+  if (!topics)
+    return (
+      <div className="mx-auto max-w-3xl py-4 sm:py-6" data-topic>
+        {top}
+        <Loading small what="Сэдвийг ачаалж байна…" />
+      </div>
+    );
 
   const t = t0;
   if (!t || (!session.admin && !forClassOf(t, session.profile?.class)))
@@ -100,9 +135,11 @@ export default function TopicView({id}: {id: string}) {
       </CenterNote>
     );
 
-  const marked = marks[t.id] ?? {};
+  // The student's answers, once they are in: the map, the counts and the problems wait for them (not counted from none).
+  const have = loaded && progress && marks ? {progress, marks} : null;
+  const marked = have?.marks[t.id] ?? {};
   // Each time's answers: the first's in topicProgress, the later ones' in topicRounds.
-  const answersOf = (n: number) => (n === 1 ? (progress[t.id] ?? {}) : (rounds?.[String(n)] ?? {}));
+  const answersOf = (n: number) => (n === 1 ? (have?.progress[t.id] ?? {}) : (rounds?.[String(n)] ?? {}));
   // Every problem counts: one without a right answer is checked by the teacher the first time (until then it waits);
   // the later times, it isn't checked.
   const stateOf = (n: number, p: Problem): State => {
@@ -129,6 +166,7 @@ export default function TopicView({id}: {id: string}) {
   const grade = {score: now.right, total, count: total};
   const mine = answersOf(current);
   const label = (n: number) => (n === 1 ? 'Эхний удаа' : `${n} дахь удаа`);
+  const latest = Math.max(last, next ?? 1);
   const restart = () => {
     setNext(last + 1);
     setView(null);
@@ -136,48 +174,44 @@ export default function TopicView({id}: {id: string}) {
   };
   const jump = (i: number) => (list.current?.children[i] as HTMLElement | undefined)?.scrollIntoView({behavior: 'smooth', block: 'start'});
   const map = !session.admin && total > 0;
-  const buddyOn = student && !!uid && buddyFor(session) && !prefs.buddyOff && !prefs.buddyTopicOff && total > 0;
-  // The teacher came from the topic's results to show this problem to the class: back there, to the same problem.
-  const back = session.admin && query.get('from') === 'results' ? `/admin/topic/${t.id}?results${focus ? `=${encodeURIComponent(focus)}` : ''}` : null;
+  // Бодоо's hello counts the problems left, so it waits for the answers too.
+  const buddyOn = !!have && student && !!uid && buddyFor(session) && !prefs.buddyOff && !prefs.buddyTopicOff && total > 0;
+  // Every problem answered this time: the card says the score and offers the time again (while the teacher still has
+  // answers to check the first time, the map does).
+  const card = complete && !session.admin && (current > 1 || now.wait === 0);
   const shown = misses ? misses.shown.map((x) => ({p: x.stat.p, i: x.i, miss: x})) : t.problems.map((p, i) => ({p, i, miss: null}));
-  // Straight from there: one step back (so the phone's back button doesn't come here again); opened some other way: there.
-  const backOne = (e: MouseEvent) => {
-    if ((history.state as {fromResults?: boolean} | null)?.fromResults) {
-      e.preventDefault();
-      history.back();
-    }
-  };
 
   return (
-    <div className={`mx-auto max-w-3xl py-4 sm:py-6 ${map ? 'lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start lg:gap-x-8' : ''}`}>
+    <div className={`mx-auto max-w-3xl py-4 sm:py-6 ${map ? 'lg:grid lg:max-w-6xl lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start lg:gap-x-8' : ''}`} data-topic>
       <div className="min-w-0 lg:col-start-1">
-        <Link href={back ?? '/topics'} onClick={back ? backOne : undefined} className="hit inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
-          <ArrowLeft size={16} /> {back ? 'Үр дүн рүү буцах' : 'Сэдвүүд'}
-        </Link>
-        {back && (
-          <Link href={back} onClick={backOne} className="fixed bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-4 z-30 flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-2.5 text-sm font-semibold text-black shadow-lg shadow-black/40 hover:bg-blue-400 print:hidden">
-            <ArrowLeft size={16} /> Буцах
-          </Link>
-        )}
+        {top}
         <header className="mt-3">
-          <h1 className="flex flex-wrap items-center gap-2 text-2xl font-bold">
-            {t.title}
-            {!t.published && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-300">Ноорог</span>}
-          </h1>
-          {t.intro && <p className="mt-1 text-neutral-400">{t.intro}</p>}
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h1 className="min-w-0 grow text-xl font-bold [overflow-wrap:anywhere] sm:text-2xl">
+              {t.title}
+              {!t.published && <span className="ml-2 inline-block rounded-full bg-amber-500/15 px-2 py-0.5 align-middle text-xs font-medium text-amber-300">Ноорог</span>}
+            </h1>
+            {have && !session.admin && total > 0 && (
+              <span className="text-sm tabular-nums text-neutral-400">
+                {now.done}/{total}
+                <span className="sr-only"> бодсон</span>
+              </span>
+            )}
+          </div>
+          {t.intro && <p className="mt-1 text-sm text-neutral-400">{t.intro}</p>}
           {misses && (
             <p className="mt-3 rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-200">
               Алдаатай {misses.shown.length} бодлого, их алдсан нь эхэндээ · {misses.cls || 'Бүх анги'}, {misses.students} сурагч
             </p>
           )}
           {session.admin && (
-            <Link href={`/admin/topic/${t.id}`} className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-neutral-800 px-4 py-1.5 text-sm font-medium hover:bg-neutral-700">
+            <Link href={`/admin/topic/${t.id}`} className="hit mt-3 inline-flex items-center gap-1.5 rounded-full bg-neutral-800 px-4 py-1.5 text-sm font-medium hover:bg-neutral-700">
               <Pencil size={15} /> Засах
             </Link>
           )}
         </header>
 
-        {t.lesson.length > 0 && !misses && (
+        {t.lesson.length > 0 && !missed && (
           <section className="mt-6 rounded-2xl bg-neutral-900 p-4 sm:p-6">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-violet-300">
               <BookOpen size={16} /> Хичээл
@@ -191,7 +225,7 @@ export default function TopicView({id}: {id: string}) {
         )}
       </div>
 
-      {map && (
+      {map && have && (
         <aside className="mt-6 lg:sticky lg:top-20 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0">
           <TopicMap
             problems={t.problems}
@@ -201,40 +235,42 @@ export default function TopicView({id}: {id: string}) {
             right={now.right}
             wait={now.wait}
             complete={complete}
-            first={firstTime}
             best={best}
             times={times}
             current={current}
-            onPick={(n) => setView(n === Math.max(last, next ?? 1) ? null : n)}
+            onPick={(n) => setView(n === latest ? null : n)}
             onJump={jump}
-            onRestart={complete && current === Math.max(last, next ?? 1) ? restart : undefined}
+            onRestart={complete && current === latest && !card ? restart : undefined}
           />
         </aside>
       )}
 
       <div className="min-w-0 lg:col-start-1">
-        {misses && !misses.shown.length && <p className="mt-6 rounded-2xl bg-neutral-900 p-6 text-center text-neutral-400">Одоогоор алдсан бодлого алга.</p>}
-        {shown.length > 0 && (
+        {!have && (total > 0 || missed) && <Loading small what="Бодлогуудыг ачаалж байна…" />}
+        {have && misses && !misses.shown.length && <p className="mt-6 rounded-2xl bg-neutral-900 p-6 text-center text-neutral-400">Одоогоор алдсан бодлого алга.</p>}
+        {have && shown.length > 0 && (
           <section className="mt-6">
-            <div className="mb-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-              <h2 className="flex items-center gap-2 text-lg font-semibold">
-                <ListChecks size={18} /> {misses ? 'Алдаатай бодлого' : 'Бодлого'}
-                {current > 1 && <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-xs font-medium text-sky-200">{label(current)}</span>}
-              </h2>
-              {/* (How far, and the score: in the map.) Answers the teacher has yet to check, said here. */}
-              {!session.admin && now.wait > 0 && current === 1 && <span className="text-sm text-violet-300">{now.wait} нь багш шалгаж байна</span>}
+            <div className="mb-3">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <h2 className="flex items-center gap-2 text-lg font-semibold">
+                  <ListChecks size={18} /> {misses ? 'Алдаатай бодлого' : 'Бодлого'}
+                  {current > 1 && <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-xs font-medium text-sky-200">{label(current)}</span>}
+                </h2>
+                {/* (How far, and the score: in the map.) Answers the teacher has yet to check, said here. */}
+                {!session.admin && now.wait > 0 && current === 1 && <span className="text-sm text-violet-300">{now.wait} нь багш шалгаж байна</span>}
+              </div>
+              {/* What becomes of the answer, said once (not under every problem) until the first one is in. */}
+              {!session.admin && now.done === 0 && <p className="mt-1 text-xs text-neutral-500">{current === 1 ? 'Эхний хариулт багшид харагдана.' : `${current} дахь удаагийн хариулт хадгалагдана.`}</p>}
             </div>
-            {complete && !session.admin && (current > 1 || now.wait === 0) && (
+            {card && (
               <ResultCard perfect={isPerfect(grade) ? 'test' : null} id={`topic-${t.id}-${current}`} className="mb-4">
                 {isPerfect(grade) && <PerfectTitle kind="test" />}
                 <p className="text-lg font-semibold">{current === 1 ? 'Бүх бодлогыг бодлоо!' : `${current} дахь удаагаа бүгдийг бодлоо!`}</p>
                 <p className="text-sm text-neutral-400">
-                  {current === 1
-                    ? `Эхний удаад ${now.right}/${total} зөв. Алдсан бодлогоо «Дахин бодох» товчоор дахин бодож болно.`
-                    : `Энэ удаа ${now.right}/${total} зөв. Дүнд эхний удаагийнх буюу ${firstTime.right}/${total} орно.`}
+                  {current === 1 ? `Эхний удаад ${now.right}/${total} зөв.` : `Энэ удаа ${now.right}/${total} зөв. Дүнд эхний удаагийнх ${firstTime.right}/${total} орно.`}
                 </p>
-                {current === Math.max(last, next ?? 1) && (
-                  <button type="button" onClick={restart} className="mt-3 flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black hover:bg-blue-400">
+                {current === latest && (
+                  <button type="button" onClick={restart} className="hit mt-3 flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black hover:bg-blue-400">
                     <RotateCcw size={15} /> Дахин эхнээс нь бодох
                   </button>
                 )}
@@ -251,6 +287,7 @@ export default function TopicView({id}: {id: string}) {
                   mark={current === 1 ? marked[p.id] : undefined}
                   round={current > 1 ? current : undefined}
                   teacher={session.admin}
+                  quiet
                   ask={`${t.title} · ${problemNo(t.problems, i)}-р бодлого`}
                   note={
                     miss && (
@@ -281,7 +318,11 @@ export default function TopicView({id}: {id: string}) {
         )}
         {!t.lesson.length && !t.problems.length && <p className="mt-8 rounded-2xl bg-neutral-900 p-6 text-center text-neutral-400">Энэ сэдэвт одоогоор агуулга алга.</p>}
       </div>
-      {buddyOn && <TopicBuddy key={t.id} uid={uid} left={total - now.done} total={total} api={buddy} />}
+      {buddyOn && (
+        <Suspense fallback={null}>
+          <TopicBuddy key={t.id} uid={uid} left={total - now.done} total={total} api={buddy} />
+        </Suspense>
+      )}
     </div>
   );
 }
@@ -294,7 +335,11 @@ const STATE: Record<State, string> = {
   todo: 'bg-neutral-800 text-neutral-400',
 };
 
-/** The map beside the problems: each problem by its number, how it went this time; the score; the times done. */
+/**
+ * The map beside the problems (on a phone, above): each problem by its number, how it went this time; the score; the
+ * times done. On a phone it starts folded to one line (how far and how many right), a tap opens it; from lg, where it
+ * stays beside the problems, it starts open.
+ */
 function TopicMap(props: {
   problems: Problem[];
   stateOf: (p: Problem) => State;
@@ -303,7 +348,6 @@ function TopicMap(props: {
   right: number;
   wait: number;
   complete: boolean;
-  first: {done: number; right: number};
   best: {n: number; right: number} | null;
   times: {n: number; done: number; right: number}[];
   current: number;
@@ -311,13 +355,14 @@ function TopicMap(props: {
   onJump: (i: number) => void;
   onRestart?: () => void;
 }) {
-  const {problems, stateOf, title, done, right, wait, complete, first, best, times, current, onPick, onJump, onRestart} = props;
-  const [shut, setShut] = useState(false);
+  const {problems, stateOf, title, done, right, wait, complete, best, times, current, onPick, onJump, onRestart} = props;
+  // 64rem is Tailwind's `lg` (in rem, so a bigger text size moves it the same way).
+  const [shut, setShut] = useState(() => typeof matchMedia === 'function' && !matchMedia('(min-width: 64rem)').matches);
   const total = problems.length;
   const pct = total ? Math.round((right / total) * 100) : 0;
   return (
     <div className="rounded-2xl bg-neutral-900 p-4">
-      <button type="button" onClick={() => setShut(!shut)} aria-expanded={!shut} className="flex w-full items-center gap-2 text-left">
+      <button type="button" onClick={() => setShut(!shut)} aria-expanded={!shut} className="flex min-h-11 w-full items-center gap-2 text-left">
         <span className="min-w-0 flex-1">
           <span className="block text-xs font-semibold text-neutral-300">Задаргаа · {title}</span>
           <span className="mt-0.5 block font-semibold">
@@ -334,20 +379,7 @@ function TopicMap(props: {
       </button>
       {!shut && (
         <>
-          {/* The first time (the one that counts) and the best time done again (none yet: empty). */}
-          <dl className="mt-3 divide-y divide-neutral-700/60 rounded-xl bg-neutral-800/60 text-sm">
-            <div className="flex items-baseline justify-between gap-3 px-3 py-1.5">
-              <dt className="text-neutral-400">Эхний удаа</dt>
-              <dd className={`tabular-nums ${first.done === total ? 'font-semibold' : 'text-neutral-500'}`}>{first.done === total ? `${first.right}/${total}` : 'бодож байна'}</dd>
-            </div>
-            <div className="flex items-baseline justify-between gap-3 px-3 py-1.5">
-              <dt className="text-neutral-400">Дахин бодсон шилдэг</dt>
-              <dd className={`tabular-nums ${best ? 'font-semibold' : 'text-neutral-500'}`} title={best ? `${best.n} дахь удаа` : 'Дахин бодоогүй'}>
-                {best ? `${best.right}/${total}` : '—'}
-              </dd>
-            </div>
-          </dl>
-          <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(2.25rem,1fr))] gap-1.5" role="list" aria-label="Бодлогууд">
+          <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(2.75rem,1fr))] gap-1.5" role="list" aria-label="Бодлогууд">
             {problems.map((p, i) => {
               const s = stateOf(p);
               return (
@@ -357,7 +389,7 @@ function TopicMap(props: {
                   role="listitem"
                   onClick={() => onJump(i)}
                   title={`${problemNo(problems, i)}-р бодлого: ${s === 'right' ? 'зөв' : s === 'wrong' ? 'буруу' : s === 'wait' ? 'шалгагдаж байна' : s === 'free' ? 'бодсон (шалгахгүй)' : 'бодоогүй'}`}
-                  className={`h-9 rounded-lg text-sm font-semibold tabular-nums hover:brightness-125 ${STATE[s]}`}
+                  className={`h-11 rounded-lg text-sm font-semibold tabular-nums hover:brightness-125 ${STATE[s]}`}
                 >
                   {problemNo(problems, i)}
                 </button>
@@ -370,6 +402,7 @@ function TopicMap(props: {
             {wait > 0 && <span className="text-violet-300">■ шалгагдаж байна</span>}
             <span>■ бодоогүй</span>
           </p>
+          {/* Only once the topic is done again: each time's score (the first one is the one that counts), the best of the later ones. */}
           {times.length > 1 && (
             <div className="mt-3 border-t border-neutral-800 pt-3">
               <p className="text-xs font-semibold text-neutral-400">Бодсон удаа</p>
@@ -380,17 +413,22 @@ function TopicMap(props: {
                     type="button"
                     onClick={() => onPick(x.n)}
                     aria-pressed={x.n === current}
-                    className={`rounded-full px-2.5 py-1 text-xs tabular-nums ${x.n === current ? 'bg-neutral-100 text-neutral-900' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
+                    className={`flex min-h-11 items-center rounded-full px-3 text-xs tabular-nums ${x.n === current ? 'bg-neutral-100 text-neutral-900' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
                   >
                     {x.n === 1 ? '1-р' : `${x.n}-р`}: {x.done < total ? `${x.done}/${total} бодож байна` : `${x.right}/${total}`}
                   </button>
                 ))}
               </div>
+              {best && (
+                <p className="mt-2 text-sm text-neutral-300">
+                  Дахин бодсон шилдэг: <span className="font-semibold tabular-nums">{best.right}/{total}</span>
+                </p>
+              )}
               <p className="mt-1.5 text-[11px] text-neutral-500">Багшид эхний удаагийн дүн харагдана.</p>
             </div>
           )}
           {onRestart && (
-            <button type="button" onClick={onRestart} className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-full bg-neutral-800 px-4 py-2 text-sm font-medium hover:bg-neutral-700">
+            <button type="button" onClick={onRestart} className="hit mt-3 flex w-full items-center justify-center gap-1.5 rounded-full bg-neutral-800 px-4 py-2 text-sm font-medium hover:bg-neutral-700">
               <RotateCcw size={15} /> Дахин эхнээс нь бодох
             </button>
           )}

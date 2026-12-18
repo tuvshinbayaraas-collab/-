@@ -228,8 +228,11 @@ export function ProblemView(props: {
   round?: number;
   /** A line under the problem (the teacher's «алдаатай нь» view: how many got it wrong). */
   note?: ReactNode;
+  /** The page says once what happens to the first answer, so the problem doesn't repeat it («Эхний хариулт багшид
+   * харагдана.»; the line about a photo and the teacher's checking stays). */
+  quiet?: boolean;
 }) {
-  const {tid, p, num, teacher, onOutcome, onTry, review, ask, heading, mark, stepped, round, note} = props;
+  const {tid, p, num, teacher, onOutcome, onTry, review, ask, heading, mark, stepped, round, note, quiet} = props;
   const again2 = !!round && round > 1;
   const [help, setHelp] = useState(0);
   const first = review ? undefined : props.first;
@@ -455,7 +458,7 @@ export function ProblemView(props: {
                 <span role="status" className="text-sm text-amber-300">
                   {p.kind === 'choice' ? 'Эхлээд хариултаа сонгоорой.' : 'Эхлээд хариултаа бичээрэй.'}
                 </span>
-              ) : !practice && !first && !teacher && (
+              ) : !practice && !first && !teacher && (byTeacher || !quiet) && (
                 <span className="text-xs text-neutral-500">
                   {byTeacher ? 'Хариулт, бодолтын зураг багшид очно. Багш шалгаад зөв, бурууг хэлнэ.' : again2 ? `${round} дахь удаагийн хариулт хадгалагдана.` : 'Эхний хариулт багшид харагдана.'}
                 </span>
@@ -528,7 +531,7 @@ export function ProblemView(props: {
             </details>
           )}
           {outcome.key !== null && !review && (
-            <button type="button" onClick={again} className="flex items-center gap-1.5 rounded-full bg-neutral-800 px-4 py-1.5 text-sm font-medium hover:bg-neutral-700">
+            <button type="button" onClick={again} className="hit flex items-center gap-1.5 rounded-full bg-neutral-800 px-4 py-1.5 text-sm font-medium hover:bg-neutral-700">
               <RotateCcw size={15} /> Дахин бодох
             </button>
           )}

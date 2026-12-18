@@ -4,8 +4,9 @@
 //   npm run check -- --big   also both looks for both, 200% text, the database rules' main locks, the page counts
 //                            (lib/usage), the week's problem numbers (scripts/insights.mjs), the agent runner's start
 //                            of a request (scripts/agent.mjs) and a few flows (answer a
-//                            problem, the notebook, the class goal, the home page and the topics page before the database
-//                            answers, change the profile and undo, the «Ойлголоо» marks, a game's best per account on a shared phone,
+//                            problem, the notebook, the class goal, the home page, the topics page and a topic before the
+//                            database answers (a topic's answers late: its map folded on a phone), change the profile and
+//                            undo, the «Ойлголоо» marks, a game's best per account on a shared phone,
 //                            the teacher's key sheet when a key changes elsewhere);
 //                            notes the student's buttons under 44px (not a failure: the list to work down).
 // Needs firebase-tools (npx fetches it) and Playwright with its Chromium. Exit code 1 when anything failed.
@@ -321,6 +322,42 @@ async function usage() {
   check('usage: pages a student opened are counted, the teacher\'s not', !!topics && topics.u >= 1 && topics.n >= 1 && !s.rows.some((r) => r.place.startsWith('admin')), s.text.slice(0, 400));
 }
 
+// Holds back what one page's database says about `what` (a word of a path) by `ms`: a query's push and its «ok» reply are held
+// together, in order (held apart, the SDK would take the early reply for an empty answer); the rest goes through at once.
+// Gives back the set of queries asked about `what` (empty: nothing was asked, so nothing held).
+async function holdBack(page, what, ms = 6000) {
+  const asked = new Set();
+  await page.routeWebSocket(/127\.0\.0\.1:9000/, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((msg) => {
+      try {
+        const j = JSON.parse(msg);
+        if (j.d?.a === 'q' && String(j.d.b?.p).includes(what)) asked.add(j.d.r);
+      } catch {
+        // not JSON: passed on as it is
+      }
+      server.send(msg);
+    });
+    server.onMessage((msg) => {
+      let hold = typeof msg === 'string' && msg.includes(what);
+      try {
+        if (asked.has(JSON.parse(msg).d?.r)) hold = true;
+      } catch {
+        // not JSON
+      }
+      if (hold) setTimeout(() => ws.send(msg), ms);
+      else ws.send(msg);
+    });
+  });
+  // The pages above that were cut off before their websocket opened left the SDK's note that websockets failed, and it then
+  // starts with long polling, which this can't hold back: take the note away, so this page uses a websocket only.
+  await page.addInitScript(() => localStorage.removeItem('firebase:previous_websocket_failure'));
+  return asked;
+}
+
+// What a part of the page says, in one line; nothing when it isn't there (a check then fails, it doesn't wait or throw).
+const textOf = (loc) => loc.innerText({timeout: 3000}).then((x) => x.replace(/\s+/g, ' '), () => '');
+
 async function flows(b, o) {
   const p = await login(b, 'chk1', devices['Pixel 7'], 'dark');
   // Answer a problem: saved, and right or wrong said.
@@ -382,39 +419,23 @@ async function flows(b, o) {
     .waitFor({timeout: 4000})
     .then(() => Date.now() - t1, () => null);
   check('flow: a student opening /topics again sees the page before the database answers', frame !== null, `not within 4s`);
+  // The topic page the same way: its frame (the page's box and the way back) shows at once, the title and the problems later.
+  const t2 = Date.now();
+  await slow.goto(`${B}/topics/CHK`);
+  const topicFrame = await slow
+    .locator('[data-topic]')
+    .getByRole('link', {name: 'Сэдвүүд'})
+    .waitFor({timeout: 4000})
+    .then(() => Date.now() - t2, () => null);
+  check('flow: a student opening /topics/CHK again sees the page and its way back before the database answers', topicFrame !== null, `not within 4s`);
   await slow.close();
   // The list comes at once but the student's answers (topicProgress) 6s later: a topic they have begun shows no count, no
   // bar and above all no «Шинэ» until their answers are there (a pulse in the count's place), then how many they've
   // answered; «Дэлгэрэнгүй» adds what the topic holds. The answers' push and its «ok» reply are held together, in order:
   // held apart, the SDK would take the early reply for an empty answer and show a false «Шинэ».
   const late = await p.context().newPage();
-  const asked = new Set();
-  await late.routeWebSocket(/127\.0\.0\.1:9000/, (ws) => {
-    const server = ws.connectToServer();
-    ws.onMessage((msg) => {
-      try {
-        const j = JSON.parse(msg);
-        if (j.d?.a === 'q' && String(j.d.b?.p).includes('topicProgress')) asked.add(j.d.r);
-      } catch {
-        // not JSON: passed on as it is
-      }
-      server.send(msg);
-    });
-    server.onMessage((msg) => {
-      let hold = typeof msg === 'string' && msg.includes('topicProgress');
-      try {
-        if (asked.has(JSON.parse(msg).d?.r)) hold = true;
-      } catch {
-        // not JSON
-      }
-      if (hold) setTimeout(() => ws.send(msg), 6000);
-      else ws.send(msg);
-    });
-  });
+  const asked = await holdBack(late, 'topicProgress');
   await late.addInitScript(() => {
-    // The pages above that were cut off before their websocket opened left the SDK's note that websockets failed, and it then
-    // starts with long polling, which this can't hold back: take the note away, so this page uses a websocket only.
-    localStorage.removeItem('firebase:previous_websocket_failure');
     new MutationObserver(() => {
       if (document.querySelector('[data-topics]')?.textContent?.includes('Шинэ')) window.__newPill = true;
     }).observe(document, {childList: true, subtree: true, characterData: true});
@@ -434,6 +455,54 @@ async function flows(b, o) {
   await late.getByRole('button', {name: 'Дэлгэрэнгүй'}).click();
   check('flow: /topics: «Дэлгэрэнгүй» shows what the topic holds', await row.getByText('3 бодлого').waitFor({timeout: 3000}).then(() => true, () => false), (await row.innerText().catch(() => '')).replace(/\s+/g, ' '));
   await late.close();
+  // The topic page with the same answers 6s late: the title and the lesson show at once; the problems, the count and the map
+  // wait for the answers (drawn from none, a topic begun would look new). Then they come with the answer saved, the map folded
+  // to one line on a phone (a tap opens it).
+  const answers = Object.keys((await owner('GET', `topicProgress/${o.A.localId}/CHK`)) ?? {}).length;
+  const wait = await p.context().newPage();
+  wait.errs = [];
+  wait.on('pageerror', (e) => wait.errs.push(e.message));
+  const asked2 = await holdBack(wait, 'topicProgress');
+  await wait.goto(`${B}/topics/CHK`);
+  const topic = wait.locator('[data-topic]');
+  const lesson = await topic.getByText('Хичээл').first().waitFor({timeout: 5000}).then(() => true, () => false);
+  const early2 = lesson ? await textOf(topic) : '';
+  check(
+    'flow: /topics/CHK: answers late: the lesson shows, no problem and no «Бодлого» list yet',
+    lesson && asked2.size > 0 && !/Нэгдүгээр|Задаргаа|\d+\/\d+/.test(early2) && (await wait.locator('main ol > li').count()) === 0 && (await wait.getByRole('heading', {name: 'Бодлого', exact: true}).count()) === 0,
+    `lesson: ${lesson}; asked: ${asked2.size}; the page: ${early2}`,
+  );
+  const saved1 = wait.locator('main ol > li').first();
+  const came = await saved1.waitFor({timeout: 15000}).then(() => true, () => false);
+  const saved1Text = came ? (await saved1.innerText()).replace(/\s+/g, ' ') : '';
+  const count = came ? await textOf(topic.locator('header')) : '';
+  check('flow: /topics/CHK: then the problems come with the answer saved, and the count of them answered', came && answers > 0 && /Зөв!/.test(saved1Text) && count.includes(`${answers}/3`), `${answers} answered; the first: ${saved1Text.slice(0, 120)}; the head: ${count}`);
+  const map = wait.getByRole('button', {name: /Задаргаа/});
+  const cells = wait.locator('[role=list][aria-label=Бодлогууд] button');
+  const expanded = () => map.getAttribute('aria-expanded', {timeout: 3000}).catch(() => null);
+  const folded = (await expanded()) === 'false' && (await cells.count()) === 0 && (wait.viewportSize()?.width ?? 0) < 1024;
+  await map.click({timeout: 3000}).catch(() => {});
+  const opened = (await expanded()) === 'true' && (await cells.count()) === 3;
+  check('flow: /topics/CHK: on a phone the map is folded to one line, and a tap opens it', folded && opened, `folded: ${folded}; opened: ${opened}; ${await map.innerText().catch(() => '')}`.replace(/\s+/g, ' '));
+  check('flow: /topics/CHK: no page errors', !wait.errs.length, wait.errs.join(' | '));
+  await wait.close();
+  // The teacher's ?missed with the answers 6s late: the lesson is not part of that view, so it never shows, not even until the
+  // answers come.
+  const teacher = await login(b, 'chkt', {viewport: {width: 1280, height: 900}}, 'light');
+  const missed = await teacher.context().newPage();
+  await holdBack(missed, 'topicProgress');
+  await missed.addInitScript(() => {
+    new MutationObserver(() => {
+      if (document.querySelector('[data-topic]')?.textContent?.includes('Хичээл')) window.__lesson = true;
+    }).observe(document, {childList: true, subtree: true, characterData: true});
+  });
+  await missed.goto(`${B}/topics/CHK?missed`);
+  const framed = await missed.locator('[data-topic] h1').waitFor({timeout: 5000}).then(() => true, () => false);
+  const wasLoading = framed && /Бодлогуудыг ачаалж байна/.test(await textOf(missed.locator('[data-topic]')));
+  await missed.waitForFunction(() => !/Бодлогуудыг ачаалж байна/.test(document.querySelector('main')?.innerText ?? ''), null, {timeout: 20000}).catch(() => {});
+  await sleep(300);
+  check('flow: /topics/CHK?missed: the teacher never sees the lesson, and the missed problems come with the answers', wasLoading && !(await missed.evaluate(() => window.__lesson)) && (await missed.locator('main ol > li').count()) >= 1, `${wasLoading}; ${(await textOf(missed.locator('main'))).slice(0, 200)}`);
+  await teacher.context().close();
   // The profile: as others see it; change the nickname, back to the view, undo.
   await p.goto(`${B}/profile`);
   await p.locator('[data-profile-view]').waitFor();
