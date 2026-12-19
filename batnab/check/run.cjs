@@ -12,7 +12,9 @@
 //                            (short, no sideways scroll, no tap under 44px), the teacher's preview, the results page with a
 //                            week's attempts: short, the list first, six rows and «Бүгдийг харах», folds, keys held back, the
 //                            games page with its duels and boards: short, no tap under 44px, a long name wrapping, nothing wrong
-//                            shown while its data is late, its heading at once, nothing written by opening it);
+//                            shown while its data is late, its heading at once, nothing written by opening it, the invite
+//                            sheet's «Invite» with nobody chosen: quiet, not disabled or faded, 44px, 4.5:1 in both looks,
+//                            and pressed it says what is missing and writes nothing);
 //                            notes the student's buttons under 44px (not a failure: the list to work down).
 // Needs firebase-tools (npx fetches it) and Playwright with its Chromium. Exit code 1 when anything failed.
 const {spawn, execSync} = require('child_process');
@@ -1345,6 +1347,35 @@ async function gamesFlow(b, o) {
     });
     return ax.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}(${v.impact}) ${v.where}`);
   };
+  // The invite sheet's «Invite» button: how it looks and what it says about itself.
+  const sendState = (pg) =>
+    pg.locator('[data-duel-send]').evaluate((e) => {
+      const c = getComputedStyle(e);
+      return {disabled: e.hasAttribute('disabled'), aria: e.getAttribute('aria-disabled'), opacity: c.opacity, bg: c.backgroundColor, height: e.getBoundingClientRect().height};
+    });
+  // An element's text colour against what is behind it (its own tint over the panel under it), as a WCAG ratio. axe leaves a
+  // button with aria-disabled out of its contrast rule, so the quiet button is measured here.
+  const contrastOf = async (pg, sel) => {
+    if (!(await pg.locator(sel).count())) return 0;
+    return pg.locator(sel).first().evaluate((el) => {
+      const cv = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
+      const px = () => [...cv.getImageData(0, 0, 1, 1).data];
+      const paint = (c) => {
+        cv.fillStyle = c;
+        cv.fillRect(0, 0, 1, 1);
+      };
+      paint('#fff');
+      const chain = [];
+      for (let e = el; e; e = e.parentElement) chain.unshift(getComputedStyle(e).backgroundColor);
+      chain.forEach(paint);
+      const bg = px();
+      paint(getComputedStyle(el).color);
+      const fg = px();
+      const lum = ([r, g, b]) => [r, g, b].map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const [hi, lo] = [lum(fg), lum(bg)].sort((x, y) => y - x);
+      return Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100;
+    });
+  };
   const was = await seedGames(o);
   const pages = [];
   const login2 = async (look) => {
@@ -1424,6 +1455,37 @@ async function gamesFlow(b, o) {
     check('flow: games: no tap under 44px in the invite sheet (the games, the search field, the classmates)', !sheetSmall.length && !!search && search.height >= 43.5 && whoText.includes(LONG_NAME), `${sheetSmall.slice(0, 8).join(', ')}; search ${JSON.stringify(search)}; ${whoText}`);
     const sheetSide = await sideways(dark);
     check('flow: games: the invite sheet doesn\'t scroll sideways or cut a name with «…» at 320px or 200% text', !loose(sheetSide.w320) && !loose(sheetSide.w200), JSON.stringify(sheetSide));
+    // «Invite» with nobody chosen: quiet but not greyed out (no `disabled`, full opacity, 44px high, text 4.5:1 or more).
+    const A = o.A.localId;
+    const quiet = await sendState(dark);
+    const quietInk = await contrastOf(dark, '[data-duel-send]');
+    check('flow: games: invite sheet: with nobody chosen «Invite» isn\'t disabled (aria-disabled instead), isn\'t faded, is 44px high and reads at 4.5:1 (dark)', !quiet.disabled && quiet.aria === 'true' && quiet.opacity === '1' && quiet.height >= 43.5 && quietInk >= 4.5, JSON.stringify({quiet, quietInk}));
+    // Pressed: the sheet stays, one line says what is missing, and nothing is written.
+    const dbNow = async () => JSON.stringify([await owner('GET', 'duels'), await owner('GET', `duelsOf/${A}`), await owner('GET', `duelLast/${A}`)]);
+    const dbBefore = await dbNow();
+    await dark.locator('[data-duel-send]').click({force: true});
+    const said = await until(() => textOf(dark.locator('[role=dialog] [role=status]')), (v) => v !== '', 4000);
+    await sleep(800);
+    const saidInk = await contrastOf(dark, '[role=dialog] [role=status]');
+    check('flow: games: invite sheet: pressing «Invite» with nobody chosen keeps the sheet, says «Хэнийг урихаа сонгоно уу.» (4.5:1) and writes no duel', (await dark.locator('[role=dialog]').count()) === 1 && said === 'Хэнийг урихаа сонгоно уу.' && saidInk >= 4.5 && (await dbNow()) === dbBefore, `${said}; ${saidInk}; ${(await dbNow()) === dbBefore ? 'db same' : 'db changed'}`);
+    const lineSide = await sideways(dark);
+    const sheetAxe = await axeBad(dark);
+    check('flow: games: invite sheet: with the line shown nothing scrolls sideways or is cut with «…» at 320px or 200% text, and axe finds no serious problem (dark)', !loose(lineSide.w320) && !loose(lineSide.w200) && !sheetAxe.length, JSON.stringify({lineSide, sheetAxe}));
+    // The class list empty (only the student is in it): the line says there is no one to invite; then the class is back.
+    const roster = await owner('GET', 'classRoster/CA');
+    await owner('PUT', 'classRoster/CA', {[A]: 'Нэг Сурагч'});
+    await dark.locator('[data-duel-who]').first().waitFor({state: 'detached', timeout: 5000}).catch(() => {});
+    await dark.locator('[data-duel-send]').click({force: true});
+    const none = await until(() => textOf(dark.locator('[role=dialog] [role=status]')), (v) => v === 'Урих сурагч алга.', 4000);
+    await owner('PUT', 'classRoster/CA', roster);
+    await dark.locator('[data-duel-who=chkg1]').waitFor({timeout: 5000}).catch(() => {});
+    check('flow: games: invite sheet: with no one else in the class the line says «Урих сурагч алга.»', none === 'Урих сурагч алга.', none);
+    // Someone chosen: the line is gone, aria-disabled is gone, and the button is solid (no tint over the panel).
+    await dark.locator('[data-duel-who=chkg1]').click();
+    await sleep(300);
+    const solid = await sendState(dark);
+    const lines = await dark.locator('[role=dialog] [role=status]').count();
+    check('flow: games: invite sheet: choosing a classmate takes the line and aria-disabled away and makes «Invite» solid', lines === 0 && solid.aria === null && !solid.disabled && solid.bg !== quiet.bg && !/\//.test(solid.bg) && /\//.test(quiet.bg), JSON.stringify({lines, solid, quietBg: quiet.bg}));
     await dark.keyboard.press('Escape');
     await dark.locator('[role=dialog]').waitFor({state: 'detached', timeout: 5000}).catch(() => {});
     // The guards (they pass before the change too): nothing heavy is loaded for the page, and opening it writes nothing of its own.
@@ -1443,6 +1505,19 @@ async function gamesFlow(b, o) {
     const lightAxe = await axeBad(light);
     check('flow: games: the light look: the numbers, no tap under 44px, no axe problem, nothing sideways or cut at 320px or 200% text', arrived(await mainOf(light)) && !lightSmall.length && !lightAxe.length && !loose(lightSide.w320) && !loose(lightSide.w200), JSON.stringify({lightSmall, lightAxe, lightSide}));
     await sweep(light, '/games', 'student light /games (duels, boards)', {text200: true});
+    // The invite sheet in the light look: the quiet «Invite» and the line it says when pressed read at 4.5:1 and have no axe problem.
+    await light.locator('[data-duel-new]').click({timeout: 5000});
+    await light.locator('[role=dialog]').waitFor({timeout: 5000});
+    await sleep(800);
+    const lightQuiet = await contrastOf(light, '[data-duel-send]');
+    const lightQuietAxe = await axeBad(light);
+    await light.locator('[data-duel-send]').click({force: true});
+    await light.locator('[role=dialog] [role=status]').waitFor({timeout: 4000}).catch(() => {});
+    const lightLine = await contrastOf(light, '[role=dialog] [role=status]').catch(() => 0);
+    const lightLineAxe = await axeBad(light);
+    note(`games: invite sheet, nobody chosen: «Invite» text contrast ${quietInk}:1 dark, ${lightQuiet}:1 light; its line ${saidInk}:1 dark, ${lightLine}:1 light`);
+    check('flow: games: the light look: the invite sheet\'s quiet «Invite» and its line read at 4.5:1 and have no axe problem', lightQuiet >= 4.5 && lightLine >= 4.5 && !lightQuietAxe.length && !lightLineAxe.length, JSON.stringify({lightQuiet, lightLine, lightQuietAxe, lightLineAxe}));
+    await light.keyboard.press('Escape');
     check('flow: games: no page errors (light)', !light.errs.length, light.errs.join(' | '));
 
     // The boards, the day's try, the streak, the duels and the class list 6s late (the settings come at once): the heading and the
@@ -1484,7 +1559,14 @@ async function gamesFlow(b, o) {
     const inviteEarly = shown ? await textOf(invite) : '';
     const namePulses = shown ? await invite.locator('.animate-pulse').count() : 0;
     const standIn = await names.evaluate(() => window.__stand === true);
+    // «Invite» pressed while the class list is still on its way: the line says so (and sends nothing).
+    await names.locator('[data-duel-new]').click({timeout: 3000}).catch(() => {});
+    await sleep(800);
+    await names.locator('[data-duel-send]').click({force: true, timeout: 3000}).catch(() => {});
+    const loading = await until(() => textOf(names.locator('[role=dialog] [role=status]')), (v) => v !== '', 3000);
+    await names.keyboard.press('Escape');
     const named = await until(() => textOf(names.locator('[data-duel-invite=chkd1]')), (v) => /Дорж урилаа/.test(v), 15000);
+    check('flow: games: class list late: «Invite» pressed with nobody chosen says «Ангийн жагсаалт ачаалж байна.»', loading === 'Ангийн жагсаалт ачаалж байна.', loading);
     check('flow: games: class list late: an invitation shows with a pulse for the name, never «Ангийн сурагч», then «Дорж урилаа»', shown && namePulses === 1 && !standIn && !/Ангийн сурагч|Дорж/.test(inviteEarly) && /Дорж урилаа/.test(named), `${shown}; pulses ${namePulses}; stand-in ${standIn}; ${inviteEarly} → ${named}`);
 
     // The database 5s late: the heading shows at once from the saved session (not a loading page until the settings come).
