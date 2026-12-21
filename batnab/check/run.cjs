@@ -14,7 +14,11 @@
 //                            games page with its duels and boards: short, no tap under 44px, a long name wrapping, nothing wrong
 //                            shown while its data is late, its heading at once, nothing written by opening it, the invite
 //                            sheet's «Invite» with nobody chosen: quiet, not disabled or faded, 44px, 4.5:1 in both looks,
-//                            and pressed it says what is missing and writes nothing);
+//                            and pressed it says what is missing and writes nothing; the profile page (/profile) with 9 medals
+//                            and 11 badges: short, drawn at once with a pulse for what is still coming (never «Одоогоор амжилт
+//                            алга» before it has come, the name unchanged, even with the database 5s late), «Амжилтууд» folded,
+//                            the first 3 medals, no tap under 44px, no sideways scroll, both looks and every profile colour,
+//                            and what others see of the same student as before);
 //                            notes the student's buttons under 44px (not a failure: the list to work down).
 // Needs firebase-tools (npx fetches it) and Playwright with its Chromium. Exit code 1 when anything failed.
 const {spawn, execSync} = require('child_process');
@@ -1076,6 +1080,40 @@ async function clearGames(o, was) {
   for (const [x, v] of Object.entries(was)) await (v === null ? owner('DELETE', x) : owner('PUT', x, v));
 }
 
+// What «Профайл» (/profile) shows for a student who has done a lot, made up: 4 tests tried (one perfect), a streak of 30, 12
+// problems learned, 6 weeks of history, a finished topic answered right, a question asked, 7 weeks' test medals and 2 games'
+// (11 of the 17 badges, 9 medals), a frame and a banner, and their name in the class list. seedProfile puts it in and gives back
+// what was there (with the medals' keys, for what the phone has already seen celebrated); clearProfile puts that back.
+async function seedProfile(o) {
+  const [A, now] = [o.A.localId, Date.now()];
+  const week = now - ((now - 144_000_000) % (7 * DAY));
+  const last = Number(gameRound()) - 14 * DAY;
+  const was = {};
+  for (const x of [`stats/${A}`, `history/${A}`, `medals/${A}`, `gameMedals/${A}`, `topicProgress/${A}/CHK`, `users/${A}`, `people/${A}`, `pub/${A}`, `results/${A}`, 'classRoster/CA', ...Object.keys(RESULT_KEYS).map((t) => `keys/${t}`)])
+    was[x] = await owner('GET', x);
+  await seedResults(o);
+  const medals = {};
+  const history = {};
+  [1, 2, 3, 1, 2, 3, 1].forEach((place, i) => {
+    const w = week - (i + 1) * 7 * DAY;
+    const round = Math.floor((w - 1_793_376_000_000) / (7 * DAY)) + 1;
+    medals[`${w}_1A`] = {place, test: '1A', score: 30 - 2 * place, total: 30, ...(round > 0 ? {round} : {})};
+    if (i < 6) history[w] = {'1A': {score: 14 + 2 * (5 - i), total: 30, n: 1}};
+  });
+  const games = {[`${last}_sprint`]: {game: 'sprint', place: 1, score: 410}, [`${last - 14 * DAY}_g24`]: {game: 'g24', place: 2, score: 120}};
+  await owner('PATCH', `stats/${A}`, {best: 30, learned: 12, streak: 3});
+  await owner('PUT', `history/${A}`, history);
+  await owner('PUT', `medals/${A}`, medals);
+  await owner('PUT', `gameMedals/${A}`, games);
+  await owner('PUT', `topicProgress/${A}/CHK`, {c1: {a: 'B', at: now - 3 * DAY}, c2: {a: '25', at: now - 3 * DAY}, c3: {a: 'A', at: now - 3 * DAY}});
+  await owner('PATCH', `users/${A}`, {frame: 'sky', banner: 'sea'});
+  await owner('PATCH', 'classRoster/CA', {[A]: 'Нэг Сурагч'});
+  return {was, seen: [...Object.keys(medals), ...Object.keys(games)]};
+}
+async function clearProfile(o, was) {
+  for (const [x, v] of Object.entries(was)) await (v === null ? owner('DELETE', x) : owner('PUT', x, v));
+}
+
 // «Миний дүнгүүд» (/results) with those 7 attempts, on a phone: short, the list first (the page's main action: a row opens
 // that attempt), six rows and «Бүгдийг харах (7)», the per-test numbers and the topics in closed folds, no tap under 44px, the
 // headings in order, nothing shown from keys not yet read (a pulse, never «—» or «…», and no «Юуг давтах вэ» from some of the
@@ -1602,6 +1640,261 @@ async function gamesFlow(b, o) {
   }
 }
 
+// «Профайл» (/profile: the student's own profile as others see it) with that data and with none, on a phone: short (the height at
+// 412px), drawn at once from the saved session (the heading, with the name that never changes after, and a pulse for the class
+// chip, the badges and the medals while they come: never «Одоогоор амжилт алга» or «Одоогоор медаль аваагүй» before they have, even
+// with the database 5s late), «Амжилтууд» folded to one line (a button with N/17 and a chevron, 44px; no fold when there are none),
+// the first 3 medals and then all, the table fold with its chevron, no tap under 44px (shut and open), the headings in order, no
+// sideways scroll (320px, 200% text), both looks (the count and the chevron read on every profile colour, in both), what others
+// see of the same student as before (all the badges listed, 6 medals first); and no heavy part loaded.
+async function profileFlow(b, o) {
+  const A = o.A.localId;
+  const phone = devices['Pixel 7'];
+  const mainOf = (pg) => textOf(pg.locator('main'));
+  const height = (pg) => pg.evaluate(() => document.documentElement.scrollHeight);
+  const heads = (pg) => pg.evaluate(() => [...document.querySelectorAll('main h1, main h2, main h3, main h4, main h5, main h6')].map((h) => ({level: +h.tagName[1], text: h.innerText.replace(/\s+/g, ' ').trim()})));
+  // Everything that has come once the badges, the medals and the page's lower part are in.
+  const arrived = (v) => /Амжилтууд 11\/17/.test(v) && /Медалиуд 9/.test(v) && /Бүх амжилт/.test(v) && /Ахиц/.test(v);
+  const open = async (pg, url = '/profile', pred = arrived) => {
+    await pg.goto(`${B}${url}`);
+    await until(() => mainOf(pg), pred, 20000);
+    await sleep(1200);
+  };
+  // The card's «Амжилтууд» heading, its button, and the box around them; the medals.
+  const badgesHead = (pg) => pg.getByRole('heading', {name: /^Амжилтууд/});
+  const toggleOf = (pg) => badgesHead(pg).getByRole('button');
+  const listed = (pg) => badgesHead(pg).locator('xpath=..').locator('li').count();
+  const medalsShown = (pg) => pg.locator('[data-medals] li[data-medal]').count();
+  const expanded = (loc) => loc.getAttribute('aria-expanded', {timeout: 3000}).catch(() => null);
+  const axeBad = async (pg) => {
+    await pg.addScriptTag({content: AXE}).catch(() => {});
+    const ax = await pg.evaluate(async () => {
+      const r = await window.axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']}, resultTypes: ['violations']});
+      return r.violations.map((v) => ({id: v.id, impact: v.impact, where: v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(', ')}));
+    });
+    return ax.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}(${v.impact}) ${v.where}`);
+  };
+  // The page wider than the screen (0: fits), at 320px and at 390px with 200% text; the size is put back.
+  const sideways = async (pg) => {
+    const vp = pg.viewportSize();
+    const wide = () => pg.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    await pg.setViewportSize({width: 320, height: 640});
+    await sleep(500);
+    const w320 = await wide();
+    await pg.setViewportSize({width: 390, height: 664});
+    await pg.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+    await sleep(600);
+    const w200 = await wide();
+    await pg.evaluate(() => (document.documentElement.style.fontSize = ''));
+    await pg.setViewportSize(vp);
+    await sleep(300);
+    return {w320, w200};
+  };
+  // The lowest contrast of an element's colour (the chevron is drawn in it too) against the card behind it. The card is a gradient
+  // of the profile colour's two ends: each is painted, then the tints between the card and the element over it.
+  const inkOn = (loc) =>
+    loc.first().evaluate((el) => {
+      const cv = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
+      const paint = (c) => {
+        cv.fillStyle = c;
+        cv.fillRect(0, 0, 1, 1);
+      };
+      const px = () => [...cv.getImageData(0, 0, 1, 1).data];
+      const lum = ([r, g, b]) => [r, g, b].map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const card = el.closest('[data-profile-theme]');
+      const style = getComputedStyle(card);
+      const stops = style.backgroundImage.match(/rgba?\([^)]*\)/g) ?? [style.backgroundColor];
+      const chain = [];
+      for (let e = el; e && e !== card; e = e.parentElement) chain.unshift(getComputedStyle(e).backgroundColor);
+      const ratios = stops.map((s) => {
+        paint('#fff');
+        paint(s);
+        chain.forEach(paint);
+        const bg = px();
+        paint(getComputedStyle(el).color);
+        const [hi, lo] = [lum(px()), lum(bg)].sort((x, y) => y - x);
+        return (hi + 0.05) / (lo + 0.05);
+      });
+      return {stops: stops.length, ratio: Math.round(Math.min(...ratios) * 100) / 100};
+    }, undefined, {timeout: 3000});
+
+  const pages = [];
+  const login2 = async (look, local, user = 'chk1') => {
+    const pg = await login(b, user, phone, look, local);
+    pages.push(pg);
+    return pg;
+  };
+  let kept = null;
+  try {
+    // The page with nothing made up on top of the basics: how tall it is.
+    const plain = await login2('dark');
+    await open(plain, '/profile', (v) => /Бүх амжилт/.test(v) && /Ахиц/.test(v));
+    const plainHeight = await height(plain);
+    // A student with nothing at all: no fold to open, the sentence, no medals.
+    const none = await login2('dark', {}, 'chk2');
+    await open(none, '/profile', (v) => /Бүх амжилт/.test(v) && /Амжилтууд 0\/17/.test(v) && /Одоогоор медаль аваагүй байна\./.test(v));
+    const noneHead = await textOf(badgesHead(none));
+    const noneBox = badgesHead(none).locator('xpath=..');
+    check(
+      'flow: profile: a student with no badges gets «Амжилтууд 0/17» and a sentence, no fold to open',
+      noneHead === 'Амжилтууд 0/17' && (await toggleOf(none).count()) === 0 && /Одоогоор амжилт алга\./.test(await textOf(noneBox)),
+      `${noneHead}; ${await textOf(noneBox)}`,
+    );
+    check('flow: profile: a student with no medals gets «Медалиуд» and a sentence, no medal case', /Одоогоор медаль аваагүй байна\./.test(await textOf(none.locator('[data-medals]'))) && (await medalsShown(none)) === 0, await textOf(none.locator('[data-medals]')));
+
+    // A student who has done a lot.
+    const rich = await seedProfile(o);
+    kept = rich.was;
+    const seen = {'batnab.medalsSeen': JSON.stringify({[A]: rich.seen})};
+    const dark = await login2('dark', seen);
+    const asked = [];
+    dark.on('request', (r) => asked.push(r.url()));
+    await open(dark);
+    const page = await height(dark);
+    note(`profile: 412px dark, plain: page ${plainHeight}px; 9 medals, 11 of 17 badges: page ${page}px`);
+    check('flow: profile: the page is 1650px or less at 412px with 9 medals and 11 badges (dark)', page <= 1650, `${page}px`);
+    check('flow: profile: the page with no badges or medals yet is no taller than 1163px at 412px (dark)', plainHeight <= 1163, `${plainHeight}px`);
+    // The card: «Амжилтууд» is one folded line, 44px, with a chevron; nothing listed under it until it is opened.
+    const toggle = toggleOf(dark);
+    const foldBox = await toggle.boundingBox({timeout: 3000}).catch(() => null);
+    const label = await textOf(badgesHead(dark));
+    check(
+      'flow: profile: «Амжилтууд 11/17» is one folded line: a 44px button with a chevron, aria-expanded false, nothing listed under it',
+      label === 'Амжилтууд 11/17' && (await expanded(toggle)) === 'false' && !!foldBox && foldBox.height >= 43.5 && (await toggle.locator('svg').count()) >= 2 && (await listed(dark)) === 0,
+      `${label}; ${await expanded(toggle)}; ${JSON.stringify(foldBox)}; ${await listed(dark)} listed`,
+    );
+    // The medals: the first 3 and «Бүгдийг харах (9)», the kinds.
+    const more = dark.locator('[data-medal-more]');
+    const first3 = await medalsShown(dark);
+    const moreText = await textOf(more);
+    check('flow: profile: the first 3 of 9 medals show, then «Бүгдийг харах (9)»', first3 === 3 && moreText === 'Бүгдийг харах (9)' && (await expanded(more)) === 'false', `${first3} shown; ${moreText}`);
+    // The headings: one h1, h2s under it, none skipped.
+    const hs = await heads(dark);
+    const levels = hs.map((h) => h.level);
+    const seenHeads = hs.map((h) => `h${h.level} ${h.text}`).join(' | ');
+    check(
+      'flow: profile: one h1 (the name), then h2s: «Амжилтууд 11/17», «Медалиуд 9», «Ахиц», «Бүх амжилт», no heading level skipped',
+      levels[0] === 1 && levels.filter((l) => l === 1).length === 1 && levels.every((l, i) => i === 0 || l - levels[i - 1] <= 1) && hs[0].text === 'Нэг Сурагч' && ['h2 Амжилтууд 11/17', 'h2 Медалиуд 9', 'h2 Ахиц', 'h2 Бүх амжилт 11/17'].every((x) => seenHeads.includes(x)),
+      seenHeads,
+    );
+    const shut = await smallTaps(dark, 'main');
+    check('flow: profile: no tap under 44px in the page (badges folded, 3 medals)', !shut.length, shut.slice(0, 8).join(', '));
+    // Opened: the 11 badges, then all 9 medals; the table fold with its chevron and 44px.
+    await toggle.click({timeout: 3000}).catch(() => {});
+    await sleep(300);
+    const opened = (await expanded(toggle)) === 'true' && (await listed(dark)) === 11;
+    await more.click({timeout: 3000}).catch(() => {});
+    await sleep(300);
+    const all9 = (await medalsShown(dark)) === 9 && (await textOf(more)) === 'Хураах' && (await expanded(more)) === 'true';
+    const kinds = await dark.locator('[data-medal-kind]').count();
+    const summary = dark.locator('main details > summary', {hasText: 'Хүснэгтээр харах'});
+    const sumInfo = await summary.evaluate((s) => ({height: s.getBoundingClientRect().height, chevron: !!s.querySelector('svg'), marker: getComputedStyle(s).listStyleType})).catch(() => null);
+    await summary.click({timeout: 3000}).catch(() => {});
+    await sleep(300);
+    check('flow: profile: «Амжилтууд» opens to the 11 badges and «Бүгдийг харах» to all 9 medals (3 kinds)', opened && all9 && kinds === 3, `${opened}; ${all9}; ${kinds} kinds`);
+    check('flow: profile: «Хүснэгтээр харах» is 44px with a chevron and no marker', !!sumInfo && sumInfo.height >= 43.5 && sumInfo.chevron && sumInfo.marker === 'none', JSON.stringify(sumInfo));
+    const openTaps = await smallTaps(dark, 'main');
+    check('flow: profile: no tap under 44px in the page (badges, all medals and the table open)', !openTaps.length, openTaps.slice(0, 8).join(', '));
+    const side = await sideways(dark);
+    check('flow: profile: no sideways scroll at 320px or 200% text (everything open, dark)', side.w320 <= 1 && side.w200 <= 1, JSON.stringify(side));
+    const darkAxe = await axeBad(dark);
+    check('flow: profile: axe finds no serious problem (dark, everything open)', !darkAxe.length, darkAxe.join(' ## '));
+    // The guards: nothing heavy is loaded for the page, and no page error. (Writes are not counted: the shell writes on any page, the
+    // directory entry with the badges, the picture, the page count.)
+    const heavy = asked.filter((u) => /MathText|pdf|English|buddyStats/.test(u));
+    check('flow: profile: the page loads no problem text, PDF reader, English page or buddy numbers', !heavy.length, heavy.join(' '));
+    check('flow: profile: no page errors (dark)', !dark.errs.length, dark.errs.join(' | '));
+
+    // The profile's colours: the count and the chevron read on every one, in both looks (the page follows the profile live).
+    const light = await login2('light', seen);
+    await open(light);
+    const lightHeight = await height(light);
+    const lightFolded = (await expanded(toggleOf(light))) === 'false' && (await medalsShown(light)) === 3;
+    const lightShut = await smallTaps(light, 'main');
+    const THEMES = ['night', 'ocean', 'forest', 'sunset', 'fire', 'candy', 'mint', 'galaxy', 'berry', 'mono', 'gold'];
+    const poor = [];
+    for (const [look, pg] of [['dark', dark], ['light', light]]) {
+      if (look === 'dark') {
+        await toggleOf(pg).click({timeout: 3000}).catch(() => {}); // shut again
+        await pg.locator('[data-medal-more]').click({timeout: 3000}).catch(() => {});
+      }
+      for (const t of (await toggleOf(pg).count()) ? THEMES : []) {
+        await owner('PUT', `users/${A}/theme`, t);
+        await pg.locator(`[data-profile-theme=${t}]`).waitFor({timeout: 8000}).catch(() => {});
+        const tick = await inkOn(toggleOf(pg).locator('svg').last()).catch(() => ({ratio: 0, stops: 0}));
+        const count = await inkOn(toggleOf(pg).getByText(/^11\/17$/)).catch(() => ({ratio: 0, stops: 0}));
+        const title = await inkOn(toggleOf(pg).getByText(/^Амжилтууд/)).catch(() => ({ratio: 0, stops: 0}));
+        if (tick.ratio < 3 || count.ratio < 4.5 || title.ratio < 4.5 || tick.stops < 2) poor.push(`${look} ${t}: chevron ${tick.ratio} count ${count.ratio} title ${title.ratio} (${tick.stops} colours)`);
+      }
+      await owner('DELETE', `users/${A}/theme`);
+    }
+    note(`profile: 412px light: page ${lightHeight}px`);
+    check('flow: profile: the light look: folded badges, 3 medals, no tap under 44px', lightFolded && !lightShut.length, `${lightFolded}; ${lightShut.slice(0, 8).join(', ')}`);
+    if (!(await toggleOf(light).count())) poor.push('no fold button');
+    check('flow: profile: «Амжилтууд», its count and its chevron read (4.5:1, chevron 3:1) on every profile colour, dark and light', !poor.length, poor.slice(0, 4).join(' ## '));
+    await toggleOf(light).click({timeout: 3000}).catch(() => {});
+    await light.locator('[data-medal-more]').click({timeout: 3000}).catch(() => {});
+    await sleep(300);
+    const lightOpenTaps = await smallTaps(light, 'main');
+    const lightSide = await sideways(light);
+    const lightAxe = await axeBad(light);
+    check('flow: profile: the light look, everything open: no tap under 44px, no sideways scroll at 320px or 200% text, no axe problem', !lightOpenTaps.length && lightSide.w320 <= 1 && lightSide.w200 <= 1 && !lightAxe.length, JSON.stringify({lightOpenTaps, lightSide, lightAxe}));
+    check('flow: profile: no page errors (light)', !light.errs.length, light.errs.join(' | '));
+
+    // What others see of the same student is as it was: every badge listed, no fold, 6 medals first.
+    await until(() => owner('GET', `people/${A}/badges`), (v) => typeof v === 'string' && v.split(',').length === 11, 15000);
+    const other = await login2('dark', {}, 'chk2');
+    await open(other, `/u/${A}`, (v) => /Амжилтууд 11\/17/.test(v) && /Медалиуд 9/.test(v));
+    const [otherName] = (await heads(other)).map((h) => h.text);
+    const [otherListed, otherMedals] = [await listed(other), await medalsShown(other)];
+    check(
+      'flow: profile: another student sees the card as before: the name, all 11 badges listed with no fold, 6 of 9 medals and «Бүгдийг харах (9)»',
+      otherName === 'Нэгээ' && otherListed === 11 && (await toggleOf(other).count()) === 0 && otherMedals === 6 && (await textOf(other.locator('[data-medal-more]'))) === 'Бүгдийг харах (9)',
+      `${otherName}; ${otherListed} badges; ${otherMedals} medals`,
+    );
+    note(`profile: /u/<student> as a classmate sees it: page ${await height(other)}px`);
+
+    // The database 5s late: the card shows at once from the saved session (the name, the picture, «Миний тухай»), with a pulse
+    // for the class chip, the badges and the medals, and never a sentence that would be wrong; the name never changes after.
+    const wrong = /Одоогоор амжилт алга|Одоогоор медаль аваагүй/;
+    const late = await login2('dark', seen);
+    const held = await holdBack(late, /./, 5000);
+    await late.addInitScript((src) => {
+      window.__names = [];
+      window.__wrong = '';
+      new MutationObserver(() => {
+        const h = document.querySelector('main h1')?.textContent?.trim();
+        if (h && !window.__names.includes(h)) window.__names.push(h);
+        const m = (document.querySelector('main')?.textContent ?? '').match(new RegExp(src));
+        if (m && !window.__wrong.includes(m[0])) window.__wrong += `${m[0]} | `;
+      }).observe(document, {childList: true, subtree: true, characterData: true});
+    }, wrong.source);
+    const t0 = Date.now();
+    await late.goto(`${B}/profile`);
+    const frame = await late.locator('main h1').waitFor({timeout: 4000}).then(() => Date.now() - t0, () => null);
+    await sleep(1500);
+    const early = frame === null ? '' : await mainOf(late);
+    const pulses = frame === null ? 0 : await late.locator('main .animate-pulse').count();
+    check(
+      'flow: profile: database 5s late: the card shows within 2s, its name «Нэг Сурагч», pulses for the class, the badges and the medals, and no wrong sentence is shown',
+      frame !== null && frame < 2000 && /Нэг Сурагч/.test(early) && /Шалгах бичвэр/.test(early) && !/11_1/.test(early) && pulses >= 3 && !wrong.test(early) && !(await late.evaluate(() => window.__wrong)),
+      `${frame}ms; ${pulses} pulses; wrong: ${await late.evaluate(() => window.__wrong)}; ${early.slice(0, 300)}`,
+    );
+    const there = await until(() => mainOf(late), arrived, 25000);
+    await sleep(500);
+    const names = await late.evaluate(() => window.__names);
+    check(
+      'flow: profile: database 5s late: then the badges, the medals and «11_1 анги» come, the name never changed, and nothing wrong was shown on the way',
+      held.size > 0 && arrived(there) && /11_1 анги/.test(there) && names.length === 1 && names[0] === 'Нэг Сурагч' && !(await late.evaluate(() => window.__wrong)),
+      `${there.slice(0, 300)}; names: ${names.join(' → ')}; wrong: ${await late.evaluate(() => window.__wrong)}`,
+    );
+    check('flow: profile: database 5s late: no page errors', !late.errs.length, late.errs.join(' | '));
+  } finally {
+    for (const pg of pages) await pg.context().close().catch(() => {});
+    if (kept) await clearProfile(o, kept);
+  }
+}
+
 // The «Agent» runner (scripts/agent.mjs plan, as on its runs): a new split request starts; one the teacher dropped
 // stays dropped, and one with pages missing fails. The start is one step (a transaction), so a request dropped or removed
 // while the runner reads the list is not started or brought back.
@@ -1705,6 +1998,7 @@ async function main() {
       await flows(b, o);
       await resultsFlow(b, o);
       await gamesFlow(b, o);
+      await profileFlow(b, o);
       await learnFlow(b, o);
       await gameFlow(b, o);
       await keysFlow(b);
@@ -1725,4 +2019,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {serve, stop, seed, seedResults, clearResults, seedGames, clearGames, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, gameFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};
+module.exports = {serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, profileFlow, gameFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};
