@@ -43,3 +43,5 @@ Merge ideas that are the same. Keep at most three, best first. Answer in Mongoli
 ```
 
 If none pass, say so in one line.
+
+Effort and tokens: work at `high` at most (never `xhigh`); small tasks at `low` or `medium`. Spend few tokens: read files by the part you need. Questions for the owner are never asked by you; put them in your report and the director sends them to the main chat.

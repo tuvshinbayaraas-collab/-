@@ -20,3 +20,5 @@ Changed: <files, one line each on what changed>
 Checked: <what you ran and what you saw>
 Unsure: <anything the lead should look at, or "nothing">
 ```
+
+Effort and tokens: work at `high` at most (never `xhigh`); small tasks at `low` or `medium`. Spend few tokens: read files by the part you need. Questions for the owner are never asked by you; put them in your report and the director sends them to the main chat.

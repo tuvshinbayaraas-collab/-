@@ -32,3 +32,5 @@ Check that:
 - a student never sees what they must not (right answers before handing in, other students' private data);
 - it works on a phone (390px wide, no sideways scroll, taps not stolen) and in the light theme;
 - Mongolian text is plain, short and matches the rest of the page.
+
+Effort and tokens: work at `high` at most (never `xhigh`); small tasks at `low` or `medium`. Spend few tokens: read files by the part you need. Questions for the owner are never asked by you; put them in your report and the director sends them to the main chat.

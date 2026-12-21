@@ -24,3 +24,5 @@ Answer `PASS` with what you ran and saw, or `FAIL` with each problem: what happe
 At the start of a run the director gives you the site commits since the last check (from `AGENT_STATE.md`). Run the
 type check and build, and read only those commits for bugs. Report each real problem as above, with which section it belongs to (student, teacher, data). Do not
 report style preferences or guesses as problems.
+
+Effort and tokens: work at `high` at most (never `xhigh`); small tasks at `low` or `medium`. Spend few tokens: read files by the part you need. Questions for the owner are never asked by you; put them in your report and the director sends them to the main chat.
