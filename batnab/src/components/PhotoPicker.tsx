@@ -7,22 +7,28 @@ import {useSettings} from '../lib/settings';
 import Avatar from './Avatar';
 import Sheet from './Sheet';
 
-const primary = 'rounded-full bg-blue-500 py-2.5 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50';
-const secondary = 'flex items-center justify-center gap-2 rounded-full bg-neutral-800 px-4 py-2.5 text-sm font-semibold hover:bg-neutral-700 disabled:opacity-50';
+const primary = 'min-h-11 rounded-full bg-blue-500 py-2.5 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50';
+// «Хадгалах» with nothing to save yet, or the database not answered yet: quiet, and pressed it says why.
+const quiet = 'min-h-11 rounded-full bg-neutral-800 py-2.5 text-sm font-semibold text-neutral-400';
+const secondary = 'flex min-h-11 items-center justify-center gap-2 rounded-full bg-neutral-800 px-4 py-2.5 text-sm font-semibold hover:bg-neutral-700 disabled:opacity-50';
+const SAME = 'Зураг солиогүй байна. Нэгийг сонгоод хадгална.';
 
 const saveError = (e: unknown) => (/permission/i.test((e as Error)?.message ?? '') ? 'Хадгалж чадсангүй. Эрх хүрэхгүй байна.' : authError(e));
 
 /**
  * Changing one's picture: a photo (camera or gallery on a phone; choose, drop or paste on a PC) placed in a round frame
  * before it is saved, the first letter of one's name in a colour of one's own, or one of the ready-made pictures. While
- * the teacher has photos off, only the letter and the ready-made ones.
+ * the teacher has photos off, only the letter and the ready-made ones. `wait` (a sentence) while the database hasn't
+ * answered yet: nothing is saved, «Хадгалах» looks quiet, and pressed it says that.
  */
-export default function PhotoPicker({name, photo, frame, onSave, onClose}: {name: string; photo?: string; frame?: string; onSave: (photo: string | null) => Promise<void>; onClose: () => void}) {
+export default function PhotoPicker({name, photo, frame, wait, onSave, onClose}: {name: string; photo?: string; frame?: string; wait?: string; onSave: (photo: string | null) => Promise<void>; onClose: () => void}) {
   const allowed = useSettings()?.photos !== false;
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   const [choice, setChoice] = useState<string | null>(photo ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // What a press that saved nothing said: the picture isn't changed, or the database hasn't answered.
+  const [said, setSaid] = useState<'same' | 'wait' | null>(null);
   const [dragging, setDragging] = useState(false);
   const [touch] = useState(() => matchMedia('(pointer: coarse)').matches);
   const galleryRef = useRef<HTMLInputElement>(null);
@@ -38,6 +44,7 @@ export default function PhotoPicker({name, photo, frame, onSave, onClose}: {name
     }
   };
   const save = async (value: string | null) => {
+    if (wait) return setSaid('wait');
     setBusy(true);
     setError('');
     try {
@@ -109,11 +116,12 @@ export default function PhotoPicker({name, photo, frame, onSave, onClose}: {name
   if (img && allowed)
     return (
       <Sheet title="Зургаа тааруулах" sub={touch ? 'Чирж байрлуулаад, хоёр хуруугаар эсвэл доорх гулсуулагчаар томруулна.' : 'Чирж байрлуулаад, хулганы дугуйгаар эсвэл гулсуулагчаар томруулна.'} onClose={onClose}>
-        <Editor key={img.src} img={img} busy={busy} error={error} onBack={() => setImg(null)} onSave={(url) => save(url)} />
+        <Editor key={img.src} img={img} busy={busy} error={error} quiet={!!wait} note={said === 'wait' && wait ? wait : ''} onBack={() => setImg(null)} onSave={(url) => save(url)} />
       </Sheet>
     );
 
   const unchanged = choice === (photo ?? null);
+  const note = (said === 'same' && unchanged ? SAME : '') || (said === 'wait' && wait) || '';
   return (
     <Sheet title="Зураг солих" sub={allowed ? 'Өөрийн зураг, нэрийн үсэг эсвэл бэлэн дүрсээс сонгоно.' : undefined} onClose={onClose}>
       <div className="flex justify-center">
@@ -166,16 +174,21 @@ export default function PhotoPicker({name, photo, frame, onSave, onClose}: {name
         })}
       </div>
       {choice && (
-        <button type="button" onClick={() => setChoice(null)} className="mt-4 flex items-center gap-2 rounded-full px-1 text-sm text-neutral-400 hover:text-neutral-200">
+        <button type="button" onClick={() => setChoice(null)} className="hit mt-4 flex items-center gap-2 rounded-full px-1 text-sm text-neutral-400 hover:text-neutral-200">
           <UserRound size={16} /> Зураггүй болгох
         </button>
       )}
       {error && <p className="mt-3 rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
+      {note && (
+        <p role="status" className="mt-3 text-sm text-amber-300">
+          {note}
+        </p>
+      )}
       <div className="mt-5 grid grid-cols-2 gap-2">
         <button type="button" onClick={onClose} className={secondary}>
           Болих
         </button>
-        <button type="button" disabled={busy || unchanged} onClick={() => save(choice)} className={primary}>
+        <button type="button" disabled={busy} aria-disabled={unchanged || !!wait || undefined} onClick={() => (unchanged ? setSaid('same') : save(choice))} className={unchanged || wait ? quiet : primary}>
           {busy ? 'Хадгалж байна…' : 'Хадгалах'}
         </button>
       </div>
@@ -207,7 +220,7 @@ function LetterButton({name, label, bg, on, onClick}: {name: string; label: stri
 }
 
 /** The picture in a square with a round window over it: drag to move it, pinch, scroll or slide to zoom. */
-function Editor({img, busy, error, onBack, onSave}: {img: HTMLImageElement; busy: boolean; error: string; onBack: () => void; onSave: (url: string) => void}) {
+function Editor({img, busy, error, quiet: waiting, note, onBack, onSave}: {img: HTMLImageElement; busy: boolean; error: string; quiet: boolean; note: string; onBack: () => void; onSave: (url: string) => void}) {
   const frameRef = useRef<HTMLDivElement>(null);
   const [frame, setFrame] = useState(0);
   const [crop, setCrop] = useState<Crop>({x: 0, y: 0, zoom: 1});
@@ -331,7 +344,7 @@ function Editor({img, busy, error, onBack, onSave}: {img: HTMLImageElement; busy
         <div className="pointer-events-none absolute inset-0 rounded-full shadow-[0_0_0_9999px_rgba(0,0,0,0.6)] ring-2 ring-white/80" />
       </div>
       <div className="mx-auto mt-4 flex max-w-[300px] items-center gap-3">
-        <button type="button" onClick={() => setCrop((c) => zoomed(c, c.zoom - 0.25))} aria-label="Жижигрүүлэх" className="rounded-full p-1.5 text-neutral-400 hover:bg-neutral-800">
+        <button type="button" onClick={() => setCrop((c) => zoomed(c, c.zoom - 0.25))} aria-label="Жижигрүүлэх" className="hit rounded-full p-1.5 text-neutral-400 hover:bg-neutral-800">
           <Minus size={18} />
         </button>
         <input
@@ -342,18 +355,23 @@ function Editor({img, busy, error, onBack, onSave}: {img: HTMLImageElement; busy
           value={crop.zoom}
           onChange={(e) => setCrop((c) => zoomed(c, Number(e.target.value)))}
           aria-label="Томруулах"
-          className="min-w-0 flex-1 accent-blue-500"
+          className="h-11 min-w-0 flex-1 accent-blue-500"
         />
-        <button type="button" onClick={() => setCrop((c) => zoomed(c, c.zoom + 0.25))} aria-label="Томруулах" className="rounded-full p-1.5 text-neutral-400 hover:bg-neutral-800">
+        <button type="button" onClick={() => setCrop((c) => zoomed(c, c.zoom + 0.25))} aria-label="Томруулах" className="hit rounded-full p-1.5 text-neutral-400 hover:bg-neutral-800">
           <Plus size={18} />
         </button>
       </div>
       {(failed || error) && <p className="mt-3 rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-300">{failed || error}</p>}
+      {note && (
+        <p role="status" className="mt-3 text-sm text-amber-300">
+          {note}
+        </p>
+      )}
       <div className="mt-5 grid grid-cols-2 gap-2">
         <button type="button" onClick={onBack} className={secondary}>
           Болих
         </button>
-        <button type="button" disabled={busy || !frame} onClick={finish} className={primary}>
+        <button type="button" disabled={busy || !frame} aria-disabled={waiting || undefined} onClick={finish} className={waiting ? quiet : primary}>
           {busy ? 'Хадгалж байна…' : 'Хадгалах'}
         </button>
       </div>

@@ -173,19 +173,25 @@ function Row({d, me, st, rival, note, hot, tone}: {d: Duel; me: string; st: Duel
   );
 }
 
-/** Picking a classmate and a game, then the duel's page (where the challenger can play first). */
+/**
+ * Picking a classmate and a game, then the duel's page (where the challenger can play first). With nobody chosen «Invite» looks
+ * quiet (not greyed out) and, pressed, says what is missing; it is disabled only while the invitation is on its way.
+ */
 export function ChallengeSheet({me, roster, onClose, game: first, to}: {me: string; roster: Record<string, string> | null; onClose: () => void; game?: GameId; to?: string}) {
   const [who, setWho] = useState<string | null>(to ?? null);
   const [g, setG] = useState<GameId>(first ?? 'sprint');
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [need, setNeed] = useState(false);
   const list = Object.entries(roster ?? {})
     .filter(([u]) => u !== me)
     .sort((a, b) => a[1].localeCompare(b[1], 'mn'));
   const shown = list.filter(([, n]) => nameHas(q, n));
+  const missing = roster === null ? 'Ангийн жагсаалт ачаалж байна.' : !list.length ? 'Урих сурагч алга.' : 'Хэнийг урихаа сонгоно уу.';
   const go = () => {
-    if (!who) return;
+    if (busy) return;
+    if (!who) return setNeed(true);
     setBusy(true);
     setErr('');
     challenge(who, g).then(
@@ -250,11 +256,17 @@ export function ChallengeSheet({me, roster, onClose, game: first, to}: {me: stri
         </div>
       )}
       {err && <p className="mt-3 text-sm text-red-400">{err}</p>}
+      {need && !who && (
+        <p role="status" className="mt-3 text-sm text-amber-300">
+          {missing}
+        </p>
+      )}
       <button
         type="button"
-        disabled={!who || busy}
+        disabled={busy}
+        aria-disabled={!who || undefined}
         onClick={go}
-        className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-rose-500 px-5 py-3 font-semibold text-black hover:bg-rose-400 disabled:opacity-50"
+        className={`mt-4 flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 font-semibold disabled:opacity-50 ${who ? 'bg-rose-500 text-black hover:bg-rose-400' : 'bg-rose-500/20 text-rose-100 ring-1 ring-rose-400/50 hover:bg-rose-500/30'}`}
         data-duel-send
       >
         {busy ? <Loader2 size={18} className="animate-spin motion-reduce:animate-none" /> : <Swords size={18} />} <span lang="en">Invite</span>
