@@ -32,3 +32,5 @@ Answer `ACCEPT`, or `FIX:` followed by a new task. Check that:
 - scores still come out right (`lib/keys.ts` `grade`, the leaderboard and weekly reset in `pages/admin/data.ts`);
 - a change to the shape of stored data still reads what is already stored;
 - nothing writes to the real database: tests run on the emulators only.
+
+Effort and tokens: work at `high` at most (never `xhigh`); small tasks at `low` or `medium`. Spend few tokens: read files by the part you need. Questions for the owner are never asked by you; put them in your report and the director sends them to the main chat.

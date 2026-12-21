@@ -18,3 +18,5 @@ Propose up to five ideas, in plain Mongolian, one line each:
 ```
 
 Prefer small ideas with a clear gain. Don't build or change anything.
+
+Effort and tokens: work at `high` at most (never `xhigh`); small tasks at `low` or `medium`. Spend few tokens: read files by the part you need. Questions for the owner are never asked by you; put them in your report and the director sends them to the main chat.

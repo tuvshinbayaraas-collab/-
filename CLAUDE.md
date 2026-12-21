@@ -101,10 +101,14 @@ Files the main chat is changing are listed in `AGENT_STATE.md` under «Үндс�
 don't plan changes to them and workers don't edit them, to keep its branch and ours from conflicting. A request or fix
 that needs one is reported to the main chat instead.
 
-The main chat may start a run at once, instead of waiting up to 5 hours, by firing the scheduled task
+The main chat may start a run at once, instead of waiting for the next run, by firing the scheduled task
 `trig_01LQq1Ys4Ag7SMnhWwh3ZpK9`. If a run is already working, the request waits for the next one.
 
 ## Decisions: the main chat answers, the owner is not waited for
+
+Everything that concerns the owner (questions, permissions, anything only they can do) goes through the main chat only.
+Never ask the owner in another chat and never send PushNotification. If the main chat does not answer for a long
+time, do the other tasks meanwhile.
 
 From 2026-12-18 the owner works elsewhere and may not answer. They confirmed this themselves in the main chat and in the
 chat that runs the team: the work and the merges go on without them. So a run does not stop to wait for the owner:
@@ -164,9 +168,9 @@ is ever asked for: short Mongolian, plain words, no code, no file paths unless a
 
 If nothing needed doing, one line is enough: «Бүх зүйл хэвийн.»
 
-## Each run (every 5 hours)
+## Each run (twice a day)
 
-The owner's scheduled task starts a new session every 5 hours on the agents' branch `claude/friendly-thompson-0k41b5`.
+The owner's scheduled task starts a new session twice a day (09:33 and 21:33 Ulaanbaatar time) on the agents' branch `claude/friendly-thompson-0k41b5`.
 It holds the site's code, the team's files and `AGENT_STATE.md` (queue, work done, decisions waiting, ideas already
 proposed, last check). One run:
 
@@ -201,9 +205,14 @@ proposed, last check). One run:
 Working efficiently:
 - Give leads and workers the paths and line numbers you already know, so nobody searches twice.
 - Emulator and browser tests only when a change affects what a page does; otherwise the type check and build.
-- The owner chose Sonnet 5.5 at `xhigh` effort for the whole team (2026-12-18). The run session itself is started with
-  that (the dispatcher's `create_session` sets `model: claude-sonnet-5-5`, `effort: xhigh`). The director starts every lead,
-  worker and idea maker with the Agent tool's `model: sonnet` and `effort: xhigh`. Their files say `model: sonnet`.
+- Effort and token use (owner's own words, 2026-12-21: tokens went too fast, all chats stopped for two days when the
+  7-day limit hit 100%). Model Sonnet 5.5. Default effort `high`; small work (state edits, merges, one-line fixes) `low`
+  or `medium`; `high` only for hard work. **Never `xhigh`.** The dispatcher starts the run session with
+  `model: claude-sonnet-5-5`, `effort: high`. The director starts every lead, worker and idea maker with the Agent
+  tool's `model: sonnet` and an `effort` chosen the same way. Their files say `model: sonnet`.
+- Usage limit: when the 5-hour or the 7-day usage reaches 70%, start no new work. Push what is done, then wait for the
+  reset. If the usage cannot be read, the main chat pauses the schedule when needed.
+- One page per run.
 - Fewer agents (the owner asked to cut token use, 2026-12-18): one worker and one checker (the quality lead) for a page. The
   section lead plans only when a page needs a plan the director cannot write from the code, and reviews only when the
   checker found something. Read files and logs by the part you need (`sed -n`, `grep`), not whole. Don't read a page's
