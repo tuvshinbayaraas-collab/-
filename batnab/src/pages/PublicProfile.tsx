@@ -184,7 +184,7 @@ export default function PublicProfile({uid, self}: {uid: string; self?: Self}) {
             </span>
             {/* The badges in a row at the side, as Discord shows them; all of them, named, further down. */}
             {earned.length > 0 && (
-              <span className="on-card mt-3 flex items-center gap-1 rounded-lg px-2 py-1 text-lg leading-none" role="img" aria-label={`${earned.length} амжилт`}>
+              <span className="on-card mt-3 flex min-w-0 flex-wrap items-center gap-1 rounded-lg px-2 py-1 text-lg leading-none" role="img" aria-label={`${earned.length} амжилт`}>
                 {earned.slice(0, 6).map((b) => (
                   <span key={b.id} aria-hidden title={b.name}>
                     {b.icon}
