@@ -12,7 +12,20 @@
 //                            (short, no sideways scroll, no tap under 44px), the teacher's preview, the results page with a
 //                            week's attempts: short, the list first, six rows and «Бүгдийг харах», folds, keys held back, the
 //                            games page with its duels and boards: short, no tap under 44px, a long name wrapping, nothing wrong
-//                            shown while its data is late, its heading at once, nothing written by opening it);
+//                            shown while its data is late, its heading at once, nothing written by opening it, the invite
+//                            sheet's «Invite» with nobody chosen: quiet, not disabled or faded, 44px, 4.5:1 in both looks,
+//                            and pressed it says what is missing and writes nothing; the profile page (/profile) with 9 medals
+//                            and 11 badges: short, drawn at once with a pulse for what is still coming (never «Одоогоор амжилт
+//                            алга» before it has come, the name unchanged, even with the database 5s late), «Амжилтууд» folded,
+//                            the first 3 medals, no tap under 44px, no sideways scroll, both looks and every profile colour,
+//                            and what others see of the same student as before, the badges' strip at the picture's side inside the
+//                            card at 320px and 200% text); «Профайл засах» (/profile?edit=1) and its sheets: short (412px: 1230px or
+//                            less, rows 62px or less), no tap under 44px and nothing cut with «…» in the page and every sheet (the
+//                            picture's and its crop view too), no sideways scroll (320px, 200% text), both looks; nothing written
+//                            («Хадгалах», «Арилгах», Enter) before the database has answered: quiet button, one line, the sheet and
+//                            what was typed kept, and written once it has; nothing locked, open or titled before what is earned has
+//                            come (a tap says it is being looked up; a pulse for the titles) and right when it has; the picture's
+//                            «Хадгалах» and the password's «Солих» quiet (aria-disabled, not faded) and saying why when pressed;
 //                            notes the student's buttons under 44px (not a failure: the list to work down).
 // Needs firebase-tools (npx fetches it) and Playwright with its Chromium. Exit code 1 when anything failed.
 const {spawn, execSync} = require('child_process');
@@ -330,8 +343,9 @@ async function usage() {
 
 // Holds back what one page's database says about `what` (a word of a path, or a pattern for several) by `ms`: a query's push and its «ok» reply are held
 // together, in order (held apart, the SDK would take the early reply for an empty answer); the rest goes through at once.
-// Gives back the set of queries asked about `what` (empty: nothing was asked, so nothing held).
-async function holdBack(page, what, ms = 6000) {
+// Gives back the set of queries asked about `what` (empty: nothing was asked, so nothing held). `sent` (an array), if given, takes
+// what the page sends up (see watchSocket: a listen is `q`, a write `p`, `m` or `o`).
+async function holdBack(page, what, ms = 6000, sent = null) {
   const asked = new Set();
   const has = (text) => (what instanceof RegExp ? what.test(text) : text.includes(what));
   await page.routeWebSocket(/127\.0\.0\.1:9000/, (ws) => {
@@ -339,6 +353,7 @@ async function holdBack(page, what, ms = 6000) {
     ws.onMessage((msg) => {
       try {
         const j = JSON.parse(msg);
+        if (sent && ['q', 'p', 'm', 'o'].includes(j.d?.a)) sent.push({a: j.d.a, p: String(j.d.b?.p), keys: Object.keys(j.d.b?.d ?? {}).join(',')});
         if (j.d?.a === 'q' && has(String(j.d.b?.p))) asked.add(j.d.r);
       } catch {
         // not JSON: passed on as it is
@@ -1074,6 +1089,40 @@ async function clearGames(o, was) {
   for (const [x, v] of Object.entries(was)) await (v === null ? owner('DELETE', x) : owner('PUT', x, v));
 }
 
+// What «Профайл» (/profile) shows for a student who has done a lot, made up: 4 tests tried (one perfect), a streak of 30, 12
+// problems learned, 6 weeks of history, a finished topic answered right, a question asked, 7 weeks' test medals and 2 games'
+// (11 of the 17 badges, 9 medals), a frame and a banner, and their name in the class list. seedProfile puts it in and gives back
+// what was there (with the medals' keys, for what the phone has already seen celebrated); clearProfile puts that back.
+async function seedProfile(o) {
+  const [A, now] = [o.A.localId, Date.now()];
+  const week = now - ((now - 144_000_000) % (7 * DAY));
+  const last = Number(gameRound()) - 14 * DAY;
+  const was = {};
+  for (const x of [`stats/${A}`, `history/${A}`, `medals/${A}`, `gameMedals/${A}`, `topicProgress/${A}/CHK`, `users/${A}`, `people/${A}`, `pub/${A}`, `results/${A}`, 'classRoster/CA', ...Object.keys(RESULT_KEYS).map((t) => `keys/${t}`)])
+    was[x] = await owner('GET', x);
+  await seedResults(o);
+  const medals = {};
+  const history = {};
+  [1, 2, 3, 1, 2, 3, 1].forEach((place, i) => {
+    const w = week - (i + 1) * 7 * DAY;
+    const round = Math.floor((w - 1_793_376_000_000) / (7 * DAY)) + 1;
+    medals[`${w}_1A`] = {place, test: '1A', score: 30 - 2 * place, total: 30, ...(round > 0 ? {round} : {})};
+    if (i < 6) history[w] = {'1A': {score: 14 + 2 * (5 - i), total: 30, n: 1}};
+  });
+  const games = {[`${last}_sprint`]: {game: 'sprint', place: 1, score: 410}, [`${last - 14 * DAY}_g24`]: {game: 'g24', place: 2, score: 120}};
+  await owner('PATCH', `stats/${A}`, {best: 30, learned: 12, streak: 3});
+  await owner('PUT', `history/${A}`, history);
+  await owner('PUT', `medals/${A}`, medals);
+  await owner('PUT', `gameMedals/${A}`, games);
+  await owner('PUT', `topicProgress/${A}/CHK`, {c1: {a: 'B', at: now - 3 * DAY}, c2: {a: '25', at: now - 3 * DAY}, c3: {a: 'A', at: now - 3 * DAY}});
+  await owner('PATCH', `users/${A}`, {frame: 'sky', banner: 'sea'});
+  await owner('PATCH', 'classRoster/CA', {[A]: 'Нэг Сурагч'});
+  return {was, seen: [...Object.keys(medals), ...Object.keys(games)]};
+}
+async function clearProfile(o, was) {
+  for (const [x, v] of Object.entries(was)) await (v === null ? owner('DELETE', x) : owner('PUT', x, v));
+}
+
 // «Миний дүнгүүд» (/results) with those 7 attempts, on a phone: short, the list first (the page's main action: a row opens
 // that attempt), six rows and «Бүгдийг харах (7)», the per-test numbers and the topics in closed folds, no tap under 44px, the
 // headings in order, nothing shown from keys not yet read (a pulse, never «—» or «…», and no «Юуг давтах вэ» from some of the
@@ -1345,6 +1394,35 @@ async function gamesFlow(b, o) {
     });
     return ax.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}(${v.impact}) ${v.where}`);
   };
+  // The invite sheet's «Invite» button: how it looks and what it says about itself.
+  const sendState = (pg) =>
+    pg.locator('[data-duel-send]').evaluate((e) => {
+      const c = getComputedStyle(e);
+      return {disabled: e.hasAttribute('disabled'), aria: e.getAttribute('aria-disabled'), opacity: c.opacity, bg: c.backgroundColor, height: e.getBoundingClientRect().height};
+    });
+  // An element's text colour against what is behind it (its own tint over the panel under it), as a WCAG ratio. axe leaves a
+  // button with aria-disabled out of its contrast rule, so the quiet button is measured here.
+  const contrastOf = async (pg, sel) => {
+    if (!(await pg.locator(sel).count())) return 0;
+    return pg.locator(sel).first().evaluate((el) => {
+      const cv = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
+      const px = () => [...cv.getImageData(0, 0, 1, 1).data];
+      const paint = (c) => {
+        cv.fillStyle = c;
+        cv.fillRect(0, 0, 1, 1);
+      };
+      paint('#fff');
+      const chain = [];
+      for (let e = el; e; e = e.parentElement) chain.unshift(getComputedStyle(e).backgroundColor);
+      chain.forEach(paint);
+      const bg = px();
+      paint(getComputedStyle(el).color);
+      const fg = px();
+      const lum = ([r, g, b]) => [r, g, b].map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const [hi, lo] = [lum(fg), lum(bg)].sort((x, y) => y - x);
+      return Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100;
+    });
+  };
   const was = await seedGames(o);
   const pages = [];
   const login2 = async (look) => {
@@ -1424,6 +1502,37 @@ async function gamesFlow(b, o) {
     check('flow: games: no tap under 44px in the invite sheet (the games, the search field, the classmates)', !sheetSmall.length && !!search && search.height >= 43.5 && whoText.includes(LONG_NAME), `${sheetSmall.slice(0, 8).join(', ')}; search ${JSON.stringify(search)}; ${whoText}`);
     const sheetSide = await sideways(dark);
     check('flow: games: the invite sheet doesn\'t scroll sideways or cut a name with «…» at 320px or 200% text', !loose(sheetSide.w320) && !loose(sheetSide.w200), JSON.stringify(sheetSide));
+    // «Invite» with nobody chosen: quiet but not greyed out (no `disabled`, full opacity, 44px high, text 4.5:1 or more).
+    const A = o.A.localId;
+    const quiet = await sendState(dark);
+    const quietInk = await contrastOf(dark, '[data-duel-send]');
+    check('flow: games: invite sheet: with nobody chosen «Invite» isn\'t disabled (aria-disabled instead), isn\'t faded, is 44px high and reads at 4.5:1 (dark)', !quiet.disabled && quiet.aria === 'true' && quiet.opacity === '1' && quiet.height >= 43.5 && quietInk >= 4.5, JSON.stringify({quiet, quietInk}));
+    // Pressed: the sheet stays, one line says what is missing, and nothing is written.
+    const dbNow = async () => JSON.stringify([await owner('GET', 'duels'), await owner('GET', `duelsOf/${A}`), await owner('GET', `duelLast/${A}`)]);
+    const dbBefore = await dbNow();
+    await dark.locator('[data-duel-send]').click({force: true});
+    const said = await until(() => textOf(dark.locator('[role=dialog] [role=status]')), (v) => v !== '', 4000);
+    await sleep(800);
+    const saidInk = await contrastOf(dark, '[role=dialog] [role=status]');
+    check('flow: games: invite sheet: pressing «Invite» with nobody chosen keeps the sheet, says «Хэнийг урихаа сонгоно уу.» (4.5:1) and writes no duel', (await dark.locator('[role=dialog]').count()) === 1 && said === 'Хэнийг урихаа сонгоно уу.' && saidInk >= 4.5 && (await dbNow()) === dbBefore, `${said}; ${saidInk}; ${(await dbNow()) === dbBefore ? 'db same' : 'db changed'}`);
+    const lineSide = await sideways(dark);
+    const sheetAxe = await axeBad(dark);
+    check('flow: games: invite sheet: with the line shown nothing scrolls sideways or is cut with «…» at 320px or 200% text, and axe finds no serious problem (dark)', !loose(lineSide.w320) && !loose(lineSide.w200) && !sheetAxe.length, JSON.stringify({lineSide, sheetAxe}));
+    // The class list empty (only the student is in it): the line says there is no one to invite; then the class is back.
+    const roster = await owner('GET', 'classRoster/CA');
+    await owner('PUT', 'classRoster/CA', {[A]: 'Нэг Сурагч'});
+    await dark.locator('[data-duel-who]').first().waitFor({state: 'detached', timeout: 5000}).catch(() => {});
+    await dark.locator('[data-duel-send]').click({force: true});
+    const none = await until(() => textOf(dark.locator('[role=dialog] [role=status]')), (v) => v === 'Урих сурагч алга.', 4000);
+    await owner('PUT', 'classRoster/CA', roster);
+    await dark.locator('[data-duel-who=chkg1]').waitFor({timeout: 5000}).catch(() => {});
+    check('flow: games: invite sheet: with no one else in the class the line says «Урих сурагч алга.»', none === 'Урих сурагч алга.', none);
+    // Someone chosen: the line is gone, aria-disabled is gone, and the button is solid (no tint over the panel).
+    await dark.locator('[data-duel-who=chkg1]').click();
+    await sleep(300);
+    const solid = await sendState(dark);
+    const lines = await dark.locator('[role=dialog] [role=status]').count();
+    check('flow: games: invite sheet: choosing a classmate takes the line and aria-disabled away and makes «Invite» solid', lines === 0 && solid.aria === null && !solid.disabled && solid.bg !== quiet.bg && !/\//.test(solid.bg) && /\//.test(quiet.bg), JSON.stringify({lines, solid, quietBg: quiet.bg}));
     await dark.keyboard.press('Escape');
     await dark.locator('[role=dialog]').waitFor({state: 'detached', timeout: 5000}).catch(() => {});
     // The guards (they pass before the change too): nothing heavy is loaded for the page, and opening it writes nothing of its own.
@@ -1443,6 +1552,19 @@ async function gamesFlow(b, o) {
     const lightAxe = await axeBad(light);
     check('flow: games: the light look: the numbers, no tap under 44px, no axe problem, nothing sideways or cut at 320px or 200% text', arrived(await mainOf(light)) && !lightSmall.length && !lightAxe.length && !loose(lightSide.w320) && !loose(lightSide.w200), JSON.stringify({lightSmall, lightAxe, lightSide}));
     await sweep(light, '/games', 'student light /games (duels, boards)', {text200: true});
+    // The invite sheet in the light look: the quiet «Invite» and the line it says when pressed read at 4.5:1 and have no axe problem.
+    await light.locator('[data-duel-new]').click({timeout: 5000});
+    await light.locator('[role=dialog]').waitFor({timeout: 5000});
+    await sleep(800);
+    const lightQuiet = await contrastOf(light, '[data-duel-send]');
+    const lightQuietAxe = await axeBad(light);
+    await light.locator('[data-duel-send]').click({force: true});
+    await light.locator('[role=dialog] [role=status]').waitFor({timeout: 4000}).catch(() => {});
+    const lightLine = await contrastOf(light, '[role=dialog] [role=status]').catch(() => 0);
+    const lightLineAxe = await axeBad(light);
+    note(`games: invite sheet, nobody chosen: «Invite» text contrast ${quietInk}:1 dark, ${lightQuiet}:1 light; its line ${saidInk}:1 dark, ${lightLine}:1 light`);
+    check('flow: games: the light look: the invite sheet\'s quiet «Invite» and its line read at 4.5:1 and have no axe problem', lightQuiet >= 4.5 && lightLine >= 4.5 && !lightQuietAxe.length && !lightLineAxe.length, JSON.stringify({lightQuiet, lightLine, lightQuietAxe, lightLineAxe}));
+    await light.keyboard.press('Escape');
     check('flow: games: no page errors (light)', !light.errs.length, light.errs.join(' | '));
 
     // The boards, the day's try, the streak, the duels and the class list 6s late (the settings come at once): the heading and the
@@ -1484,7 +1606,14 @@ async function gamesFlow(b, o) {
     const inviteEarly = shown ? await textOf(invite) : '';
     const namePulses = shown ? await invite.locator('.animate-pulse').count() : 0;
     const standIn = await names.evaluate(() => window.__stand === true);
+    // «Invite» pressed while the class list is still on its way: the line says so (and sends nothing).
+    await names.locator('[data-duel-new]').click({timeout: 3000}).catch(() => {});
+    await sleep(800);
+    await names.locator('[data-duel-send]').click({force: true, timeout: 3000}).catch(() => {});
+    const loading = await until(() => textOf(names.locator('[role=dialog] [role=status]')), (v) => v !== '', 3000);
+    await names.keyboard.press('Escape');
     const named = await until(() => textOf(names.locator('[data-duel-invite=chkd1]')), (v) => /Дорж урилаа/.test(v), 15000);
+    check('flow: games: class list late: «Invite» pressed with nobody chosen says «Ангийн жагсаалт ачаалж байна.»', loading === 'Ангийн жагсаалт ачаалж байна.', loading);
     check('flow: games: class list late: an invitation shows with a pulse for the name, never «Ангийн сурагч», then «Дорж урилаа»', shown && namePulses === 1 && !standIn && !/Ангийн сурагч|Дорж/.test(inviteEarly) && /Дорж урилаа/.test(named), `${shown}; pulses ${namePulses}; stand-in ${standIn}; ${inviteEarly} → ${named}`);
 
     // The database 5s late: the heading shows at once from the saved session (not a loading page until the settings come).
@@ -1517,6 +1646,680 @@ async function gamesFlow(b, o) {
     await owner('PUT', 'settings/games', true);
     for (const pg of pages) await pg.context().close().catch(() => {});
     await clearGames(o, was);
+  }
+}
+
+// «Профайл» (/profile: the student's own profile as others see it) with that data and with none, on a phone: short (the height at
+// 412px), drawn at once from the saved session (the heading, with the name that never changes after, and a pulse for the class
+// chip, the badges and the medals while they come: never «Одоогоор амжилт алга» or «Одоогоор медаль аваагүй» before they have, even
+// with the database 5s late), «Амжилтууд» folded to one line (a button with N/17 and a chevron, 44px; no fold when there are none),
+// the first 3 medals and then all, the table fold with its chevron, no tap under 44px (shut and open), the headings in order, no
+// sideways scroll (320px, 200% text), both looks (the count and the chevron read on every profile colour, in both), what others
+// see of the same student as before (all the badges listed, 6 medals first); and no heavy part loaded.
+async function profileFlow(b, o) {
+  const A = o.A.localId;
+  const phone = devices['Pixel 7'];
+  const mainOf = (pg) => textOf(pg.locator('main'));
+  const height = (pg) => pg.evaluate(() => document.documentElement.scrollHeight);
+  const heads = (pg) => pg.evaluate(() => [...document.querySelectorAll('main h1, main h2, main h3, main h4, main h5, main h6')].map((h) => ({level: +h.tagName[1], text: h.innerText.replace(/\s+/g, ' ').trim()})));
+  // Everything that has come once the badges, the medals and the page's lower part are in.
+  const arrived = (v) => /Амжилтууд 11\/17/.test(v) && /Медалиуд 9/.test(v) && /Бүх амжилт/.test(v) && /Ахиц/.test(v);
+  const open = async (pg, url = '/profile', pred = arrived) => {
+    await pg.goto(`${B}${url}`);
+    await until(() => mainOf(pg), pred, 20000);
+    await sleep(1200);
+  };
+  // The card's «Амжилтууд» heading, its button, and the box around them; the medals.
+  const badgesHead = (pg) => pg.getByRole('heading', {name: /^Амжилтууд/});
+  const toggleOf = (pg) => badgesHead(pg).getByRole('button');
+  const listed = (pg) => badgesHead(pg).locator('xpath=..').locator('li').count();
+  const medalsShown = (pg) => pg.locator('[data-medals] li[data-medal]').count();
+  const expanded = (loc) => loc.getAttribute('aria-expanded', {timeout: 3000}).catch(() => null);
+  const axeBad = async (pg) => {
+    await pg.addScriptTag({content: AXE}).catch(() => {});
+    const ax = await pg.evaluate(async () => {
+      const r = await window.axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']}, resultTypes: ['violations']});
+      return r.violations.map((v) => ({id: v.id, impact: v.impact, where: v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(', ')}));
+    });
+    return ax.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}(${v.impact}) ${v.where}`);
+  };
+  // The page wider than the screen (0: fits), at 320px and at 390px with 200% text; the size is put back.
+  const sideways = async (pg) => {
+    const vp = pg.viewportSize();
+    const wide = () => pg.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    await pg.setViewportSize({width: 320, height: 640});
+    await sleep(500);
+    const w320 = await wide();
+    await pg.setViewportSize({width: 390, height: 664});
+    await pg.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+    await sleep(600);
+    const w200 = await wide();
+    await pg.evaluate(() => (document.documentElement.style.fontSize = ''));
+    await pg.setViewportSize(vp);
+    await sleep(300);
+    return {w320, w200};
+  };
+  // The badges' strip at the picture's side against the card's edge, at 320px and at 390px with 200% text (how far it sticks out
+  // past the card's right edge: 0 or less is inside); the size is put back.
+  const stripOut = async (pg) => {
+    const vp = pg.viewportSize();
+    const out = () =>
+      pg.evaluate(() => {
+        const strip = document.querySelector('main [role=img][aria-label$=" амжилт"]');
+        const card = strip?.closest('[data-profile-theme]');
+        return strip && card ? Math.round(strip.getBoundingClientRect().right - card.getBoundingClientRect().right) : 999;
+      });
+    await pg.setViewportSize({width: 320, height: 640});
+    await sleep(500);
+    const at320 = await out();
+    await pg.setViewportSize({width: 390, height: 664});
+    await pg.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+    await sleep(600);
+    const at200 = await out();
+    await pg.evaluate(() => (document.documentElement.style.fontSize = ''));
+    await pg.setViewportSize(vp);
+    await sleep(300);
+    return {at320, at200};
+  };
+  // The lowest contrast of an element's colour (the chevron is drawn in it too) against the card behind it. The card is a gradient
+  // of the profile colour's two ends: each is painted, then the tints between the card and the element over it.
+  const inkOn = (loc) =>
+    loc.first().evaluate((el) => {
+      const cv = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
+      const paint = (c) => {
+        cv.fillStyle = c;
+        cv.fillRect(0, 0, 1, 1);
+      };
+      const px = () => [...cv.getImageData(0, 0, 1, 1).data];
+      const lum = ([r, g, b]) => [r, g, b].map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
+      const card = el.closest('[data-profile-theme]');
+      const style = getComputedStyle(card);
+      const stops = style.backgroundImage.match(/rgba?\([^)]*\)/g) ?? [style.backgroundColor];
+      const chain = [];
+      for (let e = el; e && e !== card; e = e.parentElement) chain.unshift(getComputedStyle(e).backgroundColor);
+      const ratios = stops.map((s) => {
+        paint('#fff');
+        paint(s);
+        chain.forEach(paint);
+        const bg = px();
+        paint(getComputedStyle(el).color);
+        const [hi, lo] = [lum(px()), lum(bg)].sort((x, y) => y - x);
+        return (hi + 0.05) / (lo + 0.05);
+      });
+      return {stops: stops.length, ratio: Math.round(Math.min(...ratios) * 100) / 100};
+    }, undefined, {timeout: 3000});
+
+  const pages = [];
+  const login2 = async (look, local, user = 'chk1') => {
+    const pg = await login(b, user, phone, look, local);
+    pages.push(pg);
+    return pg;
+  };
+  let kept = null;
+  try {
+    // The page with nothing made up on top of the basics: how tall it is.
+    const plain = await login2('dark');
+    await open(plain, '/profile', (v) => /Бүх амжилт/.test(v) && /Ахиц/.test(v));
+    const plainHeight = await height(plain);
+    // A student with nothing at all: no fold to open, the sentence, no medals.
+    const none = await login2('dark', {}, 'chk2');
+    await open(none, '/profile', (v) => /Бүх амжилт/.test(v) && /Амжилтууд 0\/17/.test(v) && /Одоогоор медаль аваагүй байна\./.test(v));
+    const noneHead = await textOf(badgesHead(none));
+    const noneBox = badgesHead(none).locator('xpath=..');
+    check(
+      'flow: profile: a student with no badges gets «Амжилтууд 0/17» and a sentence, no fold to open',
+      noneHead === 'Амжилтууд 0/17' && (await toggleOf(none).count()) === 0 && /Одоогоор амжилт алга\./.test(await textOf(noneBox)),
+      `${noneHead}; ${await textOf(noneBox)}`,
+    );
+    check('flow: profile: a student with no medals gets «Медалиуд» and a sentence, no medal case', /Одоогоор медаль аваагүй байна\./.test(await textOf(none.locator('[data-medals]'))) && (await medalsShown(none)) === 0, await textOf(none.locator('[data-medals]')));
+
+    // A student who has done a lot.
+    const rich = await seedProfile(o);
+    kept = rich.was;
+    const seen = {'batnab.medalsSeen': JSON.stringify({[A]: rich.seen})};
+    const dark = await login2('dark', seen);
+    const asked = [];
+    dark.on('request', (r) => asked.push(r.url()));
+    await open(dark);
+    const page = await height(dark);
+    note(`profile: 412px dark, plain: page ${plainHeight}px; 9 medals, 11 of 17 badges: page ${page}px`);
+    check('flow: profile: the page is 1650px or less at 412px with 9 medals and 11 badges (dark)', page <= 1650, `${page}px`);
+    check('flow: profile: the page with no badges or medals yet is no taller than 1163px at 412px (dark)', plainHeight <= 1163, `${plainHeight}px`);
+    // The card: «Амжилтууд» is one folded line, 44px, with a chevron; nothing listed under it until it is opened.
+    const toggle = toggleOf(dark);
+    const foldBox = await toggle.boundingBox({timeout: 3000}).catch(() => null);
+    const label = await textOf(badgesHead(dark));
+    check(
+      'flow: profile: «Амжилтууд 11/17» is one folded line: a 44px button with a chevron, aria-expanded false, nothing listed under it',
+      label === 'Амжилтууд 11/17' && (await expanded(toggle)) === 'false' && !!foldBox && foldBox.height >= 43.5 && (await toggle.locator('svg').count()) >= 2 && (await listed(dark)) === 0,
+      `${label}; ${await expanded(toggle)}; ${JSON.stringify(foldBox)}; ${await listed(dark)} listed`,
+    );
+    // The medals: the first 3 and «Бүгдийг харах (9)», the kinds.
+    const more = dark.locator('[data-medal-more]');
+    const first3 = await medalsShown(dark);
+    const moreText = await textOf(more);
+    check('flow: profile: the first 3 of 9 medals show, then «Бүгдийг харах (9)»', first3 === 3 && moreText === 'Бүгдийг харах (9)' && (await expanded(more)) === 'false', `${first3} shown; ${moreText}`);
+    // The headings: one h1, h2s under it, none skipped.
+    const hs = await heads(dark);
+    const levels = hs.map((h) => h.level);
+    const seenHeads = hs.map((h) => `h${h.level} ${h.text}`).join(' | ');
+    check(
+      'flow: profile: one h1 (the name), then h2s: «Амжилтууд 11/17», «Медалиуд 9», «Ахиц», «Бүх амжилт», no heading level skipped',
+      levels[0] === 1 && levels.filter((l) => l === 1).length === 1 && levels.every((l, i) => i === 0 || l - levels[i - 1] <= 1) && hs[0].text === 'Нэг Сурагч' && ['h2 Амжилтууд 11/17', 'h2 Медалиуд 9', 'h2 Ахиц', 'h2 Бүх амжилт 11/17'].every((x) => seenHeads.includes(x)),
+      seenHeads,
+    );
+    const shut = await smallTaps(dark, 'main');
+    check('flow: profile: no tap under 44px in the page (badges folded, 3 medals)', !shut.length, shut.slice(0, 8).join(', '));
+    // Opened: the 11 badges, then all 9 medals; the table fold with its chevron and 44px.
+    await toggle.click({timeout: 3000}).catch(() => {});
+    await sleep(300);
+    const opened = (await expanded(toggle)) === 'true' && (await listed(dark)) === 11;
+    await more.click({timeout: 3000}).catch(() => {});
+    await sleep(300);
+    const all9 = (await medalsShown(dark)) === 9 && (await textOf(more)) === 'Хураах' && (await expanded(more)) === 'true';
+    const kinds = await dark.locator('[data-medal-kind]').count();
+    const summary = dark.locator('main details > summary', {hasText: 'Хүснэгтээр харах'});
+    const sumInfo = await summary.evaluate((s) => ({height: s.getBoundingClientRect().height, chevron: !!s.querySelector('svg'), marker: getComputedStyle(s).listStyleType})).catch(() => null);
+    await summary.click({timeout: 3000}).catch(() => {});
+    await sleep(300);
+    check('flow: profile: «Амжилтууд» opens to the 11 badges and «Бүгдийг харах» to all 9 medals (3 kinds)', opened && all9 && kinds === 3, `${opened}; ${all9}; ${kinds} kinds`);
+    check('flow: profile: «Хүснэгтээр харах» is 44px with a chevron and no marker', !!sumInfo && sumInfo.height >= 43.5 && sumInfo.chevron && sumInfo.marker === 'none', JSON.stringify(sumInfo));
+    const openTaps = await smallTaps(dark, 'main');
+    check('flow: profile: no tap under 44px in the page (badges, all medals and the table open)', !openTaps.length, openTaps.slice(0, 8).join(', '));
+    const side = await sideways(dark);
+    check('flow: profile: no sideways scroll at 320px or 200% text (everything open, dark)', side.w320 <= 1 && side.w200 <= 1, JSON.stringify(side));
+    const strip = await stripOut(dark);
+    check('flow: profile: the badges\' strip at the picture\'s side stays inside the card at 320px and at 200% text', strip.at320 <= 0 && strip.at200 <= 0, JSON.stringify(strip));
+    const darkAxe = await axeBad(dark);
+    check('flow: profile: axe finds no serious problem (dark, everything open)', !darkAxe.length, darkAxe.join(' ## '));
+    // The guards: nothing heavy is loaded for the page, and no page error. (Writes are not counted: the shell writes on any page, the
+    // directory entry with the badges, the picture, the page count.)
+    const heavy = asked.filter((u) => /MathText|pdf|English|buddyStats/.test(u));
+    check('flow: profile: the page loads no problem text, PDF reader, English page or buddy numbers', !heavy.length, heavy.join(' '));
+    check('flow: profile: no page errors (dark)', !dark.errs.length, dark.errs.join(' | '));
+
+    // The profile's colours: the count and the chevron read on every one, in both looks (the page follows the profile live).
+    const light = await login2('light', seen);
+    await open(light);
+    const lightHeight = await height(light);
+    const lightFolded = (await expanded(toggleOf(light))) === 'false' && (await medalsShown(light)) === 3;
+    const lightShut = await smallTaps(light, 'main');
+    const THEMES = ['night', 'ocean', 'forest', 'sunset', 'fire', 'candy', 'mint', 'galaxy', 'berry', 'mono', 'gold'];
+    const poor = [];
+    for (const [look, pg] of [['dark', dark], ['light', light]]) {
+      if (look === 'dark') {
+        await toggleOf(pg).click({timeout: 3000}).catch(() => {}); // shut again
+        await pg.locator('[data-medal-more]').click({timeout: 3000}).catch(() => {});
+      }
+      for (const t of (await toggleOf(pg).count()) ? THEMES : []) {
+        await owner('PUT', `users/${A}/theme`, t);
+        await pg.locator(`[data-profile-theme=${t}]`).waitFor({timeout: 8000}).catch(() => {});
+        const tick = await inkOn(toggleOf(pg).locator('svg').last()).catch(() => ({ratio: 0, stops: 0}));
+        const count = await inkOn(toggleOf(pg).getByText(/^11\/17$/)).catch(() => ({ratio: 0, stops: 0}));
+        const title = await inkOn(toggleOf(pg).getByText(/^Амжилтууд/)).catch(() => ({ratio: 0, stops: 0}));
+        if (tick.ratio < 3 || count.ratio < 4.5 || title.ratio < 4.5 || tick.stops < 2) poor.push(`${look} ${t}: chevron ${tick.ratio} count ${count.ratio} title ${title.ratio} (${tick.stops} colours)`);
+      }
+      await owner('DELETE', `users/${A}/theme`);
+    }
+    note(`profile: 412px light: page ${lightHeight}px`);
+    check('flow: profile: the light look: folded badges, 3 medals, no tap under 44px', lightFolded && !lightShut.length, `${lightFolded}; ${lightShut.slice(0, 8).join(', ')}`);
+    if (!(await toggleOf(light).count())) poor.push('no fold button');
+    check('flow: profile: «Амжилтууд», its count and its chevron read (4.5:1, chevron 3:1) on every profile colour, dark and light', !poor.length, poor.slice(0, 4).join(' ## '));
+    await toggleOf(light).click({timeout: 3000}).catch(() => {});
+    await light.locator('[data-medal-more]').click({timeout: 3000}).catch(() => {});
+    await sleep(300);
+    const lightOpenTaps = await smallTaps(light, 'main');
+    const lightSide = await sideways(light);
+    const lightAxe = await axeBad(light);
+    check('flow: profile: the light look, everything open: no tap under 44px, no sideways scroll at 320px or 200% text, no axe problem', !lightOpenTaps.length && lightSide.w320 <= 1 && lightSide.w200 <= 1 && !lightAxe.length, JSON.stringify({lightOpenTaps, lightSide, lightAxe}));
+    check('flow: profile: no page errors (light)', !light.errs.length, light.errs.join(' | '));
+
+    // What others see of the same student is as it was: every badge listed, no fold, 6 medals first.
+    await until(() => owner('GET', `people/${A}/badges`), (v) => typeof v === 'string' && v.split(',').length === 11, 15000);
+    const other = await login2('dark', {}, 'chk2');
+    await open(other, `/u/${A}`, (v) => /Амжилтууд 11\/17/.test(v) && /Медалиуд 9/.test(v));
+    const [otherName] = (await heads(other)).map((h) => h.text);
+    const [otherListed, otherMedals] = [await listed(other), await medalsShown(other)];
+    check(
+      'flow: profile: another student sees the card as before: the name, all 11 badges listed with no fold, 6 of 9 medals and «Бүгдийг харах (9)»',
+      otherName === 'Нэгээ' && otherListed === 11 && (await toggleOf(other).count()) === 0 && otherMedals === 6 && (await textOf(other.locator('[data-medal-more]'))) === 'Бүгдийг харах (9)',
+      `${otherName}; ${otherListed} badges; ${otherMedals} medals`,
+    );
+    note(`profile: /u/<student> as a classmate sees it: page ${await height(other)}px`);
+    const otherStrip = await stripOut(other);
+    check('flow: profile: the same strip on what a classmate sees stays inside the card at 320px and at 200% text', otherStrip.at320 <= 0 && otherStrip.at200 <= 0, JSON.stringify(otherStrip));
+
+    // The database 5s late: the card shows at once from the saved session (the name, the picture, «Миний тухай»), with a pulse
+    // for the class chip, the badges and the medals, and never a sentence that would be wrong; the name never changes after.
+    const wrong = /Одоогоор амжилт алга|Одоогоор медаль аваагүй/;
+    const late = await login2('dark', seen);
+    const held = await holdBack(late, /./, 5000);
+    await late.addInitScript((src) => {
+      window.__names = [];
+      window.__wrong = '';
+      new MutationObserver(() => {
+        const h = document.querySelector('main h1')?.textContent?.trim();
+        if (h && !window.__names.includes(h)) window.__names.push(h);
+        const m = (document.querySelector('main')?.textContent ?? '').match(new RegExp(src));
+        if (m && !window.__wrong.includes(m[0])) window.__wrong += `${m[0]} | `;
+      }).observe(document, {childList: true, subtree: true, characterData: true});
+    }, wrong.source);
+    const t0 = Date.now();
+    await late.goto(`${B}/profile`);
+    const frame = await late.locator('main h1').waitFor({timeout: 4000}).then(() => Date.now() - t0, () => null);
+    await sleep(1500);
+    const early = frame === null ? '' : await mainOf(late);
+    const pulses = frame === null ? 0 : await late.locator('main .animate-pulse').count();
+    check(
+      'flow: profile: database 5s late: the card shows within 2s, its name «Нэг Сурагч», pulses for the class, the badges and the medals, and no wrong sentence is shown',
+      frame !== null && frame < 2000 && /Нэг Сурагч/.test(early) && /Шалгах бичвэр/.test(early) && !/11_1/.test(early) && pulses >= 3 && !wrong.test(early) && !(await late.evaluate(() => window.__wrong)),
+      `${frame}ms; ${pulses} pulses; wrong: ${await late.evaluate(() => window.__wrong)}; ${early.slice(0, 300)}`,
+    );
+    const there = await until(() => mainOf(late), arrived, 25000);
+    await sleep(500);
+    const names = await late.evaluate(() => window.__names);
+    check(
+      'flow: profile: database 5s late: then the badges, the medals and «11_1 анги» come, the name never changed, and nothing wrong was shown on the way',
+      held.size > 0 && arrived(there) && /11_1 анги/.test(there) && names.length === 1 && names[0] === 'Нэг Сурагч' && !(await late.evaluate(() => window.__wrong)),
+      `${there.slice(0, 300)}; names: ${names.join(' → ')}; wrong: ${await late.evaluate(() => window.__wrong)}`,
+    );
+    check('flow: profile: database 5s late: no page errors', !late.errs.length, late.errs.join(' | '));
+  } finally {
+    for (const pg of pages) await pg.context().close().catch(() => {});
+    if (kept) await clearProfile(o, kept);
+  }
+}
+
+// «Профайл засах» (/profile?edit=1) and its sheets (nickname, frame, banner, name colour, profile colour and effect, «Миний тухай»,
+// password, picture), on a phone: short (the height at 412px, a row 60px or less, «Миний тухай» says «Бичсэн» and not the text again,
+// the meter's «Дутуу:» on the chips' line), every tap in the page and in each sheet 44px, nothing cut with «…», no sideways scroll
+// (320px, 200% text; the sheets too), both looks; «Хадгалах» (and «Арилгах») write nothing before the database has answered
+// (session.live), keep the sheet and what was typed, say so in one line, and write once it has; nothing locked, open or titled
+// while what the student has earned is still on its way (a tap says it is being looked up; a pulse for the titles), and right
+// when it has come; «Хадгалах» of the picture and «Солих» of the password not greyed out (aria-disabled, quiet, pressed they
+// say why); and the page drawn at once with the database 5s late.
+async function profileEditFlow(b, o) {
+  const A = o.A.localId;
+  const phone = devices['Pixel 7'];
+  const WAIT = /Холбогдож байна\. Хэдэн секундын дараа дахин дарна уу\./;
+  const CHECKING = /Нээсэн зүйлээ шалгаж байна…/;
+  const mainOf = (pg) => textOf(pg.locator('main'));
+  const height = (pg) => pg.evaluate(() => document.documentElement.scrollHeight);
+  const dialog = (pg) => pg.locator('[role=dialog]').last();
+  const row = (pg, label) => pg.locator('main div.divide-y > button').filter({hasText: label});
+  const openRow = async (pg, label) => {
+    await row(pg, label).click();
+    await dialog(pg).waitFor();
+    await sleep(450); // (it slides up)
+  };
+  const closeSheet = async (pg) => {
+    await pg.keyboard.press('Escape');
+    await pg.locator('[role=dialog]').waitFor({state: 'detached', timeout: 4000}).catch(() => {});
+  };
+  // «Хадгалах» as it looks and is: marked aria-disabled, not `disabled`, not faded.
+  const quietOf = (btn) => btn.evaluate((e) => ({aria: e.getAttribute('aria-disabled'), disabled: e.disabled, opacity: getComputedStyle(e).opacity}), undefined, {timeout: 3000}).catch(() => null);
+  const isQuiet = (q) => !!q && q.aria === 'true' && !q.disabled && q.opacity === '1';
+  // What cuts text with «…» (text-overflow: ellipsis) inside `scope`.
+  const ellipsis = (pg, scope) =>
+    pg.evaluate((scope) => [...document.querySelector(scope).querySelectorAll('*')].filter((e) => e.getClientRects().length && getComputedStyle(e).textOverflow === 'ellipsis').map((e) => `${e.tagName.toLowerCase()} «${(e.innerText || '').slice(0, 20)}»`).slice(0, 4), scope);
+  // The page and the open sheet's panel wider than the screen (0: fits), at 320px and at 390px with 200% text; put back after.
+  const sideways = async (pg) => {
+    const vp = pg.viewportSize();
+    const wide = () =>
+      pg.evaluate(() => {
+        const d = document.documentElement;
+        const panel = document.querySelector('[role=dialog] .sheet-in');
+        return Math.max(d.scrollWidth - d.clientWidth, panel ? panel.scrollWidth - panel.clientWidth : 0);
+      });
+    await pg.setViewportSize({width: 320, height: 640});
+    await sleep(500);
+    const w320 = await wide();
+    await pg.setViewportSize({width: 390, height: 664});
+    await pg.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+    await sleep(600);
+    const w200 = await wide();
+    await pg.evaluate(() => (document.documentElement.style.fontSize = ''));
+    await pg.setViewportSize(vp);
+    await sleep(300);
+    return {w320, w200};
+  };
+  const pages = [];
+  const login2 = async (look, local = {}) => {
+    const pg = await login(b, 'chk1', phone, look, local);
+    pages.push(pg);
+    return pg;
+  };
+  let kept = null;
+  try {
+    // The page as seeded (nickname and «Миний тухай» there, no picture, frame or banner): how tall it is.
+    const plain = await login2('dark');
+    await plain.goto(`${B}/profile?edit=1`);
+    await plain.locator('main h1').waitFor();
+    await sleep(1500);
+    const plainHeight = await height(plain);
+    const rows = await plain.locator('main div.divide-y > button').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+    const aboutRow = await textOf(row(plain, 'Миний тухай'));
+    const meter = await plain.evaluate(() => {
+      const m = document.querySelector('[data-profile-meter]');
+      const label = [...(m?.querySelectorAll('span') ?? [])].find((e) => e.textContent.trim() === 'Дутуу:');
+      const chip = m?.querySelector('button');
+      const mid = (e) => (e.getBoundingClientRect().top + e.getBoundingClientRect().bottom) / 2;
+      return {text: (m?.innerText ?? '').replace(/\s+/g, ' '), apart: label && chip ? Math.abs(mid(label) - mid(chip)) : 999};
+    });
+    note(`profile edit: 412px dark: page ${plainHeight}px, rows ${rows.join('/')}px`);
+    check('flow: profile edit: the page is 1230px or less at 412px (dark)', plainHeight <= 1230, `${plainHeight}px`);
+    check('flow: profile edit: seven rows, each 44 to 62px tall', rows.length === 7 && rows.every((h) => h >= 43.5 && h <= 62), rows.join(', '));
+    check('flow: profile edit: the «Миний тухай» row says «Бичсэн», not the text again', /Бичсэн/.test(aboutRow) && !/Шалгах бичвэр/.test(aboutRow), aboutRow);
+    check('flow: profile edit: the meter has «Дутуу:» on the line of its chips, no «Дутуу байгаа хэсгүүд»', /Дутуу: \+ Зураг/.test(meter.text) && meter.apart < 6 && !/Дутуу байгаа/.test(meter.text), `${meter.text}; ${meter.apart}px apart`);
+    const plainTaps = await smallTaps(plain, 'main');
+    const plainCut = await ellipsis(plain, 'main');
+    check('flow: profile edit: no tap under 44px and nothing cut with «…» in the page (dark)', !plainTaps.length && !plainCut.length, `${plainTaps.slice(0, 6).join(', ')} ${plainCut.join(', ')}`);
+    const plainSide = await sideways(plain);
+    check('flow: profile edit: no sideways scroll at 320px or 200% text (dark)', plainSide.w320 <= 1 && plainSide.w200 <= 1, JSON.stringify(plainSide));
+
+    // A student who has done a lot: the sheets, in both looks (their taps, «…», sideways scroll).
+    const rich = await seedProfile(o);
+    kept = rich.was;
+    const seen = {'batnab.medalsSeen': JSON.stringify({[A]: rich.seen})};
+    const SHEETS = [
+      ['Nickname', 'Nickname'],
+      ['Хүрээ', 'Хүрээ сонгох'],
+      ['Баннер', 'Баннер сонгох'],
+      ['Нэрийн өнгө', 'Нэрийн өнгө, тэмдэг, цол'],
+      ['Профайлын өнгө', 'Профайлын өнгө, эффект'],
+      ['Миний тухай', 'Миний тухай'],
+      ['Нууц үг', 'Нууц үг солих'],
+    ];
+    const photoPng = async (pg) => Buffer.from((await pg.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = 240;
+      c.height = 180;
+      const x = c.getContext('2d');
+      x.fillStyle = '#3399cc';
+      x.fillRect(0, 0, 240, 180);
+      return c.toDataURL('image/png');
+    })).split(',')[1], 'base64');
+    for (const look of ['dark', 'light']) {
+      const pg = await login2(look, seen);
+      await pg.goto(`${B}/profile?edit=1`);
+      await pg.locator('main h1').waitFor();
+      await sleep(1500);
+      const pageTaps = await smallTaps(pg, 'main');
+      const pageCut = await ellipsis(pg, 'main');
+      const pageSide = look === 'dark' ? plainSide : await sideways(pg);
+      check(`flow: profile edit (${look}): the page: no tap under 44px, nothing cut with «…», no sideways scroll at 320px or 200% text`, !pageTaps.length && !pageCut.length && pageSide.w320 <= 1 && pageSide.w200 <= 1, `${pageTaps.slice(0, 6).join(', ')} ${pageCut.join(', ')} ${JSON.stringify(pageSide)}`);
+      // Each sheet: every tap in it 44px, no «…», fits at 320px and at 200% text. The frame and banner sheets on both tabs with a
+      // locked one's hint showing, the colour sheet with a locked tile's.
+      const measure = async (pg2, what) => {
+        const taps = await smallTaps(pg2, '[role=dialog]');
+        const cut = await ellipsis(pg2, '[role=dialog]');
+        const side = await sideways(pg2);
+        return {what, taps: taps.slice(0, 5), cut, side};
+      };
+      for (const [label, title] of SHEETS) {
+        await openRow(pg, label);
+        await sleep(1200);
+        const seenNow = [await measure(pg, 'first view')];
+        if (/Хүрээ|Баннер/.test(label)) {
+          await dialog(pg).getByRole('tab', {name: 'Тусгай'}).click();
+          await dialog(pg).locator('button[aria-pressed]', {has: pg.locator('svg.lucide-lock')}).first().click().catch(() => {});
+          await sleep(300);
+          seenNow.push(await measure(pg, 'special tab'));
+        } else if (/Профайлын өнгө/.test(label)) {
+          await dialog(pg).locator('button[aria-pressed]', {has: pg.locator('svg.lucide-lock')}).first().click().catch(() => {});
+          await sleep(300);
+          seenNow.push(await measure(pg, 'a locked tile'));
+        }
+        const bad = seenNow.filter((m) => m.taps.length || m.cut.length || m.side.w320 > 1 || m.side.w200 > 1);
+        check(`flow: profile edit (${look}): «${title}»: no tap under 44px, nothing cut with «…», no sideways scroll at 320px or 200% text`, !bad.length, JSON.stringify(bad));
+        await closeSheet(pg);
+      }
+      // The picture: its four buttons and the rest, then the crop view.
+      await pg.locator('main button').filter({hasText: 'Зураг солих'}).click();
+      await dialog(pg).waitFor();
+      await sleep(600);
+      const first = await measure(pg, 'picture');
+      await dialog(pg).locator('input[type=file]').first().setInputFiles({name: 'a.png', mimeType: 'image/png', buffer: await photoPng(pg)});
+      await dialog(pg).getByText('Зургаа тааруулах').waitFor({timeout: 5000}).catch(() => {});
+      await sleep(600);
+      const crop = await measure(pg, 'crop');
+      const badPhoto = [first, crop].filter((m) => m.taps.length || m.cut.length || m.side.w320 > 1 || m.side.w200 > 1);
+      check(`flow: profile edit (${look}): «Зураг солих» and the crop view: no tap under 44px, nothing cut with «…», no sideways scroll at 320px or 200% text`, !badPhoto.length, JSON.stringify(badPhoto));
+      check(`flow: profile edit (${look}): no page errors`, !pg.errs.length, pg.errs.join(' | '));
+      await pg.context().close();
+    }
+
+    // What the student has earned 6s late: nothing locked, open or titled in the meantime (a tap on a special one says it is being
+    // looked up, the titles are a pulse), and, once it has come, the right ones.
+    const pend = await login2('dark', seen);
+    const holdMedals = await holdBack(pend, 'medals/', 6000);
+    await pend.goto(`${B}/profile?edit=1`);
+    await pend.locator('main h1').waitFor();
+    const lockedIn = (pg) => dialog(pg).locator('svg.lucide-lock').count();
+    const sayings = (pg) => dialog(pg).locator('[aria-label*="түгжээтэй"]').count();
+    const pre = {};
+    await openRow(pend, 'Нэрийн өнгө');
+    await sleep(300);
+    const looksText = await textOf(dialog(pend));
+    pre.looks = {
+      sentence: /Цол амжилтаар нээгдэнэ|Амжилт авах бүрд/.test(looksText),
+      pulses: await dialog(pend).locator('.animate-pulse').count(),
+      titles: await dialog(pend).locator('[role=group][aria-label="Цол"] button').count(),
+    };
+    await closeSheet(pend);
+    await openRow(pend, 'Профайлын өнгө');
+    await sleep(200);
+    await dialog(pend).getByRole('button', {name: 'Оч', exact: true}).click();
+    await sleep(200);
+    const styleText = await textOf(dialog(pend));
+    pre.style = {locks: await lockedIn(pend), saying: await sayings(pend), hint: /нээгдэх нь/.test(styleText), checking: CHECKING.test(styleText)};
+    await closeSheet(pend);
+    await openRow(pend, 'Баннер');
+    await dialog(pend).getByRole('tab', {name: 'Тусгай'}).click();
+    await dialog(pend).locator('button[aria-pressed]').nth(1).click();
+    await sleep(200);
+    const bannerText = await textOf(dialog(pend));
+    pre.banner = {locks: await lockedIn(pend), saying: await sayings(pend), hint: /нээгдэх нь/.test(bannerText), checking: CHECKING.test(bannerText)};
+    await closeSheet(pend);
+    await openRow(pend, 'Хүрээ');
+    await dialog(pend).getByRole('tab', {name: 'Тусгай'}).click();
+    await dialog(pend).getByRole('button', {name: 'Галт', exact: true}).click();
+    await sleep(200);
+    const frameText = await textOf(dialog(pend));
+    pre.frame = {locks: await lockedIn(pend), saying: await sayings(pend), hint: /нээгдэх нь/.test(frameText), checking: CHECKING.test(frameText)};
+    const quiet0 = (x) => !x.locks && !x.saying && !x.hint && x.checking;
+    check('flow: profile edit: earned 6s late: «Нэрийн өнгө, тэмдэг, цол» shows a pulse for the titles and neither «Цол амжилтаар нээгдэнэ» nor «Амжилт авах бүрд»', holdMedals.size > 0 && !pre.looks.sentence && pre.looks.pulses >= 2 && pre.looks.titles === 1, JSON.stringify(pre.looks));
+    check('flow: profile edit: earned 6s late: the colour and effect sheet has no lock or «түгжээтэй» and a tap on a special one says it is being looked up', quiet0(pre.style), JSON.stringify(pre.style));
+    check('flow: profile edit: earned 6s late: the banner sheet has no lock or «түгжээтэй» and a tap on a special one says it is being looked up', quiet0(pre.banner), JSON.stringify(pre.banner));
+    check('flow: profile edit: earned 6s late: the frame sheet has no lock or «түгжээтэй» and a tap on a special one says it is being looked up', quiet0(pre.frame), JSON.stringify(pre.frame));
+    // It comes while the frame sheet is open: the locks appear on the ones not earned, «Алтан» (a medal) is open.
+    const locks = await until(() => lockedIn(pend), (n) => n > 0, 14000);
+    await sleep(300);
+    const gold = dialog(pend).getByRole('button', {name: 'Алтан', exact: true});
+    await gold.click({timeout: 3000}).catch(() => {});
+    const goldOn = await gold.getAttribute('aria-pressed', {timeout: 3000}).catch(() => null);
+    const rainbow = dialog(pend).getByRole('button', {name: 'Солонго (түгжээтэй)', exact: true});
+    await rainbow.click({timeout: 3000}).catch(() => {});
+    const after = await textOf(dialog(pend));
+    check(
+      'flow: profile edit: earned 6s late: once it has come the frame sheet locks «Солонго», says how to earn it, and «Алтан» (a medal) is open and picked by a tap',
+      locks > 0 && goldOn === 'true' && /«Солонго» хүрээ нээгдэх нь/.test(after) && !CHECKING.test(after),
+      `${locks} locks; gold ${goldOn}; ${after.slice(0, 200)}`,
+    );
+    await closeSheet(pend);
+    await openRow(pend, 'Нэрийн өнгө');
+    await sleep(300);
+    const titledText = await textOf(dialog(pend));
+    const titled = {
+      sentence: /Амжилт авах бүрд шинэ цол нээгдэнэ\./.test(titledText),
+      pulses: await dialog(pend).locator('.animate-pulse').count(),
+      titles: await dialog(pend).locator('[role=group][aria-label="Цол"] button').count(),
+    };
+    check('flow: profile edit: earned 6s late: once it has come the titles are chips (no pulse) with «Амжилт авах бүрд шинэ цол нээгдэнэ.»', titled.sentence && !titled.pulses && titled.titles > 1, JSON.stringify(titled));
+    check('flow: profile edit: earned 6s late: no page errors', !pend.errs.length, pend.errs.join(' | '));
+    await pend.context().close();
+
+    // The picture's «Хадгалах» and the password's «Солих» are quiet, not greyed out: aria-disabled, not `disabled`, not faded; pressed,
+    // each says why in one line. (The password is never sent.)
+    const quietPg = await login2('dark', seen);
+    await quietPg.goto(`${B}/profile?edit=1`);
+    await quietPg.locator('main h1').waitFor();
+    await sleep(1200);
+    await quietPg.locator('main button').filter({hasText: 'Зураг солих'}).click();
+    await dialog(quietPg).waitFor();
+    const photoSave = dialog(quietPg).getByRole('button', {name: 'Хадгалах'});
+    await sleep(500);
+    const photoQuiet = await quietOf(photoSave);
+    await photoSave.click({force: true});
+    await sleep(300);
+    const photoSaid = /Зураг солиогүй байна\. Нэгийг сонгоод хадгална\./.test(await textOf(dialog(quietPg)));
+    await dialog(quietPg).locator('button[aria-pressed=false]').first().click();
+    const photoReady = await quietOf(photoSave);
+    check(
+      'flow: profile edit: the picture\'s «Хадгалах» with nothing changed is quiet (aria-disabled, not disabled, not faded), pressed it says «Зураг солиогүй байна», and once a picture is picked it is the blue button',
+      isQuiet(photoQuiet) && photoSaid && !!photoReady && photoReady.aria === null && !photoReady.disabled,
+      `${JSON.stringify(photoQuiet)}; said ${photoSaid}; ${JSON.stringify(photoReady)}`,
+    );
+    await closeSheet(quietPg);
+    await openRow(quietPg, 'Нууц үг');
+    const change = dialog(quietPg).getByRole('button', {name: 'Солих', exact: true});
+    const secret = (n) => dialog(quietPg).locator('input').nth(n);
+    await sleep(500);
+    const say = async () => {
+      await change.click({force: true});
+      await sleep(200);
+      return textOf(dialog(quietPg).locator('p[role=status]'));
+    };
+    const pwQuiet = await quietOf(change);
+    const said1 = await say();
+    await secret(0).fill('x1');
+    const said2 = await say();
+    await secret(1).fill('abcdef');
+    const said3 = await say();
+    await secret(2).fill('abcdef');
+    const pwReady = await quietOf(change);
+    // (With everything there «Солих» would send it, so it is not pressed: «Одоогийнхоосоо өөр» is the last thing to press.)
+    await secret(0).fill('abcdef');
+    const said5 = await say();
+    check(
+      'flow: profile edit: the password\'s «Солих» with something missing is quiet (aria-disabled, not disabled, not faded) and pressed says the first thing missing; with all there it is the blue button',
+      isQuiet(pwQuiet) && /Одоогийн нууц үгээ бичнэ үү/.test(said1) && /хамгийн багадаа 6 тэмдэгт/.test(said2) && /таарахгүй/.test(said3) && /одоогийнхоосоо өөр/.test(said5) && !!pwReady && pwReady.aria === null && !pwReady.disabled,
+      `${JSON.stringify(pwQuiet)}; ${[said1, said2, said3, said5].join(' | ')}; ${JSON.stringify(pwReady)}`,
+    );
+    check('flow: profile edit: no page errors (picture, password)', !quietPg.errs.length, quietPg.errs.join(' | '));
+    await quietPg.context().close();
+
+    // The database 14s late: the page is there at once from the saved session, and nothing is written until it has answered.
+    const sent = [];
+    const late = await login2('dark', seen);
+    const held = await holdBack(late, /./, 14000, sent);
+    const t0 = Date.now();
+    await late.goto(`${B}/profile?edit=1`);
+    const frame = await late.locator('main h1').waitFor({timeout: 4000}).then(() => Date.now() - t0, () => null);
+    const drawn = frame === null ? '' : await mainOf(late);
+    check('flow: profile edit: database 14s late: the page shows within 2s with its rows and «Профайл засах»', frame !== null && frame < 2000 && /Профайл засах/.test(drawn) && /Nickname/.test(drawn) && /Нууц үг/.test(drawn), `${frame}ms; ${drawn.slice(0, 200)}`);
+    const wrote = (from) => sent.slice(from).filter((m) => (m.a === 'p' || m.a === 'm') && new RegExp(`users/${A}|people/${A}|pub/${A}`).test(`${m.p},${m.keys}`));
+    // Presses a sheet's button before the database has answered: nothing written, the sentence, the sheet open.
+    const refuses = async (name, pg, press) => {
+      const from = sent.length;
+      const result = await press();
+      await sleep(400);
+      const w = wrote(from);
+      const said = WAIT.test(await textOf(dialog(pg)));
+      const open = (await pg.locator('[role=dialog]').count()) === 1;
+      check(`flow: profile edit: database 14s late: ${name}: nothing is written, «Холбогдож байна…» is said, the sheet stays open${result.extra ? ' and ' + result.extra.label : ''}`, w.length === 0 && said && open && (!result.extra || result.extra.ok), `${JSON.stringify(w)}; said ${said}; open ${open}; ${JSON.stringify(result.extra ?? {})}`);
+    };
+    const saveBtn = () => dialog(late).getByRole('button', {name: 'Хадгалах'});
+    // (A quiet «Хадгалах» is aria-disabled, which a plain click waits on for good: it is pressed by force.)
+    const press = (btn) => btn.click({force: true});
+    await openRow(late, 'Nickname');
+    const nick = dialog(late).getByLabel('Nickname');
+    await nick.fill('Шинэ нэр');
+    const quietNick = await quietOf(saveBtn());
+    await refuses('«Nickname» «Хадгалах»', late, async () => {
+      await press(saveBtn());
+      return {extra: {label: 'what was typed stays, the button is quiet (aria-disabled, not disabled, not faded)', ok: (await nick.inputValue()) === 'Шинэ нэр' && isQuiet(quietNick), got: quietNick}};
+    });
+    await refuses('«Nickname» Enter', late, async () => {
+      await nick.press('Enter');
+      return {extra: {label: 'what was typed stays', ok: (await nick.inputValue()) === 'Шинэ нэр'}};
+    });
+    await refuses('«Nickname» «Арилгах»', late, async () => {
+      await dialog(late).getByRole('button', {name: 'Арилгах'}).click();
+      return {};
+    });
+    await closeSheet(late);
+    await openRow(late, 'Миний тухай');
+    await refuses('«Миний тухай» «Арилгах»', late, async () => {
+      await dialog(late).getByRole('button', {name: 'Арилгах'}).click();
+      return {};
+    });
+    await dialog(late).getByLabel('Миний тухай').fill('Өөр бичвэр.');
+    await refuses('«Миний тухай» «Хадгалах»', late, async () => {
+      await press(saveBtn());
+      return {extra: {label: 'what was typed stays', ok: (await dialog(late).getByLabel('Миний тухай').inputValue()) === 'Өөр бичвэр.'}};
+    });
+    await closeSheet(late);
+    for (const [label, name] of [['Хүрээ', 'frame'], ['Баннер', 'banner'], ['Нэрийн өнгө', 'name colour'], ['Профайлын өнгө', 'colour and effect']]) {
+      await openRow(late, label);
+      await dialog(late).locator('button[aria-pressed=false]').first().click();
+      const picked = await dialog(late).locator('button[aria-pressed=true]').count();
+      await refuses(`the ${name} sheet «Хадгалах»`, late, async () => {
+        await press(saveBtn());
+        return {extra: {label: 'the pick stays', ok: (await dialog(late).locator('button[aria-pressed=true]').count()) === picked}};
+      });
+      if (label !== 'Профайлын өнгө') await closeSheet(late);
+    }
+    // The picture too (the colour and effect sheet is closed first).
+    await closeSheet(late);
+    await late.locator('main button').filter({hasText: 'Зураг солих'}).click();
+    await dialog(late).waitFor();
+    await dialog(late).locator('button[aria-pressed=false]').first().click();
+    const quietPhoto = await quietOf(saveBtn());
+    await refuses('the picture «Хадгалах»', late, async () => {
+      await press(saveBtn());
+      return {extra: {label: 'it is quiet (aria-disabled, not disabled, not faded)', ok: isQuiet(quietPhoto), got: quietPhoto}};
+    });
+    const preLive = Date.now() - t0;
+    note(`profile edit: the presses above took ${preLive}ms of the 14000ms the database was held`);
+    check('flow: profile edit: database 14s late: the presses above were all made before it answered', preLive < 13000, `${preLive}ms`);
+    await closeSheet(late);
+    // Once it has answered the same press writes (the colour and effect sheet again, with a pick). Its replies come 14s late too, so
+    // what is written is read from the database, and the rest (the notice, «Арилгах», Enter, «Буцаах») is tried on a page of its own.
+    await openRow(late, 'Профайлын өнгө');
+    await dialog(late).locator('button[aria-pressed=false]').first().click();
+    const live = await until(() => quietOf(saveBtn()), (q) => !!q && q.aria === null, 20000);
+    check('flow: profile edit: once the database has answered «Хадгалах» is the blue button again and the sentence is gone', !!live && live.aria === null && !WAIT.test(await textOf(dialog(late))), JSON.stringify(live));
+    const styleFrom = sent.length;
+    await saveBtn().click();
+    await sleep(1500);
+    const styled = await owner('GET', `users/${A}`);
+    check('flow: profile edit: then «Хадгалах» writes (the colour and effect)', held.size > 0 && wrote(styleFrom).length > 0 && (!!styled.theme || !!styled.effect), `${JSON.stringify(wrote(styleFrom))}; ${styled.theme}/${styled.effect}`);
+    check('flow: profile edit: no page errors (database late)', !late.errs.length, late.errs.join(' | '));
+    await late.context().close();
+
+    const next = await login2('dark', seen);
+    await next.goto(`${B}/profile?edit=1`);
+    await next.locator('main h1').waitFor();
+    await sleep(1200);
+    await openRow(next, 'Миний тухай');
+    await dialog(next).getByRole('button', {name: 'Арилгах'}).click();
+    await next.locator('[data-profile-undo]').filter({hasText: 'арилгалаа'}).waitFor({timeout: 8000}).catch(() => {});
+    await sleep(300);
+    check('flow: profile edit: «Арилгах» takes «Миний тухай» off and shows «Буцаах»', (await owner('GET', `users/${A}/about`)) === null && (await next.locator('[data-profile-undo]').count()) === 1, JSON.stringify(await owner('GET', `users/${A}/about`)));
+    await openRow(next, 'Nickname');
+    await dialog(next).getByLabel('Nickname').fill('Шинэ нэр');
+    await dialog(next).getByLabel('Nickname').press('Enter');
+    await next.locator('[data-profile-undo]').filter({hasText: 'Шинэ нэр'}).waitFor({timeout: 8000}).catch(() => {});
+    await sleep(300);
+    check('flow: profile edit: Enter in «Nickname» saves it', (await owner('GET', `users/${A}/nickname`)) === 'Шинэ нэр', JSON.stringify(await owner('GET', `users/${A}/nickname`)));
+    await next.locator('[data-profile-undo]').getByRole('button', {name: /Буцаах/}).click();
+    await until(() => owner('GET', `users/${A}/nickname`), (v) => v === 'Нэгээ', 6000);
+    check('flow: profile edit: «Буцаах» puts the nickname back', (await owner('GET', `users/${A}/nickname`)) === 'Нэгээ', JSON.stringify(await owner('GET', `users/${A}/nickname`)));
+    check('flow: profile edit: no page errors (after the change)', !next.errs.length, next.errs.join(' | '));
+  } finally {
+    for (const pg of pages) await pg.context().close().catch(() => {});
+    if (kept) await clearProfile(o, kept);
   }
 }
 
@@ -1623,6 +2426,8 @@ async function main() {
       await flows(b, o);
       await resultsFlow(b, o);
       await gamesFlow(b, o);
+      await profileFlow(b, o);
+      await profileEditFlow(b, o);
       await learnFlow(b, o);
       await gameFlow(b, o);
       await keysFlow(b);
@@ -1643,4 +2448,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {serve, stop, seed, seedResults, clearResults, seedGames, clearGames, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, gameFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};
+module.exports = {serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, profileFlow, profileEditFlow, gameFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};

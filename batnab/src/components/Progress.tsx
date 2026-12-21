@@ -1,4 +1,4 @@
-import {TrendingUp} from 'lucide-react';
+import {ChevronDown, TrendingUp} from 'lucide-react';
 import {useState} from 'react';
 import {useHistory} from '../lib/history';
 import {grade, percent, type Grade} from '../lib/keys';
@@ -83,6 +83,7 @@ export function ProgressChart({points}: {points: WeekPoint[]}) {
                     key={p.week}
                     className="relative flex h-full flex-1 cursor-default items-end justify-center outline-none"
                     tabIndex={0}
+                    role="group"
                     onMouseEnter={() => setHover(i)}
                     onMouseLeave={() => setHover(null)}
                     onFocus={() => setHover(i)}
@@ -122,8 +123,11 @@ export function ProgressChart({points}: {points: WeekPoint[]}) {
               </span>
             ))}
           </div>
-          <details className="mt-3 text-sm">
-            <summary className="hit cursor-pointer text-neutral-400 hover:text-neutral-200">Хүснэгтээр харах</summary>
+          <details className="group mt-1 text-sm">
+            <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-neutral-400 hover:text-neutral-200 [&::-webkit-details-marker]:hidden">
+              Хүснэгтээр харах
+              <ChevronDown size={16} className="shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
+            </summary>
             <table className="mt-2 w-full text-left">
               <thead className="text-xs text-neutral-500">
                 <tr>

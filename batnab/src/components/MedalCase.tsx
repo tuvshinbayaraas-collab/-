@@ -14,7 +14,7 @@ const KINDS: [MedalKind | 'all', string][] = [
 ];
 /** What a kind of medal is called on its card. */
 export const KIND_NAMES: Record<MedalKind, string> = {test: 'Тестийн медаль', order: 'Шилдэгийн одон', game: 'Тоглоомын медаль', english: 'Англи хэлний медаль'};
-/** How many show before «Бүгдийг харах». */
+/** How many show before «Бүгдийг харах» (unless the page asks for fewer). */
 const FIRST = 6;
 
 /** How a medal is won, in a sentence, for its card. */
@@ -29,16 +29,16 @@ export function howWon(m: Medal) {
 
 /**
  * A student's medals: how many of each metal, a filter by kind (when there are more kinds than one), the newest first
- * (the first six, then all), each opening a card that says what it is for. `detail` shows what each was for under it.
+ * (the first six, or `first`, then all), each opening a card that says what it is for. `detail` shows what each was for under it.
  */
-export default function MedalCase({medals, detail}: {medals: Medal[]; detail?: boolean}) {
+export default function MedalCase({medals, detail, first = FIRST}: {medals: Medal[]; detail?: boolean; first?: number}) {
   const [kind, setKind] = useState<MedalKind | 'all'>('all');
   const [all, setAll] = useState(false);
   const [open, setOpen] = useState<Medal | null>(null);
   const of = (k: MedalKind | 'all') => (k === 'all' ? medals : medals.filter((m) => kindOf(m) === k));
   const kinds = KINDS.filter(([k]) => of(k).length > 0);
   const shown = of(kinds.some(([k]) => k === kind) ? kind : 'all');
-  const list = all ? shown : shown.slice(0, FIRST);
+  const list = all ? shown : shown.slice(0, first);
   return (
     <>
       <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label="Медалийн тоо">
@@ -61,7 +61,7 @@ export default function MedalCase({medals, detail}: {medals: Medal[]; detail?: b
                 setKind(k);
                 setAll(false);
               }}
-              className={`rounded-full border px-3 py-1 text-sm ${kind === k ? 'border-amber-400 bg-amber-500/15 text-amber-100' : 'border-neutral-700 text-neutral-300 hover:border-neutral-500'}`}
+              className={`hit rounded-full border px-3 py-1 text-sm ${kind === k ? 'border-amber-400 bg-amber-500/15 text-amber-100' : 'border-neutral-700 text-neutral-300 hover:border-neutral-500'}`}
               data-medal-kind={k}
             >
               {label} <span className={kind === k ? 'text-amber-200' : 'text-neutral-400'}>{of(k).length}</span>
@@ -74,12 +74,12 @@ export default function MedalCase({medals, detail}: {medals: Medal[]; detail?: b
           <MedalBadge key={m.key} m={m} detail={detail} onOpen={setOpen} />
         ))}
       </ul>
-      {shown.length > FIRST && (
+      {shown.length > first && (
         <button
           type="button"
           onClick={() => setAll(!all)}
           aria-expanded={all}
-          className="mt-3 w-full rounded-xl border border-neutral-700 py-2 text-sm font-medium text-neutral-300 hover:border-neutral-500"
+          className="hit mt-3 w-full rounded-xl border border-neutral-700 py-2 text-sm font-medium text-neutral-300 hover:border-neutral-500"
           data-medal-more
         >
           {all ? 'Хураах' : `Бүгдийг харах (${shown.length})`}

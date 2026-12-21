@@ -1,5 +1,5 @@
-import type {ReactNode} from 'react';
-import {ArrowLeft, Award, Crown, EyeOff, Medal as MedalIcon, Pencil, Trophy} from 'lucide-react';
+import {useState, type ReactNode} from 'react';
+import {ArrowLeft, Award, ChevronDown, Crown, EyeOff, Medal as MedalIcon, Pencil, Trophy} from 'lucide-react';
 import Avatar from '../components/Avatar';
 import ProfileBanner, {BANNER_SHAPE} from '../components/ProfileBanner';
 import {ProfileCard} from '../components/ProfileCard';
@@ -17,7 +17,7 @@ import {Link} from '../lib/router';
 import {dayLabel} from '../lib/time';
 import {useSession, type Profile} from '../lib/session';
 import {useSettings} from '../lib/settings';
-import {BADGES} from '../lib/stats';
+import {BADGES, type Badge} from '../lib/stats';
 import {TESTS, testInfo} from '../tests';
 import Loading from '../components/Loading';
 
@@ -26,6 +26,10 @@ import Loading from '../components/Loading';
  * and frame, name (the real one to classmates and the teacher, else the nickname or login name), class, «Миний тухай»,
  * the badges they earned, medals; then this week's places on the leaderboard. Open to every signed-in student, unless they hide it (then only what the leaderboard
  * shows).
+ *
+ * Their own (`self`) is drawn at once from the saved session: the card, the name (the real one, from their own profile), the
+ * picture. What is still on its way (the class's name, the badges, the medals, the leaderboard) comes after: a pulse in its
+ * place, never a sentence that may turn out wrong. Theirs is short: «Амжилтууд» folded to one line, the first 3 medals.
  */
 /** The student's own profile page (/profile) showing it this way: from their profile as it is now, «Профайл засах» on top. */
 export interface Self {
@@ -37,17 +41,59 @@ export interface Self {
   below?: ReactNode;
 }
 
+/** Where a value will be while it is on its way: never a sentence that may turn out wrong, and never «…». */
+const Pulse = ({className}: {className: string}) => <span aria-hidden className={`inline-block animate-pulse rounded bg-neutral-500/25 align-middle motion-reduce:animate-none ${className}`} />;
+
+type Earned = Omit<Badge, 'earned'>;
+
+/** The badges earned, named, in a grid. */
+function BadgeList({earned}: {earned: Earned[]}) {
+  return (
+    <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
+      {earned.map((b) => (
+        <li key={b.id} className="on-card flex flex-col items-center rounded-xl px-2 py-3 text-center" title={b.hint}>
+          <span className="text-2xl" aria-hidden>
+            {b.icon}
+          </span>
+          <span className="mt-1 text-xs font-medium leading-tight">{b.name}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** The student's own «Амжилтууд» on the card: one line (the count, a chevron), the badges under it when it is opened. */
+function FoldedBadges({earned}: {earned: Earned[]}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-5">
+      <h2>
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="on-card flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-2 text-left font-semibold hover:brightness-125">
+          <Award size={18} className="shrink-0 text-amber-300" aria-hidden />
+          <span className="flex-auto">
+            Амжилтууд <span className="text-sm font-normal text-neutral-300">{earned.length}/{BADGES.length}</span>
+          </span>
+          <ChevronDown size={18} className={`shrink-0 text-neutral-300 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} aria-hidden />
+        </button>
+      </h2>
+      {open && <BadgeList earned={earned} />}
+    </div>
+  );
+}
+
 export default function PublicProfile({uid, self}: {uid: string; self?: Self}) {
   const session = useSession();
   const settings = useSettings();
   const allowed = session.ready && !!session.user && (session.admin || (!!session.profile && !session.profile.disabled));
   const lb = allowed && !!settings?.leaderboard;
   const copy = usePerson(allowed ? uid : undefined);
-  // Their own: what they have now (the directory's copy may be a moment behind, or gone while it's hidden); its badges.
-  const person = self && copy !== null ? personOf(uid, self.profile, copy?.badges ?? []) : copy;
-  const pics = usePics(allowed ? [uid] : []);
+  // Their own: what they have now, at once (the directory's copy may be a moment behind, or gone while it's hidden); only the
+  // badges are the directory's, `badgesIn` once they have come.
+  const person = self ? personOf(uid, self.profile, copy?.badges ?? []) : copy;
+  const badgesIn = !self || copy !== null;
+  const pics = usePics(allowed && !self ? [uid] : []);
   const myClass = session.admin ? undefined : session.profile?.class;
-  const roster = useRoster(allowed ? myClass : undefined);
+  const roster = useRoster(allowed && !self ? myClass : undefined);
   const everyone = useLive(allowed && session.admin ? 'classRoster' : null, (v) => (v ?? {}) as Record<string, Record<string, string>>);
   const classes = useClasses();
   const board = useWeekBoard(lb);
@@ -56,17 +102,19 @@ export default function PublicProfile({uid, self}: {uid: string; self?: Self}) {
   const medals = useMedals(uid, lb || !!self, gm);
 
   if (session.ready && !session.user) return <LockedNote />;
-  if (!allowed || person === null || !settings || (lb && !board) || ((lb || gm) && !medals)) return <Loading />;
+  // (Their own doesn't wait for the settings, the leaderboard or the medals: they come in their places.)
+  if (!allowed || (!self && (person === null || !settings || (lb && !board) || ((lb || gm) && !medals)))) return <Loading />;
 
   // This week's places, every test they are on (the leaderboard's own order).
-  const places = lb
-    ? TESTS.flatMap((t) => {
-        const r = ranking(board![t.id] ?? []);
-        const i = r.findIndex((e) => e.uid === uid);
-        return i < 0 ? [] : [{e: r[i], place: i + 1, of: r.length}];
-      })
-    : [];
-  const sumRank = lb ? overall(board!) : [];
+  const places =
+    lb && board
+      ? TESTS.flatMap((t) => {
+          const r = ranking(board[t.id] ?? []);
+          const i = r.findIndex((e) => e.uid === uid);
+          return i < 0 ? [] : [{e: r[i], place: i + 1, of: r.length}];
+        })
+      : [];
+  const sumRank = lb && board ? overall(board) : [];
   const top = sumRank.findIndex((e) => e.uid === uid) + 1;
   if (!person && !places.length)
     return (
@@ -80,8 +128,8 @@ export default function PublicProfile({uid, self}: {uid: string; self?: Self}) {
 
   const publicName = person?.name ?? places[0].e.name;
   const cls = person?.cls;
-  // The real name: to classmates and the teacher.
-  const real = cls ? (session.admin ? everyone?.[cls]?.[uid] : cls === myClass ? roster?.[uid] : undefined) : undefined;
+  // The real name: to classmates and the teacher (to themselves, from their own profile: it never changes after the page is drawn).
+  const real = cls ? (self ? self.profile.name : session.admin ? everyone?.[cls]?.[uid] : cls === myClass ? roster?.[uid] : undefined) : undefined;
   const title = real ?? publicName;
   const className = cls ? classes?.find((c) => c.id === cls)?.name : undefined;
   const mine = uid === session.user?.uid;
@@ -136,7 +184,7 @@ export default function PublicProfile({uid, self}: {uid: string; self?: Self}) {
             </span>
             {/* The badges in a row at the side, as Discord shows them; all of them, named, further down. */}
             {earned.length > 0 && (
-              <span className="on-card mt-3 flex items-center gap-1 rounded-lg px-2 py-1 text-lg leading-none" role="img" aria-label={`${earned.length} амжилт`}>
+              <span className="on-card mt-3 flex min-w-0 flex-wrap items-center gap-1 rounded-lg px-2 py-1 text-lg leading-none" role="img" aria-label={`${earned.length} амжилт`}>
                 {earned.slice(0, 6).map((b) => (
                   <span key={b.id} aria-hidden title={b.name}>
                     {b.icon}
@@ -151,7 +199,11 @@ export default function PublicProfile({uid, self}: {uid: string; self?: Self}) {
           </h1>
           <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-neutral-400">
             {real && real !== publicName && <span>{publicName}</span>}
-            {className && <span className="on-card rounded-full px-2.5 py-0.5 text-xs font-medium text-neutral-300">{className} анги</span>}
+            {className ? (
+              <span className="on-card rounded-full px-2.5 py-0.5 text-xs font-medium text-neutral-300">{className} анги</span>
+            ) : (
+              self && cls && classes === null && <Pulse className="h-5 w-16 rounded-full" />
+            )}
           </p>
           <TitleChip id={person?.title} className="mt-2" />
           {top > 0 && top <= 3 && (
@@ -166,39 +218,42 @@ export default function PublicProfile({uid, self}: {uid: string; self?: Self}) {
             </div>
           )}
 
-          {person && (
-            <div className="mt-5">
-              <h2 className="flex items-center gap-2 font-semibold">
-                <Award size={18} className="text-amber-300" /> Амжилтууд{' '}
-                <span className="text-sm font-normal text-neutral-400">
-                  {earned.length}/{BADGES.length}
-                </span>
-              </h2>
-              {earned.length ? (
-                <ul className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
-                  {earned.map((b) => (
-                    <li key={b.id} className="on-card flex flex-col items-center rounded-xl px-2 py-3 text-center" title={b.hint}>
-                      <span className="text-2xl" aria-hidden>
-                        {b.icon}
-                      </span>
-                      <span className="mt-1 text-xs font-medium leading-tight">{b.name}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="mt-1 text-sm text-neutral-400">{mine && !self ? 'Профайл хуудсаа нээхэд амжилтууд энд гарна.' : 'Одоогоор амжилт алга.'}</p>
-              )}
+          {self && !badgesIn ? (
+            <div className="mt-5 h-11">
+              <Pulse className="h-full w-full rounded-xl" />
             </div>
+          ) : self && earned.length > 0 ? (
+            <FoldedBadges earned={earned} />
+          ) : (
+            person && (
+              <div className="mt-5">
+                <h2 className="flex items-center gap-2 font-semibold">
+                  <Award size={18} className="text-amber-300" /> Амжилтууд{' '}
+                  <span className="text-sm font-normal text-neutral-400">
+                    {earned.length}/{BADGES.length}
+                  </span>
+                </h2>
+                {earned.length ? (
+                  <BadgeList earned={earned} />
+                ) : (
+                  <p className="mt-1 text-sm text-neutral-400">{mine && !self ? 'Профайл хуудсаа нээхэд амжилтууд энд гарна.' : 'Одоогоор амжилт алга.'}</p>
+                )}
+              </div>
+            )
           )}
 
           {(lb || gm) && (
             <div className="mt-5" data-medals>
               <h2 className="flex items-center gap-2 font-semibold">
                 <MedalIcon size={18} className="text-amber-300" /> Медалиуд{' '}
-                {medals!.length > 0 && <span className="text-sm font-normal text-neutral-400">{medals!.length}</span>}
+                {!!medals?.length && <span className="text-sm font-normal text-neutral-400">{medals.length}</span>}
               </h2>
-              {medals!.length ? (
-                <MedalCase medals={medals!} detail={!!self} />
+              {!medals ? (
+                <p className="mt-1 text-sm">
+                  <Pulse className="h-4 w-44" />
+                </p>
+              ) : medals.length ? (
+                <MedalCase medals={medals} detail={!!self} first={self ? 3 : undefined} />
               ) : (
                 <p className="mt-1 text-sm text-neutral-400">Одоогоор медаль аваагүй байна.</p>
               )}
