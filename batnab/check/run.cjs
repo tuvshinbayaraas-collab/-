@@ -26,6 +26,10 @@
 //                            what was typed kept, and written once it has; nothing locked, open or titled before what is earned has
 //                            come (a tap says it is being looked up; a pulse for the titles) and right when it has; the picture's
 //                            «Хадгалах» and the password's «Солих» quiet (aria-disabled, not faded) and saying why when pressed;
+//                            the problem bank (/bank) with 12 answers: short (400px or less at 412px), the daily card one line near the top,
+//                            «Миний ахиц» one folded line opening to the same numbers, no tap under 44px, headings in order, no name cut
+//                            with «…», no sideways scroll, drawn at once with the database 5s late and nothing wrong shown, the ЭЕШ table
+//                            opening a folder, the teacher's preview, an answer and the daily streak written only once the session is live;
 //                            notes the student's buttons under 44px (not a failure: the list to work down).
 // Needs firebase-tools (npx fetches it) and Playwright with its Chromium. Exit code 1 when anything failed.
 const {spawn, execSync} = require('child_process');
@@ -2323,6 +2327,334 @@ async function profileEditFlow(b, o) {
   }
 }
 
+// ---- the problem bank (made up): «Алгебр» with 25 problems and «Тэгшитгэл» inside it, «ЭЕШ 2025» with two variants in it (the table).
+// `chk1` has answered 12 (three today, four yesterday, two the day before, three three days ago), `chk2` none.
+const BANKS = {all: 'chkbA', sub: 'chkbS', year: 'chkbY', ya: 'chkbYA', yb: 'chkbYB'};
+const BANK_PATHS = ['bankFolders', 'bankProblems', 'bankKeys', 'bankStats', 'classDays', 'stats', 'bankAnswers'];
+async function seedBank(o) {
+  const [A, C, now] = [o.A.localId, o.C.localId, Date.now()];
+  const was = {};
+  for (const x of BANK_PATHS) was[x] = await owner('GET', x);
+  const pid = (fid, i) => `${fid}-${String(i).padStart(2, '0')}`;
+  const folders = {
+    [BANKS.all]: {name: 'Алгебр', parent: '', at: now, published: true},
+    [BANKS.sub]: {name: 'Тэгшитгэл', parent: BANKS.all, at: now + 1, published: true},
+    [BANKS.year]: {name: 'ЭЕШ 2025', parent: '', at: now + 2, published: true},
+    [BANKS.ya]: {name: 'A хувилбар', parent: BANKS.year, at: now + 3, published: true},
+    [BANKS.yb]: {name: 'Б хувилбар', parent: BANKS.year, at: now + 4, published: true},
+  };
+  const problems = {};
+  const keys = {};
+  // `n` problems: every 5th a written answer, every 8th (from the 3rd) a part-2 problem, the rest a choice.
+  const make = (fid, n, word) => {
+    problems[fid] = {};
+    keys[fid] = {};
+    for (let i = 1; i <= n; i++) {
+      const kind = i % 5 === 0 ? 'answer' : i % 8 === 3 ? 'boxes' : 'choice';
+      problems[fid][pid(fid, i)] = {
+        text: `${word} ${i}: $x+${i}=${i + 2}$ бол $x$ хэд вэ?`,
+        kind,
+        at: now + i,
+        ...(kind === 'choice' ? {choices: {A: '1', B: '2', C: '3', D: '4'}} : {}),
+        ...(kind === 'boxes' ? {boxes: 'a bc'} : {}),
+      };
+      keys[fid][pid(fid, i)] = kind === 'answer' ? '25' : kind === 'boxes' ? '2 31' : 'B';
+    }
+  };
+  make(BANKS.all, 25, 'Алгебр');
+  make(BANKS.sub, 4, 'Тэгшитгэл');
+  make(BANKS.ya, 5, 'Хувилбар А');
+  make(BANKS.yb, 5, 'Хувилбар Б');
+  const mine = {};
+  const said = (fid, i, ago) => {
+    const kind = problems[fid][pid(fid, i)].kind;
+    mine[pid(fid, i)] = {a: kind === 'answer' ? (i % 2 ? '25' : '24') : kind === 'boxes' ? '2 31' : i % 2 ? 'B' : 'C', at: now - ago * DAY, fid};
+  };
+  [1, 2, 4].forEach((i) => said(BANKS.all, i, 0));
+  [6, 7, 9, 10].forEach((i) => said(BANKS.all, i, 1));
+  [11, 12].forEach((i) => said(BANKS.all, i, 2));
+  [1, 2, 3].forEach((i) => said(BANKS.sub, i, 3));
+  await owner('PUT', 'bankFolders', folders);
+  await owner('PUT', 'bankProblems', problems);
+  await owner('PUT', 'bankKeys', keys);
+  for (const x of ['bankStats', 'bankAnswers', `stats/${A}`, `stats/${C}`]) await owner('DELETE', x);
+  await owner('PUT', `bankAnswers/${A}`, mine);
+  return {was, answered: Object.keys(mine).length};
+}
+async function clearBank(o, was) {
+  for (const x of BANK_PATHS) await (was[x] === null ? owner('DELETE', x) : owner('PUT', x, was[x]));
+}
+
+// «Бодлогын сан» (/bank) with that data, on a phone: short (the height of the page's own box at 412px, the first problem and the
+// daily card near the top, the heading one line), «Миний ахиц» one folded line (44px, chevron) opening to the same numbers, every
+// tap 44px (the page, the progress open, a folder, today's ten, the table), the headings in order, no name cut with «…», no sideways
+// scroll (320px, 200% text), nothing wrong shown and the heading at once while the database is 5s late (a pulse, never «…»), the
+// ЭЕШ table opens a folder, the teacher's preview, no heavy part loaded; and nothing written before the session is live (an
+// answer, the streak) and then once.
+async function bankFlow(b, o) {
+  const [A, C] = [o.A.localId, o.C.localId];
+  const phone = devices['Pixel 7'];
+  const mainOf = (pg) => textOf(pg.locator('main'));
+  const heads = (pg) => pg.evaluate(() => [...document.querySelectorAll('main h1, main h2, main h3, main h4, main h5, main h6')].map((h) => ({level: +h.tagName[1], text: h.innerText.replace(/\s+/g, ' ').trim() || h.textContent.trim()})));
+  const boxOf = (pg) => pg.locator('[data-student-bank]').evaluate((e) => Math.round(e.getBoundingClientRect().height), undefined, {timeout: 3000}).catch(() => -1);
+  const topOf = (pg, sel) => pg.locator(sel).first().evaluate((e) => Math.round(e.getBoundingClientRect().top + scrollY), undefined, {timeout: 3000}).catch(() => -1);
+  const heightOf = (pg, sel) => pg.locator(sel).first().evaluate((e) => Math.round(e.getBoundingClientRect().height), undefined, {timeout: 3000}).catch(() => -1);
+  const LOADED = (v) => /\d\/10/.test(v) && /Нийт 1[23]/.test(v) && /ЭЕШ|Он/.test(v);
+  const open = async (pg, url, pred, ms = 15000) => {
+    await pg.goto(`${B}${url}`);
+    await until(() => mainOf(pg), pred, ms);
+    await sleep(1000);
+  };
+  // The page wider than the screen (0: fits), at 320px and at 390px with 200% text; the size is put back.
+  const sideways = async (pg) => {
+    const vp = pg.viewportSize();
+    const wide = () => pg.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    await pg.setViewportSize({width: 320, height: 640});
+    await sleep(500);
+    const w320 = await wide();
+    await pg.setViewportSize({width: 390, height: 664});
+    await pg.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+    await sleep(600);
+    const w200 = await wide();
+    await pg.evaluate(() => (document.documentElement.style.fontSize = ''));
+    await pg.setViewportSize(vp);
+    await sleep(300);
+    return {w320, w200};
+  };
+  const ellipsed = (pg) => pg.evaluate(() => [...document.querySelectorAll('main *')].filter((e) => getComputedStyle(e).textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth).map((e) => (e.innerText || '').slice(0, 20)));
+  const day = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+  const pages = [];
+  const login2 = async (user, look = 'dark', local = {}, device = phone) => {
+    const pg = await login(b, user, device, look, local);
+    pages.push(pg);
+    return pg;
+  };
+  let kept = null;
+  try {
+    const bank = await seedBank(o);
+    kept = bank.was;
+    // A student who has answered nothing (the second case): the card and the folders, no progress.
+    const none = await login2('chk2');
+    await open(none, '/bank', (v) => /0\/10/.test(v) && /Алгебр/.test(v));
+    const noneBox = await boxOf(none);
+    note(`bank: 412px dark, no answers: page box ${noneBox}px`);
+    check('flow: bank: with no answers the page is 330px or less at 412px (card, table and folder), and has no «Миний ахиц»', noneBox > 0 && noneBox <= 330 && (await none.locator('[data-bank-progress-card]').count()) === 0, `${noneBox}px`);
+    const noneCard = await textOf(none.locator('[data-daily-card]'));
+    check('flow: bank: the daily card says «Өнөөдрийн 10 бодлого» and 0/10, and no more than that: no «…», no emoji', /^Өнөөдрийн 10 бодлого 0\/10/.test(noneCard) && !/…|\p{Extended_Pictographic}/u.test(noneCard) && noneCard.length < 60, noneCard);
+    const noneTaps = await smallTaps(none, 'main');
+    check('flow: bank: no tap under 44px at the top of the page (no answers)', !noneTaps.length, noneTaps.slice(0, 8).join(', '));
+    await open(none, '/bank?folder=chkbA', (v) => /25 бодлого · 0 бодсон/.test(v));
+    const noneFirst = await topOf(none, '[data-bank-card]');
+    check('flow: bank: the first problem of a folder is within 320px of the top of the page at 412px (no answers)', noneFirst > 0 && noneFirst <= 320, `${noneFirst}px`);
+    await none.context().close();
+
+    // A student who has answered 12.
+    const asked = [];
+    // Today's ten kept on this phone: two of the three answered today and eight not yet answered (the pick is by the student's
+    // random id otherwise, so how many answered ones land in the ten would change from run to run).
+    const tenA = [1, 2, 13, 14, 16, 17, 18, 21, 22, 23].map((i) => `${BANKS.all}-${String(i).padStart(2, '0')}`);
+    const dark = await login2('chk1', 'dark', {'batnab.bankDaily': JSON.stringify({uid: A, day, ids: tenA})});
+    dark.on('request', (r) => asked.push(r.url()));
+    await open(dark, '/bank', LOADED);
+    const box = await boxOf(dark);
+    const headBox = await heightOf(dark, 'main header');
+    const cardTop = await topOf(dark, '[data-daily-card]');
+    const cardBox = await heightOf(dark, '[data-daily-card]');
+    note(`bank: 412px dark, 12 answers: page box ${box}px, heading ${headBox}px, daily card at ${cardTop}px (${cardBox}px tall)`);
+    check('flow: bank: the page is 400px or less at 412px with 12 answers (card, folded progress, table, folder)', box > 0 && box <= 400, `${box}px`);
+    check('flow: bank: the heading is one line (40px or less, no sentence under it for a student)', headBox > 0 && headBox <= 40, `${headBox}px`);
+    check('flow: bank: today\'s ten are one short line (70px or less) and near the top (within 190px)', cardBox > 0 && cardBox <= 70 && cardTop > 0 && cardTop <= 190, `${cardBox}px tall at ${cardTop}px`);
+    const card = await textOf(dark.locator('[data-daily-card]'));
+    check('flow: bank: the card reads «Өнөөдрийн 10 бодлого 2/10» and a way in, with no «…» and no emoji', /^Өнөөдрийн 10 бодлого 2\/10 Үргэлжлүүлэх$/.test(card) && !/…|\p{Extended_Pictographic}/u.test(card), card);
+    // «Миний ахиц»: one folded line, 44px, a chevron; the numbers inside are the line's.
+    const prog = dark.locator('[data-bank-progress-card] details');
+    const sum = prog.locator('summary');
+    const info = await sum.evaluate((s) => ({height: Math.round(s.getBoundingClientRect().height), svgs: s.querySelectorAll('svg').length, marker: getComputedStyle(s).listStyleType, text: s.innerText.replace(/\s+/g, ' ').trim(), open: s.parentElement.open}), undefined, {timeout: 3000}).catch(() => null);
+    const week = Number(await textOf(prog.locator('[data-week]')));
+    const total = Number(await textOf(prog.locator('[data-total]')));
+    check('flow: bank: «Миний ахиц» is one folded line: «Энэ долоо хоногт N бодлого · Нийт 12», 44px, a chevron, no marker, closed', !!info && /^Энэ долоо хоногт \d+ бодлого · Нийт 12/.test(info.text) && total === 12 && info.height >= 43.5 && info.height <= 60 && info.svgs >= 2 && info.marker === 'none' && !info.open, JSON.stringify(info));
+    check('flow: bank: the days and the recent folders are not shown while it is closed', (await dark.locator('[data-day]:visible').count()) === 0 && (await dark.locator('[data-recent]:visible').count()) === 0);
+    const closedTaps = await smallTaps(dark, 'main');
+    check('flow: bank: no tap under 44px in the page (progress closed)', !closedTaps.length, closedTaps.slice(0, 8).join(', '));
+    await sum.click({timeout: 3000}).catch(() => {});
+    await sleep(300);
+    const days = await dark.locator('[data-day]').evaluateAll((els) => els.map((e) => Number(e.getAttribute('data-n'))));
+    const recent = await dark.locator('[data-recent]').evaluateAll((els) => els.map((e) => `${e.getAttribute('data-recent')} ${e.innerText.replace(/\s+/g, ' ').trim()}`));
+    check(
+      'flow: bank: opened it shows the 7 days (adding up to the week\'s number) and the two folders worked in last with 9/25 and 3/4',
+      (await prog.evaluate((d) => d.open, undefined, {timeout: 3000}).catch(() => false)) && days.length === 7 && days.reduce((a, n) => a + n, 0) === week && week >= 3 && recent.length === 2 && /9\/25/.test(recent.join('|')) && /3\/4/.test(recent.join('|')),
+      `${week}; ${days}; ${recent.join(' | ')}`,
+    );
+    const openTaps = await smallTaps(dark, 'main');
+    check('flow: bank: no tap under 44px in the page (progress open)', !openTaps.length, openTaps.slice(0, 8).join(', '));
+    const hs = await heads(dark);
+    const seenHeads = hs.map((h) => `h${h.level} ${h.text}`).join(' | ');
+    check('flow: bank: one h1 «Бодлогын сан», then h2 «Миний ахиц», h3 «Сүүлд бодсон», no level skipped', hs[0]?.level === 1 && hs.filter((h) => h.level === 1).length === 1 && hs.every((h, i) => i === 0 || h.level - hs[i - 1].level <= 1) && /h2 Миний ахиц/.test(seenHeads) && /h3 Сүүлд бодсон/.test(seenHeads), seenHeads);
+    const side = await sideways(dark);
+    check('flow: bank: no sideways scroll at 320px or 200% text (progress open)', side.w320 <= 1 && side.w200 <= 1, JSON.stringify(side));
+    // The table: a cell opens its folder, the year opens the year's folder.
+    await prog.evaluate((d) => (d.open = false), undefined, {timeout: 3000}).catch(() => {});
+    const year = dark.locator('[data-exam-table] tbody th button');
+    const yearBox = await year.boundingBox({timeout: 3000}).catch(() => null);
+    const cellA = dark.locator('[data-variant="2025A"]');
+    check('flow: bank: the table shows 2025 with A and B, counts 0/5, the year a 44px button', (await dark.locator('[data-variant]').count()) === 2 && /0\/5/.test(await textOf(cellA)) && !!yearBox && yearBox.height >= 43.5 && yearBox.width >= 43.5, `${await textOf(cellA)}; ${JSON.stringify(yearBox)}`);
+    await cellA.click({timeout: 3000}).catch(() => {});
+    await until(() => mainOf(dark), (v) => /5 бодлого · 0 бодсон/.test(v));
+    check('flow: bank: a table cell opens that variant\'s folder with its 5 problems', /folder=chkbYA/.test(dark.url()) && (await dark.locator('[data-bank-card]').count()) === 5, dark.url());
+    await dark.goBack();
+    await until(() => mainOf(dark), LOADED);
+    await year.click({timeout: 3000}).catch(() => {});
+    await until(() => dark.locator('[data-folder]').count(), (n) => n === 2 && /folder=chkbY$/.test(dark.url()));
+    check('flow: bank: the year opens the year\'s folder: its two variants as folders', /folder=chkbY$/.test(dark.url()) && (await dark.locator('[data-folder]').count()) === 2, dark.url());
+    // A folder: the first problem near the top, the headings, the taps (a choice, a written answer, a part-2 problem), no heavy part.
+    await open(dark, '/bank?folder=chkbA', (v) => /25 бодлого · 9 бодсон/.test(v));
+    const first = await topOf(dark, '[data-bank-card]');
+    const folderBox = await boxOf(dark);
+    note(`bank: folder of 25 problems: first problem at ${first}px, page box ${folderBox}px`);
+    check('flow: bank: in a folder the first problem is within 320px of the top of the page at 412px', first > 0 && first <= 320, `${first}px`);
+    const fh = (await heads(dark)).map((h) => `h${h.level} ${h.text}`).join(' | ');
+    check('flow: bank: a folder\'s headings: h1, then its name as h2, no level skipped', /^h1 Бодлогын сан \| h2 Алгебр/.test(fh), fh);
+    const folderTaps = await smallTaps(dark, 'main');
+    check('flow: bank: no tap under 44px in a folder (20 problems: choices, a written answer, part-2 cells and keys, «Шалгах»)', !folderTaps.length, folderTaps.slice(0, 8).join(', '));
+    const folderSide = await sideways(dark);
+    check('flow: bank: no sideways scroll in a folder at 320px or 200% text', folderSide.w320 <= 1 && folderSide.w200 <= 1, JSON.stringify(folderSide));
+    await open(dark, '/bank?daily=1', (v) => /\d+\/10 бодсон/.test(v));
+    const dailyHeads = (await heads(dark)).map((h) => `h${h.level} ${h.text}`).join(' | ');
+    check('flow: bank: today\'s ten: h1, then h2 «Өнөөдрийн 10 бодлого», no level skipped', /^h1 Бодлогын сан \| h2 Өнөөдрийн 10 бодлого/.test(dailyHeads), dailyHeads);
+    const dailyTaps = await smallTaps(dark, 'main');
+    check('flow: bank: no tap under 44px in today\'s ten (the way back, the problems)', !dailyTaps.length, dailyTaps.slice(0, 8).join(', '));
+    const dailySide = await sideways(dark);
+    check('flow: bank: no sideways scroll in today\'s ten at 320px or 200% text', dailySide.w320 <= 1 && dailySide.w200 <= 1, JSON.stringify(dailySide));
+    const heavy = asked.filter((u) => /pdf|ocr|English|buddyStats/.test(u));
+    check('flow: bank: the page loads no PDF reader, text reader, English page or buddy numbers', !heavy.length, heavy.join(' '));
+    // Nothing cut with «…»: a folder with a long name, in the list, the path and the recent folders, at 320px.
+    const longName = 'Тэгшитгэл ба тэнцэтгэл биш: маш урт нэртэй хавтас, багтахгүй бол мөр шилжинэ';
+    await owner('PUT', `bankFolders/${BANKS.sub}/name`, longName);
+    await open(dark, '/bank?folder=chkbA', (v) => /маш урт нэртэй/.test(v));
+    await dark.setViewportSize({width: 320, height: 640});
+    await sleep(500);
+    const cutList = await ellipsed(dark);
+    const nameShown = await dark.locator(`[data-folder=${BANKS.sub}]`).evaluate((e) => e.innerText.includes('шилжинэ'), undefined, {timeout: 3000}).catch(() => false);
+    await open(dark, '/bank', (v) => /2\/10/.test(v));
+    await dark.locator('[data-bank-progress-card] summary').click({timeout: 3000}).catch(() => {});
+    await sleep(400);
+    const cutRoot = await ellipsed(dark);
+    const recentShown = await dark.locator(`[data-recent=${BANKS.sub}]`).evaluate((e) => e.innerText.includes('шилжинэ'), undefined, {timeout: 3000}).catch(() => false);
+    const longSide = await dark.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    await dark.setViewportSize({width: 412, height: 839});
+    await owner('PUT', `bankFolders/${BANKS.sub}/name`, 'Тэгшитгэл');
+    check('flow: bank: a long folder name wraps whole in the list, the path and the recent folders: nothing cut with «…», no sideways scroll at 320px', !cutList.length && !cutRoot.length && nameShown && recentShown && longSide <= 1, `${cutList}; ${cutRoot}; ${nameShown}; ${recentShown}; ${longSide}`);
+
+    // Answering: a choice saves, says right or wrong, and the progress counts it.
+    await open(dark, '/bank?folder=chkbYA', (v) => /5 бодлого · 0 бодсон/.test(v));
+    const cardOf = dark.locator('[data-bank-card]').first();
+    await cardOf.getByRole('button', {name: /^Б/}).click({timeout: 3000}).catch(() => {});
+    await cardOf.getByRole('button', {name: 'Шалгах'}).click({timeout: 3000}).catch(() => {});
+    const saved = await until(() => owner('GET', `bankAnswers/${A}/${BANKS.ya}-01`), (v) => !!v, 8000);
+    await until(() => mainOf(dark), (v) => /Зөв!/.test(v), 6000);
+    check('flow: bank: answering a problem saves it (once, as picked) and says «Зөв!», and the folder counts it', saved?.a === 'B' && saved?.fid === BANKS.ya && /5 бодлого · 1 бодсон/.test(await mainOf(dark)) && /Зөв!/.test(await mainOf(dark)), JSON.stringify(saved));
+    check('flow: bank: no page errors (dark)', !dark.errs.length, dark.errs.join(' | '));
+
+    // The teacher's preview: the heading and its one note, the folders, no card; «?daily=1» says it is each student's own.
+    const teach = await login2('chkt', 'light', {}, {viewport: {width: 1280, height: 900}});
+    await open(teach, '/bank', (v) => /Алгебр/.test(v) && /Он/.test(v));
+    const note1 = await textOf(teach.locator('main header'));
+    check('flow: bank: the teacher\'s preview: the heading with one short note, the table and the folder, no daily card or progress', /^Бодлогын сан Сурагчид нийтэлсэн хавтсуудыг л харна\./.test(note1) && note1.length < 130 && (await teach.locator('[data-daily-card], [data-bank-progress-card]').count()) === 0 && (await teach.locator('[data-variant]').count()) === 2 && /0\/5|5/.test(await textOf(teach.locator('[data-variant="2025A"]'))), note1);
+    await open(teach, '/bank?daily=1', (v) => /сурагч бүр өөрөөр/.test(v));
+    check('flow: bank: the teacher\'s «?daily=1» says the ten are each student\'s own', /Өнөөдрийн 10 бодлогыг сурагч бүр өөрөөр нь авна\./.test(await mainOf(teach)));
+    await open(teach, '/bank?folder=chkbA', (v) => /25 бодлого/.test(v));
+    check('flow: bank: the teacher sees the problems without a count of answers or a way to answer', (await teach.locator('[data-bank-card]').count()) === 20 && !/бодсон/.test(await mainOf(teach)) && (await teach.getByRole('button', {name: 'Шалгах'}).count()) === 0, await textOf(teach.locator('[data-bank-progress]')));
+    check('flow: bank: no page errors (teacher)', !teach.errs.length, teach.errs.join(' | '));
+    await teach.context().close();
+
+    // The database 5s late: the heading is there at once from the saved session; pulses stand in; nothing wrong is said on the way
+    // (no «nothing published», «all done», «0 done», «folder not found»), and no «…» is shown.
+    const wrong = /Багш одоогоор бодлого нийтлээгүй|Бүх бодлогыг бодсон|Энэ хавтас олдсонгүй|Энэ хавтсанд бодлого алга|[^1-9]0 бодсон|Одоогоор бодлого алга|…/;
+    const watch = (pg) =>
+      pg.addInitScript((src) => {
+        window.__wrong = '';
+        new MutationObserver(() => {
+          // (Before the saved session is read, the whole page says «Ачаалж байна…»: every page does, and has no heading yet.)
+          if (!document.querySelector('main h1')) return;
+          const m = (document.querySelector('main')?.textContent ?? '').match(new RegExp(src));
+          if (m && !window.__wrong.includes(m[0])) window.__wrong += `${m[0]} | `;
+        }).observe(document, {childList: true, subtree: true, characterData: true});
+      }, wrong.source);
+    for (const [url, arrived, what] of [
+      ['/bank', LOADED, 'the page'],
+      ['/bank?folder=chkbA', (v) => /25 бодлого · 9 бодсон/.test(v), 'a folder'],
+      ['/bank?daily=1', (v) => /\d+\/10 бодсон/.test(v), 'today\'s ten'],
+    ]) {
+      const late = await login2('chk1');
+      const held = await holdBack(late, /./, 5000);
+      await watch(late);
+      const t0 = Date.now();
+      await late.goto(`${B}${url}`);
+      const frame = await late.locator('main h1').waitFor({timeout: 4000}).then(() => Date.now() - t0, () => null);
+      await sleep(1200);
+      const early = frame === null ? '' : await mainOf(late);
+      const pulses = frame === null ? 0 : await late.locator('main .animate-pulse, main [data-waiting]').count();
+      check(
+        `flow: bank: database 5s late, ${what}: the heading shows within 2s, a pulse stands in, no wrong sentence and no «…» (also on the way)`,
+        frame !== null && frame < 2000 && /Бодлогын сан/.test(early) && pulses >= 1 && !wrong.test(early) && !(await late.evaluate(() => window.__wrong)),
+        `${frame}ms; ${pulses} pulses; wrong: ${await late.evaluate(() => window.__wrong)}; ${early.slice(0, 200)}`,
+      );
+      const there = await until(() => mainOf(late), arrived, 20000);
+      await sleep(500);
+      check(`flow: bank: database 5s late, ${what}: then it comes, nothing wrong was shown on the way, no page errors`, held.size > 0 && arrived(there) && !(await late.evaluate(() => window.__wrong)) && !late.errs.length, `${there.slice(0, 200)}; wrong: ${await late.evaluate(() => window.__wrong)}; ${late.errs.join(' | ')}`);
+      await late.context().close();
+    }
+
+    // Nothing is written before the session is live: its replies (the profile) held 6s, the rest comes at once.
+    // An answer: «Шалгах» pressed at once says it is connecting, writes nothing and keeps the pick; later it writes, once.
+    const sent = [];
+    const gate = await login2('chk1');
+    const heldGate = await holdBack(gate, /users\/|admins\//, 7000, sent);
+    await gate.goto(`${B}/bank?folder=chkbYB`);
+    const gateCard = gate.locator('[data-bank-card]').first();
+    await gateCard.waitFor({timeout: 6000}).catch(() => {});
+    await gateCard.getByRole('button', {name: /^Б/}).click({timeout: 3000}).catch(() => {});
+    await gateCard.getByRole('button', {name: 'Шалгах'}).click({timeout: 3000}).catch(() => {});
+    await sleep(800);
+    const wrote = () => sent.filter((m) => m.a !== 'q' && new RegExp(`bankAnswers/${A}`).test(`${m.p},${m.keys}`));
+    const early2 = await textOf(gateCard);
+    check(
+      'flow: bank: an answer pressed before the session is live writes nothing, says «Холбогдож байна», and keeps the pick',
+      heldGate.size > 0 && wrote().length === 0 && /Холбогдож байна/.test(early2) && (await gateCard.getByRole('button', {name: /^Б/}).getAttribute('aria-pressed')) === 'true' && (await owner('GET', `bankAnswers/${A}/${BANKS.yb}-01`)) === null,
+      `${wrote().length} writes; ${early2.slice(0, 200)}`,
+    );
+    await sleep(7500);
+    await gateCard.getByRole('button', {name: 'Шалгах'}).click({timeout: 3000}).catch(() => {});
+    const gated = await until(() => owner('GET', `bankAnswers/${A}/${BANKS.yb}-01`), (v) => !!v, 8000);
+    check('flow: bank: once the session is live the same «Шалгах» saves the answer, once', gated?.a === 'B' && wrote().length === 1, `${JSON.stringify(gated)}; ${wrote().length} writes`);
+    await gate.context().close();
+
+    // The streak: all of today's ten done (kept as today's ten on the phone), the day counted once the session is live, and once.
+    const ids = Array.from({length: 10}, (_, i) => `${BANKS.all}-${String(i + 11).padStart(2, '0')}`);
+    const yesterday = new Date(Date.now() + 8 * 3600e3 - DAY).toISOString().slice(0, 10);
+    await owner('PUT', `bankAnswers/${C}`, Object.fromEntries(ids.map((id) => [id, {a: 'B', at: Date.now(), fid: BANKS.all}])));
+    await owner('PUT', `stats/${C}`, {streak: 2, best: 2, last: yesterday, learned: 0, days: {}});
+    const sent2 = [];
+    const streak = await login2('chk2', 'dark', {'batnab.bankDaily': JSON.stringify({uid: C, day, ids})});
+    const held2 = await holdBack(streak, /users\/|admins\//, 7000, sent2);
+    await streak.goto(`${B}/bank`);
+    await until(() => streak.locator('[data-daily-card]').getAttribute('data-daily-card', {timeout: 1000}).catch(() => ''), (v) => v === '10/10', 6000);
+    await sleep(3000);
+    const statsWrites = () => sent2.filter((m) => m.a !== 'q' && new RegExp(`stats/${C}`).test(`${m.p},${m.keys}`));
+    const before = statsWrites().length;
+    const countedEarly = await owner('GET', `stats/${C}/last`);
+    check('flow: bank: all ten done: the day is not counted for the streak before the session is live', held2.size > 0 && before === 0 && countedEarly === yesterday, `${before} writes; last ${countedEarly}`);
+    const counted = await until(() => owner('GET', `stats/${C}`), (v) => v?.last === day, 15000);
+    await sleep(2000);
+    check('flow: bank: once the session is live the day is counted once: streak 3, one write', counted?.last === day && counted?.streak === 3 && statsWrites().length === 1, `${JSON.stringify(counted)}; ${statsWrites().length} writes`);
+    check('flow: bank: no page errors (streak)', !streak.errs.length, streak.errs.join(' | '));
+    await streak.context().close();
+  } finally {
+    for (const pg of pages) await pg.context().close().catch(() => {});
+    if (kept) await clearBank(o, kept);
+  }
+}
+
 // The «Agent» runner (scripts/agent.mjs plan, as on its runs): a new split request starts; one the teacher dropped
 // stays dropped, and one with pages missing fails. The start is one step (a transaction), so a request dropped or removed
 // while the runner reads the list is not started or brought back.
@@ -2428,6 +2760,7 @@ async function main() {
       await gamesFlow(b, o);
       await profileFlow(b, o);
       await profileEditFlow(b, o);
+      await bankFlow(b, o);
       await learnFlow(b, o);
       await gameFlow(b, o);
       await keysFlow(b);
@@ -2448,4 +2781,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, profileFlow, profileEditFlow, gameFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};
+module.exports = {serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, profileFlow, profileEditFlow, bankFlow, gameFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};
