@@ -1,7 +1,9 @@
 import {
   AtSign,
+  BookOpen,
   Camera,
   Check,
+  ChevronLeft,
   ChevronRight,
   Circle,
   Eye,
@@ -11,6 +13,7 @@ import {
   MessageSquareText,
   Plus,
   RotateCcw,
+  Target,
   X,
 } from 'lucide-react';
 import {useEffect, useState, type CSSProperties, type FormEvent, type ReactNode} from 'react';
@@ -24,8 +27,9 @@ import PageHeader from '../components/PageHeader';
 import PhotoPicker from '../components/PhotoPicker';
 import {ProgressChart, useWeeks} from '../components/Progress';
 import Sheet from '../components/Sheet';
+import {PIN_GRID, PinArt, pinName, pinSays, ProfileTags} from '../components/Showcase';
 import Track from '../components/Track';
-import {saveBanner, saveFrame, saveLooks, saveNickname, savePhoto, saveStyle} from '../lib/accounts';
+import {saveBanner, saveFrame, saveLooks, saveNickname, savePhoto, saveShown, saveStyle} from '../lib/accounts';
 import {ACCENTS, MOODS, titleOf} from '../lib/looks';
 import {EFFECTS, effectOf, isOpenTo, THEMES, themeOf, type Effect, type Theme} from '../lib/themes';
 import {BADGES} from '../lib/stats';
@@ -33,10 +37,13 @@ import {BANNERS, bannerOf, type Banner} from '../lib/banners';
 import {FRAMES, frameOf, isOpen, type Frame} from '../lib/frames';
 import {useClasses} from '../lib/classes';
 import {useKeys} from '../lib/keys';
-import {publicName, refreshMine} from '../lib/leaderboard';
+import {medalPeriod, publicName, refreshMine} from '../lib/leaderboard';
+import {useMedals} from '../lib/medals';
 import {ABOUT_MAX, saveAbout, syncMine} from '../lib/people';
 import {keepPrev, loadPrev, type PrevPart, type PrevValues} from '../lib/profilePrev';
 import {useMyResults} from '../lib/results';
+import {favText, GOALS, goalText, PINS_MAX, pinnable, pinsOf, showcased, type Pin} from '../lib/showcase';
+import {SKILLS} from '../tests/skills';
 import {navigate, useLocation} from '../lib/router';
 import {authError, changePassword, shownName, useSession, type Profile as ProfileData} from '../lib/session';
 import Loading from '../components/Loading';
@@ -66,7 +73,7 @@ type Gate = ReturnType<typeof useGate>;
 type Status = {ok: boolean; text: string} | null;
 /** A change just saved: what it was, and how to put back what was there before. */
 type Saved = (text: string, undo: () => Promise<unknown>) => void;
-type Open = 'nickname' | 'password' | 'frame' | 'banner' | 'looks' | 'style' | 'about' | null;
+type Open = 'nickname' | 'password' | 'frame' | 'banner' | 'looks' | 'style' | 'about' | 'pins' | 'goal' | 'fav' | null;
 
 // «Профайл засах» pressed on the profile as others see it: «Болсон» goes back to it (else it is opened).
 let fromView = false;
@@ -208,6 +215,7 @@ export default function Profile() {
               </span>
             </Tile>
           )}
+          {!session.admin && <PinsTile uid={session.user.uid} profile={profile} onClick={() => setOpen('pins')} />}
         </div>
       </section>
 
@@ -219,6 +227,8 @@ export default function Profile() {
           <Row icon={<AtSign size={18} />} label="Nickname" value={nickname} onClick={() => setOpen('nickname')} />
           {/* Its first sentence, whole: the rest is in its sheet. */}
           {!session.admin && <Row icon={<MessageSquareText size={18} />} label="Миний тухай" value={about?.split(/(?<=[.!?…])\s/)[0]} onClick={() => setOpen('about')} />}
+          {!session.admin && <Row icon={<Target size={18} />} label="Зорилго" value={goalText(profile.goal)} onClick={() => setOpen('goal')} />}
+          {!session.admin && <Row icon={<BookOpen size={18} />} label="Дуртай сэдэв" value={favText(profile.fav)} onClick={() => setOpen('fav')} />}
           <Row icon={<KeyRound size={18} />} label="Нууц үг" value={<span className="tracking-widest">••••••</span>} onClick={() => setOpen('password')} />
         </div>
       </section>
@@ -229,6 +239,21 @@ export default function Profile() {
       {open === 'about' && <AboutSheet uid={session.user.uid} profile={profile} onClose={() => setOpen(null)} onSaved={saved} />}
       {open === 'looks' && <LooksSheet uid={session.user.uid} profile={profile} onClose={() => setOpen(null)} onSaved={saved} />}
       {open === 'style' && <StyleSheet uid={session.user.uid} profile={profile} onClose={() => setOpen(null)} onSaved={saved} />}
+      {open === 'pins' && <PinsSheet uid={session.user.uid} profile={profile} onClose={() => setOpen(null)} onSaved={saved} />}
+      {open === 'goal' && (
+        <ChoiceSheet
+          field="goal"
+          title="Зорилго"
+          sub="ЭЕШ-д авах гэсэн оноо. Картан дээр нэрийн доор гарна."
+          options={GOALS.map((g) => [g, goalText(g)!])}
+          profile={profile}
+          onClose={() => setOpen(null)}
+          onSaved={saved}
+        />
+      )}
+      {open === 'fav' && (
+        <ChoiceSheet field="fav" title="Дуртай сэдэв" sub="Картан дээр нэрийн доор гарна." options={Object.entries(SKILLS)} profile={profile} onClose={() => setOpen(null)} onSaved={saved} />
+      )}
     </div>
   );
 }
@@ -285,6 +310,236 @@ function Tile({label, value, round, onClick, children}: {label: string; value?: 
         <span className={`block text-xs [overflow-wrap:anywhere] ${value ? 'text-neutral-400' : 'font-medium text-blue-300'}`}>{value || 'Нэмэх'}</span>
       </span>
     </button>
+  );
+}
+
+/** A student's medals and badges, as a pick of «Онцлох» is made from them (`all`: null while they are on their way). */
+function useMyPins(uid: string): {all: Pin[] | null; badges?: string[]} {
+  const medals = useMedals(uid, true);
+  const earned = useEarned(uid);
+  return {all: medals && earned ? pinnable(medals, earned.all) : null, badges: earned?.all};
+}
+
+/** «Онцлох», the whole width under the other tiles: the four places as the card shows them, a dashed one empty. */
+function PinsTile({uid, profile, onClick}: {uid: string; profile: ProfileData; onClick: () => void}) {
+  const {all} = useMyPins(uid);
+  const {list, chosen} = showcased(profile.pins, all ?? []);
+  const says = !all ? '' : chosen ? `${list.length} сонгосон` : list.length ? 'Автоматаар' : 'Нэмэх';
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={!all ? 'Онцлох: солих' : list.length ? `Онцлох: ${list.map(pinName).join(', ')}, солих` : 'Онцлох: Нэмэх'}
+      className="card col-span-full flex min-w-0 flex-col gap-1.5 p-2.5 text-left hover:bg-neutral-800"
+      data-tile="Онцлох"
+    >
+      <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <span className="text-sm font-semibold leading-tight">Онцлох</span>
+        <span className={`text-xs ${says === 'Нэмэх' ? 'font-medium text-blue-300' : 'text-neutral-400'}`}>{says}</span>
+      </span>
+      <span className={PIN_GRID} aria-hidden>
+        {Array.from({length: PINS_MAX}, (_, i) =>
+          list[i] ? (
+            <span key={list[i].key} className="flex h-11 items-center justify-center" data-slot={list[i].key}>
+              <PinArt pin={list[i]} size={44} />
+            </span>
+          ) : !all ? (
+            <Pulse key={i} className="h-11 rounded-xl" />
+          ) : (
+            <span key={i} className="flex h-11 items-center justify-center rounded-xl border-2 border-dashed border-neutral-700 text-neutral-500" data-slot="">
+              <Plus size={16} />
+            </span>
+          ),
+        )}
+      </span>
+    </button>
+  );
+}
+
+/**
+ * «Онцлох»: the four places on top, what they have earned under them. A tap puts one in the first free place or takes it
+ * out; a tap on a place picks it, to move left or right. None chosen: the card fills the places itself (lib/showcase).
+ */
+function PinsSheet({uid, profile, onClose, onSaved}: {uid: string; profile: ProfileData; onClose: () => void; onSaved: Saved}) {
+  const gate = useGate();
+  const {all, badges} = useMyPins(uid);
+  const was = pinsOf(profile.pins);
+  const [picks, setPicks] = useState(was);
+  const [at, setAt] = useState<string | null>(null);
+  // Why the last tap did nothing, in one line.
+  const [said, setSaid] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const by = new Map((all ?? []).map((p) => [p.key, p]));
+  // Only what they really have (a medal can be taken back).
+  const real = (keys: string[]) => (all ? keys.filter((k) => by.has(k)) : keys);
+  const now = real(picks);
+  const same = now.join() === real(was).join();
+  const spot = at ? now.indexOf(at) : -1;
+  const toggle = (key: string) => {
+    setSaid('');
+    if (now.includes(key)) {
+      setPicks(now.filter((k) => k !== key));
+      if (at === key) setAt(null);
+    } else if (now.length >= PINS_MAX) setSaid('4 сонгосон. Эхлээд нэгийг ав.');
+    else setPicks([...now, key]);
+  };
+  const move = (by1: -1 | 1) => {
+    const to = spot + by1;
+    if (to < 0 || to >= now.length) return setSaid(by1 < 0 ? 'Эхний нүдэнд байна.' : 'Сүүлийн нүдэнд байна.');
+    setSaid('');
+    const next = [...now];
+    [next[spot], next[to]] = [next[to], next[spot]];
+    setPicks(next);
+  };
+  const apply = async (keys: string[]) => {
+    const pins = keys.join(',') || undefined;
+    await saveShown('pins', pins ?? null);
+    // With the badges as they are now, so a picked one shows to others at once.
+    await syncMine({...profile, pins}, badges).catch(() => {});
+  };
+  const save = async () => {
+    if (!gate.go()) return;
+    setBusy(true);
+    setError('');
+    try {
+      await apply(now);
+      onSaved(now.length ? 'Онцлох хадгалагдлаа.' : 'Онцлох автоматаар гарна.', () => apply(was));
+      onClose();
+    } catch (e) {
+      setError(authError(e));
+      setBusy(false);
+    }
+  };
+  const moveBtn = (ok: boolean) => `btn btn-quiet ${ok ? '' : 'text-neutral-500'}`;
+  return (
+    <Sheet title="Онцлох" sub="Картан дээр гарах 4 хүртэлх медаль, амжилт." onClose={onClose}>
+      <ul className={PIN_GRID} aria-label="Онцлох нүднүүд" data-pin-slots>
+        {Array.from({length: PINS_MAX}, (_, i) => {
+          const p = by.get(now[i]);
+          return (
+            <li key={p?.key ?? i} className="min-w-0">
+              {p ? (
+                <button
+                  type="button"
+                  onClick={() => (setAt(at === p.key ? null : p.key), setSaid(''))}
+                  aria-pressed={at === p.key}
+                  aria-label={`${i + 1}-р нүд: ${pinName(p)}`}
+                  className={`flex h-20 w-full items-center justify-center rounded-xl border-2 ${at === p.key ? 'border-blue-400 bg-blue-500/10' : 'border-transparent bg-neutral-800/60'}`}
+                  data-place={p.key}
+                >
+                  <PinArt pin={p} size={52} />
+                </button>
+              ) : (
+                <span className="flex h-20 items-center justify-center rounded-xl border-2 border-dashed border-neutral-700 text-sm text-neutral-500" data-place="">
+                  {i + 1}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {spot >= 0 ? (
+        <div className="mt-2 grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => move(-1)} aria-disabled={spot === 0 || undefined} className={moveBtn(spot > 0)}>
+            <ChevronLeft size={16} aria-hidden /> Зүүн
+          </button>
+          <button type="button" onClick={() => move(1)} aria-disabled={spot === now.length - 1 || undefined} className={moveBtn(spot < now.length - 1)}>
+            Баруун <ChevronRight size={16} aria-hidden />
+          </button>
+        </div>
+      ) : (
+        <p className="mt-2 text-sm text-neutral-400">{now.length ? 'Байр солих бол нүдэн дээр дар.' : 'Сонгохгүй бол хамгийн сайн нь автоматаар гарна.'}</p>
+      )}
+
+      <h3 className="mt-4 text-sm font-semibold">Медаль, амжилт</h3>
+      {!all ? (
+        <Pulse className="mt-2 h-24 w-full rounded-xl" />
+      ) : all.length ? (
+        <ul className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(min(100%,6rem),1fr))] gap-2">
+          {all.map((p) => {
+            const n = now.indexOf(p.key);
+            return (
+              <li key={p.key} className="min-w-0">
+                <button
+                  type="button"
+                  onClick={() => toggle(p.key)}
+                  aria-pressed={n >= 0}
+                  aria-label={p.medal ? `${pinSays(p)}, ${medalPeriod(p.medal)}` : pinSays(p)}
+                  className={`relative flex h-full w-full flex-col items-center gap-1 rounded-xl border px-1 py-2 text-center ${n >= 0 ? 'border-blue-400 bg-blue-500/10' : 'border-neutral-800 hover:bg-neutral-800/60'}`}
+                  data-pick={p.key}
+                >
+                  {n >= 0 && <span className="absolute right-1 top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-500 text-xs font-bold text-black">{n + 1}</span>}
+                  <span className="flex h-12 items-center">
+                    <PinArt pin={p} size={p.medal ? 48 : 40} />
+                  </span>
+                  <span className="text-xs font-medium leading-tight [overflow-wrap:anywhere]">{pinName(p)}</span>
+                  {p.medal && <span className="text-[11px] leading-tight text-neutral-400">{medalPeriod(p.medal)}</span>}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="mt-2 text-sm text-neutral-300">Тест өгч, өдөр бүр дасгал хийж анхныхаа амжилтыг ав</p>
+      )}
+      {/* At the foot of the sheet however long the list is, with why a tap did nothing. */}
+      <div className="sticky -bottom-5 -mx-5 -mb-5 bg-neutral-900 px-5 pb-5 pt-1">
+        {said && (
+          <p role="status" className="mt-1 text-sm text-amber-300">
+            {said}
+          </p>
+        )}
+        {error && <p className="mt-1 text-sm text-red-400">{error}</p>}
+        <SaveRow busy={busy} same={same} gate={gate} onCancel={onClose} onSave={save} />
+      </div>
+    </Sheet>
+  );
+}
+
+/** «Зорилго» and «Дуртай сэдэв»: one of a ready list, or none. */
+function ChoiceSheet({field: key, title, sub, options, profile, onClose, onSaved}: {field: 'goal' | 'fav'; title: string; sub: string; options: [string, string][]; profile: ProfileData; onClose: () => void; onSaved: Saved}) {
+  const gate = useGate();
+  const was = options.find(([id]) => id === profile[key])?.[0] ?? null;
+  const [pick, setPick] = useState(was);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const apply = async (value: string | null) => {
+    await saveShown(key, value);
+    await syncMine({...profile, [key]: value ?? undefined}).catch(() => {});
+  };
+  const save = async () => {
+    if (!gate.go()) return;
+    setBusy(true);
+    setError('');
+    try {
+      await apply(pick);
+      const name = options.find(([id]) => id === pick)?.[1];
+      onSaved(name ? `${title}: ${name}.` : `${title} арилгалаа.`, () => apply(was));
+      onClose();
+    } catch (e) {
+      setError(authError(e));
+      setBusy(false);
+    }
+  };
+  return (
+    <Sheet title={title} sub={sub} onClose={onClose}>
+      <div className="flex flex-wrap gap-2" role="group" aria-label={title}>
+        {[[null, 'Сонгохгүй'] as const, ...options].map(([id, name]) => (
+          <button
+            key={id ?? 'none'}
+            type="button"
+            onClick={() => setPick(id)}
+            aria-pressed={pick === id}
+            className={`min-h-11 rounded-full border px-4 py-2 text-sm font-medium ${pick === id ? 'border-blue-400 bg-blue-500/15 text-neutral-50' : 'border-neutral-700 text-neutral-300 hover:border-neutral-500'}`}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+      {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
+      <SaveRow busy={busy} same={pick === was} gate={gate} onCancel={onClose} onSave={save} />
+    </Sheet>
   );
 }
 
@@ -353,7 +608,7 @@ const prevOf = (uid: string, part: PrevPart): PrevValues | undefined => loadPrev
 
 /**
  * The top of the profile card as others see it (PublicProfile), short: the banner, the picture over its edge, the name,
- * the class and the title; in the student's colours, their effect over it. A tap on the picture changes it.
+ * the class, the title, «Зорилго» and «Дуртай сэдэв»; in the student's colours, their effect over it. A tap on the picture changes it.
  */
 function Identity({profile, onSaved}: {profile: ProfileData; onSaved: Saved}) {
   const [picking, setPicking] = useState(false);
@@ -402,7 +657,7 @@ function Identity({profile, onSaved}: {profile: ProfileData; onSaved: Saved}) {
           {real && real !== shown && <span className="[overflow-wrap:anywhere]">{shown}</span>}
           {myClass && <span className="on-card rounded-full px-2.5 py-0.5 text-xs font-medium text-neutral-300">{myClass} анги</span>}
         </p>
-        <TitleChip id={profile.title} className="mt-2" />
+        <ProfileTags title={profile.title} goal={profile.goal} fav={profile.fav} />
         {status && (
           <p className={`mt-3 flex items-center gap-1 text-sm ${status.ok ? 'text-green-400' : 'text-red-400'}`}>
             {status.ok && <Check size={16} />} {status.text}

@@ -1,5 +1,5 @@
 // The students' directory, for finding a classmate by name and opening their profile:
-//   people/{uid} = {name, cls?, frame?, banner?, accent?, mood?, title?, theme?, effect?, about?, badges?}   every signed-in student reads it. name is the public one
+//   people/{uid} = {name, cls?, frame?, banner?, accent?, mood?, title?, theme?, effect?, about?, pins?, goal?, fav?, badges?}   every signed-in student reads it. name is the public one
 //                                              (nickname, or @login name); the teacher's page keeps name, class, frame,
 //                                              banner and «Миний тухай» for everyone, the student's own page too (and the
 //                                              badges they earned, from their profile page). Not there while they
@@ -26,6 +26,10 @@ export interface Person {
   theme?: string;
   effect?: string;
   about?: string;
+  /** What they chose to show (lib/showcase). */
+  pins?: string;
+  goal?: string;
+  fav?: string;
   badges: string[];
 }
 
@@ -34,7 +38,7 @@ const parse = (uid: string, v: unknown): Person | null => {
   const x = v as Record<string, unknown> | null;
   const name = str(x?.name);
   return x && name
-    ? {uid, name, cls: str(x.cls), frame: str(x.frame), banner: str(x.banner), accent: str(x.accent), mood: str(x.mood), title: str(x.title), theme: str(x.theme), effect: str(x.effect), about: str(x.about), badges: (str(x.badges) ?? '').split(',').filter(Boolean)}
+    ? {uid, name, cls: str(x.cls), frame: str(x.frame), banner: str(x.banner), accent: str(x.accent), mood: str(x.mood), title: str(x.title), theme: str(x.theme), effect: str(x.effect), about: str(x.about), pins: str(x.pins), goal: str(x.goal), fav: str(x.fav), badges: (str(x.badges) ?? '').split(',').filter(Boolean)}
     : null;
 };
 
@@ -57,6 +61,9 @@ export const entryOf = (p: Profile) => ({
   theme: p.theme ?? null,
   effect: p.effect ?? null,
   about: p.about?.trim() || null,
+  pins: p.pins ?? null,
+  goal: p.goal ?? null,
+  fav: p.fav ?? null,
 });
 
 /** A student's own entry as the directory would have it, from their profile now (their own page shows it without waiting). */
@@ -74,6 +81,9 @@ export const fieldsOf = (p: Person) => ({
   theme: p.theme ?? null,
   effect: p.effect ?? null,
   about: p.about ?? null,
+  pins: p.pins ?? null,
+  goal: p.goal ?? null,
+  fav: p.fav ?? null,
 });
 
 /** The signed-in student's own entry, brought up to date (with their badges, when given); taken out while hidden. */
