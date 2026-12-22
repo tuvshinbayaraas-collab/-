@@ -4,6 +4,8 @@
 // database is.
 //   se: a Standard Ebooks repository (github.com/standardebooks, CC0), packed as an EPUB without its big cover drawing
 //   ws: pages of Wikisource, made into an EPUB
+//   mn: books/mn/{mn}.md, our own Mongolian translation of a free work («# » starts a chapter, a blank line a paragraph);
+//       pic: the Standard Ebooks repository whose painting goes on its cover
 //   aka: other names the class may already have it under
 // Written as the site itself does (src/lib/books.ts): the file in parts, then the book, so none shows half there. Only new
 // books are written: one that is there, or was once added (bookShelf/{bid} = when; the teacher may have taken it off), is
@@ -47,7 +49,8 @@ export function readList() {
     if (/\d\s*$/.test(b.title)) bad('title ends in a number');
     if (!b.about || b.about.length > 200) bad('about');
     if (!/^(lit|math|sci|hist|eng|other)$/.test(b.genre ?? 'eng')) bad('genre');
-    if (!b.se === !b.ws) bad('se or ws');
+    if ([b.se, b.ws, b.mn].filter(Boolean).length !== 1) bad('one of se, ws, mn');
+    if (b.mn && !existsSync(new URL(`../books/mn/${b.mn}.md`, import.meta.url))) bad('mn: no such file');
   }
   return list;
 }
@@ -77,6 +80,31 @@ async function fromWiki(b, dir) {
       .join('\n');
     chapters.push({title: c.title ?? c.page, body});
   }
+  chapters.push({title: 'Эх сурвалж', body: `<p>Зохиогчийн эрхийн хугацаа дууссан зохиол. Бичвэр: Wikisource (wikisource.org), CC BY-SA 4.0.</p>`});
+  return {src: pack(b, chapters, dir), picture: null};
+}
+
+/** Our own translation, one chapter for each «# ». */
+function fromOurs(b, dir) {
+  const text = readFileSync(new URL(`../books/mn/${b.mn}.md`, import.meta.url), 'utf8');
+  const chapters = text
+    .split(/^# /m)
+    .filter((x) => x.trim())
+    .map((x) => {
+      const [title, ...rest] = x.split('\n');
+      const body = rest.join('\n').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+      return {title: title.trim(), body: body.map((p) => `<p>${esc(p)}</p>`).join('\n')};
+    });
+  let picture = null;
+  if (b.pic) {
+    clone(b.pic, join(dir, 'pic'));
+    picture = join(dir, 'pic/images/cover.jpg');
+  }
+  return {src: pack(b, chapters, dir), picture};
+}
+
+/** Chapters as an unpacked EPUB. */
+function pack(b, chapters, dir) {
   const src = join(dir, 'src');
   mkdirSync(join(src, 'META-INF'), {recursive: true});
   mkdirSync(join(src, 'epub'));
@@ -84,15 +112,16 @@ async function fromWiki(b, dir) {
   writeFileSync(join(src, 'mimetype'), 'application/epub+zip');
   writeFileSync(join(src, 'META-INF/container.xml'), '<?xml version="1.0"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="epub/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>');
   writeFileSync(join(src, 'epub/book.css'), 'h1{font-size:1.5em;margin:1em 0}h2{font-size:1.2em}p{margin:0 0 .8em}');
-  chapters.push({title: 'Эх сурвалж', body: `<p>Зохиогчийн эрхийн хугацаа дууссан зохиол. Бичвэр: Wikisource (wikisource.org), CC BY-SA 4.0.</p>`});
   chapters.forEach((c, i) => writeFileSync(join(src, `epub/c${i}.xhtml`), page(c.title, `<h1>${esc(c.title)}</h1>\n${c.body}`)));
   writeFileSync(join(src, 'epub/toc.xhtml'), page(b.title, `<nav epub:type="toc"><h1>Гарчиг</h1><ol>${chapters.map((c, i) => `<li><a href="c${i}.xhtml">${esc(c.title)}</a></li>`).join('')}</ol></nav>`));
   writeFileSync(
     join(src, 'epub/content.opf'),
     `<?xml version="1.0" encoding="utf-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid" xml:lang="mn"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">batnab-${b.id}</dc:identifier><dc:title>${esc(b.title)}</dc:title><dc:creator>${esc(b.author)}</dc:creator><dc:language>mn</dc:language><meta property="dcterms:modified">2026-01-01T00:00:00Z</meta></metadata><manifest><item id="toc" href="toc.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="css" href="book.css" media-type="text/css"/>${chapters.map((_, i) => `<item id="c${i}" href="c${i}.xhtml" media-type="application/xhtml+xml"/>`).join('')}</manifest><spine>${chapters.map((_, i) => `<itemref idref="c${i}"/>`).join('')}</spine></package>`,
   );
-  return {src, picture: null};
+  return src;
 }
+
+const clone = (repo, at) => sh('git', ['clone', '-q', '--depth', '1', `https://github.com/standardebooks/${repo}`, at]);
 
 /** Drawings kept as big vector files (Alice's 42 came to 36 MB) made into small pictures on white: a phone opens them at once. */
 function lighten(src) {
@@ -120,7 +149,7 @@ function lighten(src) {
  * reading) is taken out. */
 function fromStandard(b, dir) {
   const at = join(dir, 'repo');
-  sh('git', ['clone', '-q', '--depth', '1', `https://github.com/standardebooks/${b.se}`, at]);
+  clone(b.se, at);
   const src = join(at, 'src');
   const opf = join(src, 'epub/content.opf');
   const was = readFileSync(opf, 'utf8');
@@ -158,7 +187,7 @@ export function twin(b, books) {
 
 /** A book's file and cover, made in `dir`. */
 export async function make(b, dir) {
-  const {src, picture} = b.se ? fromStandard(b, dir) : await fromWiki(b, dir);
+  const {src, picture} = b.se ? fromStandard(b, dir) : b.mn ? fromOurs(b, dir) : await fromWiki(b, dir);
   const file = join(dir, `${b.id}.epub`);
   sh('zip', ['-q', '-X0', file, 'mimetype'], {cwd: src});
   sh('zip', ['-q', '-rX9', file, '.', '-x', 'mimetype'], {cwd: src});
@@ -190,15 +219,16 @@ async function main() {
     let gone = 0;
     for (const b of list.books) {
       let there = true;
-      if (b.se)
+      const repo = b.se ?? b.pic;
+      if (repo)
         try {
-          sh('git', ['ls-remote', '-q', `https://github.com/standardebooks/${b.se}`, 'HEAD'], {env: {...process.env, GIT_TERMINAL_PROMPT: '0'}});
+          sh('git', ['ls-remote', '-q', `https://github.com/standardebooks/${repo}`, 'HEAD'], {env: {...process.env, GIT_TERMINAL_PROMPT: '0'}});
         } catch {
           there = false;
         }
-      else for (const c of b.ws) there &&= !!(await pageText(c.page))?.trim();
+      else for (const c of b.ws ?? []) there &&= !!(await pageText(c.page))?.trim();
       if (!there) gone++;
-      console.log(there ? 'ok  ' : 'GONE', b.on, b.id, b.se ?? 'wikisource');
+      console.log(there ? 'ok  ' : 'GONE', b.on, b.id, b.se ?? (b.mn ? `ours, ${b.pic ?? 'no painting'}` : 'wikisource'));
     }
     process.exitCode = gone ? 1 : 0;
     return;
