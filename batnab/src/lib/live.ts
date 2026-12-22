@@ -22,6 +22,8 @@ const subscribeSignIn = (l: () => void) => {
   onSignIn.add(l);
   return () => onSignIn.delete(l);
 };
+/** Told each time someone else signs in or out (see above). */
+export const onSignInChange = subscribeSignIn;
 /** Changes when someone else signs in or out (see above): a read keyed on it is made again then. */
 export const useSignIns = () => useSyncExternalStore(subscribeSignIn, () => signIns);
 

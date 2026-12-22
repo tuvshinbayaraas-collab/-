@@ -4,12 +4,16 @@
 // stay on their device; only how far they've read goes to the database, for the teacher's list.
 //   books/{bid} = {title, author?, format, size, parts, at, cover? (small JPEG), about? (the teacher's word on it),
 //     genre? (GENRES; a book without one is guessed from its name: genreOf)}
+//   bookIndex/{bid} = the same without the cover (pic: true when it has one): what the page lists, so opening it downloads
+//     no pictures (lib/covers gets those as they are seen). Written with the book; scripts/books.mjs puts right what isn't.
+//     Where there is none yet, the page lists `books` itself.
 //   bookParts/{bid}/{i} = a part of the file (512 KiB, base64), written before the book itself, so none shows half there
 //   bookReads/{uid}/{bid} = {p (0–100), at}: how far a student has read it
 //   bookStars/{uid}/{bid} = when: a star someone gave the book (one each; tapped again, taken back); everyone sees the count
 // Books added from a device before (each user's own, never uploaded) stay on that device and can still be read.
 // EPUB, MOBI/AZW3, FB2 and CBZ open with foliate-js (src/vendor/foliate-js), PDF with PDF.js (lib/pdf).
-import {get, push, ref, serverTimestamp, set, update} from 'firebase/database';
+import {get, limitToFirst, orderByKey, push, query, ref, serverTimestamp, set, update} from 'firebase/database';
+import {coverOf} from './covers';
 import {db} from './firebase';
 import {useLive} from './live';
 import {openPdf} from './pdf';
@@ -205,6 +209,8 @@ export interface SharedBook {
   parts: number;
   at: number;
   cover?: string;
+  /** It has a cover, to be fetched (lib/covers). */
+  pic?: boolean;
   about?: string;
   genre?: Genre;
 }
@@ -242,7 +248,7 @@ export function parseShared(v: unknown): SharedBook[] {
   const out: SharedBook[] = [];
   for (const [id, x] of Object.entries((v ?? {}) as Record<string, Partial<SharedBook>>)) {
     if (!x || typeof x.title !== 'string' || !FORMATS.includes(x.format as BookFormat) || typeof x.parts !== 'number') continue;
-    out.push({id, title: x.title, author: x.author ?? '', format: x.format as BookFormat, size: x.size ?? 0, parts: x.parts, at: x.at ?? 0, cover: x.cover, about: x.about, ...(isGenre(x.genre) ? {genre: x.genre} : {})});
+    out.push({id, title: x.title, author: x.author ?? '', format: x.format as BookFormat, size: x.size ?? 0, parts: x.parts, at: x.at ?? 0, cover: x.cover, ...(x.cover || x.pic === true ? {pic: true} : {}), about: x.about, ...(isGenre(x.genre) ? {genre: x.genre} : {})});
   }
   // Newest first; the volumes of a series together, in their order, where its newest volume would be.
   const newest = new Map<string, number>();
@@ -257,8 +263,26 @@ export function parseShared(v: unknown): SharedBook[] {
     return x.n - y.n || b.at - a.at;
   });
 }
-/** The class's books (newest first, a series' volumes in order). */
-export const useSharedBooks = (on = true) => useLive(on ? 'books' : null, parseShared);
+/** The class's books (newest first, a series' volumes in order), without their covers. */
+export function useSharedBooks(on = true): SharedBook[] | null {
+  const light = useLive(on ? 'bookIndex' : null, (v) => (v ? parseShared(v) : ('none' as const)));
+  const full = useLive(on && light === 'none' ? 'books' : null, parseShared);
+  return light === 'none' ? full : light;
+}
+/** A title or name as it is searched for: ө typed as о and ү as у find it too. */
+export const plainName = (t: string) =>
+  t
+    .toLowerCase()
+    .replace(/ё/g, 'е')
+    .replace(/ө/g, 'о')
+    .replace(/ү/g, 'у')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+/** The books whose title or author has every word of `q`. */
+export function findBooks<T extends {title: string; author: string}>(list: T[], q: string): T[] {
+  const words = plainName(q).split(' ').filter(Boolean);
+  return words.length ? list.filter((b) => words.every((w) => plainName(`${b.title} ${b.author}`).includes(w))) : list;
+}
 
 /** How far each student has read each book: {uid: {bid: {p, at}}} (the teacher reads it all, a student their own). */
 export type Reads = Record<string, Record<string, {p: number; at: number}>>;
@@ -313,7 +337,8 @@ export async function uploadBook(file: File, step?: (done: number, total: number
     step?.(parts, parts);
     const cover = about.cover ? `data:image/jpeg;base64,${await toBase64(about.cover)}` : undefined;
     const title = tame(about.title).slice(0, 200) || 'Нэргүй ном';
-    await set(ref(db, `books/${bid}`), {
+    const pic = !!cover && cover.length <= 60000;
+    const row = {
       title,
       genre: guessGenre(title, about.author),
       ...(about.author ? {author: about.author.slice(0, 200)} : {}),
@@ -321,8 +346,10 @@ export async function uploadBook(file: File, step?: (done: number, total: number
       size: file.size,
       parts,
       at: serverTimestamp(),
-      ...(cover && cover.length <= 60000 ? {cover} : {}),
-    });
+    };
+    // (Not the first in the index: a list with only this one in it would hide the others.)
+    const listed = (await get(query(ref(db, 'bookIndex'), orderByKey(), limitToFirst(1)))).exists();
+    await update(ref(db), {[`books/${bid}`]: {...row, ...(pic ? {cover} : {})}, ...(listed ? {[`bookIndex/${bid}`]: {...row, ...(pic ? {pic: true} : {})}} : {})});
   } catch (e) {
     await set(ref(db, `bookParts/${bid}`), null).catch(() => {});
     throw new Error(e instanceof Error && /permission/i.test(e.message) ? 'Ном нэмэх эрх алга.' : 'Хадгалж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.');
@@ -331,12 +358,15 @@ export async function uploadBook(file: File, step?: (done: number, total: number
   return bid;
 }
 /** The teacher's name for a book (kept as it was when empty), its kind and their word to the class on it. */
-export const saveBook = (bid: string, title: string, genre: Genre, about: string) =>
-  update(ref(db, `books/${bid}`), {...(title.trim() ? {title: title.trim().slice(0, 200)} : {}), genre, about: about.trim().slice(0, 500) || null});
+export async function saveBook(bid: string, title: string, genre: Genre, about: string) {
+  const now = {...(title.trim() ? {title: title.trim().slice(0, 200)} : {}), genre, about: about.trim().slice(0, 500) || null};
+  const listed = (await get(ref(db, `bookIndex/${bid}/at`))).exists();
+  await update(ref(db), Object.fromEntries((listed ? ['books', 'bookIndex'] : ['books']).flatMap((at) => Object.entries(now).map(([k, v]) => [`${at}/${bid}/${k}`, v]))));
+}
 /** A book taken off for the class: its file, how far each read it, its stars. Their marks stay on their devices. */
 export async function deleteShared(bid: string) {
   const [reads, stars] = await Promise.all([get(ref(db, 'bookReads')), get(ref(db, 'bookStars'))]).then((x) => x.map((s) => (s.val() ?? {}) as Record<string, Record<string, unknown> | null>));
-  const ops: Record<string, null> = {[`books/${bid}`]: null, [`bookParts/${bid}`]: null};
+  const ops: Record<string, null> = {[`books/${bid}`]: null, [`bookIndex/${bid}`]: null, [`bookParts/${bid}`]: null};
   for (const uid of Object.keys(reads)) if (reads[uid]?.[bid]) ops[`bookReads/${uid}/${bid}`] = null;
   for (const uid of Object.keys(stars)) if (stars[uid]?.[bid]) ops[`bookStars/${uid}/${bid}`] = null;
   await update(ref(db), ops);
@@ -348,7 +378,8 @@ export async function entryFor(uid: string, b: SharedBook): Promise<BookEntry> {
   const id = `${uid}:${b.id}`;
   const had = await getBook(id);
   if (had) return had;
-  const entry: BookEntry = {id, uid, bid: b.id, title: b.title, author: b.author, format: b.format, size: b.size, added: b.at, opened: 0, pct: 0, sig: `shared:${b.id}`, ...(b.cover ? {coverUrl: b.cover} : {})};
+  const cover = b.cover ?? (b.pic ? await coverOf(b.id).catch(() => null) : null);
+  const entry: BookEntry = {id, uid, bid: b.id, title: b.title, author: b.author, format: b.format, size: b.size, added: b.at, opened: 0, pct: 0, sig: `shared:${b.id}`, ...(cover ? {coverUrl: cover} : {})};
   await run(['books'], 'readwrite', (t) => void t.objectStore('books').put(entry));
   return entry;
 }

@@ -196,6 +196,19 @@ export async function make(b, dir) {
   return {file, size, cover: cover(b, picture, dir)};
 }
 
+/** A book as the page lists it (src/lib/books.ts): without its cover. */
+const light = ({title, author, about, genre, format, size, parts, at, cover}) => Object.fromEntries(Object.entries({about, at, author, format, genre, parts, pic: cover ? true : undefined, size, title}).filter(([, v]) => v !== undefined));
+/** `bookIndex` made the same as the books now are: only what differs is written, `books` itself never. */
+export async function putRight(db, books) {
+  const has = (await db.ref('bookIndex').get()).val() ?? {};
+  const same = (a, b) => JSON.stringify(Object.entries(a ?? {}).sort()) === JSON.stringify(Object.entries(b).sort());
+  const ops = {};
+  for (const [id, b] of Object.entries(books)) if (!same(has[id], light(b))) ops[id] = light(b);
+  for (const id of Object.keys(has)) if (!books[id]) ops[id] = null;
+  if (Object.keys(ops).length) await db.ref('bookIndex').update(ops);
+  console.log(`index: ${Object.keys(books).length} books, ${Object.keys(ops).length} put right`);
+}
+
 /** The parts, then the book; on a failure the parts are taken back out. */
 async function add(db, b, made, now) {
   const bytes = readFileSync(made.file);
@@ -203,8 +216,9 @@ async function add(db, b, made, now) {
   try {
     for (let i = 0; i < parts; i++) await db.ref(`bookParts/${b.id}/${i}`).set(bytes.subarray(i * PART, (i + 1) * PART).toString('base64'));
     const pic = `data:image/jpeg;base64,${readFileSync(made.cover).toString('base64')}`;
+    const row = {title: b.title, author: b.author, about: b.about, genre: b.genre ?? 'eng', format: 'epub', size: bytes.length, parts, at: now, ...(pic.length <= 60000 ? {cover: pic} : {})};
     await db.ref().update({
-      [`books/${b.id}`]: {title: b.title, author: b.author, about: b.about, genre: b.genre ?? 'eng', format: 'epub', size: bytes.length, parts, at: now, ...(pic.length <= 60000 ? {cover: pic} : {})},
+      [`books/${b.id}`]: row,
       [`bookShelf/${b.id}`]: now,
     });
   } catch (e) {
@@ -275,6 +289,9 @@ async function main() {
     const after = (await db.ref('books').get()).val() ?? {};
     const lost = Object.keys(before).filter((id) => JSON.stringify(after[id]) !== JSON.stringify(before[id]));
     console.log(`books: ${Object.keys(before).length} before, ${Object.keys(after).length} now; changed among the old ones: ${lost.length}`);
+    const total = Object.values(after).reduce((n, b) => n + (b.size ?? 0), 0);
+    console.log(`files: ${Math.round(total / 1048576)} MB of ${ROOM / 1048576} MB`);
+    await putRight(db, after);
   }
   const left = list.books.filter((b) => b.on > today()).length;
   console.log(`${left} books still to come, the last on ${list.books.at(-1).on}`);

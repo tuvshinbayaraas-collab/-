@@ -491,6 +491,13 @@
         }
       }
     },
+    "topicSigs": {
+      ".read": "auth != null && (root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true))",
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$tid": {
+        ".validate": "newData.isString() && newData.val().matches(/^[0-9a-z]{1,16}$/) && newData.parent().parent().child('topics').child($tid).exists()"
+      }
+    },
     "topics": {
       ".read": "auth != null && (root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true))",
       ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
@@ -2903,6 +2910,43 @@
         },
         "cover": {
           ".validate": "newData.isString() && newData.val().beginsWith('data:image/jpeg;base64,') && newData.val().length <= 60000"
+        },
+        "about": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 500"
+        },
+        "genre": {
+          ".validate": "newData.isString() && newData.val().matches(/^(lit|math|sci|hist|eng|other)$/)"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "bookIndex": {
+      ".read": "auth != null && (root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true))",
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$bid": {
+        ".validate": "newData.hasChildren(['title', 'format', 'size', 'parts', 'at']) && newData.parent().parent().child('books').child($bid).exists()",
+        "title": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 200"
+        },
+        "author": {
+          ".validate": "newData.isString() && newData.val().length <= 200"
+        },
+        "format": {
+          ".validate": "newData.isString() && newData.val().matches(/^(epub|pdf|mobi|fb2|cbz)$/)"
+        },
+        "size": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 20971520"
+        },
+        "parts": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 40 && newData.val() % 1 === 0"
+        },
+        "at": {
+          ".validate": "newData.isNumber()"
+        },
+        "pic": {
+          ".validate": "newData.val() === true"
         },
         "about": {
           ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 500"
