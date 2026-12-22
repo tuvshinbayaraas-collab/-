@@ -89,13 +89,15 @@ export default function Header() {
       href={href}
       onClick={() => setMenuOpen(false)}
       aria-current={path === href ? 'page' : undefined}
-      className={`flex min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-2 text-center text-xs leading-tight hover:bg-neutral-700 ${path === href ? 'bg-neutral-700/70 text-neutral-50' : ''}`}
+      className={`flex min-w-0 flex-col items-center gap-1 rounded-lg px-1 py-2 text-center text-xs leading-tight hover:bg-neutral-700 ${path === href ? 'bg-blue-500/15 text-blue-200' : ''}`}
     >
       {icon}
       <span className="w-full break-words">{label}</span>
     </Link>
   );
-  const row = 'flex w-full items-center gap-3 px-4 py-2 text-sm hover:bg-neutral-700';
+  const row = 'flex min-h-11 w-full items-center gap-3 px-4 py-2 text-left text-sm hover:bg-neutral-700';
+  // A page's row: blue where you are.
+  const rowAt = (href: string) => `${row} ${path === href ? 'text-blue-200' : ''}`;
   // The phone's menu in groups: mathematics; the other lessons; games and the class; one's own. (The teacher's own
   // work is on the dashboard: a student's own lists are left out for them.)
   const of = (id: string) => sections.find((x) => x.id === id)?.places ?? [];
@@ -129,8 +131,16 @@ export default function Header() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-neutral-800/80 bg-page px-4 sm:px-6">
-      <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4">
-        <Logo />
+      {/* (Containers: where one is narrow for the text's size, the words go and the marks stay. Never around a menu: a
+          container would hold its `fixed` layers in older browsers. So a guest's whole bar, else the logo's box alone.) */}
+      <div className={`mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 ${user ? '' : '@container'}`}>
+        {user && !wide ? (
+          <div className="@container flex min-w-0 flex-1">
+            <Logo />
+          </div>
+        ) : (
+          <Logo />
+        )}
         {user && wide && nav.length > 0 && <NavBar entries={nav} path={path} here={here} />}
         {user ? (
           <div className="flex items-center gap-2">
@@ -178,10 +188,10 @@ export default function Header() {
                     {/* A student's places are in the bars (the top one on a computer, the bottom one on a phone): their own pages here. */}
                     {profile && !profile.disabled && !admin && (
                       <div className="border-b border-neutral-700 py-1" data-menu-mine>
-                        <Link href="/profile" onClick={() => setMenuOpen(false)} className={row}>
+                        <Link href="/profile" onClick={() => setMenuOpen(false)} aria-current={path === '/profile' ? 'page' : undefined} className={rowAt('/profile')}>
                           <UserRound size={20} /> Профайл
                         </Link>
-                        <Link href="/settings" onClick={() => setMenuOpen(false)} className={row}>
+                        <Link href="/settings" onClick={() => setMenuOpen(false)} aria-current={path === '/settings' ? 'page' : undefined} className={rowAt('/settings')}>
                           <Settings size={20} /> Тохиргоо
                         </Link>
                       </div>
@@ -257,9 +267,9 @@ export default function Header() {
                 <CircleHelp size={20} />
               </button>
               {path !== '/login' && (
-                <Link href="/login" className="flex items-center gap-2 rounded-full border border-neutral-700 px-3 py-1.5 text-sm font-medium text-blue-400 hover:bg-blue-500/10">
+                <Link href="/login" aria-label="Нэвтрэх" className="hit flex items-center gap-2 rounded-full border border-neutral-700 px-3 py-1.5 text-sm font-medium text-blue-400 hover:bg-blue-500/10">
                   <LogIn size={18} />
-                  Нэвтрэх
+                  <span className="@max-[10rem]:hidden">Нэвтрэх</span>
                 </Link>
               )}
             </div>

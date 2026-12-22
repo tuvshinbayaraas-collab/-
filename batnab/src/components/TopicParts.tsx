@@ -354,7 +354,7 @@ export function ProblemView(props: {
 
   return (
     <li className={`rounded-2xl bg-neutral-900 p-4 sm:p-5 ${ring}`}>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <span className="font-bold">{heading ?? `${num}-р бодлого`}</span>
         {practice && !(review && props.counts && !reported) && <span className="rounded-full bg-neutral-800 px-2 py-0.5 text-[11px] text-neutral-400">дасгал</span>}
         {!p.k && !first && !practice && !again2 && <span className="rounded-full bg-violet-500/15 px-2 py-0.5 text-[11px] text-violet-200">багш шалгана</span>}

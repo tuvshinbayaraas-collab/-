@@ -32,6 +32,7 @@
 //                            «Миний ахиц» one folded line opening to the same numbers, no tap under 44px, headings in order, no name cut
 //                            with «…», no sideways scroll, drawn at once with the database 5s late and nothing wrong shown, the ЭЕШ table
 //                            opening a folder, the teacher's preview, an answer and the daily streak written only once the session is live;
+//                            at 320px with 200% text the main student pages don't scroll sideways at all;
 //                            the student's questions (/questions): problems folded, freshest answer first, nothing written before live;
 //                            notes the student's buttons under 44px (not a failure: the list to work down).
 // Needs firebase-tools (npx fetches it) and Playwright with its Chromium. Exit code 1 when anything failed.
@@ -2073,7 +2074,7 @@ async function gamesFlow(b, o) {
   const sendState = (pg) =>
     pg.locator('[data-duel-send]').evaluate((e) => {
       const c = getComputedStyle(e);
-      return {disabled: e.hasAttribute('disabled'), aria: e.getAttribute('aria-disabled'), opacity: c.opacity, bg: c.backgroundColor, height: e.getBoundingClientRect().height};
+      return {disabled: e.hasAttribute('disabled'), aria: e.getAttribute('aria-disabled'), opacity: c.opacity, bg: c.backgroundColor, filled: e.classList.contains('btn-main'), height: e.getBoundingClientRect().height};
     });
   // An element's text colour against what is behind it (its own tint over the panel under it), as a WCAG ratio. axe leaves a
   // button with aria-disabled out of its contrast rule, so the quiet button is measured here.
@@ -2202,12 +2203,12 @@ async function gamesFlow(b, o) {
     await owner('PUT', 'classRoster/CA', roster);
     await dark.locator('[data-duel-who=chkg1]').waitFor({timeout: 5000}).catch(() => {});
     check('flow: games: invite sheet: with no one else in the class the line says «Урих сурагч алга.»', none === 'Урих сурагч алга.', none);
-    // Someone chosen: the line is gone, aria-disabled is gone, and the button is solid (no tint over the panel).
+    // Someone chosen: the line is gone, aria-disabled is gone, and the quiet button becomes the filled one (btn-main).
     await dark.locator('[data-duel-who=chkg1]').click();
     await sleep(300);
     const solid = await sendState(dark);
     const lines = await dark.locator('[role=dialog] [role=status]').count();
-    check('flow: games: invite sheet: choosing a classmate takes the line and aria-disabled away and makes «Invite» solid', lines === 0 && solid.aria === null && !solid.disabled && solid.bg !== quiet.bg && !/\//.test(solid.bg) && /\//.test(quiet.bg), JSON.stringify({lines, solid, quietBg: quiet.bg}));
+    check('flow: games: invite sheet: choosing a classmate takes the line and aria-disabled away and makes «Invite» filled', lines === 0 && solid.aria === null && !solid.disabled && solid.filled && !quiet.filled && solid.bg !== quiet.bg, JSON.stringify({lines, solid, quietBg: quiet.bg}));
     await dark.keyboard.press('Escape');
     await dark.locator('[role=dialog]').waitFor({state: 'detached', timeout: 5000}).catch(() => {});
     // The guards (they pass before the change too): nothing heavy is loaded for the page, and opening it writes nothing of its own.
@@ -3518,6 +3519,40 @@ async function bankFlow(b, o) {
   }
 }
 
+// The narrowest phone with large text (320px, 200%), with a student's data in: no student page is wider than the screen, not
+// by a pixel (the header's and the bottom bar's buttons included: they stay 44px or more).
+async function narrowFlow(b, o) {
+  // (The notebook takes in the made-up attempts' mistakes when its pages open: put back after, the later flows count it.)
+  const notebook = `mistakes/${o.A.localId}`;
+  const noted = await owner('GET', notebook);
+  const games = await seedGames(o);
+  const {was, seen} = await seedProfile(o);
+  const p = await login(b, 'chk1', devices['Pixel 7'], 'dark', {'batnab.medalsSeen': JSON.stringify({[o.A.localId]: seen})});
+  try {
+    await p.setViewportSize({width: 320, height: 640});
+    const wide = {};
+    const small = [];
+    for (const u of ['/', '/daily', '/mistakes', '/topics', '/games', '/profile']) {
+      await p.goto(B + u);
+      await p.locator('main').waitFor();
+      await sleep(2200);
+      await p.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+      await sleep(600);
+      wide[u] = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      small.push(...(await smallTaps(p, 'header')), ...(await smallTaps(p, '[data-bottom-bar]')));
+      await p.evaluate(() => (document.documentElement.style.fontSize = ''));
+    }
+    check('flow: narrow: at 320px with 200% text, home, /daily, /mistakes, /topics, /games and /profile don\'t scroll sideways at all', Object.values(wide).every((w) => w === 0), JSON.stringify(wide));
+    check('flow: narrow: the header\'s and the bottom bar\'s buttons are 44px or more there', !small.length, [...new Set(small)].join(', '));
+    check('flow: narrow: no page errors', !p.errs.length, p.errs.join(' | '));
+  } finally {
+    await p.context().close();
+    await clearProfile(o, was);
+    await clearGames(o, games);
+    await (noted === null ? owner('DELETE', notebook) : owner('PUT', notebook, noted));
+  }
+}
+
 // «Миний асуултууд» (/questions) on a phone: the heading at once with the database 5s late and no empty sentence yet; each
 // problem folded (a test's not downloaded until opened), no right answer in it; the freshest answer on top; taps 44px; no
 // sideways scroll (320px, 200% text); no «seen» mark, delete or withdraw before the session is live, all three after; the
@@ -3736,6 +3771,7 @@ async function main() {
       await cardsFlow(b, o);
       await resultsFlow(b, o);
       await gamesFlow(b, o);
+      await narrowFlow(b, o);
       await profileFlow(b, o);
       await profileEditFlow(b, o);
       await bankFlow(b, o);
@@ -3763,4 +3799,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, profileFlow, profileEditFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};
+module.exports = {serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, narrowFlow, profileFlow, profileEditFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};

@@ -104,7 +104,7 @@ export default function Home() {
           </p>
           {review.length > 0 && <p className="mt-0.5 text-sm text-neutral-300">Давтах: {review.map((r) => r.name).join(', ')}</p>}
         </div>
-        <span className="flex items-center gap-1 text-sm font-medium text-blue-400">
+        <span className="flex max-w-full flex-wrap items-center gap-1 text-sm font-medium text-blue-400">
           {locked && <Lock size={14} />}
           {action} {!locked && <ChevronRight size={16} />}
         </span>

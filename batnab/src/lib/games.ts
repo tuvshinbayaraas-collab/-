@@ -36,9 +36,6 @@ export interface GameInfo {
   seconds: number;
   /** The top of its ladder (games/adapt). */
   levels: number;
-  /** Tailwind classes for its tile. */
-  tone: string;
-  sign: string;
 }
 
 export const GAMES: GameInfo[] = [
@@ -49,8 +46,6 @@ export const GAMES: GameInfo[] = [
     rules: ['Хариугаа бичнэ. Зөв бол дараагийн бодлого шууд гарна.', 'Зөв бодох тусам бодлого хүндэрч, оноо нь өснө. OK дараад алдвал 3 секунд хасагдана.'],
     seconds: 60,
     levels: 5,
-    tone: 'from-blue-600/30 to-cyan-500/10 text-cyan-200',
-    sign: '⚡',
   },
   {
     id: 'g24',
@@ -59,8 +54,6 @@ export const GAMES: GameInfo[] = [
     rules: ['Тоо, үйлдэл, дараа нь нөгөө тоогоо дарна. Хоёр тоо нийлээд нэг болно. Эцэст нь 24 үлдвэл оноо авна.', 'Хэцүү тоонууд илүү оноотой. Хугацаа 3 минут, алгасвал 10 секунд хасагдана.'],
     seconds: 180,
     levels: 3,
-    tone: 'from-amber-600/30 to-orange-500/10 text-amber-200',
-    sign: '🃏',
   },
   {
     id: 'graph',
@@ -73,8 +66,6 @@ export const GAMES: GameInfo[] = [
     ],
     seconds: 90,
     levels: 5,
-    tone: 'from-violet-600/30 to-fuchsia-500/10 text-violet-200',
-    sign: '📈',
   },
   {
     id: 'tf',
@@ -83,8 +74,6 @@ export const GAMES: GameInfo[] = [
     rules: ['Тэгшитгэл зөв бол «Зөв», буруу бол «Буруу» дарна.', 'Таваас дээш дараалан зөв хариулбал оноо хоёр дахин өснө. Хугацаа 60 секунд, алдвал 2 секунд хасагдана.'],
     seconds: 60,
     levels: 5,
-    tone: 'from-emerald-600/30 to-teal-500/10 text-emerald-200',
-    sign: '✅',
   },
   {
     id: 'ees',
@@ -93,8 +82,6 @@ export const GAMES: GameInfo[] = [
     rules: ['ЭЕШ шиг бодлого бүрт А–Д таван хариулт байна. Зөвийг нь дарна.', 'Хүнд бодлого илүү оноотой. Хугацаа 2 минут, алдвал 4 секунд хасагдана.'],
     seconds: 120,
     levels: 5,
-    tone: 'from-rose-600/30 to-pink-500/10 text-rose-200',
-    sign: '🎯',
   },
 ];
 

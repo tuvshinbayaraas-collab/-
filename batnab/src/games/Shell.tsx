@@ -2,6 +2,7 @@ import {ArrowLeft, CalendarCheck, Crown, Flame, Loader2, Play as PlayIcon, Rotat
 import {useEffect, useRef, useState, type ReactNode} from 'react';
 import MathText from '../components/MathText';
 import RollUp, {Rolling} from '../components/RollUp';
+import GamePicture from '../components/GamePicture';
 import {useClasses} from '../lib/classes';
 import {
   bestHere,
@@ -301,12 +302,10 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
           )}
         </section>
       ) : (
-        <section className={`mt-3 animate-[rise-in_.35s_var(--ease-out)] rounded-2xl bg-neutral-900 text-center ${duel ? 'p-4' : 'p-5'}`}>
-          <span className={duel ? 'text-3xl' : 'text-5xl'} aria-hidden>
-            {game.sign}
-          </span>
-          {daily && <p className="mt-2 text-xs font-semibold text-amber-300">Өнөөдрийн сорил</p>}
-          {duel && <p className="mt-2 text-xs font-semibold text-rose-300">Тулаан</p>}
+        <section className={`mt-3 animate-[rise-in_.35s_var(--ease-out)] rounded-2xl bg-neutral-900 text-center ${duel ? 'p-[min(1rem,4vw)]' : 'p-[min(1.25rem,4vw)]'}`}>
+          <GamePicture game={game.id} className={`mx-auto ${duel ? 'h-16 w-16' : 'h-24 w-24'}`} />
+          {daily && <p className="mt-2 text-xs font-semibold text-neutral-300">Өнөөдрийн сорил</p>}
+          {duel && <p className="mt-2 text-xs font-semibold text-neutral-300">Тулаан</p>}
           <h1 className="mt-1 text-2xl font-bold">{game.title}</h1>
           {phase === 'done' ? (
             <>
@@ -399,7 +398,7 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
               type="button"
               onClick={() => void start()}
               disabled={loading}
-              className="press mx-auto mt-4 flex items-center gap-2 rounded-full bg-blue-500 px-7 py-3 text-base font-semibold text-black hover:bg-blue-400 disabled:opacity-50"
+              className="press mx-auto mt-4 flex max-w-full items-center justify-center gap-2 rounded-full bg-blue-500 px-7 py-3 text-base font-semibold text-black hover:bg-blue-400 disabled:opacity-50"
               autoFocus
             >
               {phase === 'done' ? <RotateCcw size={18} /> : <PlayIcon size={18} />} {phase === 'done' ? 'Дахин тоглох' : counts ? 'Эхлэх' : daily && student ? 'Дасгал хийх' : 'Эхлэх'}

@@ -2,6 +2,7 @@ import {ChevronDown, ChevronRight, RefreshCw} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
 import Loading from '../components/Loading';
 import {InactiveNote, LockedNote} from '../components/Notices';
+import PageHeader from '../components/PageHeader';
 import SkillBreakdown from '../components/SkillBreakdown';
 import {isPerfect, PerfectBadge, perfectText} from '../components/Perfect';
 import {formatDuration} from '../lib/attempt';
@@ -46,33 +47,33 @@ export default function MyResults() {
   const shown = all ? graded : graded.slice(0, FIRST);
 
   return (
-    <div data-results className="mx-auto max-w-3xl py-6">
-      <h1 className="text-2xl font-bold">Миний дүнгүүд</h1>
-      <p className="mt-1 flex items-center gap-1.5 text-sm text-neutral-400">
+    <div data-results className="mx-auto max-w-3xl py-4 sm:py-6">
+      <PageHeader title="Миний дүнгүүд" />
+      <p className="type-sub flex items-center gap-1.5">
         <RefreshCw size={14} className="shrink-0" /> Энэ долоо хоногийн дүн. Шинэчлэгдэхэд {untilReset()} үлдлээ.
       </p>
       {results === null ? (
         <Loading what="Дүнг ачаалж байна…" small />
       ) : !results.length ? (
         <div className="mt-6">
-          <p className="text-neutral-400">Одоогоор дүн алга.</p>
-          <Link href="/" className="mt-3 inline-flex min-h-[44px] items-center rounded-full bg-blue-500 px-5 font-semibold text-black hover:bg-blue-400">
+          <p className="type-sub">Одоогоор дүн алга.</p>
+          <Link href="/" className="btn btn-main mt-3">
             Тест өгөх
           </Link>
         </div>
       ) : (
         <>
-          <h2 className="mb-2 mt-5 text-sm font-semibold text-neutral-300">Оролдлогууд</h2>
-          <ul ref={list} data-results-list className="divide-y divide-neutral-800 rounded-2xl bg-neutral-900">
+          <h2 className="type-section mb-2 mt-4">Оролдлогууд</h2>
+          <ul ref={list} data-results-list className="rows">
             {shown.map(({r, g}) => (
               <li key={r.id}>
-                <Link href={`/review/${r.test}/${r.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-neutral-800/60">
+                <Link href={`/review/${r.test}/${r.id}`} className="row px-1 hover:bg-neutral-900">
                   <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
                     <div className="min-w-0 flex-1 basis-36">
                       <p className="flex flex-wrap items-center gap-x-2 font-semibold">
                         {testInfo(r.test)?.title ?? r.test} {isPerfect(g) && <PerfectBadge kind="test" />}
                       </p>
-                      <p className="text-sm text-neutral-400">
+                      <p className="type-sub">
                         {formatDate(r.at)} • {formatDuration(r.seconds)}
                       </p>
                     </div>
@@ -101,23 +102,23 @@ export default function MyResults() {
               type="button"
               data-results-more
               onClick={() => setAll(true)}
-              className="hit mt-2 flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-2xl bg-neutral-900 px-4 text-sm font-medium text-blue-400 hover:bg-neutral-800"
+              className="btn btn-quiet mt-2 w-full"
             >
               Бүгдийг харах ({graded.length}) <ChevronDown size={16} aria-hidden className="shrink-0" />
             </button>
           )}
 
           {keysKnown && latest.length > 0 && (
-            <div className="mt-3 rounded-2xl bg-neutral-900 p-4">
-              <h2 className="text-sm font-semibold text-neutral-300">Юуг давтах вэ</h2>
-              <p className="text-xs text-neutral-500">Тест бүрийн сүүлийн оролдлогоор.</p>
+            <div className="card mt-3">
+              <h2 className="type-section">Юуг давтах вэ</h2>
+              <p className="type-sub">Тест бүрийн сүүлийн оролдлогоор.</p>
               <SkillBreakdown stats={skillStats(latest)} percent={Math.round((latestScore.score / Math.max(1, latestScore.total)) * 100)} notebook fold />
             </div>
           )}
 
           {graded.length > 1 && (
-            <details className="group mt-3 rounded-2xl bg-neutral-900 px-4">
-              <summary className="hit flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 text-sm font-semibold text-neutral-300 [&::-webkit-details-marker]:hidden">
+            <details className="card group mt-3 py-0">
+              <summary className="hit type-section flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
                 Тест тус бүрээр
                 <ChevronDown size={18} aria-hidden className="shrink-0 text-neutral-400 transition-transform group-open:rotate-180" />
               </summary>

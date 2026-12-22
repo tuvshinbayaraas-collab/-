@@ -90,7 +90,7 @@ export default function SkillBreakdown({
       {notebook && review.length > 0 && (
         <Link
           href="/mistakes"
-          className={`mt-3 inline-flex items-center gap-2 rounded-full bg-neutral-800 px-3.5 py-1.5 text-sm font-medium hover:bg-neutral-700${fold ? ' min-h-[44px]' : ''}`}
+          className={`mt-3 inline-flex max-w-full items-center gap-2 rounded-full bg-neutral-800 px-3.5 py-1.5 text-sm font-medium hover:bg-neutral-700${fold ? ' min-h-[44px]' : ''}`}
         >
           <NotebookPen size={16} className="text-rose-300" /> {fold ? 'Алдааны дэвтрээ давтах' : 'Алдааны дэвтэрт орсон бодлогуудаа давтах'}
         </Link>

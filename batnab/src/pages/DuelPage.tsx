@@ -1,6 +1,7 @@
 import {ArrowLeft, RotateCcw, Swords, Trophy} from 'lucide-react';
 import {Suspense, useEffect, useState} from 'react';
 import {ChallengeSheet, nameIn} from '../components/Duels';
+import GameIcon from '../components/GameIcon';
 import Loading from '../components/Loading';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import {GAME, LOAD} from '../games/load';
@@ -101,7 +102,7 @@ function Intro({d, me, name, now}: {d: Duel; me: string; name: Name; now: number
   const canRefuse = !d.p[d.b];
   return (
     <div className="mx-auto mt-4 flex max-w-sm flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-neutral-800/60 px-3 py-2 text-left text-sm" data-duel-intro>
-      <Swords size={15} className="shrink-0 text-rose-300" aria-hidden />
+      <Swords size={15} className="shrink-0 text-neutral-400" aria-hidden />
       <span className="min-w-0 flex-1">
         <b className="text-neutral-50">{name(rival)}</b>
         <span className="text-neutral-400">
@@ -138,8 +139,8 @@ function RivalLive({d, rival, name, mine, now}: {d: Duel; rival: string; name: s
   const ahead = !!go && go.s > mine;
   return (
     <div className="mt-2 flex items-center gap-2 rounded-xl bg-neutral-900 px-3 py-2 text-sm" data-rival>
-      <Swords size={15} className="shrink-0 text-rose-300" aria-hidden />
-      <span className="min-w-0 flex-1 truncate">
+      <Swords size={15} className="shrink-0 text-neutral-400" aria-hidden />
+      <span className="min-w-0 flex-1 break-words">
         {name}
         <span className="ml-1.5 text-xs text-neutral-500">{status}</span>
       </span>
@@ -160,8 +161,8 @@ function Standing({d, me, name, now}: {d: Duel; me: string | null; name: Name; n
     const go = d.p[uid];
     return (
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm text-neutral-300">{label}</p>
-        <p className={`text-2xl font-extrabold tabular-nums ${won(uid) ? 'text-green-300' : ''}`} data-duel-score={uid}>
+        <p className="break-words text-sm text-neutral-300">{label}</p>
+        <p className={`whitespace-nowrap text-[length:min(1.5rem,11vw)] font-extrabold leading-[calc(2/1.5)] tabular-nums ${won(uid) ? 'text-green-300' : ''}`} data-duel-score={uid}>
           {go ? go.s : '–'}
         </p>
         {!st.outcome && <p className="text-xs text-neutral-500">{!go ? 'тоглоогүй' : goEnd(go, now) === undefined ? 'тоглож байна' : 'дууссан'}</p>}
@@ -209,7 +210,7 @@ function Standing({d, me, name, now}: {d: Duel; me: string | null; name: Name; n
         </p>
       )}
       {(st.outcome !== 'off' || Object.keys(d.p).length > 0) && (
-        <div className="mx-auto mt-2 flex max-w-xs items-center gap-3 rounded-xl bg-neutral-800/60 px-4 py-2 text-center">
+        <div className="mx-auto mt-3 flex max-w-xs items-center gap-[min(0.75rem,3vw)] border-y border-neutral-800 py-2 text-center">
           {side(first, me ? 'Та' : name(first))}
           <span className="text-neutral-500" aria-hidden>
             :
@@ -233,17 +234,18 @@ function DuelView({d, me, name, now}: {d: Duel; me: string | null; name: Name; n
       <Link href="/games" className="hit inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
         <ArrowLeft size={16} /> Тоглоомууд
       </Link>
-      <section className="mt-3 rounded-2xl bg-neutral-900 p-4 text-center">
-        <p className="text-xs font-semibold text-rose-300">Тулаан</p>
-        <h1 className="mt-0.5 text-xl font-bold">
-          <span aria-hidden>{game.sign}</span> {game.title}
+      <section className="card mt-3 text-center">
+        <p className="type-sub">Тулаан</p>
+        <h1 className="type-title mt-0.5">
+          <GameIcon game={game.id} size={24} className="mr-1.5 inline-block align-[-0.15em] text-blue-300" />
+          {game.title}
         </h1>
         <Standing d={d} me={me} name={name} now={now} />
         {me && st?.outcome && (
           <button
             type="button"
             onClick={() => setAgain(true)}
-            className="mx-auto mt-4 flex items-center gap-2 rounded-full bg-rose-500 px-5 py-2 font-semibold text-black hover:bg-rose-400"
+            className="btn btn-main mt-4"
             data-duel-again
           >
             <RotateCcw size={17} /> <span lang="en">Invite</span>

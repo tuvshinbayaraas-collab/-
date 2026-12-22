@@ -120,7 +120,7 @@ export default function PublicProfile({uid, self}: {uid: string; self?: Self}) {
           </button>
         </div>
       ) : (
-        <button type="button" onClick={() => history.back()} className="hit inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
+        <button type="button" onClick={() => history.back()} className="hit type-sub inline-flex items-center gap-1 hover:text-neutral-200">
           <ArrowLeft size={16} /> Буцах
         </button>
       )}
@@ -180,7 +180,7 @@ export default function PublicProfile({uid, self}: {uid: string; self?: Self}) {
           {mine && !self && (
             <p className="mt-5 flex flex-wrap items-center gap-2 text-sm text-neutral-400">
               Бусдад таны профайл ингэж харагдана.
-              <Link href="/profile?edit=1" className="on-card inline-flex items-center gap-1 rounded-full px-3 py-1 font-medium text-neutral-200 hover:brightness-125">
+              <Link href="/profile?edit=1" className="btn btn-quiet">
                 <Pencil size={14} /> Засах
               </Link>
             </p>
@@ -189,8 +189,8 @@ export default function PublicProfile({uid, self}: {uid: string; self?: Self}) {
       </ProfileCard>
 
       {places.length > 0 && (
-        <section className="rounded-2xl bg-neutral-900 p-5">
-          <h2 className="flex items-center gap-2 font-semibold">
+        <section className="card">
+          <h2 className="type-section flex items-center gap-2">
             <Trophy size={18} className="text-amber-300" /> Энэ долоо хоногийн leaderboard
           </h2>
           <ul className="mt-3 divide-y divide-neutral-800">
