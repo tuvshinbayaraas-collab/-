@@ -194,6 +194,22 @@
 
 /* The special frames' ornaments and banners move a little (components/FrameOrnament, lib/banners): only where motion
    is welcome, and only on the big pictures (lists stay still). */
+/* The clouds of a drawn sky (AnimeSky). */
+@keyframes sky-drift {
+  from {
+    transform: translateX(-4%);
+  }
+  to {
+    transform: translateX(4%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sky-drift {
+    animation: sky-drift 50s ease-in-out infinite alternate;
+    will-change: transform;
+  }
+}
+
 @keyframes fx-flicker {
   0%, 100% { transform: scale(1) rotate(0deg); }
   35% { transform: scale(1.07, 1.12) rotate(-2deg); }

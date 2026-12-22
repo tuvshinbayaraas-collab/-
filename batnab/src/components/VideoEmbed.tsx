@@ -1,5 +1,5 @@
 import {ExternalLink, Maximize, Play, RotateCcw, RotateCw, SkipBack, SkipForward, X} from 'lucide-react';
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useRef, useState, type ReactNode} from 'react';
 
 /** What a video link plays as: YouTube, Google Drive, Vimeo, Facebook, bunny.net, a video file, or (anything else) a link to open. */
 export type VideoSource =
@@ -97,6 +97,8 @@ export default function VideoEmbed({
   marks,
   onWatched,
   onTime,
+  poster,
+  after,
 }: {
   link: string;
   title?: string;
@@ -111,6 +113,10 @@ export default function VideoEmbed({
   onWatched?: () => void;
   /** Where it is playing, and how long it is (a YouTube or bunny.net video or a file tells). */
   onTime?: (t: number, length: number) => void;
+  /** What it shows before it is played (filling its box), under a play button with the title below it. */
+  poster?: ReactNode;
+  /** What goes over it once it has ended (a YouTube or bunny.net video or a file tells). */
+  after?: ReactNode;
 }) {
   const [on, setOn] = useState(false);
   const s = videoSource(link);
@@ -123,12 +129,15 @@ export default function VideoEmbed({
   // and nothing of ours goes over it), and the cover put away by a tap (until it plays again).
   const [played, setPlayed] = useState(false);
   const [away, setAway] = useState(false);
+  const [over, setOver] = useState(false);
   const see = (n: number) => {
     setState(n);
     if (n === 1 || n === 3) {
       setPlayed(true);
       setAway(false);
+      setOver(false);
     }
+    if (n === ENDED) setOver(true);
   };
   // Where the player was loaded from, and a count to load it again.
   const [load, setLoad] = useState<{t?: number; n: number}>({n: 0});
@@ -146,6 +155,8 @@ export default function VideoEmbed({
   timed.current = onTime;
   const tell = (t: number, d: number) => {
     setTime(t);
+    // Gone back in it after the end.
+    if (d > 0 && t < d - 3) setOver(false);
     timed.current?.(t, d);
   };
 
@@ -237,6 +248,9 @@ export default function VideoEmbed({
       if (m.event === 'ready') {
         setReady(true);
         sendBunny('addEventListener', 'timeupdate', 'batnab-time');
+        sendBunny('addEventListener', 'ended', 'batnab-end');
+      } else if (m.event === 'ended') {
+        setOver(true);
       } else if (m.event === 'timeupdate') {
         const t = Number(m.value?.seconds);
         const d = Number(m.value?.duration);
@@ -293,6 +307,28 @@ export default function VideoEmbed({
   const bar = 'flex h-9 min-w-9 shrink-0 items-center justify-center gap-1 rounded-full bg-white/15 px-2.5 text-sm font-semibold text-white hover:bg-white/25 disabled:opacity-40';
 
   if (!s) return null;
+  const start = poster && (
+    <>
+      {poster}
+      <span className="absolute inset-0 bg-black/15" />
+      <span className="relative flex flex-col items-center gap-2.5">
+        <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white text-black shadow-lg transition-transform group-hover:scale-105 group-active:scale-95">
+          <Play size={28} fill="currentColor" className="translate-x-0.5" aria-hidden />
+        </span>
+        <span className="flex items-center gap-1.5 rounded-full bg-black/65 px-3 py-1 text-sm font-semibold text-white">
+          {title} {s.kind === 'link' && <ExternalLink size={14} aria-hidden />}
+        </span>
+      </span>
+    </>
+  );
+  if (s.kind === 'link' && start)
+    return (
+      <div className={className}>
+        <a href={s.url} target="_blank" rel="noopener noreferrer" className="group relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-xl bg-black">
+          {start}
+        </a>
+      </div>
+    );
   if (s.kind === 'link')
     return (
       <a href={s.url} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-2 rounded-full bg-red-500/15 px-4 py-2 text-sm font-semibold text-red-300 hover:bg-red-500/25 ${className}`}>
@@ -312,6 +348,7 @@ export default function VideoEmbed({
               controls
               autoPlay
               playsInline
+              onEnded={() => setOver(true)}
               onTimeUpdate={(e) => tell(e.currentTarget.currentTime, e.currentTarget.duration || 0)}
               className="h-full w-full"
             />
@@ -337,10 +374,14 @@ export default function VideoEmbed({
             aria-label={`${title}: тоглуулах`}
             className="group absolute inset-0 flex items-center justify-center"
           >
+            {start || (
+              <>
             {s.kind === 'youtube' && <img src={`https://i.ytimg.com/vi/${s.id}/hqdefault.jpg`} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-80" />}
             <span className="relative flex items-center gap-2 rounded-full bg-red-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg transition-transform group-hover:scale-105">
               <Play size={18} fill="currentColor" /> {title}
             </span>
+              </>
+            )}
           </button>
         )}
         {full && (
@@ -397,6 +438,7 @@ export default function VideoEmbed({
             </span>
           </button>
         )}
+        {over && after}
       </div>
       {on && s.kind !== 'file' && document.fullscreenEnabled && (
         <button type="button" onClick={() => void big()} className="mt-2 flex items-center gap-1.5 rounded-full bg-neutral-800 px-3 py-1.5 text-sm font-medium hover:bg-neutral-700" data-video-big>
