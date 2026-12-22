@@ -3,6 +3,7 @@ import {useState, type ReactNode} from 'react';
 import ZoomView from './ZoomView';
 import {LETTERS, type Question} from '../tests/types';
 import MathText from './MathText';
+import ChoiceGrid, {ChoiceText} from './ChoiceGrid';
 
 /**
  * One question with its five choices.
@@ -31,7 +32,7 @@ export default function QuestionCard(props: {
    */
   perm?: number[];
   /**
-   * The test page's short card: choices 44px high and as many in a row as fit, the «Алдсан» / «Зөв» tag up beside the
+   * The test page's short card: choices 44px high with little padding, the «Алдсан» / «Зөв» tag up beside the
    * number (with `reveal`, a right one only), a jump landing under the page's sticky bar (`--test-bar`, its height).
    */
   dense?: boolean;
@@ -54,7 +55,7 @@ export default function QuestionCard(props: {
   return (
     <li
       id={id}
-      className={`${dense ? '@container scroll-mt-[calc(3.5rem+var(--test-bar,5rem)+0.5rem)]' : 'scroll-mt-36'} rounded-2xl bg-neutral-900 p-4 sm:p-5 ${graded && !right ? 'ring-1 ring-red-500/40' : ''}`}
+      className={`${dense ? 'scroll-mt-[calc(3.5rem+var(--test-bar,5rem)+0.5rem)] max-[22rem]:px-3' : 'scroll-mt-36'} rounded-2xl bg-neutral-900 p-4 sm:p-5 ${graded && !right ? 'ring-1 ring-red-500/40' : ''}`}
     >
       <div className="flex gap-2 leading-relaxed">
         <span className="shrink-0 font-bold">{num}.</span>
@@ -98,7 +99,7 @@ export default function QuestionCard(props: {
           </span>
         </div>
       )}
-      <div className={`mt-4 flex flex-wrap ${dense ? 'gap-1.5' : 'gap-2'}`}>
+      <ChoiceGrid floor={figures ? '9rem' : dense ? '3.5rem' : '4.5rem'} className={`mt-4 ${dense ? 'gap-1.5' : 'gap-2'}`}>
         {order.map((ci, at) => {
           const c = q.c[ci];
           const picked = chosen === ci;
@@ -121,15 +122,14 @@ export default function QuestionCard(props: {
               onClick={() => onChoose?.(ci)}
               disabled={!onChoose}
               aria-pressed={picked}
-              className={`flex items-center ${dense ? 'gap-1.5' : 'gap-2'} rounded-xl border ${dense ? 'min-h-[44px] max-w-full px-2 py-1.5' : 'px-3 py-2'} text-left transition-colors ${figures ? 'flex-[1_1_9rem] flex-col' : `${dense ? 'min-w-[3.5rem]' : 'min-w-[5.5rem]'} flex-[1_1_auto]`} ${style}`}
+              className={`flex items-center ${dense ? 'gap-1 px-1.5 py-1.5' : 'gap-2 px-3 py-2'} rounded-xl border text-left transition-colors ${figures ? 'flex-col' : ''} ${style}`}
             >
               <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-bold ${badge}`}>{LETTERS[at]}</span>
-              {/* Dense, on a narrow card (large text, 16rem or less): a choice wider than it scrolls inside its own button, not the page. */}
-              <span className={`whitespace-nowrap${dense ? ' min-w-0 max-w-full @max-[16rem]:overflow-x-auto @max-[16rem]:overflow-y-hidden' : ''}`}>{render(c)}</span>
+              <ChoiceText>{render(c)}</ChoiceText>
             </button>
           );
         })}
-      </div>
+      </ChoiceGrid>
       {figures && (
         <button
           type="button"

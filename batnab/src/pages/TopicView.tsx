@@ -187,7 +187,7 @@ export default function TopicView({id}: {id: string}) {
         {top}
         <header className="mt-3">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <h1 className="min-w-0 grow text-xl font-bold [overflow-wrap:anywhere] sm:text-2xl">
+            <h1 className="type-title min-w-0 grow [overflow-wrap:anywhere]">
               {t.title}
               {!t.published && <span className="ml-2 inline-block rounded-full bg-amber-500/15 px-2 py-0.5 align-middle text-xs font-medium text-amber-300">Ноорог</span>}
             </h1>

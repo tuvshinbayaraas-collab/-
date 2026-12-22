@@ -93,9 +93,9 @@ export default function ReportButton({what}: {what: Pick<Report, 'kind' | 'ref' 
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-neutral-400 hover:bg-neutral-800 hover:text-amber-200"
+        className="help-btn hit hover:text-amber-200"
       >
-        <Flag size={15} /> Алдаа мэдээлэх
+        <Flag size={14} /> Алдаа мэдээлэх
       </button>
       {open && (
         <Sheet title="Бодлогын алдаа мэдээлэх" sub={what.label} onClose={close}>

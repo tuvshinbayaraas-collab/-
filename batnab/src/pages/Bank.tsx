@@ -1,7 +1,9 @@
-import {ChevronDown, ChevronLeft, ChevronRight, Flame, Library, Target, TrendingUp} from 'lucide-react';
+import {ChevronDown, ChevronLeft, ChevronRight, Flame, Target, TrendingUp} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
 import {InactiveNote, LockedNote} from '../components/Notices';
 import SolveCard from '../components/SolveCard';
+import PageHeader from '../components/PageHeader';
+import Track from '../components/Track';
 import Loading from '../components/Loading';
 import {answerBank, bankKey, examGrid, pathTo, VARIANTS, useBankAnswers, useFolderProblems, useProblemsOf, usePublishedFolders, useStatsOf, within, type BankAnswer, type BankFolder, type BankProblem} from '../lib/bank';
 import {DAILY, dailyPick, recentFolders, weekDays} from '../lib/bankStudy';
@@ -112,12 +114,10 @@ export default function Bank() {
   const kids = folders?.filter((f) => f.parent === at) ?? [];
   return (
     <div className="mx-auto max-w-3xl space-y-3 py-4 sm:py-6" data-student-bank>
-      <header>
-        <h1 className="flex items-center gap-2 text-xl font-bold leading-tight">
-          <Library size={20} className="shrink-0 text-amber-300" aria-hidden /> Бодлогын сан
-        </h1>
+      <div data-bank-head>
+        <PageHeader title="Бодлогын сан" />
         {session.admin && <p className="mt-1 text-sm text-neutral-400">Сурагчид нийтэлсэн хавтсуудыг л харна. Засахдаа багшийн самбарын «Бодлого» хэсэгт орно.</p>}
-      </header>
+      </div>
       {!folders ? (
         <Waiting />
       ) : daily ? (
@@ -247,9 +247,7 @@ function Daily({uid, folders, problems, answers}: {uid: string; folders: BankFol
           )}
         </p>
         {!!today?.length && (
-          <span className="mt-2 block h-2 overflow-hidden rounded-full bg-neutral-800" aria-hidden>
-            <span className="bar block h-full rounded-full bg-blue-500" style={{transform: `translateX(${((done.length / today.length) * 100) - 100}%)`}} />
-          </span>
+          <Track className="mt-2" value={done.length} total={today.length} />
         )}
         {all && (
           <p className="mt-2 flex items-center gap-1.5 text-sm font-semibold text-green-300" role="status">
