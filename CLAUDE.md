@@ -170,6 +170,9 @@ If nothing needed doing, one line is enough: «Бүх зүйл хэвийн.»
 
 ## Each run (twice a day)
 
+If the run prompt still says «Each run (every 5 hours)» or to send the report to the owner with PushNotification, this section
+and «Report to the owner» win: the owner said twice (2026-12-18) to send nothing to them, and no PushNotification.
+
 The owner's scheduled task starts a new session twice a day (09:33 and 21:33 Ulaanbaatar time) on the agents' branch `claude/friendly-thompson-0k41b5`.
 It holds the site's code, the team's files and `AGENT_STATE.md` (queue, work done, decisions waiting, ideas already
 proposed, last check). One run:
