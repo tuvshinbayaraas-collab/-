@@ -118,7 +118,44 @@ export function useOwner(user: User | null, admin: boolean) {
   return !user || !admin ? false : state?.user === user ? state.owner : null;
 }
 
+/** Which drawn picture (AnimeSky) each show has: from its id, and no two alike while there are others left. */
+export function looksOf(shows: Show[], skies: number, places: number) {
+  const looks: Record<string, number> = {};
+  const used = {sky: new Set<number>(), place: new Set<number>()};
+  const pick = (from: number, n: number, taken: Set<number>) => {
+    if (taken.size >= n) taken.clear();
+    let k = from % n;
+    while (taken.has(k)) k = (k + 1) % n;
+    taken.add(k);
+    return k;
+  };
+  // (The oldest first: a new show doesn't change the others' pictures.)
+  for (const s of [...shows].sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1))) {
+    let h = 7;
+    for (const ch of s.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    looks[s.id] = pick(h, skies, used.sky) + skies * pick(h >>> 5, places, used.place);
+  }
+  return looks;
+}
+
+// bunny.net's own picture of a video (its oEmbed address); '' when it doesn't give one. Asked once a visit for each.
+const pictures = new Map<string, Promise<string>>();
+export function bunnyPicture(path: string) {
+  let p = pictures.get(path);
+  if (!p) {
+    p = fetch(`https://video.bunnycdn.com/OEmbed?url=${encodeURIComponent(`https://iframe.mediadelivery.net/embed/${path}`)}`, {credentials: 'omit'})
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: Record<string, unknown> | null) => str(j?.thumbnail_url ?? j?.thumbnailUrl))
+      .then((u) => (/^https:\/\//.test(u) ? u : ''))
+      .catch(() => '');
+    pictures.set(path, p);
+  }
+  return p;
+}
+
 export const epName = (e: Episode, i: number) => e.title || `${i + 1}-р анги`;
+/** With its number, named or not. */
+export const epLong = (e: Episode, i: number) => `${i + 1}-р анги${e.title ? `: ${e.title}` : ''}`;
 
 /** In with a code: refused when there is no such code or it is someone else's (which of the two isn't told). */
 export const redeem = (uid: string, code: string) => update(ref(db), {[`promoCodes/${code}/by`]: uid, [`promoMembers/${uid}`]: {code, at: serverTimestamp()}});
@@ -141,22 +178,30 @@ export const MAX_EPISODES = 300;
 /** Where a link given as http is just as good as https. */
 const HTTPS_TOO = /^http:\/\/((www|m|music)\.)?(youtube\.com|youtu\.be|drive\.google\.com|vimeo\.com|player\.vimeo\.com|facebook\.com|fb\.watch)\//i;
 
-/** The episodes as written, one to a line («Нэр https://…», the name may be left out); `bad`: what is wrong, by line. */
+/** The episodes as written, one to a line or several («Нэр https://…», the name may be left out); `bad`: what is wrong, by line. */
 export function readEpisodes(text: string): {eps: {title: string; url: string}[]; bad: string} {
   const eps: {title: string; url: string}[] = [];
   let bad = '';
-  text.split('\n').forEach((raw, i) => {
-    const line = raw.trim();
-    if (!line || bad) return;
-    // (bunny.net gives «(id) (link)»: the bracket after the link isn't its own, and the id is no name.)
-    const found = /https?:\/\/\S+/i.exec(line)?.[0] ?? '';
-    const link = found.includes('(') ? found : found.replace(/[)\]>]+$/, '');
-    if (!link) return void (bad = `${i + 1}-р мөрөнд линк алга.`);
-    const url = HTTPS_TOO.test(link) ? link.replace(/^http:/i, 'https:') : link;
-    if (!/^https:/i.test(url)) return void (bad = `${i + 1}-р мөрийн линк http байна. Сайт дээр https линк л тоглоно.`);
-    if (url.length > 1000) return void (bad = `${i + 1}-р мөрийн линк хэт урт байна.`);
-    const title = line.replace(link, ' ').replace(/\(?\b[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}\b\)?/gi, ' ').replace(/\(\s*\)/g, ' ').replace(/\s+/g, ' ').replace(/^[\s|:,-]+|[\s|:,-]+$/g, '').slice(0, 120);
-    eps.push({title, url: url.replace(/^https:/i, 'https:')});
+  text.split('\n').forEach((line, i) => {
+    // (Brackets and commas around the links alone, as a list is written: «{https://…, https://…}».)
+    if (bad || !/[^\s{}[\](),;]/.test(line)) return;
+    const links = [...line.matchAll(/https?:\/\/(?:(?!,https?:\/\/)\S)+/gi)];
+    if (!links.length) return void (bad = `${i + 1}-р мөрөнд линк алга.`);
+    let end = 0;
+    links.forEach((m, k) => {
+      if (bad) return;
+      // What closes such a list isn't the link's own; a bracket is, when it was opened in it.
+      const bare = m[0].replace(/[,;}\]>"'»]+$/, '');
+      const link = bare.includes('(') ? bare : bare.replace(/[)}\],;]+$/, '');
+      const url = HTTPS_TOO.test(link) ? link.replace(/^http:/i, 'https:') : link;
+      if (!/^https:/i.test(url)) return void (bad = `${i + 1}-р мөрийн линк http байна. Сайт дээр https линк л тоглоно.`);
+      if (url.length > 1000) return void (bad = `${i + 1}-р мөрийн линк хэт урт байна.`);
+      // Its name: what is before it (and, the line's only one, after it), without the id bunny.net gives in brackets.
+      const around = `${line.slice(end, m.index)} ${links.length === 1 ? line.slice(m.index + m[0].length) : ''}`;
+      end = m.index + m[0].length;
+      const title = around.replace(/\(?\b[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}\b\)?/gi, ' ').replace(/\(\s*\)/g, ' ').replace(/\s+/g, ' ').replace(/^[\s|:;,{}[\]"'«-]+|[\s|:;,{}[\]"'«(-]+$/g, '').slice(0, 120);
+      eps.push({title: k > 0 && /^[).]+$/.test(title) ? '' : title, url: url.replace(/^https:/i, 'https:')});
+    });
   });
   if (!bad && eps.length > MAX_EPISODES) bad = `Нэг цувралд ${MAX_EPISODES} хүртэл анги орно.`;
   return {eps, bad};

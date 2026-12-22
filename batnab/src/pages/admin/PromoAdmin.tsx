@@ -170,7 +170,7 @@ export function EditShow({show, onClose}: {show: Show | null; onClose: () => voi
         </p>
         <label className="block text-sm font-medium">
           Зургийн линк
-          <span className="type-sub block font-normal">Заавал биш. Хоосон бол YouTube видеоны өөрийнх нь зураг гарна.</span>
+          <span className="type-sub block font-normal">Заавал биш. Хоосон бол видеоных нь зураг, эсвэл зурсан тэнгэр гарна.</span>
           <input value={cover} onChange={(e) => setCover(e.target.value.slice(0, 1000))} inputMode="url" autoCapitalize="off" autoComplete="off" spellCheck={false} className={field} />
         </label>
         {say && (

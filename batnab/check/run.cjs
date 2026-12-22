@@ -773,10 +773,16 @@ async function promoFlow(b, o) {
     const player = `<script>
       const say = (event, value, listener) => parent.postMessage(JSON.stringify({context: 'player.js', version: '0.0.11', event, value, listener}), '*');
       addEventListener('message', (e) => { const m = JSON.parse(e.data); if (m.method === 'addEventListener' && m.value === 'timeupdate') window.tell = (s) => say('timeupdate', {seconds: s, duration: 1000}, m.listener); });
+      window.end = () => say('ended', {}, 'batnab-end');
       say('ready', {});
     </script>`;
+    // Its picture of a video, given or (as from an address not let in) not.
+    const picture = (p, give) =>
+      p.route('https://video.bunnycdn.com/**', (r) => (give ? r.fulfill({contentType: 'application/json', headers: {'access-control-allow-origin': '*'}, body: JSON.stringify({thumbnail_url: 'https://pictures.example/1.png'})}) : r.abort()));
     const bunny = (p) => p.route('https://player.mediadelivery.net/**', (r) => r.fulfill({contentType: 'text/html', body: player}));
     const [stu, boss, tea] = await Promise.all([open('chk1', phone, 'dark'), open('chko', phone, 'light'), open('chkt', phone, 'dark')]);
+    await Promise.all([picture(stu, true), picture(boss, false)]);
+    await stu.route('https://pictures.example/**', (r) => r.fulfill({path: path.join(__dirname, '../public/icons/apple-touch-icon.png')}));
     const go = (p) => p.getByRole('button', {name: 'Орох', exact: true});
     const more = async (p) => {
       await p.locator('[data-tab=more]').click();
@@ -811,23 +817,31 @@ async function promoFlow(b, o) {
     const form = boss.locator('[data-promo-edit]');
     await form.getByLabel('Нэр', {exact: true}).fill('Уулын зам');
     const id = (n) => `00000000-1111-2222-3333-44444444444${n}`;
+    // A list pasted as it is: «{link, link}», each an episode.
+    await form.locator('textarea').fill(`{https://player.mediadelivery.net/play/1/${id(1)}, https://player.mediadelivery.net/play/1/${id(2)},  https://player.mediadelivery.net/play/1/${id(3)}}`);
+    const list = await textOf(form.locator('[data-promo-count]'));
+    check('flow: promo: links pasted as a list on one line: each is an episode', list === '3 анги', list);
     await form.locator('textarea').fill('линкгүй');
     const wrong = await textOf(form.locator('[data-promo-count]'));
     // As bunny.net gives it («(id) (link)»), and with a name.
     await form.locator('textarea').fill(`(${id(1)})  (https://player.mediadelivery.net/play/1/${id(1)})\nТөгсгөл https://player.mediadelivery.net/play/1/${id(2)}`);
     const count = await textOf(form.locator('[data-promo-count]'));
     await form.getByRole('button', {name: 'Хадгалах'}).click();
-    await boss.locator('[data-promo-show]').waitFor({timeout: 8000});
-    const kept = Object.values((await owner('GET', 'promoShows')) ?? {})[0];
+    await boss.locator('[data-promo-on] a').waitFor({timeout: 8000});
+    const [sid, kept] = Object.entries((await owner('GET', 'promoShows')) ?? {})[0] ?? [];
     const eps = Object.values(kept?.eps ?? {}).sort((x, y) => x.n - y.n);
     check('flow: promo: Owner makes a code and a show, a line for each episode, bunny.net\'s own «(id) (link)» read', /^[A-HJKMNP-Z2-9]{8}$/.test(code) && /1-р мөрөнд линк алга/.test(wrong) && count === '2 анги' && eps.length === 2 && !eps[0].title && eps[0].url === `https://player.mediadelivery.net/play/1/${id(1)}` && eps[1].title === 'Төгсгөл', JSON.stringify({code, wrong, count, kept}));
 
     await bunny(stu);
     await stu.goto(`${B}/promo?code=${code.toLowerCase()}`);
     await go(stu).click();
-    await stu.locator('[data-promo-show]').waitFor({timeout: 8000});
+    await stu.locator('[data-promo-on] a').waitFor({timeout: 8000});
     check('flow: promo: in by the link with one tap; the code leaves the address, the menu has the place', !/code=/.test(stu.url()) && (await more(stu)) === 1, stu.url());
-    await stu.locator('[data-promo-show]').click();
+    // The only show: its episodes on the first page. Its picture is bunny.net's own; not given one, a drawn sky.
+    const pic = await until(() => stu.locator('[data-promo-on]').evaluate((e) => [...e.parentElement.querySelectorAll('img')].some((i) => i.naturalWidth > 0 && !i.className.includes('opacity-0'))), (x) => x);
+    const skies = [await stu.locator('[data-promo-ep]').count(), await stu.locator('[data-sky]').count(), await boss.locator('[data-sky]').count()];
+    check('flow: promo: one show: its episodes at once; its picture from bunny.net, else a drawn sky', pic && skies.join() === '2,0,1', `${pic} ${skies} ${await stu.locator('[data-promo] img').evaluateAll((x) => x.map((i) => `${i.src} ${i.naturalWidth} ${i.className}`).join())}`);
+    await stu.locator('[data-promo-on] a').click();
     const frame = () => stu.frames().find((f) => f.url().includes('mediadelivery'));
     const play = async () => {
       await stu.getByRole('button', {name: /тоглуулах/i}).click();
@@ -838,8 +852,8 @@ async function promoFlow(b, o) {
     await frame().evaluate(() => window.tell(100));
     const s1 = await until(seen, (x) => x?.t === 100);
     await stu.reload();
-    await stu.locator('[data-promo-resume]').waitFor({timeout: 10000});
-    const resume = await textOf(stu.locator('[data-promo-resume]'));
+    await stu.locator('[data-promo-start]').waitFor({timeout: 10000});
+    const resume = await textOf(stu.getByRole('button', {name: /: тоглуулах/i}));
     await play();
     const src = frame().url();
     check('flow: promo: a bunny.net video plays on the page and goes on from where it was stopped', s1?.t === 100 && s1.d === 1000 && /1:40 дээрээс/.test(resume) && src.includes(`/embed/1/${id(1)}`) && /[?&]t=100\b/.test(src), JSON.stringify({s1, resume, src}));
@@ -847,18 +861,36 @@ async function promoFlow(b, o) {
     const s2 = await until(seen, (x) => x?.done === true);
     await stu.locator('[data-promo-next].btn-main').waitFor({timeout: 5000}).catch(() => {});
     const next = await stu.locator('[data-promo-next].btn-main').count();
+    // Its end: the next one comes up, waits when told to, plays at once when tapped.
+    await frame().evaluate(() => window.end());
+    const after = stu.locator('[data-promo-after]');
+    await after.waitFor({timeout: 5000}).catch(() => {});
+    const says = await textOf(after).catch(() => '');
+    await after.getByRole('button', {name: 'Болих'}).click();
+    const gone = (await after.count()) === 0;
+    await stu.locator('[data-promo-next]').click();
+    const second = await until(async () => frame()?.url() ?? '', (x) => x.includes(id(2)));
+    check('flow: promo: at its end the next episode comes up; gone on to, it plays at once', /Дараагийн анги.*Төгсгөл/s.test(says) && gone && second.includes(`/embed/1/${id(2)}`), JSON.stringify({says, gone, second}));
     await stu.goto(`${B}/promo`);
-    await stu.locator('[data-promo-on]').waitFor({timeout: 8000}).catch(() => {});
+    await stu.locator('[data-promo-on=on]').waitFor({timeout: 8000}).catch(() => {});
     const on = await textOf(stu.locator('[data-promo-on]')).catch(() => '');
     check('flow: promo: near the end it is watched, and the next episode is what to go on with', s2?.done === true && next === 1 && /Төгсгөл/.test(on), JSON.stringify({s2, next, on}));
-    const sid = await stu.locator('[data-promo-show]').getAttribute('data-promo-show');
+    // A long show: its episodes in parts of 50, the one with the episode on open.
+    await owner('PUT', 'promoShows/long', {title: 'Маш урт нэртэй, олон ангитай нэг цуврал', at: 5, eps: Object.fromEntries(Array.from({length: 120}, (_, i) => [`l${i + 1}`, {url: `https://player.mediadelivery.net/play/1/${id(3)}`, n: i + 1}]))});
+    await stu.goto(`${B}/promo?show=long&ep=l73`);
+    await stu.locator('[data-promo-ep="73"]').waitFor({timeout: 8000}).catch(() => {});
+    const part = async () => [await stu.locator('[data-promo-ep]').count(), await stu.locator('[data-promo-ep]').first().getAttribute('data-promo-ep')].join();
+    const p1 = await part();
+    await stu.getByRole('button', {name: '101–120'}).click();
+    check('flow: promo: a long show in parts of 50, the one with the episode on open', p1 === '50,51' && (await part()) === '20,101', `${p1} ${await part()}`);
     await sweep(stu, '/promo', 'promo: a friend, dark /promo', {text200: true, taps: true});
     await sweep(stu, `/promo?show=${sid}`, 'promo: a friend, dark, a show', {text200: true, taps: true});
+    await sweep(stu, '/promo?show=long&ep=l73', 'promo: a friend, dark, a long show', {text200: true, taps: true});
     await sweep(boss, '/promo', 'promo: Owner, light /promo', {text200: true, taps: true});
 
     // Closed while the friend has the page open: back to the form, and the code opens nothing any more.
     await stu.goto(`${B}/promo`);
-    await stu.locator('[data-promo-show]').waitFor({timeout: 8000});
+    await stu.locator('[data-promo-show]').first().waitFor({timeout: 8000});
     await boss.goto(`${B}/promo`);
     await boss.getByRole('button', {name: 'Бат: код хаах'}).click();
     await stu.locator('[data-promo-form]').waitFor({timeout: 8000});
