@@ -13,7 +13,7 @@ import {useMyResults} from '../lib/results';
 import {isStudent, useSession, type Profile} from '../lib/session';
 import {useLocation} from '../lib/router';
 import {useNow} from '../lib/time';
-import {useProgress, useTopics} from '../lib/topics';
+import {keepTopicSigs, useProgress, useTopics} from '../lib/topics';
 import {useEarned} from './Badges';
 import {assignmentFor, assignmentState} from './Today';
 
@@ -24,7 +24,7 @@ const DAY = 86_400_000;
  * (lib/lead: started / done), so one who did it from a link straight to the topic or test isn't on the leader's
  * «not started» list; their own directory entry and picture for others (lib/people); the badges they have earned, and
  * the frames and banners those open. And what they sent without a connection and closed the app before it went
- * (lib/outbox): sent once the database is reachable again.
+ * (lib/outbox): sent once the database is reachable again. From the teacher's pages: the topics' signatures.
  */
 export default function WorkSync() {
   const session = useSession();
@@ -40,6 +40,8 @@ export default function WorkSync() {
     return () => clearTimeout(t);
   }, []);
   const busy = /^\/(test|live|print)(\/|$)/.test(path);
+  const teacher = session.live && session.admin;
+  useEffect(() => (teacher ? keepTopicSigs() : undefined), [teacher]);
   return uid ? (
     <>
       <Unsent uid={uid} />

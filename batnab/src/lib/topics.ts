@@ -1,5 +1,7 @@
 // Topics ("Сэдэв"): a lesson (text with $math$, pictures, videos) and problems the teacher writes in the dashboard.
 //   topics/{tid}              title, intro, published, classes (none = every class), order, lesson[], problems[]
+//   topicSigs/{tid}           a signature of the topic (lib/keptLive): students' devices keep the topics and download only
+//                             the changed ones; the teacher's page writes it whenever the topics change
 //   topicImages/{tid}/{iid}   pictures as data URLs, loaded only when shown
 //   topicTrash/{tid}/{iid} = {img, at, pid?, field?}   a picture taken out of the topic (by an edit, the text import):
 //                             kept 30 days to be put back (where it was: problem pid's `img`/`solImg`, or the lesson)
@@ -16,12 +18,14 @@
 //                             the teacher hasn't checked it yet); the answer then carries `w: true` (its text may
 //                             be empty), so the teacher's page knows there is one without loading every photo.
 import {get, onValue, push, ref, serverTimestamp, set, update} from 'firebase/database';
-import {useEffect, useState} from 'react';
+import {useEffect, useState, useSyncExternalStore} from 'react';
 import {auth, db} from './firebase';
+import {keepSigs, keptLive} from './keptLive';
 import {sharedLive, useLive, useSignIns} from './live';
 import {sendKept} from './outbox';
 import {loadImage} from './photo';
 import {kicked} from './pushKick';
+import {useSession} from './session';
 
 /** A part of the lesson: text, a picture, or a video (a YouTube, Google Drive… link). */
 export type Block = {t: 'text'; text: string} | {t: 'img'; img: string} | {t: 'vid'; url: string};
@@ -104,17 +108,23 @@ function parse(id: string, v: Partial<Topic> | null): Topic | null {
   };
 }
 
-const topics = sharedLive(
-  'topics',
-  (v) =>
-    Object.entries((v ?? {}) as Record<string, Partial<Topic>>)
-      .flatMap(([id, t]) => parse(id, t) ?? [])
-      .sort((a, b) => a.order - b.order),
-  [] as Topic[],
-);
+const parseAll = (v: unknown) =>
+  Object.entries((v ?? {}) as Record<string, Partial<Topic>>)
+    .flatMap(([id, t]) => parse(id, t) ?? [])
+    .sort((a, b) => a.order - b.order);
+// The teacher reads them live (they edit them); a student's device keeps them and downloads only what has changed.
+const live = sharedLive('topics', parseAll, [] as Topic[]);
+const kept = keptLive('topics', 'topicSigs', parseAll, [] as Topic[]);
+const waiting = {subscribe: () => () => {}, get: () => null};
 
 /** Every topic the reader may see (the teacher: all, drafts too), in the teacher's order; null while loading. */
-export const useTopics = topics.use;
+export function useTopics(): Topic[] | null {
+  const s = useSession();
+  const from = !s.ready ? waiting : s.user && !s.admin ? kept : live;
+  return useSyncExternalStore(from.subscribe, from.get);
+}
+/** The teacher's page keeps the topics' signatures right (lib/keptLive), so students' devices know what has changed. */
+export const keepTopicSigs = () => keepSigs('topics', 'topicSigs');
 
 /** Whether a student of `classId` sees the topic. */
 export const forClassOf = (t: Topic, classId: string | undefined) => t.published && (!t.classes || !Object.keys(t.classes).length || (!!classId && !!t.classes[classId]));

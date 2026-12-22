@@ -94,8 +94,12 @@ function stop() {
 }
 
 // ---- the database, as its owner (the emulator only)
-const owner = (method, p, body) =>
-  fetch(`${DB}/${p}.json?${NS}`, {method, headers: {Authorization: 'Bearer owner'}, body: body === undefined ? undefined : JSON.stringify(body)}).then((r) => r.json());
+const owner = async (method, p, body) => {
+  const said = await fetch(`${DB}/${p}.json?${NS}`, {method, headers: {Authorization: 'Bearer owner'}, body: body === undefined ? undefined : JSON.stringify(body)}).then((r) => r.json());
+  // (Topics written from outside the teacher's page: without their signatures, students' pages read them whole.)
+  if (method !== 'GET' && /^topics(\/|$)/.test(p)) await owner('DELETE', 'topicSigs');
+  return said;
+};
 // As a signed-in person (their token) or no one: the status code (200 allowed, 401 refused).
 const as = (token, method, p, body) =>
   fetch(`${DB}/${p}.json?${NS}${token ? `&auth=${token}` : ''}`, {method, body: body === undefined ? undefined : JSON.stringify(body)}).then((r) => r.status);
@@ -3553,6 +3557,239 @@ async function narrowFlow(b, o) {
   }
 }
 
+// «Ном» (/books) with a term's worth of books (80): the list comes without covers (bytes counted, against the whole of
+// `books`), a cover only for a card near the screen and never twice, 24 cards at a time, the search (ө typed as о), one
+// opened and read past its end; no sideways scroll (320px, 200% text), taps 44px; before the index is there the page lists
+// `books`; the teacher's add, change and delete keep `books` and `bookIndex` the same, and the job puts right what isn't.
+async function booksFlow(b, o) {
+  const a = o.A.idToken;
+  const N = 80;
+  const pages = [];
+  const names = ['books', 'bookIndex', 'bookParts', 'bookStars', 'bookReads'];
+  const clear = () => Promise.all(names.map((n) => owner('DELETE', n)));
+  process.env.FIREBASE_DATABASE_EMULATOR_HOST = '127.0.0.1:9000';
+  const {initializeApp, getApps} = require('firebase-admin/app');
+  const {getDatabase} = require('firebase-admin/database');
+  const db = getDatabase(getApps().find((x) => x.name === 'check') ?? initializeApp({projectId: 'rgtbn-bb94f', databaseURL: `${DB}?${NS}`}, 'check'));
+  const {putRight} = await import('../scripts/books.mjs');
+  /** Whether the two lists say the same: every book in both, the index without its cover. */
+  const agree = async () => {
+    const [full, light] = [(await owner('GET', 'books')) ?? {}, (await owner('GET', 'bookIndex')) ?? {}];
+    const bare = Object.fromEntries(Object.entries(full).map(([id, {cover, ...x}]) => [id, {...x, ...(cover ? {pic: true} : {})}]));
+    const flat = (v) => JSON.stringify(Object.entries(v).sort().map(([k, x]) => [k, Object.entries(x).sort()]));
+    return flat(bare) === flat(light);
+  };
+  /** A phone's page, with the bytes and the covers asked for since `net` was last cleared. */
+  const phone = async (user, ...x) => {
+    const p = await login(b, user, ...x);
+    pages.push(p);
+    p.net = {bytes: 0, covers: []};
+    await p.routeWebSocket(/127\.0\.0\.1:9000/, (ws) => {
+      const server = ws.connectToServer();
+      ws.onMessage((m) => {
+        for (const [, id] of String(m).matchAll(/books\/([\w-]+)\/cover/g)) p.net.covers.push(id);
+        server.send(m);
+      });
+      server.onMessage((m) => {
+        p.net.bytes += m.length;
+        ws.send(m);
+      });
+    });
+    return p;
+  };
+  try {
+    await clear();
+    const p = await phone('chk1', devices['Pixel 7'], 'dark');
+    const cover = await p.evaluate(() => {
+      const c = document.createElement('canvas');
+      [c.width, c.height] = [160, 213];
+      const x = c.getContext('2d');
+      const d = x.createImageData(160, 213);
+      for (let i = 0; i < d.data.length; i += 4) [d.data[i], d.data[i + 1], d.data[i + 2], d.data[i + 3]] = [60 + (i % 90), 90 + ((i * 7) % 70), 120 + ((i * 13) % 60), 255];
+      x.putImageData(d, 0, 0);
+      return c.toDataURL('image/jpeg', 0.8);
+    });
+    const file = Buffer.from(`<?xml version="1.0" encoding="utf-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info><book-title>Шалгах ном</book-title><lang>mn</lang></title-info></description><body><section><title><p>Нэг</p></title><p>Эхний бүлгийн үг.</p></section><section><title><p>Хоёр</p></title><p>Сүүлийн бүлгийн үг.</p></section></body></FictionBook>`);
+    const about = 'Энд ном юуны тухай болохыг хоёр өгүүлбэрээр хэлнэ. Богино, нэг суухад уншина.';
+    const at = Date.now() - 1e7;
+    const books = Object.fromEntries(Array.from({length: N}, (_, i) => [`bk${i}`, {title: i === 70 ? 'Өвгөн ба далай' : `Шалгах ном дугаар ${i} нь`, author: i === 70 ? 'Эрнест Х.' : 'Зохиолч', about, genre: i % 2 ? 'lit' : 'eng', format: 'fb2', size: file.length, parts: 1, at: at - i * 1000, cover}]));
+    await owner('PUT', 'bookParts', Object.fromEntries(Object.keys(books).map((id) => [id, [file.toString('base64')]])));
+    await owner('PUT', 'books', books);
+    const cards = p.locator('[data-book-list] > li');
+
+    // Before the job has made the index: the whole of `books`, as it was.
+    await p.goto(`${B}/books`);
+    await cards.first().waitFor();
+    check('flow: books: without an index the page lists the books all the same', (await cards.count()) >= 24, String(await cards.count()));
+    const heavy = p.net.bytes;
+
+    await putRight(db, await owner('GET', 'books'));
+    check('flow: books: the job makes the index: the same books without their covers', await agree());
+    const q = await phone('chk2', devices['Pixel 7'], 'dark');
+    const list = q.locator('[data-book-list] > li');
+    q.net.bytes = 0;
+    await q.goto(`${B}/books`);
+    await list.first().waitFor();
+    await q.waitForFunction(() => document.querySelectorAll('[data-book-list] img').length >= 2, null, {timeout: 10000}).catch(() => {});
+    await sleep(1500);
+    const first = [...q.net.covers];
+    note(`books: ${N} books: ${Math.round(heavy / 1024)} KB with every cover, ${Math.round(q.net.bytes / 1024)} KB now (${first.length} covers)`);
+    check('flow: books: opening it downloads the list and the covers near the screen only', first.length >= 2 && first.length <= 12 && q.net.bytes < heavy / 4, JSON.stringify({heavy, now: q.net.bytes, covers: first.length}));
+    check('flow: books: 24 cards at first', (await list.count()) === 24, String(await list.count()));
+    await q.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await q.waitForFunction(() => document.querySelectorAll('[data-book-list] > li').length > 24, null, {timeout: 5000}).catch(() => {});
+    check('flow: books: more as the end comes near', (await list.count()) >= 48, String(await list.count()));
+    const small = await smallTaps(q, 'main');
+    check('flow: books: taps are 44px or more', !small.length, small.join(', '));
+
+    await q.locator('[data-books-find]').fill('овгон далай');
+    await sleep(300);
+    check('flow: books: the search finds «Өвгөн ба далай» typed «овгон далай»', (await list.count()) === 1 && /Өвгөн/.test(await list.first().innerText()) && (await q.locator('[data-books-found]').innerText()) === '1 ном');
+    await q.locator('[data-books-find]').fill('ийм ном байхгүй');
+    await sleep(300);
+    check('flow: books: nothing found says so, one tap shows them all', (await list.count()) === 0 && /олдсонгүй/.test(await q.locator('[data-books-found]').innerText()));
+    await q.locator('[data-books-find-clear]').click();
+    check('flow: books: all are back', (await list.count()) === 24);
+
+    q.net.covers.length = 0;
+    await q.goto(`${B}/books`);
+    await list.first().waitFor();
+    await q.waitForFunction(() => document.querySelectorAll('[data-book-list] img').length >= 2, null, {timeout: 10000}).catch(() => {});
+    await sleep(800);
+    check('flow: books: a cover downloaded once comes from the phone', !q.net.covers.some((id) => first.includes(id)) && (await q.locator('[data-book-list] img').count()) >= 2, q.net.covers.join());
+    const wide = {};
+    await q.setViewportSize({width: 320, height: 640});
+    for (const size of ['100%', '200%']) {
+      await q.evaluate((s) => (document.documentElement.style.fontSize = s), size);
+      await sleep(400);
+      wide[size] = await q.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    }
+    check('flow: books: no sideways scroll at 320px, with 200% text too', Object.values(wide).every((w) => w === 0), JSON.stringify(wide));
+    await q.setViewportSize(devices['Pixel 7'].viewport);
+
+    await q.goto(`${B}/books?read=bk70`);
+    await q.locator('[data-reader]').waitFor({timeout: 20000});
+    await sleep(1500);
+    const text = async () => (await Promise.all(q.frames().map((f) => f.evaluate(() => document.body?.innerText ?? '').catch(() => '')))).join(' ');
+    const opened = /Эхний бүлгийн/.test(await text());
+    for (let i = 0; i < 6; i++) await q.locator('[data-reader-next]').click().then(() => sleep(250));
+    const ended = /Сүүлийн бүлгийн/.test(await text());
+    for (let i = 0; i < 6; i++) await q.keyboard.press('ArrowLeft').then(() => sleep(250));
+    // (The screen changing size as chapters load, too.)
+    for (let i = 0; i < 8; i++) await q.locator('[data-reader-next]').click({noWaitAfter: true}).then(() => q.setViewportSize({width: 412, height: 700 + 20 * (i % 3)})).then(() => sleep(40));
+    for (let i = 0; i < 6; i++) await q.keyboard.press('ArrowLeft').then(() => sleep(250));
+    check('flow: books: a book opens, and past its end the pages still turn back', opened && ended && /Эхний бүлгийн/.test(await text()), JSON.stringify({opened, ended}));
+    check('flow: books: no page errors', !p.errs.length && !q.errs.length, [...p.errs, ...q.errs].join(' | '));
+
+    // The teacher: a book added, renamed, deleted; both lists say the same each time.
+    const t = await phone('chkt', {viewport: {width: 1280, height: 900}}, 'light');
+    await t.goto(`${B}/books`);
+    await t.locator('[data-book-list] > li').first().waitFor();
+    await t.locator('[data-book-file]').setInputFiles({name: 'shine.fb2', mimeType: 'application/x-fictionbook+xml', buffer: file});
+    const mine = t.locator('[data-book-list] > li').filter({has: t.locator('text="Шалгах ном"')});
+    await mine.waitFor({timeout: 15000});
+    const id = await mine.getAttribute('data-book');
+    const added = await agree();
+    await mine.locator('[data-book-manage]').click();
+    await t.locator('[data-book-title-input]').fill('Шинэ нэр');
+    await t.locator('[data-book-about-input]').fill('Баасан гараг гэхэд.');
+    await t.locator('[data-book-about-save]').click();
+    await sleep(700);
+    const renamed = (await agree()) && (await owner('GET', `bookIndex/${id}/title`)) === 'Шинэ нэр' && (await owner('GET', `bookIndex/${id}/about`)) === 'Баасан гараг гэхэд.';
+    await t.locator('[data-book-delete]').click();
+    await sleep(900);
+    const gone = (await agree()) && (await owner('GET', `books/${id}`)) === null && (await owner('GET', `bookParts/${id}`)) === null;
+    check('flow: books: the teacher\'s add, change and delete go to both lists', added && renamed && gone && !t.errs.length, JSON.stringify({added, renamed, gone, errs: t.errs}));
+
+    // One missing from the index, one wrong, one that isn't there any more: put right, the books themselves as they were.
+    const was = JSON.stringify(await owner('GET', 'books'));
+    await owner('DELETE', 'bookIndex/bk1');
+    await owner('PUT', 'bookIndex/bk2/title', 'Буруу');
+    await owner('PUT', 'bookIndex/zzz', {title: 'x', format: 'epub', size: 1, parts: 1, at: 1});
+    await putRight(db, await owner('GET', 'books'));
+    check('flow: books: the job puts the index right and leaves the books alone', (await agree()) && was === JSON.stringify(await owner('GET', 'books')));
+
+    const row = {title: 'x', format: 'fb2', size: 1, parts: 1, at: 1};
+    const T = o.T.idToken;
+    const said = [await as(a, 'GET', 'bookIndex'), await as(null, 'GET', 'bookIndex'), await as(a, 'PUT', 'bookIndex/bk1/title', 'x'), await as(T, 'PUT', 'bookIndex/bk1', {...row, pic: true}), await as(T, 'PUT', 'bookIndex/nobook', row), await as(T, 'PUT', 'bookIndex/bk1', {...row, cover}), await as(T, 'PUT', 'bookIndex/bk1', {...row, pic: 'x'})];
+    check('rules: books: the index: students read, the teacher writes, only of books there are and without covers', said.join() === '200,401,401,200,401,401,401', said.join());
+  } finally {
+    for (const p of pages) await p.context().close().catch(() => {});
+    await clear();
+  }
+}
+
+// The topics kept on the student's device (lib/keptLive): the teacher's page writes their signatures; a student's first
+// visit downloads the topics, the next one none of them; one changed by the teacher comes alone and shows without a
+// reload, one deleted goes; without signatures the whole is read. And the teacher's pages: every student's picture is read
+// only when one should have changed.
+async function keptFlow(b, o) {
+  const pages = [];
+  const long = 'Тэгш өнцөгт гурвалжны катетууд нь 6 ба 8 бол гипотенузыг ол. '.repeat(4);
+  const ids = Array.from({length: 10}, (_, i) => `KP${i}`);
+  const page = async (user, device) => {
+    const p = await login(b, user, device, 'dark');
+    pages.push(p);
+    p.got = {topics: 0, pub: 0, bytes: 0};
+    await p.routeWebSocket(/127\.0\.0\.1:9000/, (ws) => {
+      const server = ws.connectToServer();
+      ws.onMessage((m) => {
+        for (const [, at] of String(m).matchAll(/"p":"\/?((?:topics|pub)(?:\/[\w-]+)?)"/g)) p.got[at.split('/')[0]]++;
+        server.send(m);
+      });
+      server.onMessage((m) => {
+        p.got.bytes += m.length;
+        ws.send(m);
+      });
+    });
+    return p;
+  };
+  const open = async (p, url) => {
+    Object.assign(p.got, {topics: 0, pub: 0, bytes: 0});
+    await p.goto(B + url);
+    await p.locator('main').waitFor();
+    await sleep(2000);
+    return {...p.got};
+  };
+  const until = async (f, ms = 6000) => {
+    for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) if (await f()) return true;
+    return false;
+  };
+  try {
+    for (const [i, id] of ids.entries())
+      await owner('PUT', `topics/${id}`, {title: `Хадгалах сэдэв ${i}`, published: true, order: i, createdAt: 1, problems: Array.from({length: 20}, (_, q) => ({id: `q${q}`, kind: 'choice', k: true, text: long, choices: {A: '1', B: '2'}}))});
+    const s = await page('chk1', devices['Pixel 7']);
+    const bare = await open(s, '/topics');
+    check('flow: kept: without signatures the topics come whole', bare.topics === 1 && /Хадгалах сэдэв 9/.test(await s.locator('main').innerText()), JSON.stringify(bare));
+
+    const t = await page('chkt', {viewport: {width: 1280, height: 900}});
+    const first = await open(t, '/admin?tab=students');
+    const all = await until(async () => Object.keys((await owner('GET', 'topicSigs')) ?? {}).length === Object.keys(await owner('GET', 'topics')).length);
+    check('flow: kept: the teacher\'s page writes every topic\'s signature', all);
+    const again = await open(t, '/admin?tab=students');
+    check('flow: kept: the students\' pictures are read once, not on every visit', first.pub === 1 && again.pub === 0, JSON.stringify({first, again}));
+
+    const one = await open(s, '/topics');
+    const two = await open(s, '/topics');
+    check('flow: kept: the topics are downloaded once', one.topics > 10 && two.topics === 0 && two.bytes < one.bytes / 5 && /Хадгалах сэдэв 9/.test(await s.locator('main').innerText()), JSON.stringify({one, two}));
+    note(`kept: a student's page: ${Math.round(bare.bytes / 1024)} KB before, ${Math.round(two.bytes / 1024)} KB now`);
+
+    s.got.topics = 0;
+    await fetch(`${DB}/topics/KP3/title.json?${NS}&auth=${o.T.idToken}`, {method: 'PUT', body: JSON.stringify('Өөрчилсөн сэдэв')});
+    const came = await until(async () => /Өөрчилсөн сэдэв/.test(await s.locator('main').innerText()));
+    check('flow: kept: a topic the teacher changes shows at once, and comes alone', came && s.got.topics === 1, JSON.stringify({came, ...s.got}));
+    await fetch(`${DB}/topics/KP4.json?${NS}&auth=${o.T.idToken}`, {method: 'DELETE'});
+    check('flow: kept: a deleted one goes', await until(async () => !/Хадгалах сэдэв 4/.test(await s.locator('main').innerText())));
+    const [a, T] = [o.A.idToken, o.T.idToken];
+    const said = [await as(a, 'GET', 'topicSigs'), await as(null, 'GET', 'topicSigs'), await as(a, 'PUT', 'topicSigs/KP1', 'abc'), await as(T, 'PUT', 'topicSigs/KP1', 'x y'), await as(T, 'PUT', 'topicSigs/none', 'abc')];
+    check('rules: topics\' signatures: students read, the teacher writes, only of topics there are', said.join() === '200,401,401,401,401', said.join());
+    check('flow: kept: no page errors', !s.errs.length && !t.errs.length, [...s.errs, ...t.errs].join(' | '));
+  } finally {
+    for (const p of pages) await p.context().close().catch(() => {});
+    for (const id of ids) await owner('DELETE', `topics/${id}`);
+  }
+}
+
 // «Миний асуултууд» (/questions) on a phone: the heading at once with the database 5s late and no empty sentence yet; each
 // problem folded (a test's not downloaded until opened), no right answer in it; the freshest answer on top; taps 44px; no
 // sideways scroll (320px, 200% text); no «seen» mark, delete or withdraw before the session is live, all three after; the
@@ -3779,6 +4016,8 @@ async function main() {
       await promoFlow(b, o);
       await secretFlow(b, o);
       await shelfFlow(b, o);
+      await booksFlow(b, o);
+      await keptFlow(b, o);
       await learnFlow(b, o);
       await gameFlow(b, o);
       await keysFlow(b);
@@ -3799,4 +4038,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, narrowFlow, profileFlow, profileEditFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};
+module.exports = {serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, narrowFlow, profileFlow, profileEditFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, keptFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};
