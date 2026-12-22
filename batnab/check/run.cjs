@@ -460,6 +460,8 @@ async function flows(b, o) {
   await sleep(2000);
   const examButtons = await filled();
   check('flow: home: a running exam has the filled button instead, the daily card\'s is quiet', examButtons.length === 1 && (await p.locator('a.card-main[href="/test/1B"] .btn-main').count()) === 1 && (await p.locator('[data-today="todo"] .btn-quiet').count()) === 1, JSON.stringify(examButtons));
+  const [examBox, dailyBox] = [await p.locator('[data-exam-now] a[href="/test/1B"]').boundingBox(), await p.locator('[data-today]').boundingBox()];
+  check('flow: home: a running exam stands above the daily card', !!examBox && !!dailyBox && examBox.y < dailyBox.y, JSON.stringify([examBox, dailyBox]));
   await owner('DELETE', 'exams/1B');
   // «Өдрийн дасгал»: the number line says how far today's set is (two of these three are already answered).
   await p.evaluate(([k, v]) => localStorage.setItem(k, v), [`batnab.daily.${o.A.localId}.${date}`, JSON.stringify({items: ['n:CHK/c1', 'n:CHK/c2', 'n:CHK/c3'], done: []})]);

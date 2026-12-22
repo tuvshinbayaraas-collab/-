@@ -54,8 +54,13 @@ export default function Home() {
   ];
   const open = running.findIndex((_, i) => !answers[i]?.done);
   const mainExam = open >= 0 && answers[open] !== undefined ? running[open][0] : undefined;
+  // Those running and not handed in stand at the top of the page; the others (coming up, handed in, over) further down.
+  const first = running.filter((_, i) => !answers[i]?.done);
+  const later = myExams.filter((x) => !first.some(([test]) => test === x[0]));
 
   if (session.ready && session.user && !session.admin && !student) return <InactiveNote blocked={!!session.profile?.disabled} />;
+
+  const examCard = ([test, e]: [string, Exam]) => <ExamCard key={test} test={test} exam={e} uid={session.user!.uid} now={now} main={test === mainExam} />;
 
   /** The best attempt at a test (its grade and answers). */
   const bestOf = (id: string) =>
@@ -166,6 +171,12 @@ export default function Home() {
       ) : (
         <div className={greet ? 'lg:mt-2 lg:grid lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start lg:gap-8' : ''}>
           <div className="min-w-0">
+            {first.length > 0 && (
+              <section className="mt-4" data-exam-now>
+                <h2 className="sr-only">Явагдаж буй шалгалт</h2>
+                <div className="grid gap-3 sm:grid-cols-2">{first.map(examCard)}</div>
+              </section>
+            )}
             {student && <Today uid={session.user!.uid} classId={session.profile?.class} examOn={open >= 0} />}
             {student && session.admin && (
               <Link href="/admin" className="card mt-3 flex items-center gap-3 hover:bg-neutral-800">
@@ -175,14 +186,10 @@ export default function Home() {
               </Link>
             )}
 
-            {student && myExams.length > 0 && (
+            {student && later.length > 0 && (
               <section className="mt-6">
                 <h2 className="type-section mb-2">Шалгалт</h2>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {myExams.map(([test, e]) => (
-                    <ExamCard key={test} test={test} exam={e} uid={session.user!.uid} now={now} main={test === mainExam} />
-                  ))}
-                </div>
+                <div className="grid gap-3 sm:grid-cols-2">{later.map(examCard)}</div>
               </section>
             )}
 
