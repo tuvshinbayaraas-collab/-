@@ -211,7 +211,10 @@ Working efficiently:
   `model: claude-sonnet-5-6`, `effort: high`. The director starts every lead, worker and idea maker with the Agent
   tool's `model: sonnet` and an `effort` chosen the same way. Their files say `model: sonnet`; the first run after 2026-12-22 checks once that it resolves to Sonnet 5.6 (e.g. the agent's own model name) and, if not, changes the files to `model: claude-sonnet-5-6`.
 - Usage limit: when the 5-hour or the 7-day usage reaches 70%, start no new work. Push what is done, then wait for the
-  reset. If the usage cannot be read, the main chat pauses the schedule when needed.
+  reset. How to read it: at the start of the run and before each big step, call `list_events` on your own session with
+  `kinds: ["rate_limit_event"]`, `limit: 100`. In the newest one, read `rate_limit_info.unifiedWindows.five_hour.utilization`
+  and `seven_day.utilization`. If either is 0.70 or more, start no new work: push what is done and end. If it cannot be
+  read, limit the run to one page; the main chat pauses the schedule when needed.
 - One page per run.
 - Fewer agents (the owner asked to cut token use, 2026-12-18): one worker and one checker (the quality lead) for a page. The
   section lead plans only when a page needs a plan the director cannot write from the code, and reviews only when the
