@@ -206,10 +206,10 @@ Working efficiently:
 - Give leads and workers the paths and line numbers you already know, so nobody searches twice.
 - Emulator and browser tests only when a change affects what a page does; otherwise the type check and build.
 - Effort and token use (owner's own words, 2026-12-21: tokens went too fast, all chats stopped for two days when the
-  7-day limit hit 100%). Model Sonnet 5.5. Default effort `high`; small work (state edits, merges, one-line fixes) `low`
+  7-day limit hit 100%). Model Sonnet 5.6 (`claude-sonnet-5-6`; owner's word 2026-12-22). Default effort `high`; small work (state edits, merges, one-line fixes) `low`
   or `medium`; `high` only for hard work. **Never `xhigh`.** The dispatcher starts the run session with
-  `model: claude-sonnet-5-5`, `effort: high`. The director starts every lead, worker and idea maker with the Agent
-  tool's `model: sonnet` and an `effort` chosen the same way. Their files say `model: sonnet`.
+  `model: claude-sonnet-5-6`, `effort: high`. The director starts every lead, worker and idea maker with the Agent
+  tool's `model: sonnet` and an `effort` chosen the same way. Their files say `model: sonnet`; the first run after 2026-12-22 checks once that it resolves to Sonnet 5.6 (e.g. the agent's own model name) and, if not, changes the files to `model: claude-sonnet-5-6`.
 - Usage limit: when the 5-hour or the 7-day usage reaches 70%, start no new work. Push what is done, then wait for the
   reset. If the usage cannot be read, the main chat pauses the schedule when needed.
 - One page per run.
