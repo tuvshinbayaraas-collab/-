@@ -69,7 +69,7 @@ export default function MedalCase({medals, detail, first = FIRST}: {medals: Meda
           ))}
         </div>
       )}
-      <ul className="mt-3 grid grid-cols-3 gap-2">
+      <ul className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(min(100%,max(5.5rem,calc(33.33%-0.375rem))),1fr))] gap-2">
         {list.map((m) => (
           <MedalBadge key={m.key} m={m} detail={detail} onOpen={setOpen} />
         ))}

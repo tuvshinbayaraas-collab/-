@@ -1,5 +1,5 @@
 import {X} from 'lucide-react';
-import {useEffect, useId, type ReactNode} from 'react';
+import {useEffect, useId, useState, type ReactNode} from 'react';
 import {useBackdrop} from '../lib/backdrop';
 import {useSheetMotion} from '../lib/sheetMotion';
 
@@ -11,6 +11,14 @@ export default function Sheet({title, sub, onClose, children, wide}: {title: str
   const id = useId();
   const {panel, backdrop: shade, close, grab} = useSheetMotion(onClose);
   const backdrop = useBackdrop(close);
+  // Closed, the focus goes back to what opened it (read before anything in the panel takes it), not to the page's top.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
+  useEffect(
+    () => () => {
+      if (document.activeElement === document.body && opener?.isConnected) opener.focus({preventScroll: true});
+    },
+    [opener],
+  );
   useEffect(() => {
     // Not when something in the panel took the Escape for itself.
     const key = (e: KeyboardEvent) => e.key === 'Escape' && !e.defaultPrevented && close();

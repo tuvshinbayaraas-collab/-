@@ -37,6 +37,10 @@ export interface Profile {
   /** The profile's colours and the effect over it (lib/themes), picked by the student. */
   theme?: string;
   effect?: string;
+  /** What they chose to show on their card (lib/showcase): up to 4 medals and badges, the ЭЕШ score aimed for, a topic. */
+  pins?: string;
+  goal?: string;
+  fav?: string;
   createdAt?: number;
   disabled?: boolean;
   /** The class the teacher put the student in (classes/{id}). */

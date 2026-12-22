@@ -21,8 +21,8 @@
 //                            алга» before it has come, the name unchanged, even with the database 5s late), «Амжилтууд» folded,
 //                            the first 3 medals, no tap under 44px, no sideways scroll, both looks and every profile colour,
 //                            and what others see of the same student as before, the badges' strip at the picture's side inside the
-//                            card at 320px and 200% text); «Профайл засах» (/profile?edit=1) and its sheets: short (412px: 1230px or
-//                            less, rows 62px or less), no tap under 44px and nothing cut with «…» in the page and every sheet (the
+//                            card at 320px and 200% text); «Профайл засах» (/profile?edit=1) and its sheets: short (412px: 1210px or
+//                            less, rows 62px or less), tiles showing the picks, the focus back to what opened a sheet, no tap under 44px and nothing cut with «…» in the page and every sheet (the
 //                            picture's and its crop view too), no sideways scroll (320px, 200% text), both looks; nothing written
 //                            («Хадгалах», «Арилгах», Enter) before the database has answered: quiet button, one line, the sheet and
 //                            what was typed kept, and written once it has; nothing locked, open or titled before what is earned has
@@ -304,6 +304,27 @@ async function rules(o) {
   const n = `usage/${new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10)}/chk-rules/n`;
   const was = (await owner('GET', n)) ?? 0;
   check('rules: page counts: anyone reads, a student adds one, not more', (await as(null, 'GET', 'usage')) === 200 && (await as(a, 'PUT', n, was + 1)) === 200 && (await as(a, 'PUT', n, was + 5)) === 401 && (await as(null, 'PUT', n, was + 2)) === 401);
+  // «Онцлох», «Зорилго», «Дуртай сэдэв» (lib/showcase): a student writes their own, from the ready values only; in the
+  // directory only what their profile has.
+  const kept = {users: await owner('GET', `users/${o.A.localId}`), people: await owner('GET', `people/${o.A.localId}`)};
+  const put = (path, v, t = a) => as(t, 'PUT', path, v);
+  const mine = (k) => `users/${o.A.localId}/${k}`;
+  const pins4 = 'b:first,m:1797004800000_1A,b:streak30,m:en_1797004800000';
+  check('rules: showcase: a student writes their own pins (up to 4), goal and topic', (await put(mine('pins'), pins4)) === 200 && (await put(mine('pins'), 'b:first')) === 200 && (await put(mine('goal'), '800')) === 200 && (await put(mine('fav'), 'solid')) === 200);
+  check('rules: showcase: not another\'s, not signed out', (await put(`users/${o.C.localId}/pins`, 'b:first')) === 401 && (await put(`users/${o.C.localId}/goal`, '500')) === 401 && (await put(`users/${o.C.localId}/fav`, 'geo')) === 401 && (await put(mine('pins'), 'b:first', null)) === 401);
+  const bad = {pins: [`${pins4},b:perfect`, '', 'x:first', 'b:Ab', 'b:a', 'm:', 'b:first,', 'm:' + 'a'.repeat(41), 5], goal: ['650', '700+', 700, ''], fav: ['chem', 'Geo', 1, '']};
+  const let_ = [];
+  for (const [k, values] of Object.entries(bad)) for (const v of values) if ((await put(mine(k), v)) !== 401) let_.push(`${k}=${v}`);
+  check('rules: showcase: a fifth pin and wrong values are refused', !let_.length, let_.join(', '));
+  await owner('PUT', `people/${o.A.localId}`, {name: 'Нэгээ', cls: 'CA'});
+  const theirs = (k) => `people/${o.A.localId}/${k}`;
+  check('rules: showcase: the directory takes only what the profile has', (await put(theirs('pins'), 'b:first')) === 200 && (await put(theirs('goal'), '800')) === 200 && (await put(theirs('fav'), 'solid')) === 200 && (await put(theirs('pins'), 'b:perfect')) === 401 && (await put(theirs('goal'), '500')) === 401 && (await put(theirs('fav'), 'geo')) === 401 && (await put(theirs('goal'), '800', o.C.idToken)) === 401);
+  await owner('PUT', mine('disabled'), true);
+  const shut = [await put(mine('pins'), 'b:perfect'), await put(mine('goal'), '500'), await put(mine('fav'), 'geo')];
+  await owner('DELETE', mine('disabled'));
+  check('rules: showcase: a disabled student changes none of them', shut.every((x) => x === 401), shut.join());
+  check('rules: showcase: a student takes their own off', (await as(a, 'DELETE', mine('pins'))) === 200 && (await as(a, 'DELETE', mine('goal'))) === 200 && (await as(a, 'DELETE', mine('fav'))) === 200);
+  for (const [k, v] of Object.entries(kept)) await (v === null ? owner('DELETE', `${k}/${o.A.localId}`) : owner('PUT', `${k}/${o.A.localId}`, v));
   // The class goal (lib/classGoal): a student adds their own day, today's or yesterday's, once, to their own class; the
   // class reads it, no one else does.
   const day = Math.floor((Date.now() + 8 * 3600e3) / DAY);
@@ -1767,11 +1788,12 @@ async function gamesFlow(b, o) {
 
 // «Профайл» (/profile: the student's own profile as others see it) with that data and with none, on a phone: short (the height at
 // 412px), drawn at once from the saved session (the heading, with the name that never changes after, and a pulse for the class
-// chip, the badges and the medals while they come: never «Одоогоор амжилт алга» or «Одоогоор медаль аваагүй» before they have, even
-// with the database 5s late), «Амжилтууд» folded to one line (a button with N/17 and a chevron, 44px; no fold when there are none),
-// the first 3 medals and then all, the table fold with its chevron, no tap under 44px (shut and open), the headings in order, no
-// sideways scroll (320px, 200% text), both looks (the count and the chevron read on every profile colour, in both), what others
-// see of the same student as before (all the badges listed, 6 medals first); and no heavy part loaded.
+// chip and the achievements while they come: never a sentence about having none before they have, even with the database 5s late),
+// «Онцлох»'s 4 (none picked: gold first, the newest first), each opening its card, then «Бүх медаль, амжилт (N)» folded to one
+// line (44px, a chevron) opening to every badge and the medals (the first 3 and then all); nothing earned: one line to the student,
+// nothing to others; the table fold with its chevron, no tap under 44px (shut and open), the headings in order, no sideways scroll
+// (320px, 200% text), both looks (the fold reads on every profile colour, in both), what others see of the same student; picked 4
+// in their order, a key written by hand shows nothing, «Зорилго» and «Дуртай сэдэв» on both pages; and no heavy part loaded.
 async function profileFlow(b, o) {
   const A = o.A.localId;
   const phone = devices['Pixel 7'];
@@ -1779,16 +1801,17 @@ async function profileFlow(b, o) {
   const height = (pg) => pg.evaluate(() => document.documentElement.scrollHeight);
   const heads = (pg) => pg.evaluate(() => [...document.querySelectorAll('main h1, main h2, main h3, main h4, main h5, main h6')].map((h) => ({level: +h.tagName[1], text: h.innerText.replace(/\s+/g, ' ').trim()})));
   // Everything that has come once the badges, the medals and the page's lower part are in.
-  const arrived = (v) => /Амжилтууд 11\/17/.test(v) && /Медалиуд 9/.test(v) && /Бүх амжилт/.test(v) && /Ахиц/.test(v);
+  const arrived = (v) => /Бүх медаль, амжилт \(20\)/.test(v) && /Бүх амжилт/.test(v) && /Ахиц/.test(v);
+  const EMPTY = /Тест өгч, өдөр бүр дасгал хийж анхныхаа амжилтыг ав/;
+  const pinsOn = (pg) => pg.locator('[data-pin]').evaluateAll((els) => els.map((e) => e.dataset.pin));
   const open = async (pg, url = '/profile', pred = arrived) => {
     await pg.goto(`${B}${url}`);
     await until(() => mainOf(pg), pred, 20000);
     await sleep(1200);
   };
-  // The card's «Амжилтууд» heading, its button, and the box around them; the medals.
-  const badgesHead = (pg) => pg.getByRole('heading', {name: /^Амжилтууд/});
-  const toggleOf = (pg) => badgesHead(pg).getByRole('button');
-  const listed = (pg) => badgesHead(pg).locator('xpath=..').locator('li').count();
+  // The card's «Бүх медаль, амжилт (N)»; the badges and medals under it.
+  const toggleOf = (pg) => pg.locator('[data-all-medals]');
+  const listed = (pg) => pg.locator('[data-badge-list] li').count();
   const medalsShown = (pg) => pg.locator('[data-medals] li[data-medal]').count();
   const expanded = (loc) => loc.getAttribute('aria-expanded', {timeout: 3000}).catch(() => null);
   const axeBad = async (pg) => {
@@ -1815,15 +1838,15 @@ async function profileFlow(b, o) {
     await sleep(300);
     return {w320, w200};
   };
-  // The badges' strip at the picture's side against the card's edge, at 320px and at 390px with 200% text (how far it sticks out
-  // past the card's right edge: 0 or less is inside); the size is put back.
-  const stripOut = async (pg) => {
+  // The 4 picked against the card's edge, at 320px and at 390px with 200% text (how far the furthest sticks out past the card's
+  // right edge: 0 or less is inside); the size is put back.
+  const pinsOut = async (pg) => {
     const vp = pg.viewportSize();
     const out = () =>
       pg.evaluate(() => {
-        const strip = document.querySelector('main [role=img][aria-label$=" амжилт"]');
-        const card = strip?.closest('[data-profile-theme]');
-        return strip && card ? Math.round(strip.getBoundingClientRect().right - card.getBoundingClientRect().right) : 999;
+        const pins = [...document.querySelectorAll('main [data-pin]')];
+        const card = pins[0]?.closest('[data-profile-theme]');
+        return card ? Math.round(Math.max(...pins.map((p) => p.getBoundingClientRect().right)) - card.getBoundingClientRect().right) : 999;
       });
     await pg.setViewportSize({width: 320, height: 640});
     await sleep(500);
@@ -1877,17 +1900,17 @@ async function profileFlow(b, o) {
     const plain = await login2('dark');
     await open(plain, '/profile', (v) => /Бүх амжилт/.test(v) && /Ахиц/.test(v));
     const plainHeight = await height(plain);
-    // A student with nothing at all: no fold to open, the sentence, no medals.
+    // A student with nothing at all: one line to them, nothing to open; to others nothing at all.
     const none = await login2('dark', {}, 'chk2');
-    await open(none, '/profile', (v) => /Бүх амжилт/.test(v) && /Амжилтууд 0\/17/.test(v) && /Одоогоор медаль аваагүй байна\./.test(v));
-    const noneHead = await textOf(badgesHead(none));
-    const noneBox = badgesHead(none).locator('xpath=..');
-    check(
-      'flow: profile: a student with no badges gets «Амжилтууд 0/17» and a sentence, no fold to open',
-      noneHead === 'Амжилтууд 0/17' && (await toggleOf(none).count()) === 0 && /Одоогоор амжилт алга\./.test(await textOf(noneBox)),
-      `${noneHead}; ${await textOf(noneBox)}`,
-    );
-    check('flow: profile: a student with no medals gets «Медалиуд» and a sentence, no medal case', /Одоогоор медаль аваагүй байна\./.test(await textOf(none.locator('[data-medals]'))) && (await medalsShown(none)) === 0, await textOf(none.locator('[data-medals]')));
+    await open(none, '/profile', (v) => /Бүх амжилт/.test(v) && EMPTY.test(v));
+    const noneText = await mainOf(none);
+    check('flow: profile: a student with nothing earned gets one line «Тест өгч…», no places, nothing to open', EMPTY.test(noneText) && (await pinsOn(none)).length === 0 && (await toggleOf(none).count()) === 0 && (await medalsShown(none)) === 0, noneText.slice(0, 300));
+    const peek = await login2('dark');
+    await peek.goto(`${B}/u/${o.C.localId}`);
+    await peek.locator('main h1').waitFor();
+    await sleep(2500);
+    const peekText = await mainOf(peek);
+    check('flow: profile: others see no achievements part at all for that student', /@chk2/.test(peekText) && !/Тест өгч|Бүх медаль|Амжилт|Медал/.test(peekText) && (await pinsOn(peek)).length === 0, peekText.slice(0, 300));
 
     // A student who has done a lot.
     const rich = await seedProfile(o);
@@ -1901,35 +1924,54 @@ async function profileFlow(b, o) {
     note(`profile: 412px dark, plain: page ${plainHeight}px; 9 medals, 11 of 17 badges: page ${page}px`);
     check('flow: profile: the page is 1650px or less at 412px with 9 medals and 11 badges (dark)', page <= 1650, `${page}px`);
     check('flow: profile: the page with no badges or medals yet is no taller than 1163px at 412px (dark)', plainHeight <= 1163, `${plainHeight}px`);
-    // The card: «Амжилтууд» is one folded line, 44px, with a chevron; nothing listed under it until it is opened.
+    // The card: the 4 (none picked: the golds, the newest first), then one folded line; nothing listed until it is opened.
+    const [golds, endOf] = await (async () => {
+      const [medals, games] = await Promise.all([owner('GET', `medals/${A}`), owner('GET', `gameMedals/${A}`)]);
+      const ends = new Map([
+        ...Object.entries(medals).map(([k, m]) => [`m:${k}`, {place: m.place, end: Number(k.split('_')[0]) + 7 * DAY}]),
+        ...Object.entries(games).map(([k, m]) => [`m:${k}`, {place: m.place, end: Number(k.split('_')[0]) + 14 * DAY}]),
+      ]);
+      return [[...ends].filter(([, m]) => m.place === 1).map(([k]) => k), (k) => ends.get(k)?.end];
+    })();
+    const auto = await pinsOn(dark);
+    check(
+      'flow: profile: none picked: «Онцлох» is the 4 gold medals, the newest first',
+      auto.length === 4 && [...auto].sort().join() === [...golds].sort().join() && auto.every((k, i) => i === 0 || endOf(auto[i - 1]) >= endOf(k)),
+      `${auto.join()}; golds ${golds.join()}`,
+    );
+    await dark.locator('[data-pin] button').first().click();
+    await sleep(500);
+    const card1 = await textOf(dark.locator('[role=dialog] [data-medal-card]'));
+    check('flow: profile: a tap on one of the 4 opens its card (the place and what it was for)', /1-р байр/.test(card1), card1);
+    await dark.keyboard.press('Escape');
+    await dark.locator('[role=dialog]').waitFor({state: 'detached', timeout: 4000}).catch(() => {});
     const toggle = toggleOf(dark);
     const foldBox = await toggle.boundingBox({timeout: 3000}).catch(() => null);
-    const label = await textOf(badgesHead(dark));
+    const label = await textOf(toggle);
     check(
-      'flow: profile: «Амжилтууд 11/17» is one folded line: a 44px button with a chevron, aria-expanded false, nothing listed under it',
-      label === 'Амжилтууд 11/17' && (await expanded(toggle)) === 'false' && !!foldBox && foldBox.height >= 43.5 && (await toggle.locator('svg').count()) >= 2 && (await listed(dark)) === 0,
+      'flow: profile: «Бүх медаль, амжилт (20)» is one line: a 44px button with a chevron, aria-expanded false, nothing listed under it',
+      label === 'Бүх медаль, амжилт (20)' && (await expanded(toggle)) === 'false' && !!foldBox && foldBox.height >= 43.5 && (await toggle.locator('svg').count()) >= 2 && (await listed(dark)) === 0 && (await medalsShown(dark)) === 0,
       `${label}; ${await expanded(toggle)}; ${JSON.stringify(foldBox)}; ${await listed(dark)} listed`,
     );
-    // The medals: the first 3 and «Бүгдийг харах (9)», the kinds.
+    const shut = await smallTaps(dark, 'main');
+    check('flow: profile: no tap under 44px in the page (all folded)', !shut.length, shut.slice(0, 8).join(', '));
+    // Opened: the 11 badges and the first 3 medals, then all 9; the table fold with its chevron and 44px.
+    await toggle.click({timeout: 3000}).catch(() => {});
+    await sleep(300);
+    const opened = (await expanded(toggle)) === 'true' && (await listed(dark)) === 11;
     const more = dark.locator('[data-medal-more]');
     const first3 = await medalsShown(dark);
     const moreText = await textOf(more);
-    check('flow: profile: the first 3 of 9 medals show, then «Бүгдийг харах (9)»', first3 === 3 && moreText === 'Бүгдийг харах (9)' && (await expanded(more)) === 'false', `${first3} shown; ${moreText}`);
-    // The headings: one h1, h2s under it, none skipped.
+    check('flow: profile: opened, the first 3 of 9 medals show, then «Бүгдийг харах (9)»', first3 === 3 && moreText === 'Бүгдийг харах (9)' && (await expanded(more)) === 'false', `${first3} shown; ${moreText}`);
+    // The headings: one h1, h2s and h3s under it, none skipped.
     const hs = await heads(dark);
     const levels = hs.map((h) => h.level);
     const seenHeads = hs.map((h) => `h${h.level} ${h.text}`).join(' | ');
     check(
-      'flow: profile: one h1 (the name), then h2s: «Амжилтууд 11/17», «Медалиуд 9», «Ахиц», «Бүх амжилт», no heading level skipped',
-      levels[0] === 1 && levels.filter((l) => l === 1).length === 1 && levels.every((l, i) => i === 0 || l - levels[i - 1] <= 1) && hs[0].text === 'Нэг Сурагч' && ['h2 Амжилтууд 11/17', 'h2 Медалиуд 9', 'h2 Ахиц', 'h2 Бүх амжилт 11/17'].every((x) => seenHeads.includes(x)),
+      'flow: profile: one h1 (the name), then «Бүх медаль, амжилт», «Амжилтууд 11/17», «Медалиуд 9», «Ахиц», «Бүх амжилт», no heading level skipped',
+      levels[0] === 1 && levels.filter((l) => l === 1).length === 1 && levels.every((l, i) => i === 0 || l - levels[i - 1] <= 1) && hs[0].text === 'Нэг Сурагч' && ['h2 Бүх медаль, амжилт (20)', 'h3 Амжилтууд 11/17', 'h3 Медалиуд 9', 'h2 Ахиц', 'h2 Бүх амжилт 11/17'].every((x) => seenHeads.includes(x)),
       seenHeads,
     );
-    const shut = await smallTaps(dark, 'main');
-    check('flow: profile: no tap under 44px in the page (badges folded, 3 medals)', !shut.length, shut.slice(0, 8).join(', '));
-    // Opened: the 11 badges, then all 9 medals; the table fold with its chevron and 44px.
-    await toggle.click({timeout: 3000}).catch(() => {});
-    await sleep(300);
-    const opened = (await expanded(toggle)) === 'true' && (await listed(dark)) === 11;
     await more.click({timeout: 3000}).catch(() => {});
     await sleep(300);
     const all9 = (await medalsShown(dark)) === 9 && (await textOf(more)) === 'Хураах' && (await expanded(more)) === 'true';
@@ -1938,14 +1980,14 @@ async function profileFlow(b, o) {
     const sumInfo = await summary.evaluate((s) => ({height: s.getBoundingClientRect().height, chevron: !!s.querySelector('svg'), marker: getComputedStyle(s).listStyleType})).catch(() => null);
     await summary.click({timeout: 3000}).catch(() => {});
     await sleep(300);
-    check('flow: profile: «Амжилтууд» opens to the 11 badges and «Бүгдийг харах» to all 9 medals (3 kinds)', opened && all9 && kinds === 3, `${opened}; ${all9}; ${kinds} kinds`);
+    check('flow: profile: «Бүх медаль, амжилт» opens to the 11 badges and «Бүгдийг харах» to all 9 medals (3 kinds)', opened && all9 && kinds === 3, `${opened}; ${all9}; ${kinds} kinds`);
     check('flow: profile: «Хүснэгтээр харах» is 44px with a chevron and no marker', !!sumInfo && sumInfo.height >= 43.5 && sumInfo.chevron && sumInfo.marker === 'none', JSON.stringify(sumInfo));
     const openTaps = await smallTaps(dark, 'main');
     check('flow: profile: no tap under 44px in the page (badges, all medals and the table open)', !openTaps.length, openTaps.slice(0, 8).join(', '));
     const side = await sideways(dark);
     check('flow: profile: no sideways scroll at 320px or 200% text (everything open, dark)', side.w320 <= 1 && side.w200 <= 1, JSON.stringify(side));
-    const strip = await stripOut(dark);
-    check('flow: profile: the badges\' strip at the picture\'s side stays inside the card at 320px and at 200% text', strip.at320 <= 0 && strip.at200 <= 0, JSON.stringify(strip));
+    const strip = await pinsOut(dark);
+    check('flow: profile: the 4 picked stay inside the card at 320px and at 200% text', strip.at320 <= 0 && strip.at200 <= 0, JSON.stringify(strip));
     const darkAxe = await axeBad(dark);
     check('flow: profile: axe finds no serious problem (dark, everything open)', !darkAxe.length, darkAxe.join(' ## '));
     // The guards: nothing heavy is loaded for the page, and no page error. (Writes are not counted: the shell writes on any page, the
@@ -1958,30 +2000,28 @@ async function profileFlow(b, o) {
     const light = await login2('light', seen);
     await open(light);
     const lightHeight = await height(light);
-    const lightFolded = (await expanded(toggleOf(light))) === 'false' && (await medalsShown(light)) === 3;
+    const lightFolded = (await expanded(toggleOf(light))) === 'false' && (await pinsOn(light)).length === 4;
     const lightShut = await smallTaps(light, 'main');
     const THEMES = ['night', 'ocean', 'forest', 'sunset', 'fire', 'candy', 'mint', 'galaxy', 'berry', 'mono', 'gold'];
     const poor = [];
     for (const [look, pg] of [['dark', dark], ['light', light]]) {
-      if (look === 'dark') {
-        await toggleOf(pg).click({timeout: 3000}).catch(() => {}); // shut again
-        await pg.locator('[data-medal-more]').click({timeout: 3000}).catch(() => {});
-      }
+      if (look === 'dark') await toggleOf(pg).click({timeout: 3000}).catch(() => {}); // shut again
       for (const t of (await toggleOf(pg).count()) ? THEMES : []) {
         await owner('PUT', `users/${A}/theme`, t);
         await pg.locator(`[data-profile-theme=${t}]`).waitFor({timeout: 8000}).catch(() => {});
         const tick = await inkOn(toggleOf(pg).locator('svg').last()).catch(() => ({ratio: 0, stops: 0}));
-        const count = await inkOn(toggleOf(pg).getByText(/^11\/17$/)).catch(() => ({ratio: 0, stops: 0}));
-        const title = await inkOn(toggleOf(pg).getByText(/^Амжилтууд/)).catch(() => ({ratio: 0, stops: 0}));
-        if (tick.ratio < 3 || count.ratio < 4.5 || title.ratio < 4.5 || tick.stops < 2) poor.push(`${look} ${t}: chevron ${tick.ratio} count ${count.ratio} title ${title.ratio} (${tick.stops} colours)`);
+        const title = await inkOn(toggleOf(pg).getByText(/^Бүх медаль, амжилт/)).catch(() => ({ratio: 0, stops: 0}));
+        const name = await inkOn(pg.locator('[data-pin] button > span:last-child')).catch(() => ({ratio: 0, stops: 0}));
+        if (tick.ratio < 3 || title.ratio < 4.5 || name.ratio < 4.5 || tick.stops < 2) poor.push(`${look} ${t}: chevron ${tick.ratio} title ${title.ratio} pin name ${name.ratio} (${tick.stops} colours)`);
       }
       await owner('DELETE', `users/${A}/theme`);
     }
     note(`profile: 412px light: page ${lightHeight}px`);
-    check('flow: profile: the light look: folded badges, 3 medals, no tap under 44px', lightFolded && !lightShut.length, `${lightFolded}; ${lightShut.slice(0, 8).join(', ')}`);
+    check('flow: profile: the light look: the 4 and the folded line, no tap under 44px', lightFolded && !lightShut.length, `${lightFolded}; ${lightShut.slice(0, 8).join(', ')}`);
     if (!(await toggleOf(light).count())) poor.push('no fold button');
-    check('flow: profile: «Амжилтууд», its count and its chevron read (4.5:1, chevron 3:1) on every profile colour, dark and light', !poor.length, poor.slice(0, 4).join(' ## '));
+    check('flow: profile: «Бүх медаль, амжилт», its chevron and the 4\'s names read (4.5:1, chevron 3:1) on every profile colour, dark and light', !poor.length, poor.slice(0, 4).join(' ## '));
     await toggleOf(light).click({timeout: 3000}).catch(() => {});
+    await sleep(300);
     await light.locator('[data-medal-more]').click({timeout: 3000}).catch(() => {});
     await sleep(300);
     const lightOpenTaps = await smallTaps(light, 'main');
@@ -1990,24 +2030,88 @@ async function profileFlow(b, o) {
     check('flow: profile: the light look, everything open: no tap under 44px, no sideways scroll at 320px or 200% text, no axe problem', !lightOpenTaps.length && lightSide.w320 <= 1 && lightSide.w200 <= 1 && !lightAxe.length, JSON.stringify({lightOpenTaps, lightSide, lightAxe}));
     check('flow: profile: no page errors (light)', !light.errs.length, light.errs.join(' | '));
 
-    // What others see of the same student is as it was: every badge listed, no fold, 6 medals first.
+    // What others see of the same student: the same 4, the same line, then every badge and 6 medals first.
     await until(() => owner('GET', `people/${A}/badges`), (v) => typeof v === 'string' && v.split(',').length === 11, 15000);
     const other = await login2('dark', {}, 'chk2');
-    await open(other, `/u/${A}`, (v) => /Амжилтууд 11\/17/.test(v) && /Медалиуд 9/.test(v));
+    await open(other, `/u/${A}`, (v) => /Бүх медаль, амжилт \(20\)/.test(v));
     const [otherName] = (await heads(other)).map((h) => h.text);
+    const otherPins = await pinsOn(other);
+    await toggleOf(other).click({timeout: 3000}).catch(() => {});
+    await sleep(300);
     const [otherListed, otherMedals] = [await listed(other), await medalsShown(other)];
     check(
-      'flow: profile: another student sees the card as before: the name, all 11 badges listed with no fold, 6 of 9 medals and «Бүгдийг харах (9)»',
-      otherName === 'Нэгээ' && otherListed === 11 && (await toggleOf(other).count()) === 0 && otherMedals === 6 && (await textOf(other.locator('[data-medal-more]'))) === 'Бүгдийг харах (9)',
-      `${otherName}; ${otherListed} badges; ${otherMedals} medals`,
+      'flow: profile: another student sees the name, the same 4, and under «Бүх медаль, амжилт (20)» all 11 badges, 6 of 9 medals and «Бүгдийг харах (9)»',
+      otherName === 'Нэгээ' && otherPins.join() === auto.join() && otherListed === 11 && otherMedals === 6 && (await textOf(other.locator('[data-medal-more]'))) === 'Бүгдийг харах (9)',
+      `${otherName}; ${otherPins.join()}; ${otherListed} badges; ${otherMedals} medals`,
     );
-    note(`profile: /u/<student> as a classmate sees it: page ${await height(other)}px`);
-    const otherStrip = await stripOut(other);
-    check('flow: profile: the same strip on what a classmate sees stays inside the card at 320px and at 200% text', otherStrip.at320 <= 0 && otherStrip.at200 <= 0, JSON.stringify(otherStrip));
+    note(`profile: /u/<student> as a classmate sees it, all open: page ${await height(other)}px`);
+    const otherStrip = await pinsOut(other);
+    check('flow: profile: the 4 on what a classmate sees stay inside the card at 320px and at 200% text', otherStrip.at320 <= 0 && otherStrip.at200 <= 0, JSON.stringify(otherStrip));
+
+    // Picked in the edit page: «Онцлох» (a fifth is refused with a word, one moved left), «Зорилго», «Дуртай сэдэв».
+    const edit = await login2('dark', seen);
+    const sheet = () => edit.locator('[role=dialog]');
+    const openEdit = async (sel) => {
+      await edit.locator(sel).click();
+      await sheet().waitFor();
+      await sleep(600);
+    };
+    const save = async () => {
+      await sheet().getByRole('button', {name: 'Хадгалах'}).click();
+      await sheet().waitFor({state: 'detached', timeout: 8000}).catch(() => {});
+      await sleep(500);
+    };
+    await edit.goto(`${B}/profile?edit=1`);
+    await edit.locator('main h1').waitFor();
+    await sleep(1500);
+    const silver = (await owner('GET', `medals/${A}`)) ?? {};
+    const second = `m:${Object.keys(silver).find((k) => silver[k].place === 2)}`;
+    const picks = ['b:perfect', golds[0], 'b:streak30', second];
+    await openEdit('[data-tile="Онцлох"]');
+    for (const k of picks) await sheet().locator(`[data-pick="${k}"]`).click();
+    await sheet().locator('[data-pick="b:first"]').click();
+    await sleep(300);
+    const fifth = await textOf(sheet());
+    const places = () => sheet().locator('[data-pin-slots] [data-place]').evaluateAll((els) => els.map((e) => e.dataset.place));
+    check('flow: profile: «Онцлох»: a fifth says «4 сонгосон. Эхлээд нэгийг ав.» and changes nothing', /4 сонгосон\. Эхлээд нэгийг ав\./.test(fifth) && (await places()).join() === picks.join(), `${(await places()).join()}`);
+    // The third to the first place: two taps on «Зүүн».
+    await sheet().locator(`[data-place="b:streak30"]`).click();
+    await sheet().getByRole('button', {name: 'Зүүн'}).click();
+    await sheet().getByRole('button', {name: 'Зүүн'}).click();
+    const order = ['b:streak30', 'b:perfect', golds[0], second];
+    check('flow: profile: «Онцлох»: a place picked moves with «Зүүн»', (await places()).join() === order.join(), (await places()).join());
+    await save();
+    check('flow: profile: «Онцлох» saved in that order, the focus back on its tile', (await owner('GET', `users/${A}/pins`)) === order.join() && (await edit.evaluate(() => document.activeElement?.dataset.tile)) === 'Онцлох', await owner('GET', `users/${A}/pins`));
+    await openEdit('[data-row="Зорилго"]');
+    await sheet().getByRole('button', {name: '700+', exact: true}).click();
+    await save();
+    await openEdit('[data-row="Дуртай сэдэв"]');
+    await sheet().getByRole('button', {name: 'Хавтгайн геометр', exact: true}).click();
+    await save();
+    const tags = await textOf(edit.locator('[data-profile-tags]'));
+    check('flow: profile: «Зорилго 700+» and «Дуртай сэдэв» are saved and on the edit page\'s card and rows', /Зорилго 700\+/.test(tags) && /Хавтгайн геометр/.test(tags) && /700\+/.test(await textOf(edit.locator('[data-row="Зорилго"]'))) && /Хавтгайн геометр/.test(await textOf(edit.locator('[data-row="Дуртай сэдэв"]'))), tags);
+    // As opened afresh (no «Буцаах» line), with a picture too.
+    await owner('PUT', `users/${A}/photo`, 'letter:teal');
+    await edit.reload();
+    await edit.locator('main h1').waitFor();
+    await sleep(1800);
+    const tall = await height(edit);
+    check('flow: profile: the edit page with everything chosen is 1210px or less at 412px', tall <= 1210, `${tall}px`);
+    await until(() => owner('GET', `people/${A}`), (v) => v?.pins === order.join() && v.goal === '700' && v.fav === 'geo', 8000);
+    await open(other, `/u/${A}`, (v) => /Зорилго 700\+/.test(v));
+    check('flow: profile: a classmate sees the picked 4 in that order, «Зорилго 700+» and the topic', (await pinsOn(other)).join() === order.join() && /Зорилго 700\+/.test(await mainOf(other)) && /Хавтгайн геометр/.test(await mainOf(other)), `${(await pinsOn(other)).join()}`);
+    await open(dark, '/profile', (v) => /Зорилго 700\+/.test(v));
+    check('flow: profile: their own page shows the same 4, «Зорилго 700+» and the topic', (await pinsOn(dark)).join() === order.join() && /Хавтгайн геометр/.test(await mainOf(dark)), (await pinsOn(dark)).join());
+    // Keys written by hand (a medal and a badge they don't have) show nothing.
+    for (const p of ['users', 'people']) await owner('PUT', `${p}/${A}/pins`, 'm:999_1A,b:words1000,b:perfect');
+    await until(() => pinsOn(other), (v) => v.join() === 'b:perfect', 8000);
+    check('flow: profile: a key written by hand shows nothing: only the badge they have', (await pinsOn(other)).join() === 'b:perfect', (await pinsOn(other)).join());
+    check('flow: profile: no page errors (picking, and as a classmate)', !edit.errs.length && !other.errs.length, [...edit.errs, ...other.errs].join(' | '));
+    await edit.context().close();
 
     // The database 5s late: the card shows at once from the saved session (the name, the picture, «Миний тухай»), with a pulse
     // for the class chip, the badges and the medals, and never a sentence that would be wrong; the name never changes after.
-    const wrong = /Одоогоор амжилт алга|Одоогоор медаль аваагүй/;
+    const wrong = /Одоогоор амжилт алга|Одоогоор медаль аваагүй|Тест өгч, өдөр бүр/;
     const late = await login2('dark', seen);
     const held = await holdBack(late, /./, 5000);
     await late.addInitScript((src) => {
@@ -2027,19 +2131,39 @@ async function profileFlow(b, o) {
     const early = frame === null ? '' : await mainOf(late);
     const pulses = frame === null ? 0 : await late.locator('main .animate-pulse').count();
     check(
-      'flow: profile: database 5s late: the card shows within 2s, its name «Нэг Сурагч», pulses for the class, the badges and the medals, and no wrong sentence is shown',
-      frame !== null && frame < 2000 && /Нэг Сурагч/.test(early) && /Шалгах бичвэр/.test(early) && !/11_1/.test(early) && pulses >= 3 && !wrong.test(early) && !(await late.evaluate(() => window.__wrong)),
+      'flow: profile: database 5s late: the card shows within 2s, its name «Нэг Сурагч», pulses for the class and the achievements, and no wrong sentence is shown',
+      frame !== null && frame < 2000 && /Нэг Сурагч/.test(early) && /Шалгах бичвэр/.test(early) && !/11_1/.test(early) && pulses >= 2 && !wrong.test(early) && !(await late.evaluate(() => window.__wrong)),
       `${frame}ms; ${pulses} pulses; wrong: ${await late.evaluate(() => window.__wrong)}; ${early.slice(0, 300)}`,
     );
     const there = await until(() => mainOf(late), arrived, 25000);
     await sleep(500);
     const names = await late.evaluate(() => window.__names);
     check(
-      'flow: profile: database 5s late: then the badges, the medals and «11_1 анги» come, the name never changed, and nothing wrong was shown on the way',
+      'flow: profile: database 5s late: then the achievements and «11_1 анги» come, the name never changed, and nothing wrong was shown on the way',
       held.size > 0 && arrived(there) && /11_1 анги/.test(there) && names.length === 1 && names[0] === 'Нэг Сурагч' && !(await late.evaluate(() => window.__wrong)),
       `${there.slice(0, 300)}; names: ${names.join(' → ')}; wrong: ${await late.evaluate(() => window.__wrong)}`,
     );
     check('flow: profile: database 5s late: no page errors', !late.errs.length, late.errs.join(' | '));
+
+    // A student who hid their profile (no `people` entry) but is on this week's leaderboard: a classmate gets the medals and
+    // nothing about achievements (there is nothing to read them from).
+    for (const pg of pages) await pg.context().close().catch(() => {});
+    const week = Date.now() - ((Date.now() - 144_000_000) % (7 * DAY));
+    const onBoard = `leaderboard/${week}/1A/${A}`;
+    const boardWas = await owner('GET', onBoard);
+    await owner('PUT', onBoard, {name: 'Нэгээ', score: 20, total: 30, seconds: 600, at: Date.now()});
+    await owner('DELETE', `people/${A}`);
+    const hid = await login2('dark', {}, 'chk2');
+    await open(hid, `/u/${A}`, (v) => /Бүх медаль, амжилт \(\d+\)/.test(v));
+    await toggleOf(hid).click({timeout: 3000}).catch(() => {});
+    await sleep(300);
+    const hidText = await mainOf(hid);
+    check(
+      'flow: profile: a hidden profile on the leaderboard: a classmate sees the medals and no «Амжилтууд» block',
+      (await medalsShown(hid)) > 0 && (await listed(hid)) === 0 && !/Амжилтууд|Одоогоор амжилт алга/.test(hidText),
+      hidText.slice(0, 300),
+    );
+    await (boardWas === null ? owner('DELETE', onBoard) : owner('PUT', onBoard, boardWas));
   } finally {
     for (const pg of pages) await pg.context().close().catch(() => {});
     if (kept) await clearProfile(o, kept);
@@ -2047,8 +2171,9 @@ async function profileFlow(b, o) {
 }
 
 // «Профайл засах» (/profile?edit=1) and its sheets (nickname, frame, banner, name colour, profile colour and effect, «Миний тухай»,
-// password, picture), on a phone: short (the height at 412px, a row 60px or less, «Миний тухай» says «Бичсэн» and not the text again,
-// the meter's «Дутуу:» on the chips' line), every tap in the page and in each sheet 44px, nothing cut with «…», no sideways scroll
+// password, picture, «Онцлох», «Зорилго», «Дуртай сэдэв»), on a phone: short (the height at 412px, a row 62px or less, «Миний тухай» shows what is written), the four
+// tiles (empty: dashed and «Нэмэх»), the meter one line with a number line and gone at 5/5, a pick shows on the card and the tile
+// with the focus back on the tile, «Болсон» the one filled button; every tap in the page and in each sheet 44px, nothing cut with «…», no sideways scroll
 // (320px, 200% text; the sheets too), both looks; «Хадгалах» (and «Арилгах») write nothing before the database has answered
 // (session.live), keep the sheet and what was typed, say so in one line, and write once it has; nothing locked, open or titled
 // while what the student has earned is still on its way (a tap says it is being looked up; a pulse for the titles), and right
@@ -2062,7 +2187,8 @@ async function profileEditFlow(b, o) {
   const mainOf = (pg) => textOf(pg.locator('main'));
   const height = (pg) => pg.evaluate(() => document.documentElement.scrollHeight);
   const dialog = (pg) => pg.locator('[role=dialog]').last();
-  const row = (pg, label) => pg.locator('main div.divide-y > button').filter({hasText: label});
+  // A tile (how the profile looks) or a row (the rest), by its name: what opens a sheet.
+  const row = (pg, label) => pg.locator(`main [data-tile="${label}"], main [data-row="${label}"]`);
   const openRow = async (pg, label) => {
     await row(pg, label).click();
     await dialog(pg).waitFor();
@@ -2113,20 +2239,46 @@ async function profileEditFlow(b, o) {
     await plain.locator('main h1').waitFor();
     await sleep(1500);
     const plainHeight = await height(plain);
-    const rows = await plain.locator('main div.divide-y > button').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+    const rows = await plain.locator('main .rows > button').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
     const aboutRow = await textOf(row(plain, 'Миний тухай'));
-    const meter = await plain.evaluate(() => {
-      const m = document.querySelector('[data-profile-meter]');
-      const label = [...(m?.querySelectorAll('span') ?? [])].find((e) => e.textContent.trim() === 'Дутуу:');
-      const chip = m?.querySelector('button');
-      const mid = (e) => (e.getBoundingClientRect().top + e.getBoundingClientRect().bottom) / 2;
-      return {text: (m?.innerText ?? '').replace(/\s+/g, ' '), apart: label && chip ? Math.abs(mid(label) - mid(chip)) : 999};
-    });
+    const tiles = await plain.locator('main [data-tile]').evaluateAll((els) => els.map((e) => ({tile: e.dataset.tile, says: e.getAttribute('aria-label'), text: e.innerText.replace(/\s+/g, ' '), dashed: !!e.querySelector('.border-dashed')})));
+    const showAt = plain.locator('main [data-tile="Онцлох"]');
+    const slots = await showAt.locator('[data-slot]').count();
+    const meterAt = plain.locator('[data-profile-meter]');
+    const meter = {text: await textOf(meterAt), track: await meterAt.locator('.track').count(), buttons: await meterAt.locator('button').count()};
     note(`profile edit: 412px dark: page ${plainHeight}px, rows ${rows.join('/')}px`);
-    check('flow: profile edit: the page is 1230px or less at 412px (dark)', plainHeight <= 1230, `${plainHeight}px`);
-    check('flow: profile edit: seven rows, each 44 to 62px tall', rows.length === 7 && rows.every((h) => h >= 43.5 && h <= 62), rows.join(', '));
-    check('flow: profile edit: the «Миний тухай» row says «Бичсэн», not the text again', /Бичсэн/.test(aboutRow) && !/Шалгах бичвэр/.test(aboutRow), aboutRow);
-    check('flow: profile edit: the meter has «Дутуу:» on the line of its chips, no «Дутуу байгаа хэсгүүд»', /Дутуу: \+ Зураг/.test(meter.text) && meter.apart < 6 && !/Дутуу байгаа/.test(meter.text), `${meter.text}; ${meter.apart}px apart`);
+    check('flow: profile edit: the page is 1210px or less at 412px (dark)', plainHeight <= 1210, `${plainHeight}px`);
+    check('flow: profile edit: five rows, each 44 to 62px tall', rows.length === 5 && rows.every((h) => h >= 43.5 && h <= 62), rows.join(', '));
+    check('flow: profile edit: the «Миний тухай» row says what is written there', /Шалгах бичвэр\./.test(aboutRow), aboutRow);
+    check(
+      'flow: profile edit: the tiles «Хүрээ», «Баннер», «Нэрийн өнгө», «Картын өнгө», each empty one a dashed space and «Нэмэх», read as «…: Нэмэх»',
+      tiles.map((t) => t.tile).join() === 'Хүрээ,Баннер,Нэрийн өнгө,Картын өнгө,Онцлох' && tiles.slice(0, 4).every((t) => t.dashed && t.text === `${t.tile} Нэмэх` && t.says === `${t.tile}: Нэмэх`),
+      JSON.stringify(tiles),
+    );
+    check('flow: profile edit: «Онцлох» has four places', slots === 4, `${slots}`);
+    // A student with nothing at all: every place dashed, «Нэмэх» everywhere, «Профайл 0/5»; the sheet says how to get one.
+    const bare = await login(b, 'chk2', phone, 'dark');
+    pages.push(bare);
+    await bare.goto(`${B}/profile?edit=1`);
+    await bare.locator('main h1').waitFor();
+    await sleep(2500);
+    const bareShow = bare.locator('main [data-tile="Онцлох"]');
+    const bareRows = await textOf(bare.locator('main .rows'));
+    const bareSlots = await bareShow.locator('[data-slot=""]').count();
+    const bareSays = [await textOf(bareShow), await textOf(bare.locator('[data-profile-meter]'))];
+    await bareShow.click();
+    await bare.locator('[role=dialog]').waitFor();
+    await sleep(600);
+    const bareSheet = await textOf(bare.locator('[role=dialog]'));
+    check(
+      'flow: profile edit: a student with nothing: four dashed places and «Нэмэх», «Нэмэх» in the empty rows, «Профайл 0/5», and the sheet says how to get one',
+      bareSlots === 4 && bareSays[0] === 'Онцлох Нэмэх' && bareSays[1] === 'Профайл 0/5' && ['Nickname', 'Миний тухай', 'Зорилго', 'Дуртай сэдэв'].every((x) => bareRows.includes(`${x} Нэмэх`)) && /Тест өгч, өдөр бүр дасгал хийж анхныхаа амжилтыг ав/.test(bareSheet),
+      `${bareSlots}; ${bareSays.join(' | ')}; ${bareRows}; ${bareSheet.slice(0, 200)}`,
+    );
+    await bare.context().close();
+    check('flow: profile edit: the meter is one line «Профайл 2/5» with a number line, no «Дутуу» buttons', meter.text === 'Профайл 2/5' && meter.track === 1 && meter.buttons === 0, JSON.stringify(meter));
+    const filled = await plain.locator('main button.btn-main').evaluateAll((els) => els.map((e) => e.innerText.trim()));
+    check('flow: profile edit: «Болсон» is the one filled button', filled.join() === 'Болсон', filled.join());
     const plainTaps = await smallTaps(plain, 'main');
     const plainCut = await ellipsis(plain, 'main');
     check('flow: profile edit: no tap under 44px and nothing cut with «…» in the page (dark)', !plainTaps.length && !plainCut.length, `${plainTaps.slice(0, 6).join(', ')} ${plainCut.join(', ')}`);
@@ -2142,9 +2294,12 @@ async function profileEditFlow(b, o) {
       ['Хүрээ', 'Хүрээ сонгох'],
       ['Баннер', 'Баннер сонгох'],
       ['Нэрийн өнгө', 'Нэрийн өнгө, тэмдэг, цол'],
-      ['Профайлын өнгө', 'Профайлын өнгө, эффект'],
+      ['Картын өнгө', 'Профайлын өнгө, эффект'],
       ['Миний тухай', 'Миний тухай'],
       ['Нууц үг', 'Нууц үг солих'],
+      ['Онцлох', 'Онцлох'],
+      ['Зорилго', 'Зорилго'],
+      ['Дуртай сэдэв', 'Дуртай сэдэв'],
     ];
     const photoPng = async (pg) => Buffer.from((await pg.evaluate(() => {
       const c = document.createElement('canvas');
@@ -2181,7 +2336,13 @@ async function profileEditFlow(b, o) {
           await dialog(pg).locator('button[aria-pressed]', {has: pg.locator('svg.lucide-lock')}).first().click().catch(() => {});
           await sleep(300);
           seenNow.push(await measure(pg, 'special tab'));
-        } else if (/Профайлын өнгө/.test(label)) {
+        } else if (label === 'Онцлох') {
+          // Four picked, one of them picked again to move, a fifth refused.
+          for (const n of [0, 1, 2, 3, 4]) await dialog(pg).locator('[data-pick]').nth(n).click();
+          await dialog(pg).locator('[data-pin-slots] button').nth(1).click();
+          await sleep(300);
+          seenNow.push(await measure(pg, 'four picked'));
+        } else if (label === 'Картын өнгө') {
           await dialog(pg).locator('button[aria-pressed]', {has: pg.locator('svg.lucide-lock')}).first().click().catch(() => {});
           await sleep(300);
           seenNow.push(await measure(pg, 'a locked tile'));
@@ -2223,7 +2384,7 @@ async function profileEditFlow(b, o) {
       titles: await dialog(pend).locator('[role=group][aria-label="Цол"] button').count(),
     };
     await closeSheet(pend);
-    await openRow(pend, 'Профайлын өнгө');
+    await openRow(pend, 'Картын өнгө');
     await sleep(200);
     await dialog(pend).getByRole('button', {name: 'Оч', exact: true}).click();
     await sleep(200);
@@ -2333,7 +2494,7 @@ async function profileEditFlow(b, o) {
     await late.goto(`${B}/profile?edit=1`);
     const frame = await late.locator('main h1').waitFor({timeout: 4000}).then(() => Date.now() - t0, () => null);
     const drawn = frame === null ? '' : await mainOf(late);
-    check('flow: profile edit: database 14s late: the page shows within 2s with its rows and «Профайл засах»', frame !== null && frame < 2000 && /Профайл засах/.test(drawn) && /Nickname/.test(drawn) && /Нууц үг/.test(drawn), `${frame}ms; ${drawn.slice(0, 200)}`);
+    check('flow: profile edit: database 14s late: the page shows within 2s with its tiles, rows and «Профайл засах»', frame !== null && frame < 2000 && /Профайл засах/.test(drawn) && /Хүрээ/.test(drawn) && /Nickname/.test(drawn) && /Нууц үг/.test(drawn), `${frame}ms; ${drawn.slice(0, 200)}`);
     const wrote = (from) => sent.slice(from).filter((m) => (m.a === 'p' || m.a === 'm') && new RegExp(`users/${A}|people/${A}|pub/${A}`).test(`${m.p},${m.keys}`));
     // Presses a sheet's button before the database has answered: nothing written, the sentence, the sheet open.
     const refuses = async (name, pg, press) => {
@@ -2376,7 +2537,7 @@ async function profileEditFlow(b, o) {
       return {extra: {label: 'what was typed stays', ok: (await dialog(late).getByLabel('Миний тухай').inputValue()) === 'Өөр бичвэр.'}};
     });
     await closeSheet(late);
-    for (const [label, name] of [['Хүрээ', 'frame'], ['Баннер', 'banner'], ['Нэрийн өнгө', 'name colour'], ['Профайлын өнгө', 'colour and effect']]) {
+    for (const [label, name] of [['Хүрээ', 'frame'], ['Баннер', 'banner'], ['Нэрийн өнгө', 'name colour'], ['Картын өнгө', 'colour and effect']]) {
       await openRow(late, label);
       await dialog(late).locator('button[aria-pressed=false]').first().click();
       const picked = await dialog(late).locator('button[aria-pressed=true]').count();
@@ -2384,7 +2545,7 @@ async function profileEditFlow(b, o) {
         await press(saveBtn());
         return {extra: {label: 'the pick stays', ok: (await dialog(late).locator('button[aria-pressed=true]').count()) === picked}};
       });
-      if (label !== 'Профайлын өнгө') await closeSheet(late);
+      if (label !== 'Картын өнгө') await closeSheet(late);
     }
     // The picture too (the colour and effect sheet is closed first).
     await closeSheet(late);
@@ -2402,7 +2563,7 @@ async function profileEditFlow(b, o) {
     await closeSheet(late);
     // Once it has answered the same press writes (the colour and effect sheet again, with a pick). Its replies come 14s late too, so
     // what is written is read from the database, and the rest (the notice, «Арилгах», Enter, «Буцаах») is tried on a page of its own.
-    await openRow(late, 'Профайлын өнгө');
+    await openRow(late, 'Картын өнгө');
     await dialog(late).locator('button[aria-pressed=false]').first().click();
     const live = await until(() => quietOf(saveBtn()), (q) => !!q && q.aria === null, 20000);
     check('flow: profile edit: once the database has answered «Хадгалах» is the blue button again and the sentence is gone', !!live && live.aria === null && !WAIT.test(await textOf(dialog(late))), JSON.stringify(live));
@@ -2413,6 +2574,22 @@ async function profileEditFlow(b, o) {
     check('flow: profile edit: then «Хадгалах» writes (the colour and effect)', held.size > 0 && wrote(styleFrom).length > 0 && (!!styled.theme || !!styled.effect), `${JSON.stringify(wrote(styleFrom))}; ${styled.theme}/${styled.effect}`);
     check('flow: profile edit: no page errors (database late)', !late.errs.length, late.errs.join(' | '));
     await late.context().close();
+
+    // The new ready lists too, on a page of their own.
+    const picks = await login2('dark', seen);
+    await holdBack(picks, /./, 8000, sent);
+    await picks.goto(`${B}/profile?edit=1`);
+    await picks.locator('main h1').waitFor();
+    for (const [label, name] of [['Зорилго', 'goal'], ['Дуртай сэдэв', 'topic']]) {
+      await openRow(picks, label);
+      await dialog(picks).locator('button[aria-pressed=false]').first().click();
+      await refuses(`the ${name} sheet «Хадгалах» (another page, 8s late)`, picks, async () => {
+        await dialog(picks).getByRole('button', {name: 'Хадгалах'}).click({force: true});
+        return {};
+      });
+      await closeSheet(picks);
+    }
+    await picks.context().close();
 
     const next = await login2('dark', seen);
     await next.goto(`${B}/profile?edit=1`);
@@ -2432,6 +2609,42 @@ async function profileEditFlow(b, o) {
     await next.locator('[data-profile-undo]').getByRole('button', {name: /Буцаах/}).click();
     await until(() => owner('GET', `users/${A}/nickname`), (v) => v === 'Нэгээ', 6000);
     check('flow: profile edit: «Буцаах» puts the nickname back', (await owner('GET', `users/${A}/nickname`)) === 'Нэгээ', JSON.stringify(await owner('GET', `users/${A}/nickname`)));
+
+    // A tile's pick: the card and the tile follow at once, and the focus goes back to the tile that opened the sheet.
+    const focused = () => next.evaluate(() => document.activeElement?.dataset.tile || document.activeElement?.dataset.row || document.activeElement?.getAttribute('aria-label') || document.activeElement?.tagName);
+    const meterText = () => textOf(next.locator('[data-profile-meter]'));
+    await openRow(next, 'Хүрээ');
+    await dialog(next).getByRole('tab', {name: 'Энгийн'}).click();
+    await dialog(next).getByRole('button', {name: 'Ногоон', exact: true}).click();
+    await dialog(next).getByRole('button', {name: 'Хадгалах'}).click();
+    await next.locator('[role=dialog]').waitFor({state: 'detached', timeout: 8000}).catch(() => {});
+    await sleep(400);
+    const picked = await next.evaluate(() => ({
+      says: document.querySelector('[data-tile="Хүрээ"]')?.getAttribute('aria-label'),
+      card: document.querySelector('main button[aria-label="Зураг солих"] [data-frame]')?.dataset.frame,
+      tile: document.querySelector('[data-tile="Хүрээ"] [data-frame]')?.dataset.frame,
+    }));
+    const focus = await focused();
+    check('flow: profile edit: a frame picked from its tile: the card and the tile show it, and the focus is on the tile again', picked.says === 'Хүрээ: Ногоон, солих' && picked.card === 'mint' && picked.tile === 'mint' && focus === 'Хүрээ', `${JSON.stringify(picked)}; focus ${focus}`);
+    const back = [];
+    for (const label of ['Нууц үг', 'Баннер']) {
+      await openRow(next, label);
+      await closeSheet(next);
+      await sleep(200);
+      back.push(await focused());
+    }
+    await next.locator('main button[aria-label="Зураг солих"]').click();
+    await dialog(next).waitFor();
+    await sleep(400);
+    await closeSheet(next);
+    await sleep(200);
+    back.push(await focused());
+    check('flow: profile edit: a sheet closed with Escape gives the focus back to its row, tile or picture', back.join() === 'Нууц үг,Баннер,Зураг солих', back.join());
+    const three = await meterText();
+    await owner('PUT', `users/${A}/photo`, 'letter:teal');
+    await owner('PUT', `users/${A}/about`, 'Шалгах бичвэр.');
+    await until(() => next.locator('[data-profile-meter]').count(), (n) => n === 0, 8000);
+    check('flow: profile edit: «Профайл 3/5» with a nickname, frame and banner; gone once all five are there', three === 'Профайл 3/5' && (await next.locator('[data-profile-meter]').count()) === 0, `${three}; ${await meterText()}`);
     check('flow: profile edit: no page errors (after the change)', !next.errs.length, next.errs.join(' | '));
   } finally {
     for (const pg of pages) await pg.context().close().catch(() => {});
