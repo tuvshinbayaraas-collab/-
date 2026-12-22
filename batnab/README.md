@@ -819,6 +819,8 @@ Start цэс, taskbar-аас нээгдэнэ. `desktop/`-д өөрчлөлт о
 - Hosting-ийн хоёр сайтад (`batnab`, `11-6`) сүүлийн **20** хувилбарыг л хадгалуулна (`maxVersions`). Байршуулалт бүр
   сайтын бүтэн хуулбарыг хадгалдаг, Spark-ийн Hosting сан 10 GB. Хуучин хувилбарыг Firebase өөрөө устгана, код нь
   git-д байгаа тул түүнээс дахин байршуулж болно. Тохируулж чадахгүй бол лог дээр анхааруулга гарна, байршуулалт хэвээр.
+- Hosting бүх хуудсыг `frame-ancestors 'self'`, `X-Frame-Options`, `nosniff` толгойтой өгнө (`firebase.json`): өөр сайт
+  Batnab-ыг дотроо нууж харуулаад товч даруулж чадахгүй.
 
 Repository secrets (GitHub → Settings → Secrets and variables → Actions):
 
