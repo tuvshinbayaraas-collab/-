@@ -5,7 +5,7 @@ import Loading from '../components/Loading';
 import {InactiveNote, LockedNote} from '../components/Notices';
 import PageHeader from '../components/PageHeader';
 import VideoEmbed, {videoSource} from '../components/VideoEmbed';
-import {bunnyPicture, cleanCode, clearSeen, CODE_LENGTH, epLong, keepOpen, looksOf, PIN_LENGTH, pinHash, redeem, saveSeen, setPin, showCode, shutSecret, tryPin, useMyCode, useOwner, usePinSet, useSecretShows, useSeen, useShows, type Episode, type Seen, type Show} from '../lib/promo';
+import {bunnyPicture, cleanCode, clearSeen, CODE_LENGTH, epLong, keepOpen, looksOf, PIN_LENGTH, pinHash, redeem, saveSeen, setPin, showCode, shutSecret, tryPin, useMyCode, useOwner, usePinSet, useSecretShows, useSecretToo, useSeen, useShows, type Episode, type Seen, type Show} from '../lib/promo';
 import {Link, navigate, useLocation} from '../lib/router';
 import {keepHere} from '../lib/sections';
 import {authError, provePassword, useSession} from '../lib/session';
@@ -38,7 +38,7 @@ export default function Promo() {
   if (!uid) return <LockedNote title="Эхлээд нэвтэрнэ үү" text="Нэвтэрсний дараа promo кодоо бичнэ." />;
   if (!ok) return <InactiveNote blocked={!!session.profile?.disabled} />;
   if (owner === null || (!owner && mine === null)) return <Loading />;
-  return inside ? <Room uid={uid} owner={!!owner} /> : <CodeForm uid={uid} setChecking={setChecking} />;
+  return inside ? <Room uid={uid} owner={!!owner} code={mine ?? ''} /> : <CodeForm uid={uid} setChecking={setChecking} />;
 }
 
 function CodeForm({uid, setChecking}: {uid: string; setChecking: (on: boolean) => void}) {
@@ -141,16 +141,19 @@ const TICKET = 2;
 /** The picture on «Secret»: the night sea. */
 const NIGHT = 2 + LOOKS.skies;
 
-function Room({uid, owner}: {uid: string; owner: boolean}) {
+function Room({uid, owner, code}: {uid: string; owner: boolean; code: string}) {
   const {query} = useLocation();
   const shows = useShows(true);
   const seen = useSeen(uid);
-  if (!shows || !seen) return <Loading />;
-  return query.get('secret') ? <Secret uid={uid} owner={owner} seen={seen} /> : <Shelf shows={shows} seen={seen} uid={uid} owner={owner} secret={false} />;
+  // «Secret» is there for Owner and the friends they pick; to the others its address is the place itself.
+  const picked = useSecretToo(owner ? null : code);
+  const secretToo = owner || picked;
+  if (!shows || !seen || secretToo === null) return <Loading />;
+  return secretToo && query.get('secret') ? <Secret uid={uid} owner={owner} seen={seen} /> : <Shelf shows={shows} seen={seen} uid={uid} owner={owner} secret={false} secretToo={secretToo} />;
 }
 
 /** The shows of the place or of its «Secret», and the page of the one opened. */
-function Shelf({shows, seen, uid, owner, secret, onNewPin}: {shows: Show[]; seen: Record<string, Seen>; uid: string; owner: boolean; secret: boolean; onNewPin?: () => void}) {
+function Shelf({shows, seen, uid, owner, secret, secretToo, onNewPin}: {shows: Show[]; seen: Record<string, Seen>; uid: string; owner: boolean; secret: boolean; secretToo?: boolean; onNewPin?: () => void}) {
   const {query} = useLocation();
   const [adding, setAdding] = useState(false);
   const looks = useMemo(() => looksOf(shows, LOOKS.skies, LOOKS.places), [shows]);
@@ -233,7 +236,7 @@ function Shelf({shows, seen, uid, owner, secret, onNewPin}: {shows: Show[]; seen
         <button type="button" onClick={onNewPin} className="btn btn-quiet" data-promo-newpin>
           <KeyRound size={16} aria-hidden /> Код солих
         </button>
-      ) : (
+      ) : secretToo ? (
         <Link href={home(true)} className="group relative isolate flex min-h-24 items-center gap-4 overflow-hidden rounded-2xl p-4 text-white" data-promo-secret>
           <AnimeSky look={NIGHT} />
           <span className="absolute inset-0 bg-gradient-to-r from-black/80 to-black/25" aria-hidden />
@@ -245,7 +248,7 @@ function Shelf({shows, seen, uid, owner, secret, onNewPin}: {shows: Show[]; seen
             <span className="block text-sm">Өөрийн кодоор нээнэ</span>
           </span>
         </Link>
-      )}
+      ) : null}
       {owner && (
         <Suspense fallback={<Loading small />}>
           {!secret && <PromoCodes />}

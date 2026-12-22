@@ -3,10 +3,11 @@
 // closing it shuts them out at once. Another teacher is no one special here: the rules ask for Owner's mark on the
 // account (batnabOwner, set by scripts/setup.mjs alone), so they neither see the place nor read its data. Codes and links live only in the database, and its rules (not this code,
 // which anyone can read) check the code.
-//   promoCodes/{code} = {name (whom it is for), at, by? (the uid that used it)}: only Owner reads them
+//   promoCodes/{code} = {name (whom it is for), at, by? (the uid that used it), secret? (they see «Secret»)}: only Owner
+//     reads them (its user: whether `secret`)
 //   promoMembers/{uid} = {code, at}: written together with the code's `by`; the member reads their own
 //   promoShows/{sid} = {title, cover? (a picture's link), at, eps? {eid: {title?, url (https), n (its place)}}}
-// «Secret» (/promo?secret=1): shows kept apart, behind a 4-digit code each one sets for themselves the first time and
+// «Secret» (/promo?secret=1): shows kept apart, for the friends Owner picks (the others aren't shown it), behind a 4-digit code each one sets for themselves the first time and
 // gives every time after. The rules hold it, not the page: they give the shows only for 15 minutes after the right code
 // (kept up while the page is open), and after 5 wrong ones take one try a minute.
 //   promoSecret/{sid} = as promoShows
@@ -71,6 +72,8 @@ export interface PromoCode {
   name: string;
   at: number;
   by: string;
+  /** Sees «Secret». */
+  secret: boolean;
 }
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
@@ -100,11 +103,13 @@ const parseSeen = (v: unknown): Record<string, Seen> =>
   Object.fromEntries(Object.entries((v ?? {}) as Raw).flatMap(([id, x]) => (x ? [[id, {t: num(x.t), d: num(x.d), done: x.done === true, at: num(x.at)}]] : [])));
 const parseCodes = (v: unknown): PromoCode[] =>
   Object.entries((v ?? {}) as Raw)
-    .flatMap(([code, x]) => (x ? [{code, name: str(x.name), at: num(x.at), by: str(x.by)}] : []))
+    .flatMap(([code, x]) => (x ? [{code, name: str(x.name), at: num(x.at), by: str(x.by), secret: x.secret === true}] : []))
     .sort((a, b) => b.at - a.at);
 
 /** The code the one signed in came in with ('' when they haven't; null while loading). */
 export const useMyCode = (uid: string | null) => useLive(uid ? `promoMembers/${uid}` : null, (v) => str((v as {code?: unknown} | null)?.code));
+/** Whether the one who came in with the code sees «Secret» (null while loading). */
+export const useSecretToo = (code: string | null) => useLive(code ? `promoCodes/${code}/secret` : null, (v) => v === true);
 export const useShows = (on: boolean) => useLive(on ? 'promoShows' : null, (v) => parseShows(v));
 /** «Secret»'s, once opened with the code; `onRefused`: the rules don't give them (any more). */
 export function useSecretShows(onRefused: () => void) {
@@ -234,6 +239,8 @@ export async function addCode(name: string) {
   await set(ref(db, `promoCodes/${code}`), {name: name.trim().slice(0, 60), at: serverTimestamp()});
   return code;
 }
+/** Whether the code's one sees «Secret». */
+export const showSecret = (code: string, on: boolean) => set(ref(db, `promoCodes/${code}/secret`), on || null);
 /** The code gone, and with it the one who came in with it (unless another code let them in since). */
 export const closeCode = (c: PromoCode, now: string | undefined) => update(ref(db), {[`promoCodes/${c.code}`]: null, ...(c.by && now === c.code ? {[`promoMembers/${c.by}`]: null} : {})});
 

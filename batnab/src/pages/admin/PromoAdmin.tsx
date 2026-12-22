@@ -3,7 +3,7 @@ import {useState, type FormEvent} from 'react';
 import Loading from '../../components/Loading';
 import Sheet from '../../components/Sheet';
 import {useLive} from '../../lib/live';
-import {addCode, closeCode, deleteShow, readEpisodes, saveShow, showCode, useCodes, writeEpisodes, type PromoCode, type Show} from '../../lib/promo';
+import {addCode, closeCode, deleteShow, readEpisodes, saveShow, showCode, showSecret, useCodes, writeEpisodes, type PromoCode, type Show} from '../../lib/promo';
 import {navigate} from '../../lib/router';
 
 const field = 'mt-1 w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-base outline-none placeholder:text-neutral-500 focus:border-blue-500';
@@ -84,6 +84,16 @@ export function PromoCodes() {
                         {copied.text ? <span className="select-all text-neutral-200">{copied.text}</span> : 'Линк хуулагдлаа.'}
                       </span>
                     )}
+                    <label className="flex min-h-11 w-fit cursor-pointer items-center gap-2.5 text-sm">
+                      <input
+                        type="checkbox"
+                        checked={c.secret}
+                        onChange={(e) => void showSecret(c.code, e.target.checked).catch((err) => setSay(why(err)))}
+                        aria-label={`${c.name}: Secret харуулах`}
+                        className="h-5 w-5 shrink-0 accent-blue-500"
+                      />
+                      Secret харуулах
+                    </label>
                   </span>
                   <span className="flex flex-wrap gap-2">
                     {!c.by && (
