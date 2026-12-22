@@ -1,6 +1,8 @@
 import {BookMarked, BookOpen, Check, ChevronRight, FlaskConical, GraduationCap, Lock, LogIn, School, Timer, Trophy} from 'lucide-react';
 import AppNudge from '../components/AppNudge';
 import {LogoMark} from '../components/Logo';
+import PageHeader from '../components/PageHeader';
+import Track from '../components/Track';
 import {InactiveNote, loginHref} from '../components/Notices';
 import Today, {Shortcuts} from '../components/Today';
 import Loading from '../components/Loading';
@@ -43,6 +45,15 @@ export default function Home() {
   const myExams = Object.entries(exams)
     .filter(([test, e]) => testInfo(test) && e.end >= weekStart(now))
     .sort((a, b) => a[1].start - b[1].start);
+  // A running exam not handed in yet is the page's main thing (then nothing above it is). Two may run at once. While
+  // its answer is still loading no card is main, so the filled button isn't given and then taken back.
+  const running = student ? myExams.filter(([, e]) => examState(e, now) === 'active').slice(0, 2) : [];
+  const answers = [
+    useExamAnswer(running[0]?.[0] ?? '', running[0] && session.user?.uid),
+    useExamAnswer(running[1]?.[0] ?? '', running[1] && session.user?.uid),
+  ];
+  const open = running.findIndex((_, i) => !answers[i]?.done);
+  const mainExam = open >= 0 && answers[open] !== undefined ? running[open][0] : undefined;
 
   if (session.ready && session.user && !session.admin && !student) return <InactiveNote blocked={!!session.profile?.disabled} />;
 
@@ -69,12 +80,12 @@ export default function Home() {
       <Link
         key={t.id}
         href={locked ? loginHref(`/test/${t.id}`) : done && !examOn ? `/review/${t.id}/${mine[0].id}` : `/test/${t.id}`}
-        className={`group flex min-w-0 flex-col items-start gap-2 rounded-2xl bg-neutral-900 p-3 hover:bg-neutral-800 sm:flex-row sm:items-center sm:gap-4 sm:p-4 ${locked ? 'opacity-70' : ''}`}
+        className={`card group flex min-w-0 flex-col items-start gap-2 p-3 hover:bg-neutral-800 sm:flex-row sm:items-center sm:gap-4 sm:p-4 ${locked ? 'opacity-70' : ''}`}
       >
         <div className="w-full min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-lg font-semibold">
             {t.title}
-            {!session.user && trial?.id === t.id && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-300">Туршилт</span>}
+            {!session.user && trial?.id === t.id && <span className="rounded-full bg-neutral-800 px-2 py-0.5 text-xs font-medium text-neutral-200">Туршилт</span>}
             {examOn && (
               <span className="rounded-full bg-blue-500/15 px-2 py-0.5 text-xs font-medium text-blue-300">
                 Шалгалт {dayLabel(exam.start)} {clock(exam.start)}
@@ -86,7 +97,7 @@ export default function Home() {
             {mine.length > 0 && ` • ${mine.length} удаа өгсөн`}
             {top && ` • Шилдэг: ${top.g.score}/${top.g.total} (${percent(top.g)}%)`}
           </p>
-          {review.length > 0 && <p className="mt-0.5 line-clamp-2 text-xs text-amber-200/90">Давтах: {review.map((r) => r.name).join(', ')}</p>}
+          {review.length > 0 && <p className="mt-0.5 text-sm text-neutral-300">Давтах: {review.map((r) => r.name).join(', ')}</p>}
         </div>
         <span className="flex items-center gap-1 text-sm font-medium text-blue-400">
           {locked && <Lock size={14} />}
@@ -109,9 +120,9 @@ export default function Home() {
         key={t.id}
         href={done && !examOn ? `/review/${t.id}/${mine[0].id}` : `/test/${t.id}`}
         aria-label={state ? `${t.title}: ${state}` : t.title}
-        className="flex min-h-16 flex-col justify-center rounded-2xl bg-neutral-900 px-3 py-2 hover:bg-neutral-800"
+        className="card flex min-h-16 flex-col justify-center px-3 py-2 hover:bg-neutral-800"
       >
-        <span className="text-lg font-semibold">{t.title.replace(/^Тест\s*/, '')}</span>
+        <span className="type-section">{t.title.replace(/^Тест\s*/, '')}</span>
         {state && <span className={`text-sm ${examOn || going ? 'font-medium text-blue-400' : 'tabular-nums text-neutral-300'}`}>{state}</span>}
       </Link>
     );
@@ -120,11 +131,11 @@ export default function Home() {
   const week = [...new Set((results ?? []).filter((r) => r.at >= weekStart(now)).map((r) => r.test))].filter((id) => testInfo(id));
 
   return (
-    <div className="mx-auto max-w-3xl py-6 lg:max-w-6xl">
+    <div className="mx-auto max-w-3xl py-4 lg:max-w-6xl">
       {/* Opened without the internet: the account's details never come, nor the tests; the books downloaded here do. */}
       {session.user && !session.live && offline && (
-        <Link href="/books" className="mb-5 flex items-center gap-3 rounded-2xl border border-blue-500/30 bg-blue-500/10 p-4 hover:bg-blue-500/15" data-home-offline>
-          <BookMarked size={24} className="shrink-0 text-blue-300" />
+        <Link href="/books" className="card mb-4 flex items-center gap-3 hover:bg-neutral-800" data-home-offline>
+          <BookMarked size={24} className="shrink-0 text-neutral-400" />
           <span className="min-w-0 flex-1">
             <span className="block font-semibold">Татсан ном</span>
             <span className="block text-sm text-neutral-300">Интернэтгүй ч уншина.</span>
@@ -133,14 +144,16 @@ export default function Home() {
         </Link>
       )}
       {greet ? (
-        <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="text-2xl font-bold [overflow-wrap:anywhere] sm:text-3xl">Сайн уу{session.profile ? `, ${shownName(session.profile)}` : ''}!</h1>
-          {myClass && (
-            <span className="flex items-center gap-1.5 text-sm text-neutral-400">
-              <School size={15} /> {myClass}
-            </span>
-          )}
-        </header>
+        <PageHeader
+          title={`Сайн уу${session.profile ? `, ${shownName(session.profile)}` : ''}!`}
+          side={
+            myClass && (
+              <span className="type-sub flex items-center gap-1.5">
+                <School size={16} /> {myClass}
+              </span>
+            )
+          }
+        />
       ) : (
         <Hero trial={trial ? {id: trial.id} : undefined} guest={session.ready && !session.user} admin={session.admin} />
       )}
@@ -153,21 +166,21 @@ export default function Home() {
       ) : (
         <div className={greet ? 'lg:mt-2 lg:grid lg:grid-cols-[minmax(0,1fr)_19rem] lg:items-start lg:gap-8' : ''}>
           <div className="min-w-0">
-            {student && <Today uid={session.user!.uid} classId={session.profile?.class} />}
+            {student && <Today uid={session.user!.uid} classId={session.profile?.class} examOn={open >= 0} />}
             {student && session.admin && (
-              <Link href="/admin" className="mt-5 flex items-center gap-3 rounded-2xl bg-blue-500/10 p-4 text-blue-300 hover:bg-blue-500/15">
-                <GraduationCap size={22} />
+              <Link href="/admin" className="card mt-3 flex items-center gap-3 hover:bg-neutral-800">
+                <GraduationCap size={22} className="text-neutral-400" />
                 <span className="flex-1 font-semibold">Багшийн самбар</span>
                 <ChevronRight size={18} />
               </Link>
             )}
 
             {student && myExams.length > 0 && (
-              <section className="mt-8">
-                <h2 className="mb-2 text-sm font-semibold text-neutral-300">Шалгалт</h2>
+              <section className="mt-6">
+                <h2 className="type-section mb-2">Шалгалт</h2>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {myExams.map(([test, e]) => (
-                    <ExamCard key={test} test={test} exam={e} uid={session.user!.uid} now={now} />
+                    <ExamCard key={test} test={test} exam={e} uid={session.user!.uid} now={now} main={test === mainExam} />
                   ))}
                 </div>
               </section>
@@ -178,7 +191,7 @@ export default function Home() {
                 {/* A student's tests: small tiles, each with its best score or what to do (the details are in the test
                     and «Миний дүн»). Columns by the text's size, so big text gets fewer, wider ones. */}
                 <section className="mt-6" data-home-tests>
-                  <h2 className="mb-2 text-sm font-semibold text-neutral-300">Тестүүд</h2>
+                  <h2 className="type-section mb-2">Тестүүд</h2>
                   <div className="grid grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] gap-2">{TESTS.map(testTile)}</div>
                 </section>
                 <TopicsSection classId={session.profile?.class} uid={session.user!.uid} />
@@ -188,7 +201,7 @@ export default function Home() {
               <div className="mt-8 space-y-6 lg:grid lg:grid-cols-3 lg:gap-6 lg:space-y-0">
                 {groups.map((g) => (
                   <section key={g}>
-                    <h2 className="mb-2 text-sm font-semibold text-neutral-300">Тест {g}</h2>
+                    <h2 className="type-section mb-2">Тест {g}</h2>
                     {/* Its A and B side by side, on a phone too: the list half as long. */}
                     <div className="grid grid-cols-2 gap-2 sm:gap-3 lg:grid-cols-1">{TESTS.filter((t) => t.group === g).map(testCards)}</div>
                   </section>
@@ -198,12 +211,12 @@ export default function Home() {
           </div>
 
           {student && wide && (
-            <aside className="sticky top-20 mt-5 space-y-3" aria-label="Миний долоо хоног">
+            <aside className="sticky top-20 mt-4 space-y-3" aria-label="Миний долоо хоног">
               {(!session.admin || week.length > 0) && (
-                <section className="rounded-2xl bg-neutral-900 p-4">
-                  <h2 className="flex items-center justify-between text-sm font-semibold text-neutral-300">
+                <section className="card">
+                  <h2 className="type-section flex items-center justify-between">
                     Энэ долоо хоног
-                    <Link href="/results" className="text-xs font-medium normal-case tracking-normal text-blue-400 hover:underline">
+                    <Link href="/results" className="hit text-sm font-medium text-blue-400 hover:underline">
                       Миний дүн
                     </Link>
                   </h2>
@@ -251,23 +264,23 @@ function Hero({trial, guest, admin}: {trial?: {id: string}; guest: boolean; admi
         <p className="hidden items-center gap-2 text-sm font-semibold text-blue-200 sm:flex">
           <LogoMark size={22} /> Batnab
         </p>
-        <h1 className="text-2xl font-extrabold tracking-tight sm:mt-3 sm:text-4xl">Математикийн тест</h1>
-        <p className="mt-2 text-neutral-300 sm:mt-3">Тест бүр 30 бодлоготой. Дуусгамагц оноо, алдсан бодлогоо харна.</p>
+        <h1 className="type-title sm:mt-3 sm:text-4xl">Математикийн тест</h1>
+        <p className="type-body mt-2 text-neutral-300 sm:mt-3">Тест бүр 30 бодлоготой. Дуусгамагц оноо, алдсан бодлогоо харна.</p>
         <div className="mt-5 flex flex-wrap gap-2.5 sm:mt-6 sm:gap-3">
           {guest && (
             <>
-              <Link href="/login" className="flex items-center gap-2 rounded-full bg-blue-500 px-4 py-2 font-semibold sm:px-5 text-black hover:bg-blue-400">
+              <Link href="/login" className="btn btn-main press">
                 <LogIn size={18} /> Нэвтрэх
               </Link>
               {trial && (
-                <Link href={`/test/${trial.id}`} className="flex items-center gap-2 rounded-full border border-neutral-700 bg-page/40 px-4 py-2 font-medium sm:px-5 text-blue-400 hover:bg-blue-500/10">
+                <Link href={`/test/${trial.id}`} className="btn btn-quiet press">
                   <FlaskConical size={18} /> Туршилтаар өгөх
                 </Link>
               )}
             </>
           )}
           {admin && (
-            <Link href="/admin" className="flex items-center gap-2 rounded-full bg-blue-500 px-5 py-2 font-semibold text-black hover:bg-blue-400">
+            <Link href="/admin" className="btn btn-main press">
               <GraduationCap size={18} /> Багшийн самбар
             </Link>
           )}
@@ -347,31 +360,27 @@ function TopicsSection({classId, uid}: {classId?: string; uid: string}) {
   return (
     <section className="mt-6" data-home-topics>
       <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-sm font-semibold text-neutral-300">Сэдвүүд</h2>
+        <h2 className="type-section">Сэдвүүд</h2>
         {all.length > shown.length && (
           <Link href="/topics" className="hit text-sm text-blue-400 hover:underline">
             Бүгд ({all.length})
           </Link>
         )}
       </div>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <div className="rows grid grid-cols-1 sm:grid-cols-2 sm:gap-x-6">
         {shown.map((t) => {
           const done = doneIn(t);
           const total = t.problems.length;
           return (
-            <Link key={t.id} href={`/topics/${t.id}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl bg-neutral-900 px-4 py-3 hover:bg-neutral-800">
-              <BookOpen size={18} className="shrink-0 text-violet-300" />
+            <Link key={t.id} href={`/topics/${t.id}`} className="row flex-wrap gap-y-1 px-1 hover:bg-neutral-900">
+              <BookOpen size={18} className="shrink-0 text-neutral-400" />
               {/* A long title wraps onto more lines by whole words (the count goes under it with big text): never cut
                   short with «…». */}
               <div className="flex-1">
                 <p className="font-semibold leading-snug break-words">{t.title}</p>
-                {done > 0 && done < total && (
-                  <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-neutral-800">
-                    <div className="bar h-full rounded-full bg-violet-400" style={{transform: `translateX(${(done / total) * 100 - 100}%)`}} />
-                  </div>
-                )}
+                {done > 0 && done < total && <Track value={done} total={total} className="mt-1" />}
               </div>
-              <span className="shrink-0 text-sm tabular-nums text-neutral-400">
+              <span className="type-sub shrink-0 tabular-nums">
                 {done}/{total}
               </span>
             </Link>
@@ -383,7 +392,7 @@ function TopicsSection({classId, uid}: {classId?: string; uid: string}) {
 }
 
 /** One scheduled exam on the student's home page: when it is, how long until it starts or ends, and their result. */
-function ExamCard({test, exam, uid, now}: {test: string; exam: Exam; uid: string; now: number}) {
+function ExamCard({test, exam, uid, now, main}: {test: string; exam: Exam; uid: string; now: number; main: boolean}) {
   const info = testInfo(test)!;
   const state = examState(exam, now);
   const mine = useExamAnswer(test, uid);
@@ -394,16 +403,14 @@ function ExamCard({test, exam, uid, now}: {test: string; exam: Exam; uid: string
     state === 'upcoming' ? (
       <p className="text-sm text-neutral-400">Эхлэхэд {span(exam.start - now)}</p>
     ) : state === 'active' ? (
-      <p className="text-sm font-medium text-green-400">{mine?.done ? 'Өгсөн. Дүн шалгалтын дараа гарна' : `Явагдаж байна • ${span(exam.end - now)} үлдлээ`}</p>
+      <p className="text-sm font-medium text-neutral-100">{mine?.done ? 'Өгсөн. Дүн шалгалтын дараа гарна' : `Явагдаж байна • ${span(exam.end - now)} үлдлээ`}</p>
     ) : (
       <p className="text-sm text-neutral-400">Дууссан • {!mine ? 'өгөөгүй' : g ? `таны дүн ${g.score}/${g.total} (${percent(g)}%)` : keys[test] === undefined ? '…' : 'дүн удахгүй гарна'}</p>
     );
 
+  const enter = state === 'active' && !mine?.done;
   return (
-    <Link
-      href={state === 'ended' ? (mine ? `/review/${test}/exam` : `/test/${test}`) : `/test/${test}`}
-      className={`flex items-center gap-4 rounded-2xl p-4 ${state === 'active' && !mine?.done ? 'bg-blue-500/15 ring-1 ring-blue-500/50 hover:bg-blue-500/20' : 'bg-neutral-900 hover:bg-neutral-800'}`}
-    >
+    <Link href={state === 'ended' ? (mine ? `/review/${test}/exam` : `/test/${test}`) : `/test/${test}`} className={`flex flex-wrap items-center gap-x-4 gap-y-3 ${main ? 'card-main' : 'card hover:bg-neutral-800'}`}>
       <Timer size={22} className="shrink-0 text-neutral-400" />
       <div className="min-w-0 flex-1">
         <p className="font-semibold">{info.title}</p>
@@ -412,7 +419,7 @@ function ExamCard({test, exam, uid, now}: {test: string; exam: Exam; uid: string
         </p>
         {body}
       </div>
-      <span className="text-sm font-medium text-blue-400">{state === 'active' && !mine?.done ? 'Эхлэх' : state === 'ended' && mine ? 'Дүн' : ''}</span>
+      {enter ? <span className={`btn ${main ? 'btn-main' : 'btn-quiet'}`}>Эхлэх</span> : <span className="text-sm font-medium text-blue-400">{state === 'ended' && mine ? 'Дүн' : ''}</span>}
     </Link>
   );
 }
