@@ -6,10 +6,11 @@ import {useSheetMotion} from '../lib/sheetMotion';
 /**
  * A panel over the page: slides up from the bottom on a phone (and can be pulled back down by its top), grows a little
  * out of the middle on a wider screen. Escape, ✕ or the backdrop closes it, with the way out animated (lib/sheetMotion).
+ * `ask`: asked before it closes (something written in it would be lost); false keeps it open.
  */
-export default function Sheet({title, sub, onClose, children, wide}: {title: string; sub?: string; onClose: () => void; children: ReactNode; wide?: boolean}) {
+export default function Sheet({title, sub, onClose, children, wide, ask}: {title: string; sub?: string; onClose: () => void; children: ReactNode; wide?: boolean; ask?: () => boolean}) {
   const id = useId();
-  const {panel, backdrop: shade, close, grab} = useSheetMotion(onClose);
+  const {panel, backdrop: shade, close, grab} = useSheetMotion(onClose, ask);
   const backdrop = useBackdrop(close);
   // Closed, the focus goes back to what opened it (read before anything in the panel takes it), not to the page's top.
   const [opener] = useState(() => document.activeElement as HTMLElement | null);

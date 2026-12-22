@@ -18,18 +18,22 @@ interface Drag {
   marks: [number, number][];
 }
 
-export function useSheetMotion(onClose: () => void) {
+/** `ask`: asked first; false keeps it open. */
+export function useSheetMotion(onClose: () => void, ask?: () => boolean) {
   const panel = useRef<HTMLDivElement>(null);
   const backdrop = useRef<HTMLDivElement>(null);
   const closing = useRef(false);
   const drag = useRef<Drag | null>(null);
   const done = useRef(onClose);
+  const may = useRef(ask);
   useEffect(() => {
     done.current = onClose;
-  }, [onClose]);
+    may.current = ask;
+  }, [onClose, ask]);
 
   const close = useCallback(() => {
     if (closing.current) return;
+    if (may.current && !may.current()) return false;
     const p = panel.current;
     const b = backdrop.current;
     if (!p || !b || still() || typeof p.animate !== 'function') return done.current();
@@ -83,7 +87,9 @@ export function useSheetMotion(onClose: () => void) {
       if (!d || !p || e.pointerId !== d.id) return;
       const [t0, y0] = d.marks[0];
       const speed = (e.clientY - y0) / Math.max(1, e.timeStamp - t0); // px per ms, the last moments
-      if (d.dy > p.offsetHeight / 3 || (d.dy > 24 && speed > 0.3)) return close();
+      if (d.dy > p.offsetHeight / 3 || (d.dy > 24 && speed > 0.3)) {
+        if (close() !== false) return;
+      }
       const at = d.dy;
       p.style.transform = '';
       if (at && typeof p.animate === 'function') p.animate([{transform: `translateY(${at}px)`}, {transform: 'translateY(0)'}], {duration: 300, easing: DRAWER});

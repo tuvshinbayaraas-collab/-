@@ -2399,6 +2399,17 @@
         "at": {
           ".validate": "newData.isNumber()"
         },
+        "added": {
+          ".validate": "newData.isNumber()"
+        },
+        "up": {
+          ".validate": "newData.isNumber()"
+        },
+        "kinds": {
+          "$kind": {
+            ".validate": "$kind.matches(/^[a-z]{2,12}$/) && newData.val() === true"
+          }
+        },
         "eps": {
           "$eid": {
             ".validate": "$eid.matches(/^[A-Za-z0-9_-]{1,40}$/) && newData.hasChildren(['url', 'n'])",
@@ -2458,6 +2469,17 @@
         },
         "at": {
           ".validate": "newData.isNumber()"
+        },
+        "added": {
+          ".validate": "newData.isNumber()"
+        },
+        "up": {
+          ".validate": "newData.isNumber()"
+        },
+        "kinds": {
+          "$kind": {
+            ".validate": "$kind.matches(/^[a-z]{2,12}$/) && newData.val() === true"
+          }
         },
         "eps": {
           "$eid": {
