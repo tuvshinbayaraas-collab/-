@@ -6,7 +6,8 @@
 //   promoCodes/{code} = {name (whom it is for), at, by? (the uid that used it), secret? (they see «Secret»)}: only Owner
 //     reads them (its user: whether `secret`)
 //   promoMembers/{uid} = {code, at}: written together with the code's `by`; the member reads their own
-//   promoShows/{sid} = {title, cover? (a picture's link), at, eps? {eid: {title?, url (https), n (its place)}}}
+//   promoShows/{sid} = {title, cover? (a picture's link), at, added? (when episodes were last added), up? (when Owner
+//     put it first), kinds? {kind: true}, eps? {eid: {title?, url (https), n (its place)}}}
 // «Secret» (/promo?secret=1): shows kept apart, for the friends Owner picks (the others aren't shown it), behind a 4-digit code each one sets for themselves the first time and
 // gives every time after. The rules hold it, not the page: they give the shows only for 15 minutes after the right code
 // (kept up while the page is open), and after 5 wrong ones take one try a minute.
@@ -58,6 +59,11 @@ export interface Show {
   cover: string;
   at: number;
   eps: Episode[];
+  /** What it is about (KINDS). */
+  kinds: string[];
+  /** When episodes were last added to it, and when Owner last put it first (0: never). */
+  added: number;
+  up: number;
   /** Kept in «Secret». */
   secret: boolean;
 }
@@ -76,10 +82,26 @@ export interface PromoCode {
   secret: boolean;
 }
 
+/** What a show can be about: kept under the short name, shown as the other. */
+export const KINDS: [string, string][] = [
+  ['action', 'Тулаан'],
+  ['adventure', 'Адал явдал'],
+  ['comedy', 'Инээдэм'],
+  ['drama', 'Драм'],
+  ['romance', 'Романс'],
+  ['fantasy', 'Уран зөгнөл'],
+  ['mystery', 'Нууцлаг'],
+  ['horror', 'Аймшиг'],
+  ['sport', 'Спорт'],
+  ['life', 'Өдөр тутам'],
+  ['movie', 'Кино'],
+];
+
 const str = (v: unknown) => (typeof v === 'string' ? v : '');
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 type Raw = Record<string, Record<string, unknown> | null>;
 
+const newest = (s: {at: number; added: number; up: number}) => Math.max(s.at, s.added, s.up);
 const parseShows = (v: unknown, secret = false): Show[] =>
   Object.entries((v ?? {}) as Raw)
     .flatMap(([id, x]) =>
@@ -91,6 +113,9 @@ const parseShows = (v: unknown, secret = false): Show[] =>
               title: x.title,
               cover: str(x.cover),
               at: num(x.at),
+              added: num(x.added),
+              up: num(x.up),
+              kinds: KINDS.flatMap(([k]) => ((x.kinds as Record<string, unknown> | undefined)?.[k] === true ? [k] : [])),
               eps: Object.entries((x.eps ?? {}) as Raw)
                 .sort(([, a], [, b]) => num(a?.n) - num(b?.n))
                 .flatMap(([eid, e]) => (e && typeof e.url === 'string' ? [{id: eid, title: str(e.title), url: e.url}] : [])),
@@ -98,7 +123,8 @@ const parseShows = (v: unknown, secret = false): Show[] =>
           ]
         : [],
     )
-    .sort((a, b) => b.at - a.at);
+    // The newest first; one given new episodes, or put first by Owner, comes up again.
+    .sort((a, b) => newest(b) - newest(a));
 const parseSeen = (v: unknown): Record<string, Seen> =>
   Object.fromEntries(Object.entries((v ?? {}) as Raw).flatMap(([id, x]) => (x ? [[id, {t: num(x.t), d: num(x.d), done: x.done === true, at: num(x.at)}]] : [])));
 const parseCodes = (v: unknown): PromoCode[] =>
@@ -150,14 +176,17 @@ export function useOwner(user: User | null, admin: boolean) {
   return !user || !admin ? false : state?.user === user ? state.owner : null;
 }
 
-/** Which drawn picture (AnimeSky) each show has: from its id, and no two alike while there are others left. */
+/**
+ * Which drawn picture (AnimeSky) each show has: from its id, no sky and no place again while there are others left, and
+ * no two shows the same until every pair is used.
+ */
 export function looksOf(shows: Show[], skies: number, places: number) {
   const looks: Record<string, number> = {};
-  const used = {sky: new Set<number>(), place: new Set<number>()};
-  const pick = (from: number, n: number, taken: Set<number>) => {
+  const used = {sky: new Set<number>(), place: new Set<number>(), both: new Set<number>()};
+  const pick = (from: number, n: number, taken: Set<number>, not: (k: number) => boolean = () => false) => {
     if (taken.size >= n) taken.clear();
-    let k = from % n;
-    while (taken.has(k)) k = (k + 1) % n;
+    const ks = Array.from({length: n}, (_, i) => (from + i) % n);
+    const k = ks.find((x) => !taken.has(x) && !not(x)) ?? ks.find((x) => !not(x)) ?? ks[0];
     taken.add(k);
     return k;
   };
@@ -165,7 +194,11 @@ export function looksOf(shows: Show[], skies: number, places: number) {
   for (const s of [...shows].sort((a, b) => a.at - b.at || (a.id < b.id ? -1 : 1))) {
     let h = 7;
     for (const ch of s.id) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-    looks[s.id] = pick(h, skies, used.sky) + skies * pick(h >>> 5, places, used.place);
+    if (used.both.size >= skies * places) used.both.clear();
+    const full = (k: number) => Array.from({length: places}, (_, p) => k + skies * p).every((x) => used.both.has(x));
+    const sky = pick(h, skies, used.sky, full);
+    looks[s.id] = sky + skies * pick(h >>> 5, places, used.place, (p) => used.both.has(sky + skies * p));
+    used.both.add(looks[s.id]);
   }
   return looks;
 }
@@ -278,30 +311,41 @@ export function readEpisodes(text: string): {eps: {title: string; url: string}[]
   if (!bad && eps.length > MAX_EPISODES) bad = `Нэг цувралд ${MAX_EPISODES} хүртэл анги орно.`;
   return {eps, bad};
 }
-export const writeEpisodes = (eps: Episode[]) => eps.map((e) => (e.title ? `${e.title} ${e.url}` : e.url)).join('\n');
 
+/** An episode as edited: one that was there has its id. */
+export interface Draft {
+  id?: string;
+  title: string;
+  url: string;
+}
 /**
- * A show saved whole. An episode keeps its id (and so everyone's place in it) while its link is there, or, with a new
- * link, while it stands on the same line.
+ * A show saved whole. An episode keeps its id (and so everyone's place in it) wherever it is moved and whatever its
+ * link becomes; one taken out and written again is known by its link. `first`: put at the top of the list.
  */
-export async function saveShow(old: Show | null, d: {title: string; cover: string; secret: boolean; eps: {title: string; url: string}[]}) {
-  const left = new Map((old?.eps ?? []).map((e) => [e.id, e]));
-  const ids = d.eps.map((e) => {
-    const same = [...left.values()].find((x) => x.url === e.url);
-    if (same) left.delete(same.id);
-    return same?.id;
-  });
+export async function saveShow(old: Show | null, d: {title: string; cover: string; secret: boolean; kinds: string[]; first: boolean; eps: Draft[]}) {
+  const kept = new Set(d.eps.map((e) => e.id));
+  const out = (old?.eps ?? []).filter((e) => !kept.has(e.id));
+  let added = false;
   const eps = Object.fromEntries(
     d.eps.map((e, i) => {
-      const there = old?.eps[i];
-      const id = ids[i] ?? (there && left.delete(there.id) ? there.id : push(ref(db, 'promoShows')).key!);
-      return [id, {title: e.title || null, url: e.url, n: i + 1}];
+      const k = e.id ? -1 : out.findIndex((x) => x.url === e.url);
+      const id = e.id ?? (k >= 0 ? out.splice(k, 1)[0].id : push(ref(db, 'promoShows')).key!);
+      added ||= !e.id && k < 0;
+      return [id, {title: e.title.trim() || null, url: e.url, n: i + 1}];
     }),
   );
   const sid = old?.id ?? push(ref(db, 'promoShows')).key!;
   // Moved in or out of «Secret»: in one write, so it is never in both nor in neither.
   await update(ref(db), {
-    [`${place(d.secret)}/${sid}`]: {title: d.title.trim().slice(0, 120), cover: d.cover.trim() || null, at: old?.at || serverTimestamp(), eps},
+    [`${place(d.secret)}/${sid}`]: {
+      title: d.title.trim().slice(0, 120),
+      cover: d.cover.trim() || null,
+      at: old?.at || serverTimestamp(),
+      added: old && added ? serverTimestamp() : old?.added || null,
+      up: d.first ? serverTimestamp() : old?.up || null,
+      kinds: d.kinds.length ? Object.fromEntries(d.kinds.map((k) => [k, true])) : null,
+      eps,
+    },
     ...(old && old.secret !== d.secret ? {[`${place(old.secret)}/${sid}`]: null} : {}),
   });
   return sid;
