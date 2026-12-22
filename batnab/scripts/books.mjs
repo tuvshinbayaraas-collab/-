@@ -1,0 +1,243 @@
+// The class's free books, added on their days (.github/workflows/batnab-books.yml): books/list.json says which and when
+// («on», the day in Ulaanbaatar). Only books free to share: the authors and translators died over 50 years ago (Mongolia's
+// term; or a translator gave their work to everyone), and the text is in the public domain in the United States, where the
+// database is.
+//   se: a Standard Ebooks repository (github.com/standardebooks, CC0), packed as an EPUB without its big cover drawing
+//   ws: pages of Wikisource, made into an EPUB
+// Written as the site itself does (src/lib/books.ts): the file in parts, then the book, so none shows half there. Only new
+// books are written: one that is there, or was once added (bookShelf/{bid} = when; the teacher may have taken it off), is
+// never touched. The log is public: names and sizes only.
+//   node scripts/books.mjs            adds what is due («live» in the list; else as with --dry)
+//   node scripts/books.mjs --dry      makes the books and says what it would add
+//   node scripts/books.mjs --dry --all  the same for the whole list
+//   node scripts/books.mjs --names    only looks whether every repository and page in the list is there
+import {execFileSync} from 'node:child_process';
+import {existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+
+const PROJECT = 'rgtbn-bb94f';
+const LIST = new URL('../books/list.json', import.meta.url);
+const PART = 512 * 1024;
+const MOST = 20 * 1024 * 1024;
+/** All the books' files together, as the free database holds them (1 GB in all; base64 is a third more). */
+const ROOM = 500 * 1024 * 1024;
+const WIKI = 'https://wikisource.org/w/api.php';
+const dry = process.argv.includes('--dry');
+const all = dry && process.argv.includes('--all');
+const names = process.argv.includes('--names');
+const sh = (cmd, args, o = {}) => execFileSync(cmd, args, {stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: 1 << 28, ...o});
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const today = () => new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10);
+
+export function readList() {
+  const list = JSON.parse(readFileSync(LIST, 'utf8'));
+  const seen = new Set();
+  for (const b of list.books) {
+    const bad = (why) => {
+      throw new Error(`list.json: ${b.id}: ${why}`);
+    };
+    if (!/^[a-z0-9-]{1,36}$/.test(b.id ?? '')) bad('id');
+    if (seen.has(b.id)) bad('twice');
+    seen.add(b.id);
+    if (!/^20\d\d-\d\d-\d\d$/.test(b.on)) bad('on');
+    if (!b.title || b.title.length > 200 || !b.author || b.author.length > 200) bad('title, author');
+    // (A name that ends in a number is a series' volume to the site.)
+    if (/\d\s*$/.test(b.title)) bad('title ends in a number');
+    if (!b.about || b.about.length > 200) bad('about');
+    if (!/^(lit|math|sci|hist|eng|other)$/.test(b.genre ?? 'eng')) bad('genre');
+    if (!b.se === !b.ws) bad('se or ws');
+  }
+  return list;
+}
+
+async function wiki(params) {
+  const r = await fetch(`${WIKI}?${new URLSearchParams({format: 'json', formatversion: '2', ...params})}`, {headers: {'User-Agent': 'school-library-epub/1.0'}});
+  if (!r.ok) throw new Error(`Wikisource: ${r.status}`);
+  return r.json();
+}
+/** A Wikisource page's plain text. */
+async function pageText(title) {
+  const p = (await wiki({action: 'query', prop: 'extracts', explaintext: '1', redirects: '1', titles: title})).query.pages[0];
+  return p.missing ? null : (p.extract ?? '');
+}
+
+/** A free picture-less EPUB from Wikisource's pages: one chapter each; `verse`: its lines stay lines. */
+async function fromWiki(b, dir) {
+  const chapters = [];
+  for (const c of b.ws) {
+    const text = await pageText(c.page);
+    if (!text?.trim()) throw new Error(`no text: ${c.page}`);
+    const blocks = c.verse ? text.split(/\n\s*\n/) : text.split('\n');
+    const body = blocks
+      .map((x) => x.trim())
+      .filter(Boolean)
+      .map((x) => (/^=+ .* =+$/.test(x) ? `<h2>${esc(x.replace(/^=+ | =+$/g, ''))}</h2>` : `<p>${x.split('\n').map((l) => esc(l.trim())).join('<br/>')}</p>`))
+      .join('\n');
+    chapters.push({title: c.title ?? c.page, body});
+  }
+  const src = join(dir, 'src');
+  mkdirSync(join(src, 'META-INF'), {recursive: true});
+  mkdirSync(join(src, 'epub'));
+  const page = (title, body) => `<?xml version="1.0" encoding="utf-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="mn"><head><title>${esc(title)}</title><link rel="stylesheet" href="book.css"/></head><body>${body}</body></html>`;
+  writeFileSync(join(src, 'mimetype'), 'application/epub+zip');
+  writeFileSync(join(src, 'META-INF/container.xml'), '<?xml version="1.0"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="epub/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>');
+  writeFileSync(join(src, 'epub/book.css'), 'h1{font-size:1.5em;margin:1em 0}h2{font-size:1.2em}p{margin:0 0 .8em}');
+  chapters.push({title: 'Эх сурвалж', body: `<p>Зохиогчийн эрхийн хугацаа дууссан зохиол. Бичвэр: Wikisource (wikisource.org), CC BY-SA 4.0.</p>`});
+  chapters.forEach((c, i) => writeFileSync(join(src, `epub/c${i}.xhtml`), page(c.title, `<h1>${esc(c.title)}</h1>\n${c.body}`)));
+  writeFileSync(join(src, 'epub/toc.xhtml'), page(b.title, `<nav epub:type="toc"><h1>Гарчиг</h1><ol>${chapters.map((c, i) => `<li><a href="c${i}.xhtml">${esc(c.title)}</a></li>`).join('')}</ol></nav>`));
+  writeFileSync(
+    join(src, 'epub/content.opf'),
+    `<?xml version="1.0" encoding="utf-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid" xml:lang="mn"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">batnab-${b.id}</dc:identifier><dc:title>${esc(b.title)}</dc:title><dc:creator>${esc(b.author)}</dc:creator><dc:language>mn</dc:language><meta property="dcterms:modified">2026-01-01T00:00:00Z</meta></metadata><manifest><item id="toc" href="toc.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="css" href="book.css" media-type="text/css"/>${chapters.map((_, i) => `<item id="c${i}" href="c${i}.xhtml" media-type="application/xhtml+xml"/>`).join('')}</manifest><spine>${chapters.map((_, i) => `<itemref idref="c${i}"/>`).join('')}</spine></package>`,
+  );
+  return {src, picture: null};
+}
+
+/** Drawings kept as big vector files (Alice's 42 came to 36 MB) made into small pictures on white: a phone opens them at once. */
+function lighten(src) {
+  const pics = join(src, 'epub/images');
+  if (!existsSync(pics)) return;
+  const big = readdirSync(pics).filter((f) => f.endsWith('.svg') && statSync(join(pics, f)).size > 100 * 1024);
+  if (!big.length) return;
+  for (const f of big) {
+    const [svg, big, png] = [f, f.replace(/svg$/, 'tmp.png'), f.replace(/svg$/, 'png')].map((x) => join(pics, x));
+    sh('rsvg-convert', ['-w', '700', '--keep-aspect-ratio', '-b', 'white', '-o', big, svg]);
+    sh('convert', [big, '-colorspace', 'Gray', '-colors', '6', '-auto-level', '-depth', '4', '-strip', '-define', 'png:compression-level=9', png]);
+    rmSync(big);
+    rmSync(svg);
+  }
+  const texts = readdirSync(join(src, 'epub/text')).map((f) => join(src, 'epub/text', f));
+  for (const at of [join(src, 'epub/content.opf'), ...texts]) {
+    let t = readFileSync(at, 'utf8');
+    for (const f of big) t = t.replaceAll(`images/${f}"`, `images/${f.replace(/svg$/, 'png')}"`);
+    t = t.replace(/(<item\b[^>]*href="images\/[^"]+\.png"[^>]*media-type=")image\/svg\+xml"/g, '$1image/png"');
+    writeFileSync(at, t);
+  }
+}
+
+/** A Standard Ebooks repository's own source, which is an EPUB unpacked: its cover drawing (half its size, not shown when
+ * reading) is taken out. */
+function fromStandard(b, dir) {
+  const at = join(dir, 'repo');
+  sh('git', ['clone', '-q', '--depth', '1', `https://github.com/standardebooks/${b.se}`, at]);
+  const src = join(at, 'src');
+  const opf = join(src, 'epub/content.opf');
+  const was = readFileSync(opf, 'utf8');
+  const now = was.replace(/[ \t]*<item\b[^>]*\bproperties="cover-image"[^>]*\/>\n?/, '');
+  if (now !== was) {
+    writeFileSync(opf, now);
+    rmSync(join(src, 'epub/images/cover.svg'), {force: true});
+  }
+  lighten(src);
+  return {src, picture: join(at, 'images/cover.jpg')};
+}
+
+/** The cover in the list: the book's painting (or a plain ground) with its Mongolian name under it. */
+function cover(b, picture, dir) {
+  const out = join(dir, 'cover.jpg');
+  const [W, H] = [540, 720];
+  const font = ['-font', process.env.BOOK_FONT || 'DejaVu-Sans-Bold'];
+  const ground = picture ? [picture, '-resize', `${W}x${H}^`, '-gravity', 'north', '-extent', `${W}x${H}`] : ['-size', `${W}x${H}`, 'gradient:#2b3f8f-#141a33'];
+  const label = (text, size, color, h) => ['(', '-background', 'none', '-fill', color, ...font, '-size', `${W - 60}x${h}`, '-gravity', 'center', '-pointsize', String(size), `caption:${text}`, ')'];
+  // The biggest letters that keep every word whole and the name clear of the painting.
+  const lines = (size) => b.title.split(/\s+/).reduce(([n, at], w) => (at && (at + 1 + w.length) * size * 0.74 > W - 60 ? [n + 1, w.length] : [n, at + (at ? 1 : 0) + w.length]), [1, 0])[0];
+  const longest = Math.max(...b.title.split(/\s+/).map((w) => w.length));
+  let size = 62;
+  while (size > 30 && (longest * size * 0.76 > W - 70 || lines(size) * size * 1.17 > 180)) size--;
+  sh('convert', [...ground, '(', '-size', `${W}x300`, 'xc:#10131f', ')', '-gravity', 'south', '-composite', ...label(b.title.replace(/ (\S{1,3})$/, '\u00a0$1'), size, 'white', 210), '-gravity', 'south', '-geometry', '+0+80', '-composite', ...label(b.author, 26, '#c9d2ff', 60), '-gravity', 'south', '-geometry', '+0+18', '-composite', '-resize', '180x240', '-strip', '-interlace', 'Plane', '-quality', '74', out]);
+  return out;
+}
+
+/** A book's file and cover, made in `dir`. */
+export async function make(b, dir) {
+  const {src, picture} = b.se ? fromStandard(b, dir) : await fromWiki(b, dir);
+  const file = join(dir, `${b.id}.epub`);
+  sh('zip', ['-q', '-X0', file, 'mimetype'], {cwd: src});
+  sh('zip', ['-q', '-rX9', file, '.', '-x', 'mimetype'], {cwd: src});
+  const size = statSync(file).size;
+  if (size > MOST) throw new Error(`too big: ${size}`);
+  return {file, size, cover: cover(b, picture, dir)};
+}
+
+/** The parts, then the book; on a failure the parts are taken back out. */
+async function add(db, b, made, now) {
+  const bytes = readFileSync(made.file);
+  const parts = Math.ceil(bytes.length / PART);
+  try {
+    for (let i = 0; i < parts; i++) await db.ref(`bookParts/${b.id}/${i}`).set(bytes.subarray(i * PART, (i + 1) * PART).toString('base64'));
+    const pic = `data:image/jpeg;base64,${readFileSync(made.cover).toString('base64')}`;
+    await db.ref().update({
+      [`books/${b.id}`]: {title: b.title, author: b.author, about: b.about, genre: b.genre ?? 'eng', format: 'epub', size: bytes.length, parts, at: now, ...(pic.length <= 60000 ? {cover: pic} : {})},
+      [`bookShelf/${b.id}`]: now,
+    });
+  } catch (e) {
+    await db.ref(`bookParts/${b.id}`).remove().catch(() => {});
+    throw e;
+  }
+}
+
+async function main() {
+  const list = readList();
+  if (names) {
+    let gone = 0;
+    for (const b of list.books) {
+      let there = true;
+      if (b.se)
+        try {
+          sh('git', ['ls-remote', '-q', `https://github.com/standardebooks/${b.se}`, 'HEAD'], {env: {...process.env, GIT_TERMINAL_PROMPT: '0'}});
+        } catch {
+          there = false;
+        }
+      else for (const c of b.ws) there &&= !!(await pageText(c.page))?.trim();
+      if (!there) gone++;
+      console.log(there ? 'ok  ' : 'GONE', b.on, b.id, b.se ?? 'wikisource');
+    }
+    process.exitCode = gone ? 1 : 0;
+    return;
+  }
+  const due = list.books.filter((b) => all || b.on <= today());
+  const live = list.live && !dry;
+  let db = null;
+  let before = {};
+  let todo = due;
+  if (live) {
+    const {applicationDefault, initializeApp} = await import('firebase-admin/app');
+    const {getDatabase} = await import('firebase-admin/database');
+    const emulated = process.env.FIREBASE_DATABASE_EMULATOR_HOST;
+    initializeApp({projectId: PROJECT, databaseURL: emulated ? `http://${emulated}?ns=${PROJECT}-default-rtdb` : `https://${PROJECT}-default-rtdb.firebaseio.com`, ...(emulated ? {} : {credential: applicationDefault()})});
+    db = getDatabase();
+    before = (await db.ref('books').get()).val() ?? {};
+    const shelf = (await db.ref('bookShelf').get()).val() ?? {};
+    todo = due.filter((b) => !before[b.id] && !shelf[b.id]);
+  }
+  console.log(`${today()}: ${due.length} due, ${todo.length} to add${live ? '' : ' (dry: nothing is written)'}`);
+  let used = Object.values(before).reduce((n, b) => n + (b.size ?? 0), 0);
+  let failed = 0;
+  // (The list shows the newest first: the first of the day is written last.)
+  for (const b of [...todo].reverse()) {
+    const dir = mkdtempSync(join(tmpdir(), 'book-'));
+    try {
+      const made = await make(b, dir);
+      if (used + made.size > ROOM) throw new Error('no room left for books in the database');
+      if (live) await add(db, b, made, Date.now());
+      used += made.size;
+      console.log(`${live ? 'added' : 'made '} ${b.id}: ${b.title}: ${Math.round(made.size / 1024)} KB, cover ${Math.round(statSync(made.cover).size / 1024)} KB`);
+      if (process.env.BOOKS_OUT) for (const f of [made.file, made.cover]) sh('cp', [f, join(process.env.BOOKS_OUT, `${b.id}${f.endsWith('.jpg') ? '.jpg' : '.epub'}`)]);
+    } catch (e) {
+      failed++;
+      console.log(`::error::${b.id}: ${String(e.stderr || e.message).slice(0, 300)}`);
+    } finally {
+      rmSync(dir, {recursive: true, force: true});
+    }
+  }
+  if (live) {
+    const after = (await db.ref('books').get()).val() ?? {};
+    const lost = Object.keys(before).filter((id) => JSON.stringify(after[id]) !== JSON.stringify(before[id]));
+    console.log(`books: ${Object.keys(before).length} before, ${Object.keys(after).length} now; changed among the old ones: ${lost.length}`);
+  }
+  const left = list.books.filter((b) => b.on > today()).length;
+  console.log(`${left} books still to come, the last on ${list.books.at(-1).on}`);
+  process.exitCode = failed ? 1 : 0;
+}
+
+if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href) await main().finally(() => setTimeout(() => process.exit(), 500));
