@@ -1,5 +1,14 @@
 import { useEffect, useState } from "react";
-import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut } from "firebase/auth";
+import {
+  GoogleAuthProvider,
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+} from "firebase/auth";
 import { addDoc, collection, deleteDoc, doc, getDoc, onSnapshot, setDoc, updateDoc } from "firebase/firestore";
 import { auth, db } from "./firebase.js";
 import { videoId } from "./youtube.js";
@@ -42,8 +51,11 @@ export default function App() {
         setMember(undefined);
         setError("");
         setUser(u);
-        if (!u) return;
+        // Баталгаажаагүй имэйлийг дүрэм (firestore.rules) оруулахгүй.
+        if (!u?.emailVerified) return;
         try {
+          // Имэйлээ дөнгөж баталгаажуулсан бол хуучин токенд энэ нь алга.
+          if (!(await u.getIdTokenResult()).claims.email_verified) await u.getIdToken(true);
           const snap = await getDoc(doc(db, "members", u.email.toLowerCase()));
           setMember(snap.exists() ? snap.data() : null);
         } catch {
@@ -53,26 +65,125 @@ export default function App() {
     [],
   );
 
-  const login = () => {
-    setError("");
-    signInWithPopup(auth, new GoogleAuthProvider()).catch(() => setError("Нэвтэрч чадсангүй."));
-  };
-
   if (user && member) return <Club user={user} member={member} />;
 
   return (
     <main>
       <h1>Anime клуб</h1>
-      {user === null && <button onClick={login}>Google-ээр нэвтрэх</button>}
-      {user && member === null && (
+      {user === null && <Login />}
+      {user && !user.emailVerified && <Verify user={user} />}
+      {user?.emailVerified && member === null && (
         <>
           <p>{user.email} жагсаалтад алга. Админд хэлээрэй.</p>
           <button onClick={() => signOut(auth)}>Өөр хаягаар орох</button>
         </>
       )}
-      {(user === undefined || (user && member === undefined && !error)) && <p>Уншиж байна…</p>}
+      {(user === undefined || (user?.emailVerified && member === undefined && !error)) && <p>Уншиж байна…</p>}
       {error && <p role="alert">{error}</p>}
     </main>
+  );
+}
+
+const AUTH_ERRORS = {
+  "auth/invalid-credential": "Имэйл эсвэл нууц үг буруу байна.",
+  "auth/wrong-password": "Имэйл эсвэл нууц үг буруу байна.",
+  "auth/user-not-found": "Имэйл эсвэл нууц үг буруу байна.",
+  "auth/invalid-email": "Имэйл хаягаа шалгана уу.",
+  "auth/email-already-in-use": "Энэ имэйл бүртгэлтэй байна. Нэвтрэх эсвэл нууц үгээ сэргээнэ үү.",
+  "auth/weak-password": "Нууц үг 6-аас дээш тэмдэгттэй байна.",
+  "auth/too-many-requests": "Хэт олон оролдлоо. Түр хүлээнэ үү.",
+};
+const explain = (e) => AUTH_ERRORS[e.code] ?? `Болсонгүй (${e.code}).`;
+
+function Login() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [message, setMessage] = useState("");
+
+  const run = async (action) => {
+    setMessage("");
+    try {
+      await action();
+    } catch (e) {
+      setMessage(explain(e));
+    }
+  };
+
+  const signIn = (e) => {
+    e.preventDefault();
+    if (!email.trim() || !password) return setMessage("Имэйл, нууц үгээ бичнэ үү.");
+    run(() => signInWithEmailAndPassword(auth, email.trim(), password));
+  };
+
+  const signUp = () => {
+    if (!email.trim() || !password) return setMessage("Имэйл, нууц үгээ бичнэ үү.");
+    run(async () => {
+      const { user } = await createUserWithEmailAndPassword(auth, email.trim(), password);
+      await sendEmailVerification(user);
+    });
+  };
+
+  const reset = () => {
+    if (!email.trim()) return setMessage("Имэйлээ бичнэ үү.");
+    run(async () => {
+      await sendPasswordResetEmail(auth, email.trim());
+      setMessage("Бүртгэлтэй бол имэйлээр холбоос очно.");
+    });
+  };
+
+  return (
+    <>
+      <form onSubmit={signIn} noValidate>
+        <label>
+          Имэйл
+          <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
+        </label>
+        <label>
+          Нууц үг
+          <input type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+        </label>
+        <div className="row">
+          <button>Нэвтрэх</button>
+          <button type="button" onClick={signUp}>Бүртгүүлэх</button>
+          <button type="button" onClick={reset}>Нууц үгээ мартсан</button>
+        </div>
+      </form>
+      <button onClick={() => run(() => signInWithPopup(auth, new GoogleAuthProvider()))}>Google-ээр нэвтрэх</button>
+      {message && <p role="alert">{message}</p>}
+    </>
+  );
+}
+
+function Verify({ user }) {
+  const [message, setMessage] = useState("");
+
+  const check = async () => {
+    try {
+      await user.reload();
+      if (!user.emailVerified) return setMessage("Хараахан баталгаажаагүй байна.");
+      await user.getIdToken(true);
+      location.reload();
+    } catch (e) {
+      setMessage(explain(e));
+    }
+  };
+
+  const resend = () =>
+    sendEmailVerification(user).then(
+      () => setMessage("Дахин илгээлээ."),
+      (e) => setMessage(explain(e)),
+    );
+
+  return (
+    <>
+      <p>{user.email} рүү очсон холбоосыг дарна уу. Spam хавтсаа бас шалгаарай.</p>
+      <div className="row">
+        <button onClick={check}>Баталгаажуулсан</button>
+        <button onClick={resend}>Дахин илгээх</button>
+        <button onClick={() => signOut(auth)}>Гарах</button>
+      </div>
+      {message && <p role="status">{message}</p>}
+    </>
   );
 }
 

@@ -17,6 +17,7 @@ const app = initializeApp(
 );
 
 export const auth = getAuth(app);
+auth.languageCode = "mn";
 export const db = getFirestore(app);
 
 if (emulator) {
