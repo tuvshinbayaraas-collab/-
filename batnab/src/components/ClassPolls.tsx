@@ -59,19 +59,19 @@ export default function ClassPolls({uid, classId}: {uid: string; classId?: strin
   // Nothing to answer and not one who asks: no section.
   if (!lead && !shown.length && !undo.length) return null;
   return (
-    <section className="rounded-2xl border border-sky-500/30 bg-sky-500/5 p-4">
+    <section className="card">
       <div className="flex flex-wrap items-center gap-2">
         {/* Folds the whole section away (on this device); folded, how many are still to answer. */}
         <button type="button" onClick={fold} aria-expanded={!folded} className="flex min-w-0 flex-1 items-center gap-1.5 text-left">
-          <h2 className="flex flex-wrap items-center gap-x-1.5 text-xs font-semibold text-sky-300">
-            <Users size={14} /> Ангийн санал асуулга{shown.length ? ` (${shown.length})` : ''}
-            {folded && toAnswer > 0 && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] text-amber-300">{toAnswer} хариулаагүй</span>}
+          <h2 className="type-sub flex flex-wrap items-center gap-x-1.5 font-semibold">
+            <Users size={16} /> Ангийн санал асуулга{shown.length ? ` (${shown.length})` : ''}
+            {folded && toAnswer > 0 && <span className="rounded-full bg-neutral-800 px-2 py-0.5 text-xs text-neutral-50">{toAnswer} хариулаагүй</span>}
           </h2>
           <ChevronDown size={16} aria-hidden className={`ml-auto shrink-0 text-neutral-500 transition-transform ${folded ? '' : 'rotate-180'}`} />
         </button>
         {lead && !making && !folded && (
-          <button type="button" onClick={() => setMaking(true)} className="ml-auto flex items-center gap-1 rounded-full bg-sky-500/15 px-3 py-1 text-xs font-semibold text-sky-200 hover:bg-sky-500/25">
-            <Plus size={14} /> Асуулга гаргах
+          <button type="button" onClick={() => setMaking(true)} className="btn btn-quiet ml-auto">
+            <Plus size={16} /> Асуулга гаргах
           </button>
         )}
       </div>
@@ -80,7 +80,7 @@ export default function ClassPolls({uid, classId}: {uid: string; classId?: strin
       {making && <NewPoll cls={classId!} slot={freeSlot(mine)} onClose={() => setMaking(false)} />}
       {lead && !shown.length && !making && <p className="mt-1.5 text-sm text-neutral-400">Ангийнхнаасаа асуух зүйл байна уу? Асуулга гаргаад санал аваарай.</p>}
       {list.length > 0 && (
-        <ul className="mt-3 space-y-3">
+        <ul className="mt-2 divide-y divide-neutral-800">
           {list.map((p) => (
             <Card key={`${p.by}/${p.slot}/${p.id}`} poll={p} uid={uid} votes={votes} onDeclined={() => setJustNo([...justNo, p.id])} />
           ))}
@@ -89,12 +89,12 @@ export default function ClassPolls({uid, classId}: {uid: string; classId?: strin
       {undo.length > 0 && (
         <div className="mt-3 space-y-2">
           {undo.map((p) => (
-            <Declined key={p.id} q={p.q} tone="sky" onUndo={() => undeclineClassPoll(p).then(() => setJustNo(justNo.filter((x) => x !== p.id)))} />
+            <Declined key={p.id} q={p.q} onUndo={() => undeclineClassPoll(p).then(() => setJustNo(justNo.filter((x) => x !== p.id)))} />
           ))}
         </div>
       )}
       {shown.length > FIRST && (
-        <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="mt-2 flex items-center gap-1 rounded-full px-2.5 py-1 text-xs text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
+        <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="hit mt-2 flex items-center gap-1 rounded-full px-2.5 py-1 text-sm text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
           <ChevronDown size={14} className={`transition-transform ${all ? 'rotate-180' : ''}`} /> {all ? 'Цөөнийг харуулах' : `Бүгдийг харах (${shown.length})`}
         </button>
       )}
@@ -111,12 +111,12 @@ function NewPoll({cls, slot, onClose}: {cls: string; slot: string | null; onClos
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const filled = options.filter((o) => o.trim());
-  const field = 'w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 text-sm outline-none focus:border-sky-400';
+  const field = 'w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 text-sm outline-none focus:border-blue-400';
   if (!slot)
     return (
-      <div className="mt-3 flex items-start gap-2 rounded-xl bg-neutral-900/70 px-3 py-2.5 text-sm text-neutral-300">
+      <div className="mt-3 flex items-start gap-2 border-t border-neutral-800 pt-3 text-sm text-neutral-300">
         <span className="min-w-0 flex-1">Танд 3 асуулга байна. Шинийг гаргахын тулд нэгийг нь устгана уу.</span>
-        <button type="button" onClick={onClose} aria-label="Хаах" className="-m-1 rounded-full p-1 text-neutral-400 hover:bg-neutral-800">
+        <button type="button" onClick={onClose} aria-label="Хаах" className="hit -m-1 rounded-full p-1 text-neutral-400 hover:bg-neutral-800">
           <X size={16} />
         </button>
       </div>
@@ -134,14 +134,14 @@ function NewPoll({cls, slot, onClose}: {cls: string; slot: string | null; onClos
     }
   };
   return (
-    <form onSubmit={submit} className="mt-3 space-y-2 rounded-xl bg-neutral-900/70 p-3">
+    <form onSubmit={submit} className="mt-3 space-y-2 border-t border-neutral-800 pt-3">
       <textarea value={q} maxLength={200} rows={2} onChange={(e) => setQ(e.target.value)} placeholder="Асуулт, жишээ нь: Баасан гарагт ямар сэдвээр тэмцээн хийх вэ?" aria-label="Асуулт" className={`${field} resize-y py-2`} />
       {options.map((o, i) => (
         <div key={i} className="flex items-center gap-2">
           <span className="w-4 shrink-0 text-right text-xs text-neutral-500">{i + 1}.</span>
           <input value={o} maxLength={80} onChange={(e) => setOptions(options.map((x, j) => (j === i ? e.target.value : x)))} placeholder="Сонголт" aria-label={`${i + 1}-р сонголт`} className={`${field} py-1.5`} />
           {options.length > 2 && (
-            <button type="button" onClick={() => setOptions(options.filter((_, j) => j !== i))} aria-label="Сонголт хасах" className="rounded-lg p-1 text-neutral-500 hover:bg-neutral-800 hover:text-red-400">
+            <button type="button" onClick={() => setOptions(options.filter((_, j) => j !== i))} aria-label="Сонголт хасах" className="hit rounded-lg p-1 text-neutral-500 hover:bg-neutral-800 hover:text-red-400">
               <X size={15} />
             </button>
           )}
@@ -149,22 +149,22 @@ function NewPoll({cls, slot, onClose}: {cls: string; slot: string | null; onClos
       ))}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         {options.length < MAX_CLASS_OPTIONS && (
-          <button type="button" onClick={() => setOptions([...options, ''])} className="flex items-center gap-1 rounded-full px-2 py-1 text-xs text-sky-300 hover:bg-sky-500/10">
+          <button type="button" onClick={() => setOptions([...options, ''])} className="hit flex items-center gap-1 rounded-full px-2 py-1 text-sm text-blue-400 hover:bg-neutral-800">
             <Plus size={13} /> Сонголт нэмэх
           </button>
         )}
         {filled.length > 2 && (
           <label className="flex cursor-pointer items-center gap-2 text-xs text-neutral-300">
-            <input type="checkbox" checked={multi} onChange={(e) => setMulti(e.target.checked)} className="h-4 w-4 accent-sky-500" /> Хэд хэдийг сонгож болно
+            <input type="checkbox" checked={multi} onChange={(e) => setMulti(e.target.checked)} className="h-4 w-4 accent-blue-500" /> Хэд хэдийг сонгож болно
           </label>
         )}
       </div>
       {error && <p className="text-sm text-red-400">{error}</p>}
       <div className="flex flex-wrap items-center gap-2">
-        <button disabled={busy || !q.trim() || filled.length < 2} className="rounded-full bg-sky-500 px-4 py-1.5 text-sm font-semibold text-black hover:bg-sky-400 disabled:opacity-50">
+        <button disabled={busy || !q.trim() || filled.length < 2} className="btn btn-quiet">
           {busy ? 'Илгээж байна…' : 'Илгээх'}
         </button>
-        <button type="button" onClick={onClose} className="rounded-full px-3 py-1.5 text-sm text-neutral-400 hover:bg-neutral-800">
+        <button type="button" onClick={onClose} className="hit rounded-full px-3 py-1.5 text-sm text-neutral-400 hover:bg-neutral-800">
           Болих
         </button>
       </div>
@@ -206,11 +206,11 @@ function Card({poll, uid, votes, onDeclined}: {poll: ClassPoll; uid: string; vot
   };
   const top = Math.max(0, ...counts);
   return (
-    <li className="rounded-xl bg-neutral-900/70 p-3">
-      <FoldHead folded={folded} onFold={fold} q={poll.q} status={had ? 'Хариулсан' : poll.closed ? 'Хаагдсан' : 'Хариулаагүй'} done={!!had || poll.closed > 0} tone="sky">
-        <span className={`font-normal ${own ? 'font-semibold text-sky-300' : 'text-neutral-400'}`}>{own ? 'Таны асуулга' : 'Ангийн сурагч'}</span>
-        <span className="font-normal text-neutral-400">· {dayLabel(poll.at)}</span>
-        {poll.multi && asking && !folded && <span className="font-normal text-neutral-400">· хэдийг ч сонгож болно</span>}
+    <li className="py-3 first:pt-1 last:pb-0">
+      <FoldHead folded={folded} onFold={fold} q={poll.q} status={had ? 'Хариулсан' : poll.closed ? 'Хаагдсан' : 'Хариулаагүй'} done={!!had || poll.closed > 0}>
+        <span className={own ? 'font-semibold text-neutral-100' : 'font-normal'}>{own ? 'Таны асуулга' : 'Ангийн сурагч'}</span>
+        <span className="font-normal">· {dayLabel(poll.at)}</span>
+        {poll.multi && asking && !folded && <span className="font-normal">· хэдийг ч сонгож болно</span>}
         {poll.closed > 0 && !folded && (
           <span className="flex items-center gap-1 rounded-full bg-neutral-800 px-2 py-0.5 text-[11px] font-medium text-neutral-300">
             <Lock size={11} /> Хаагдсан
@@ -229,9 +229,9 @@ function Card({poll, uid, votes, onDeclined}: {poll: ClassPoll; uid: string; vot
                   role={poll.multi ? 'checkbox' : 'radio'}
                   aria-checked={on}
                   onClick={() => toggle(i)}
-                  className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-sm transition-colors ${on ? 'border-sky-400 bg-sky-500/20 text-neutral-50' : 'border-neutral-700 bg-neutral-950/60 text-neutral-200 hover:border-neutral-500'}`}
+                  className={`flex min-h-11 items-center gap-2.5 rounded-xl border px-3 py-2 text-left text-sm transition-colors ${on ? 'border-blue-400 bg-blue-500/15 text-neutral-50' : 'border-neutral-700 text-neutral-200 hover:border-neutral-500'}`}
                 >
-                  <span className={`flex h-5 w-5 shrink-0 items-center justify-center border-2 ${poll.multi ? 'rounded-md' : 'rounded-full'} ${on ? 'border-sky-400 bg-sky-400 text-black' : 'border-neutral-500'}`}>
+                  <span className={`flex h-5 w-5 shrink-0 items-center justify-center border-2 ${poll.multi ? 'rounded-md' : 'rounded-full'} ${on ? 'border-blue-500 bg-blue-500 text-black' : 'border-neutral-500'}`}>
                     {on && <Check size={13} strokeWidth={3} />}
                   </span>
                   <span className="min-w-0 break-words">{o}</span>
@@ -240,16 +240,16 @@ function Card({poll, uid, votes, onDeclined}: {poll: ClassPoll; uid: string; vot
             })}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={send} disabled={busy || !chosen.length} className="rounded-full bg-sky-500 px-4 py-1.5 text-sm font-semibold text-black hover:bg-sky-400 disabled:opacity-50">
+            <button type="button" onClick={send} disabled={busy || !chosen.length} className="btn btn-quiet">
               {busy ? 'Илгээж байна…' : had ? 'Шинэчлэх' : 'Илгээх'}
             </button>
             {had && (
-              <button type="button" onClick={() => (setEditing(false), setPicked(null))} className="rounded-full px-3 py-1.5 text-sm text-neutral-400 hover:bg-neutral-800">
+              <button type="button" onClick={() => (setEditing(false), setPicked(null))} className="hit rounded-full px-3 py-1.5 text-sm text-neutral-400 hover:bg-neutral-800">
                 Болих
               </button>
             )}
             {!had && !own && (
-              <button type="button" disabled={busy} onClick={() => void act(() => declineClassPoll(poll)).then((ok) => ok && onDeclined())} className="rounded-full px-3 py-1.5 text-sm text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
+              <button type="button" disabled={busy} onClick={() => void act(() => declineClassPoll(poll)).then((ok) => ok && onDeclined())} className="hit rounded-full px-3 py-1.5 text-sm text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
                 Хариулахгүй
               </button>
             )}
@@ -266,7 +266,7 @@ function Card({poll, uid, votes, onDeclined}: {poll: ClassPoll; uid: string; vot
                 <li key={i} className="text-sm">
                   <div className="flex flex-wrap items-baseline gap-x-2">
                     <span className={`flex min-w-[8rem] flex-1 items-center gap-1 break-words ${counts[i] === top && top > 0 ? 'font-semibold' : ''}`}>
-                      {me && <Check size={14} className="shrink-0 text-sky-300" aria-label="Таны сонголт" />}
+                      {me && <Check size={14} className="shrink-0 text-blue-300" aria-label="Таны сонголт" />}
                       {o}
                     </span>
                     <span className="ml-auto shrink-0 tabular-nums text-neutral-400">
@@ -274,7 +274,7 @@ function Card({poll, uid, votes, onDeclined}: {poll: ClassPoll; uid: string; vot
                     </span>
                   </div>
                   <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-neutral-800">
-                    <div className={`bar h-full rounded-full ${me ? 'bg-sky-300' : 'bg-sky-500/70'}`} style={{transform: `translateX(${pct - 100}%)`}} />
+                    <div className={`bar h-full rounded-full ${me ? 'bg-blue-500' : 'bg-neutral-600'}`} style={{transform: `translateX(${pct - 100}%)`}} />
                   </div>
                 </li>
               );
@@ -285,19 +285,19 @@ function Card({poll, uid, votes, onDeclined}: {poll: ClassPoll; uid: string; vot
       )}
       {!folded && error && <p className="mt-1.5 text-sm text-red-400">{error}</p>}
       {!folded && (own || (had && !asking && !poll.closed)) && (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-sm">
           {had && !asking && !poll.closed && (
-            <button type="button" onClick={() => setEditing(true)} className="flex items-center gap-1 rounded-full px-2.5 py-1 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
+            <button type="button" onClick={() => setEditing(true)} className="hit flex items-center gap-1 rounded-full px-2.5 py-1 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
               <ChevronDown size={13} /> Өөрчлөх
             </button>
           )}
           {own && !poll.closed && (
-            <button type="button" disabled={busy} onClick={() => confirm('Асуулгыг хаах уу? Хаасны дараа санал өгөх, өөрчлөх боломжгүй.') && act(() => closeClassPoll(poll))} className="flex items-center gap-1 rounded-full px-2.5 py-1 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
+            <button type="button" disabled={busy} onClick={() => confirm('Асуулгыг хаах уу? Хаасны дараа санал өгөх, өөрчлөх боломжгүй.') && act(() => closeClassPoll(poll))} className="hit flex items-center gap-1 rounded-full px-2.5 py-1 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
               <Lock size={13} /> Хаах
             </button>
           )}
           {own && (
-            <button type="button" disabled={busy} onClick={() => confirm('Асуулгыг хариултуудтай нь устгах уу?') && act(() => deleteClassPoll(poll))} className="ml-auto flex items-center gap-1 rounded-full px-2.5 py-1 text-neutral-500 hover:bg-neutral-800 hover:text-red-400">
+            <button type="button" disabled={busy} onClick={() => confirm('Асуулгыг хариултуудтай нь устгах уу?') && act(() => deleteClassPoll(poll))} className="hit ml-auto flex items-center gap-1 rounded-full px-2.5 py-1 text-neutral-500 hover:bg-neutral-800 hover:text-red-400">
               <Trash2 size={13} /> Устгах
             </button>
           )}

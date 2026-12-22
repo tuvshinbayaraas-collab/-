@@ -59,8 +59,11 @@ export const assignmentTitle = (a: Assignment, topics: Topic[] | null) => (a.kin
 export const assignmentFor = (a: Assignment, topics: Topic[], classId: string | undefined) =>
   forClass(a.classes, classId) && (a.kind === 'test' ? !!testInfo(a.ref) : topics.some((t) => t.id === a.ref && forClassOf(t, classId)));
 
-/** The top of a student's home page: notes from the teacher, polls, assignments, today's practice, the notebook, answers. */
-export default function Today({uid, classId}: {uid: string; classId?: string}) {
+/**
+ * The top of a student's home page: notes from the teacher, polls, assignments, today's practice, the notebook, answers.
+ * `examOn`: an exam is running, so it is the page's main thing and nothing here is.
+ */
+export default function Today({uid, classId, examOn}: {uid: string; classId?: string; examOn?: boolean}) {
   const now = useNow(60_000);
   const announcements = useAnnouncements();
   const assignments = useAssignments();
@@ -93,54 +96,57 @@ export default function Today({uid, classId}: {uid: string; classId?: string}) {
     }
   };
 
+  const liveNow = liveOn(live, now) && forClass(live.classes, classId) ? live : null;
   return (
-    <div className="mt-5 space-y-3">
-      {liveOn(live, now) && forClass(live.classes, classId) && (
-        <Link href="/live" className="flex items-center gap-3 rounded-2xl bg-pink-500 p-4 text-black hover:bg-pink-400">
-          <Zap size={24} className="shrink-0" />
+    <div className="mt-4 space-y-3">
+      {liveNow && (
+        <Link href="/live" className={`flex flex-wrap items-center gap-3 ${examOn ? 'card' : 'card-main'}`}>
+          <Zap size={24} className="shrink-0 text-neutral-300" />
           <span className="min-w-0 flex-1">
-            <span className="block font-bold">Шууд тэмцээн эхэллээ!</span>
-            <span className="block truncate text-sm">{live.title} · нэгдэх</span>
+            <span className="type-section block">Шууд тэмцээн эхэллээ!</span>
+            <span className="type-sub block break-words">{liveNow.title}</span>
           </span>
-          <ChevronRight size={20} />
+          <span className={`btn ${examOn ? 'btn-quiet' : 'btn-main'}`}>
+            Нэгдэх <ChevronRight size={18} />
+          </span>
         </Link>
       )}
       {notes.map((a) => (
-        <div key={a.id} className="flex gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4">
-          <Megaphone size={20} className="mt-0.5 shrink-0 text-amber-300" />
+        <div key={a.id} className="card flex gap-3">
+          <Megaphone size={20} className="mt-0.5 shrink-0 text-neutral-400" />
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold text-amber-300">Багшийн зарлал · {dayLabel(a.at)}</p>
-            <p className="mt-1 whitespace-pre-wrap text-sm text-neutral-100">{a.text}</p>
+            <p className="type-sub font-semibold">Багшийн зарлал · {dayLabel(a.at)}</p>
+            <p className="mt-1 whitespace-pre-wrap text-sm text-neutral-100 break-words">{a.text}</p>
           </div>
-          <button onClick={() => hide(a.id)} aria-label="Нуух" className="-mr-1 -mt-1 h-fit rounded-full p-1.5 text-neutral-400 hover:bg-neutral-800">
+          <button onClick={() => hide(a.id)} aria-label="Нуух" className="hit -mr-1 -mt-1 h-fit rounded-full p-1.5 text-neutral-400 hover:bg-neutral-800">
             <X size={16} />
           </button>
         </div>
       ))}
 
       {classNotes.map((n) => (
-        <div key={n.nid} className="flex gap-3 rounded-2xl border border-teal-500/30 bg-teal-500/10 p-4">
-          <BadgeCheck size={20} className="mt-0.5 shrink-0 text-teal-300" />
+        <div key={n.nid} className="card flex gap-3">
+          <BadgeCheck size={20} className="mt-0.5 shrink-0 text-neutral-400" />
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-semibold text-teal-300">
+            <p className="type-sub font-semibold">
               Ангийн дарга {n.name} · {dayLabel(n.at)}
             </p>
             <p className="mt-1 whitespace-pre-wrap text-sm text-neutral-100 break-words">{n.text}</p>
           </div>
-          <button onClick={() => hide(`cn:${n.nid}:${n.at}`)} aria-label="Нуух" className="-mr-1 -mt-1 h-fit rounded-full p-1.5 text-neutral-400 hover:bg-neutral-800">
+          <button onClick={() => hide(`cn:${n.nid}:${n.at}`)} aria-label="Нуух" className="hit -mr-1 -mt-1 h-fit rounded-full p-1.5 text-neutral-400 hover:bg-neutral-800">
             <X size={16} />
           </button>
         </div>
       ))}
 
       {lead && (
-        <Link href={toHelp > 0 ? '/lead?tab=help' : '/lead'} className="flex items-center gap-3 rounded-2xl border border-teal-500/30 bg-teal-500/10 p-4 hover:bg-teal-500/15">
-          <BadgeCheck size={22} className="shrink-0 text-teal-300" />
+        <Link href={toHelp > 0 ? '/lead?tab=help' : '/lead'} className="card flex items-center gap-3 hover:bg-neutral-800">
+          <BadgeCheck size={22} className="shrink-0 text-neutral-400" />
           <span className="min-w-0 flex-1">
             <span className="block font-semibold">Ангийн даргын самбар</span>
-            <span className="block text-xs text-neutral-400">{toHelp > 0 ? `${toHelp} асуулт таны тайлбарыг хүлээж байна` : 'Сануулга, зарлал, ангийнхандаа туслах, бодлогын алдаа'}</span>
+            <span className="type-sub block">{toHelp > 0 ? `${toHelp} асуулт таны тайлбарыг хүлээж байна` : 'Сануулга, зарлал, ангийнхандаа туслах, бодлогын алдаа'}</span>
           </span>
-          {toHelp > 0 && <span className="min-w-6 rounded-full bg-teal-400 px-1.5 text-center text-xs font-bold leading-6 text-black">{toHelp}</span>}
+          {toHelp > 0 && <span className="min-w-6 rounded-full bg-blue-500 px-1.5 text-center text-xs font-bold leading-6 text-black">{toHelp}</span>}
           <ChevronRight size={18} className="shrink-0 text-neutral-500" />
         </Link>
       )}
@@ -149,9 +155,9 @@ export default function Today({uid, classId}: {uid: string; classId?: string}) {
       <ClassPolls uid={uid} classId={classId} />
 
       {tasks.length > 0 && (
-        <section className="rounded-2xl bg-neutral-900 p-4">
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-neutral-300">
-            <ClipboardList size={16} /> Даалгавар
+        <section className="card">
+          <h2 className="type-section flex items-center gap-2">
+            <ClipboardList size={18} className="text-neutral-400" /> Даалгавар
           </h2>
           <ul className="mt-2 divide-y divide-neutral-800">
             {tasks.map((a) => {
@@ -170,7 +176,7 @@ export default function Today({uid, classId}: {uid: string; classId?: string}) {
                         {a.kind === 'test' ? 'Тест: ' : 'Сэдэв: '}
                         {assignmentTitle(a, topics)}
                       </span>
-                      <span className={`block text-xs ${over ? 'text-red-400' : 'text-neutral-500'}`}>
+                      <span className={`block text-sm ${over ? 'text-red-400' : 'text-neutral-400'}`}>
                         {st.done ? (st.late ? 'Хоцорч хийсэн' : 'Хийсэн') : dueLeft(a.due, now)}
                         {!st.done && a.kind === 'topic' && st.total > 0 && ` · ${st.count}/${st.total}`}
                       </span>
@@ -184,7 +190,7 @@ export default function Today({uid, classId}: {uid: string; classId?: string}) {
         </section>
       )}
 
-      <DailyCard uid={uid} classId={classId} />
+      <DailyCard uid={uid} classId={classId} quiet={examOn || !!liveNow} />
 
       {/* On a computer they're down the side of the page, with their names (Home). */}
       {!wide && <Shortcuts uid={uid} full={prefs.fullCards} />}
@@ -192,33 +198,38 @@ export default function Today({uid, classId}: {uid: string; classId?: string}) {
   );
 }
 
-/** «Өдрийн дасгал»: the one thing to do each day, and under it the class's week of it (ClassGoal). */
-function DailyCard({uid, classId}: {uid: string; classId?: string}) {
+/**
+ * «Өдрийн дасгал»: the one thing to do each day, and under it the class's week of it (ClassGoal). Until it is done it
+ * is the page's main card with the filled button, unless something running now is (`quiet`: an exam, a live quiz).
+ */
+function DailyCard({uid, classId, quiet}: {uid: string; classId?: string; quiet?: boolean}) {
   const stats = useStats(uid);
   const settings = useSettings();
   const streak = liveStreak(stats);
   const done = doneToday(stats);
   const goal = !!classId && !!settings?.classGoal;
+  const main = !done && !quiet;
   return (
-    <section aria-labelledby="daily-card" className="@container rounded-2xl bg-neutral-900 p-4" data-today={done ? 'done' : 'todo'}>
-      {/* Words wrap whole: on a narrow card (a small phone, big text) the button goes under the name, the card's width. */}
-      <div className="flex flex-wrap items-center gap-3">
-        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${streak ? 'bg-orange-500/15 text-orange-300' : 'bg-neutral-800 text-neutral-400'}`}>
-          {done ? <CheckCircle2 size={20} className="text-green-400" /> : <Flame size={20} />}
-        </span>
-        <div className="flex-1">
-          <h2 id="daily-card" className="font-semibold">
-            Өдрийн дасгал{streak > 0 && <span className="ml-2 tabular-nums text-orange-300">🔥 {streak}</span>}
-          </h2>
-          <p className="text-sm text-neutral-400">{done ? (goal ? 'Өнөөдөр хийсэн. Ангидаа 1 өдөр нэмсэн.' : 'Өнөөдөр хийсэн.') : goal ? 'Хийвэл ангидаа +1 өдөр' : 'Өдөр бүр хэдэн бодлого'}</p>
-        </div>
-        {!done && (
-          <Link href="/daily" className="flex min-h-11 w-full shrink-0 items-center justify-center gap-1 rounded-xl bg-orange-500 px-4 text-sm font-semibold text-black hover:bg-orange-400 @[22rem]:w-auto">
-            Эхлэх
-            <ChevronRight size={18} />
-          </Link>
+    <section aria-labelledby="daily-card" className={main ? 'card-main' : 'card'} data-today={done ? 'done' : 'todo'}>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h2 id="daily-card" className="type-section flex items-center gap-2">
+          {done && <CheckCircle2 size={20} className="shrink-0 text-green-400" />}
+          Өдрийн дасгал
+        </h2>
+        {streak > 0 && (
+          <span className="flex items-center gap-1 text-base font-bold tabular-nums text-orange-300">
+            <Flame size={18} aria-hidden /> <span className="sr-only">Цуваа </span>
+            {streak}
+          </span>
         )}
       </div>
+      <p className="type-sub mt-0.5">{done ? (goal ? 'Өнөөдөр хийсэн. Ангидаа 1 өдөр нэмсэн.' : 'Өнөөдөр хийсэн.') : goal ? 'Хийвэл ангидаа +1 өдөр' : 'Өдөр бүр хэдэн бодлого'}</p>
+      {!done && (
+        <Link href="/daily" className={`btn press mt-3 w-full ${main ? 'btn-main' : 'btn-quiet'}`}>
+          Эхлэх
+          <ChevronRight size={18} />
+        </Link>
+      )}
       {goal && <ClassGoal uid={uid} cls={classId} />}
     </section>
   );
@@ -238,24 +249,14 @@ function useShortcuts(uid: string) {
       icon: NotebookPen,
       title: 'Алдааны дэвтэр',
       text: due ? `${due} бодлого давтах` : 'Өнөөдөр давтах зүйл алга',
-      hot: due > 0,
-      lit: due > 0,
       badge: due,
-      hotBg: 'bg-rose-500/10 hover:bg-rose-500/15',
-      tone: 'text-rose-300',
-      badgeBg: 'bg-rose-500',
     },
     {
       href: '/questions',
       icon: MessageCircleQuestion,
       title: 'Асуултууд',
       text: replies ? `Багш ${replies} асуултад хариулсан` : 'Багшаас асуух',
-      hot: replies > 0,
-      lit: replies > 0,
       badge: replies,
-      hotBg: 'bg-sky-500/10 hover:bg-sky-500/15',
-      tone: 'text-sky-300',
-      badgeBg: 'bg-sky-500',
     },
   ];
 }
@@ -270,13 +271,13 @@ export function Shortcuts({uid, full, stack, className = ''}: {uid: string; full
     return (
       <div className={`grid gap-3 ${stack ? '' : 'sm:grid-cols-3'} ${className}`}>
         {cards.map((c) => (
-          <Link key={c.href} href={c.href} className={`flex items-center gap-3 rounded-2xl p-4 ${c.hot ? c.hotBg : 'bg-neutral-900 hover:bg-neutral-800'}`}>
-            <c.icon size={22} className={`shrink-0 ${c.lit ? c.tone : 'text-neutral-500'}`} />
+          <Link key={c.href} href={c.href} className="card flex items-center gap-3 hover:bg-neutral-800">
+            <c.icon size={22} className={`shrink-0 ${c.badge > 0 ? 'text-neutral-100' : 'text-neutral-500'}`} />
             <span className="min-w-0 flex-1">
               <span className="block font-semibold">{c.title}</span>
-              <span className="block text-xs text-neutral-400">{c.text}</span>
+              <span className="type-sub block">{c.text}</span>
             </span>
-            {stack && c.badge > 0 && <span className={`min-w-6 rounded-full px-1.5 text-center text-xs font-bold leading-6 text-black ${c.badgeBg}`}>{c.badge}</span>}
+            {stack && c.badge > 0 && <span className="min-w-6 rounded-full bg-blue-500 px-1.5 text-center text-xs font-bold leading-6 text-black">{c.badge}</span>}
           </Link>
         ))}
       </div>
@@ -289,12 +290,12 @@ export function Shortcuts({uid, full, stack, className = ''}: {uid: string; full
           href={c.href}
           title={`${c.title}: ${c.text}`}
           aria-label={`${c.title}: ${c.text}`}
-          className={`relative flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 py-2.5 ${c.hot ? c.hotBg : 'bg-neutral-900 hover:bg-neutral-800'}`}
+          className="card relative flex min-w-0 flex-col items-center justify-center gap-1 px-1 py-3 hover:bg-neutral-800"
         >
-          <c.icon size={22} className={c.lit ? c.tone : 'text-neutral-500'} />
+          <c.icon size={22} className={c.badge > 0 ? 'text-neutral-100' : 'text-neutral-500'} />
           {/* The name under the sign: a sign alone doesn't say where it goes. */}
-          <span className="max-w-full text-center text-xs text-neutral-300">{c.title}</span>
-          {c.badge > 0 && <span className={`absolute right-2 top-1.5 min-w-5 rounded-full px-1.5 text-center text-[11px] font-bold leading-5 text-black ${c.badgeBg}`}>{c.badge}</span>}
+          <span className="max-w-full text-center text-sm text-neutral-300">{c.title}</span>
+          {c.badge > 0 && <span className="absolute right-2 top-2 min-w-5 rounded-full bg-blue-500 px-1.5 text-center text-xs font-bold leading-5 text-black">{c.badge}</span>}
         </Link>
       ))}
     </div>

@@ -565,6 +565,108 @@
   }
 }
 
+/* The design system (README «Дизайн»): a few type sizes, three levels of card, two buttons, and the number line
+   (components/Track). Utilities on an element still win over these. */
+:root {
+  --hairline: var(--color-neutral-800);
+}
+:root[data-theme='light'] {
+  --hairline: var(--color-neutral-700);
+}
+@layer components {
+  .type-title {
+    @apply text-2xl font-bold leading-tight;
+  }
+  .type-section {
+    @apply text-base font-semibold;
+  }
+  .type-body {
+    @apply text-base;
+  }
+  .type-sub {
+    @apply text-sm text-neutral-400;
+  }
+
+  /* The one thing to do on the page. */
+  .card-main {
+    @apply rounded-2xl p-4;
+    background-color: var(--color-neutral-900);
+    border: 1px solid var(--color-blue-500);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-blue-500) 12%, var(--color-neutral-900));
+      border-color: color-mix(in oklab, var(--color-blue-500) 70%, transparent);
+    }
+  }
+  .card {
+    @apply rounded-2xl bg-neutral-900 p-4;
+  }
+  /* Rows without a background, a hairline between them: a list of `row`s inside `rows`. */
+  .rows {
+    border-top: 1px solid var(--hairline);
+  }
+  .row {
+    @apply flex min-h-11 items-center gap-3 py-3;
+    border-bottom: 1px solid var(--hairline);
+  }
+
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-center text-sm font-semibold disabled:opacity-50;
+  }
+  /* Filled: one on a screen at most. */
+  .btn-main {
+    @apply bg-blue-500 text-black;
+  }
+  .btn-quiet {
+    @apply border border-neutral-700 bg-neutral-800 text-neutral-50;
+  }
+  @media (hover: hover) {
+    .btn-main:not(:disabled):hover,
+    a:hover > .btn-main {
+      filter: brightness(1.1);
+    }
+    .btn-quiet:not(:disabled):hover,
+    a:hover > .btn-quiet {
+      @apply border-neutral-600;
+    }
+  }
+
+  /* The number line: a tick at each step, the part done drawn over it and slid by transform. */
+  .track {
+    position: relative;
+    display: block;
+    height: 0.75rem;
+  }
+  /* The ticks (their spacing is set by the component), and the baseline they stand on. */
+  .track-ticks {
+    position: absolute;
+    inset: 0;
+    background-repeat: repeat-x, no-repeat;
+    background-position: left center, right center;
+  }
+  .track-ticks::before {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: calc(50% - 1px);
+    height: 2px;
+    background: var(--color-neutral-700);
+  }
+  .track-clip {
+    position: absolute;
+    inset-inline: 0;
+    top: calc(50% - 3px);
+    height: 6px;
+    overflow: hidden;
+    border-radius: 9999px;
+  }
+  .track-fill {
+    display: block;
+    height: 100%;
+    border-radius: 9999px;
+    transition: transform 0.2s var(--ease-out);
+  }
+}
+
 /* «Бодоо» (components/Buddy.tsx): which face goes with which mood, then how it moves. Moves only by transform. */
 .bd .bd-fig,
 .bd .bd-shade { transform-box: view-box; transform-origin: 60px 110px; }

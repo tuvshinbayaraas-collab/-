@@ -13,6 +13,7 @@ import {untilReset} from '../lib/week';
 import {METAL} from './MedalBadge';
 import {celebrate} from './Perfect';
 import Sheet from './Sheet';
+import Track from './Track';
 
 /** The class's week as the page shows it (null while loading, or when there's none: no class, or turned off). */
 function useClassGoal(uid: string, cls: string | undefined) {
@@ -53,14 +54,12 @@ export function Steps({count, n}: {count: number; n: number}) {
     <ol className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))] gap-2">
       {steps.map((s, i) => {
         const from = i ? steps[i - 1].goal : 0;
-        const fill = Math.min(1, Math.max(0, (count - from) / (s.goal - from)));
         const got = count >= s.goal;
         return (
           <li key={s.id} className="min-w-0">
-            <div className="h-2 overflow-hidden rounded-full bg-neutral-800">
-              <div className="bar h-full rounded-full" style={{background: METAL[s.place].lo, transform: `translateX(${fill * 100 - 100}%)`}} />
-            </div>
-            <p className="mt-1.5 flex flex-wrap items-center gap-x-1 text-xs">
+            {/* One tick for each day of this step (every 5th when they'd crowd the column). */}
+            <Track value={count - from} total={s.goal - from} tone={METAL[s.place].lo} ticks={8} />
+            <p className="mt-1 flex flex-wrap items-center gap-x-1 text-xs">
               <Coin place={s.place} got={got} />
               <span className={got ? 'font-semibold text-neutral-100' : 'text-neutral-400'}>{s.name}</span>
               <span className="tabular-nums text-neutral-500">{s.goal}</span>
@@ -111,9 +110,9 @@ export default function ClassGoal({uid, cls}: {uid: string; cls?: string}) {
     <div className="mt-4 border-t border-neutral-800 pt-3" data-class-goal>
       <div className="flex flex-wrap items-center justify-between gap-x-3">
         <h3 className="flex items-center gap-2 text-sm font-semibold">
-          <Users size={16} className="shrink-0 text-emerald-300" /> Ангийн зорилго
+          <Users size={16} className="shrink-0 text-neutral-400" /> Ангийн зорилго
         </h3>
-        <button onClick={() => setOpen(true)} className="hit text-sm font-medium text-emerald-300 hover:underline">
+        <button onClick={() => setOpen(true)} className="hit text-sm font-medium text-blue-400 hover:underline">
           Хэн нэмсэн
         </button>
       </div>
@@ -143,7 +142,7 @@ function Details({g, uid, name, onClose}: {g: Goal; uid: string; name?: string; 
         <ul className="mt-1 divide-y divide-neutral-800" data-class-goal-list>
           {by.map(([who, n]) => (
             <li key={who} className="flex flex-wrap items-center justify-between gap-x-3 py-2">
-              <span className={`flex-1 ${who === uid ? 'font-semibold text-emerald-300' : ''}`}>{who === uid ? 'Чи' : (g.roster[who] ?? 'Ангийн сурагч')}</span>
+              <span className={`flex-1 ${who === uid ? 'font-semibold text-blue-300' : ''}`}>{who === uid ? 'Чи' : (g.roster[who] ?? 'Ангийн сурагч')}</span>
               <span className="shrink-0 text-sm tabular-nums text-neutral-400">{n} өдөр</span>
             </li>
           ))}
@@ -182,7 +181,7 @@ export function ClassGoalNote({uid, cls}: {uid: string; cls?: string}) {
   const where = `Анги ${g.week.count} өдөртэй, ${standing(g.week.count, g.n)}.`;
   return (
     <p className="mt-3 flex items-start gap-2 text-sm text-neutral-300" data-class-goal-note>
-      <Users size={16} className="mt-0.5 shrink-0 text-emerald-300" />
+      <Users size={16} className="mt-0.5 shrink-0 text-neutral-400" />
       <span className="min-w-0">{g.mine ? `Чи өнөөдөр ангидаа 1 өдөр нэмсэн. ${where}` : `Дуусгавал ангидаа 1 өдөр нэмнэ. ${where}`}</span>
     </p>
   );
