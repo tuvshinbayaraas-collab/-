@@ -11,6 +11,7 @@ import {useStats} from '../lib/stats';
 import {dayLabel, serverNow} from '../lib/time';
 import {forClassOf, readKey, useMarks, useProgress, useTopics, verdict} from '../lib/topics';
 import Loading from '../components/Loading';
+import PageHeader from '../components/PageHeader';
 
 const PAGE = 3;
 const when = whenNext;
@@ -83,7 +84,7 @@ export default function Mistakes() {
       type="button"
       onClick={() => setTab(t)}
       aria-pressed={tab === t}
-      className={`hit min-h-[44px] min-w-0 rounded-2xl px-1.5 py-3 text-center sm:p-4 ${tab === t ? 'bg-neutral-800 ring-1 ring-neutral-600' : 'bg-neutral-900 hover:bg-neutral-800/70'}`}
+      className={`hit min-h-[44px] min-w-0 rounded-2xl px-1.5 py-3 text-center sm:p-4 ${tab === t ? 'bg-blue-500/15 ring-1 ring-blue-500/70' : 'bg-neutral-900 hover:bg-neutral-800'}`}
     >
       {ready ? <p className={`text-2xl font-bold tabular-nums ${tone}`}>{value}</p> : <p className="mx-auto my-1 h-6 w-6 animate-pulse rounded bg-neutral-800" aria-hidden />}
       <p className="text-xs text-neutral-400">{label}</p>
@@ -93,27 +94,27 @@ export default function Mistakes() {
 
   return (
     <div className="mx-auto max-w-3xl py-4 sm:py-6">
-      <header className="flex items-center gap-3">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-rose-500/15 text-rose-300">
-          <NotebookPen size={24} />
-        </span>
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold">Алдааны дэвтэр</h1>
-          <p className="text-sm text-neutral-400">Алдсан бодлого энд цуглаж, дахин гарна.</p>
-          <details className="text-sm text-neutral-400">
-            <summary className="hit cursor-pointer text-blue-400 hover:underline">Дэлгэрэнгүй</summary>
-            <p className="pb-2">
-              Маргааш, 3, 7 хоногийн дараа дахин гарна. {STEPS} удаа зөв бодвол «Сурсан»-д орно.
-            </p>
-          </details>
-        </div>
-      </header>
+      <PageHeader title="Алдааны дэвтэр" />
+      <details className="group type-sub">
+        <summary className="hit cursor-pointer list-none hover:text-neutral-200 [&::-webkit-details-marker]:hidden">
+          Алдсан бодлого энд цуглаж, дахин{' '}
+          <span className="whitespace-nowrap">
+            гарна. <ChevronDown size={16} aria-hidden className="inline transition-transform group-open:rotate-180 motion-reduce:transition-none" />
+          </span>
+        </summary>
+        <p className="pb-1 pt-1">
+          Маргааш, 3, 7 хоногийн дараа дахин гарна. {STEPS} удаа зөв бодвол «Сурсан»-д орно.
+        </p>
+      </details>
 
-      <div className="mt-5 grid grid-cols-4 gap-2 sm:gap-3">
-        {tile('due', 'Өнөөдөр давтах', dueCount, 'text-rose-300')}
-        {tile('all', 'Дэвтэрт', there.filter((m) => !m.done).length)}
-        {tile('learned', 'Сурсан', learnedCount, 'text-green-400')}
-        {tile('notes', 'Тэмдэглэл', notes.length, 'text-amber-300')}
+      {/* Four across where the names fit whole, else two by two (a small phone, big text). */}
+      <div className="@container mt-4">
+        <div className="grid grid-cols-2 gap-2 @[20rem]:grid-cols-4 sm:gap-3">
+          {tile('due', 'Өнөөдөр давтах', dueCount)}
+          {tile('all', 'Дэвтэрт', there.filter((m) => !m.done).length)}
+          {tile('learned', 'Сурсан', learnedCount, 'text-green-400')}
+          {tile('notes', 'Тэмдэглэл', notes.length)}
+        </div>
       </div>
 
       {ready && (chips.length > 1 || whys.length > 0 || !!topic) && (

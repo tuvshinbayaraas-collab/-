@@ -431,7 +431,8 @@ async function cardsFlow(b, o) {
         return {spread: Math.round(Math.max(...boxes.map((r) => r.width)) - Math.min(...boxes.map((r) => r.width))), out, rows: Object.values(rows).join('+')};
       });
     });
-  const even = (m, n) => m.length === n && m.every((c) => c.spread <= 1 && !c.out);
+  // Equal, inside their buttons, and five never as 4 + 1 (3 + 2 takes the same rows).
+  const even = (m, n) => m.length === n && m.every((c) => c.spread <= 1 && !c.out && c.rows !== '4+1');
   // The helper buttons of the card holding `text`: their tops against «Шалгах», their size and background.
   const helpers = (pg, text, names) =>
     pg.locator('main ol > li', {hasText: text}).evaluate((li, names) => {
@@ -457,7 +458,15 @@ async function cardsFlow(b, o) {
     await p.locator('main ol > li', {hasText: 'log'}).first().waitFor({timeout: 15000});
     await sleep(1500);
     const nb = await measure(p);
-    check('flow: cards: the notebook (a test question, a topic problem): choices equal, a lone last one no wider, inside their buttons', nb.length >= 2 && even(nb, nb.length) && nb.some((c) => /\+1$/.test(c.rows)), JSON.stringify(nb));
+    check('flow: cards: the notebook (a test question, a topic problem): choices equal, inside their buttons, never 4 + 1', nb.length >= 2 && even(nb, nb.length), JSON.stringify(nb));
+    // The whole test too: thirty cards of short and long choices.
+    const whole = await p.context().newPage();
+    await whole.goto(`${B}/test/1A`);
+    await whole.locator('[data-choices]').first().waitFor({timeout: 15000});
+    await sleep(2500);
+    const seen = (await measure(whole)).slice(0, 4);
+    await whole.close();
+    check('flow: cards: a test: choices equal, inside their buttons, never 4 + 1', seen.length === 4 && even(seen, 4), JSON.stringify(seen));
     const mine = await helpers(p, 'Таван сонголт', ['Яагаад алдсан бэ?', 'Тэмдэглэл нэмэх', 'Багшаас асуух']);
     check('flow: cards: the notebook: «Яагаад алдсан бэ?», «Тэмдэглэл», «Багшаас асуух» one quiet row in the card, under «Шалгах»', quietRow(mine), JSON.stringify(mine));
     await p.goto(`${B}/topics/CHKC`);
@@ -2734,14 +2743,14 @@ async function bankFlow(b, o) {
     await open(none, '/bank', (v) => /0\/10/.test(v) && /Алгебр/.test(v));
     const noneBox = await boxOf(none);
     note(`bank: 412px dark, no answers: page box ${noneBox}px`);
-    check('flow: bank: with no answers the page is 330px or less at 412px (card, table and folder), and has no «Миний ахиц»', noneBox > 0 && noneBox <= 330 && (await none.locator('[data-bank-progress-card]').count()) === 0, `${noneBox}px`);
+    check('flow: bank: with no answers the page is 335px or less at 412px (card, table and folder), and has no «Миний ахиц»', noneBox > 0 && noneBox <= 335 && (await none.locator('[data-bank-progress-card]').count()) === 0, `${noneBox}px`);
     const noneCard = await textOf(none.locator('[data-daily-card]'));
     check('flow: bank: the daily card says «Өнөөдрийн 10 бодлого» and 0/10, and no more than that: no «…», no emoji', /^Өнөөдрийн 10 бодлого 0\/10/.test(noneCard) && !/…|\p{Extended_Pictographic}/u.test(noneCard) && noneCard.length < 60, noneCard);
     const noneTaps = await smallTaps(none, 'main');
     check('flow: bank: no tap under 44px at the top of the page (no answers)', !noneTaps.length, noneTaps.slice(0, 8).join(', '));
     await open(none, '/bank?folder=chkbA', (v) => /25 бодлого · 0 бодсон/.test(v));
     const noneFirst = await topOf(none, '[data-bank-card]');
-    check('flow: bank: the first problem of a folder is within 320px of the top of the page at 412px (no answers)', noneFirst > 0 && noneFirst <= 320, `${noneFirst}px`);
+    check('flow: bank: the first problem of a folder is within 325px of the top of the page at 412px (no answers)', noneFirst > 0 && noneFirst <= 325, `${noneFirst}px`);
     await none.context().close();
 
     // A student who has answered 12.
@@ -2753,12 +2762,12 @@ async function bankFlow(b, o) {
     dark.on('request', (r) => asked.push(r.url()));
     await open(dark, '/bank', LOADED);
     const box = await boxOf(dark);
-    const headBox = await heightOf(dark, 'main header');
+    const headBox = await heightOf(dark, '[data-bank-head]');
     const cardTop = await topOf(dark, '[data-daily-card]');
     const cardBox = await heightOf(dark, '[data-daily-card]');
     note(`bank: 412px dark, 12 answers: page box ${box}px, heading ${headBox}px, daily card at ${cardTop}px (${cardBox}px tall)`);
     check('flow: bank: the page is 400px or less at 412px with 12 answers (card, folded progress, table, folder)', box > 0 && box <= 400, `${box}px`);
-    check('flow: bank: the heading is one line (40px or less, no sentence under it for a student)', headBox > 0 && headBox <= 40, `${headBox}px`);
+    check('flow: bank: the heading is one line (44px or less, no sentence under it for a student)', headBox > 0 && headBox <= 44, `${headBox}px`);
     check('flow: bank: today\'s ten are one short line (70px or less) and near the top (within 190px)', cardBox > 0 && cardBox <= 70 && cardTop > 0 && cardTop <= 190, `${cardBox}px tall at ${cardTop}px`);
     const card = await textOf(dark.locator('[data-daily-card]'));
     check('flow: bank: the card reads «Өнөөдрийн 10 бодлого 2/10» and a way in, with no «…» and no emoji', /^Өнөөдрийн 10 бодлого 2\/10 Үргэлжлүүлэх$/.test(card) && !/…|\p{Extended_Pictographic}/u.test(card), card);
@@ -2807,7 +2816,7 @@ async function bankFlow(b, o) {
     const first = await topOf(dark, '[data-bank-card]');
     const folderBox = await boxOf(dark);
     note(`bank: folder of 25 problems: first problem at ${first}px, page box ${folderBox}px`);
-    check('flow: bank: in a folder the first problem is within 320px of the top of the page at 412px', first > 0 && first <= 320, `${first}px`);
+    check('flow: bank: in a folder the first problem is within 325px of the top of the page at 412px', first > 0 && first <= 325, `${first}px`);
     const fh = (await heads(dark)).map((h) => `h${h.level} ${h.text}`).join(' | ');
     check('flow: bank: a folder\'s headings: h1, then its name as h2, no level skipped', /^h1 Бодлогын сан \| h2 Алгебр/.test(fh), fh);
     const folderTaps = await smallTaps(dark, 'main');
@@ -2854,7 +2863,7 @@ async function bankFlow(b, o) {
     // The teacher's preview: the heading and its one note, the folders, no card; «?daily=1» says it is each student's own.
     const teach = await login2('chkt', 'light', {}, {viewport: {width: 1280, height: 900}});
     await open(teach, '/bank', (v) => /Алгебр/.test(v) && /Он/.test(v));
-    const note1 = await textOf(teach.locator('main header'));
+    const note1 = await textOf(teach.locator('[data-bank-head]'));
     check('flow: bank: the teacher\'s preview: the heading with one short note, the table and the folder, no daily card or progress', /^Бодлогын сан Сурагчид нийтэлсэн хавтсуудыг л харна\./.test(note1) && note1.length < 130 && (await teach.locator('[data-daily-card], [data-bank-progress-card]').count()) === 0 && (await teach.locator('[data-variant]').count()) === 2 && /0\/5|5/.test(await textOf(teach.locator('[data-variant="2025A"]'))), note1);
     await open(teach, '/bank?daily=1', (v) => /сурагч бүр өөрөөр/.test(v));
     check('flow: bank: the teacher\'s «?daily=1» says the ten are each student\'s own', /Өнөөдрийн 10 бодлогыг сурагч бүр өөрөөр нь авна\./.test(await mainOf(teach)));

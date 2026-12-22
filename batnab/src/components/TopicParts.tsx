@@ -457,7 +457,7 @@ export function ProblemView(props: {
               <button
                 disabled={busy}
                 aria-disabled={empty || undefined}
-                className={`hit rounded-full px-5 py-2 text-sm font-semibold disabled:bg-neutral-800 disabled:text-neutral-500 ${empty ? 'bg-neutral-800 text-neutral-500' : 'bg-blue-500 text-black hover:bg-blue-400'}`}
+                className={`btn min-w-28 ${empty ? 'btn-quiet text-neutral-400' : 'btn-main'}`}
               >
                 {busy ? (byTeacher ? 'Илгээж байна…' : 'Шалгаж байна…') : byTeacher ? 'Багшид илгээх' : 'Шалгах'}
               </button>

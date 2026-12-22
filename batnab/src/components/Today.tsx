@@ -290,12 +290,15 @@ export function Shortcuts({uid, full, stack, className = ''}: {uid: string; full
           href={c.href}
           title={`${c.title}: ${c.text}`}
           aria-label={`${c.title}: ${c.text}`}
-          className="card relative flex min-w-0 flex-col items-center justify-center gap-1 px-1 py-3 hover:bg-neutral-800"
+          className="card flex min-w-0 flex-col items-center justify-center gap-1 px-1 py-3 hover:bg-neutral-800"
         >
-          <c.icon size={22} className={c.badge > 0 ? 'text-neutral-100' : 'text-neutral-500'} />
+          {/* The number sits on the sign it counts. */}
+          <span className="relative">
+            <c.icon size={22} className={c.badge > 0 ? 'text-neutral-100' : 'text-neutral-500'} />
+            {c.badge > 0 && <span className="absolute -top-2 left-5 min-w-5 rounded-full bg-blue-500 px-1.5 text-center text-xs font-bold leading-5 text-black ring-2 ring-neutral-900">{c.badge}</span>}
+          </span>
           {/* The name under the sign: a sign alone doesn't say where it goes. */}
           <span className="max-w-full text-center text-sm text-neutral-300">{c.title}</span>
-          {c.badge > 0 && <span className="absolute right-2 top-2 min-w-5 rounded-full bg-blue-500 px-1.5 text-center text-xs font-bold leading-5 text-black">{c.badge}</span>}
         </Link>
       ))}
     </div>

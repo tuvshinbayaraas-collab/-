@@ -181,10 +181,10 @@ export function MistakeItem({
   // How far on the way to «Сурсан» (learned: every step).
   const step = m.done ? STEPS : m.box;
   const boxes = (
-    <span className="flex items-center gap-1.5">
+    <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
       <span className="flex gap-0.5" aria-hidden>
         {Array.from({length: STEPS}, (_, i) => (
-          <span key={i} className={`h-1.5 w-4 rounded-full ${i < step ? 'bg-violet-400' : 'bg-neutral-700'}`} />
+          <span key={i} className={`h-1.5 w-4 rounded-full ${i < step ? 'bg-blue-500' : 'bg-neutral-700'}`} />
         ))}
       </span>
       <span className="text-xs tabular-nums text-neutral-400">
@@ -329,7 +329,7 @@ function TestQuestion({
   };
   return (
     <div className="space-y-1">
-      <div className="flex items-center justify-between gap-2 px-1 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-x-2 px-1 text-sm">
         <span className="font-semibold">{label}</span>
         {boxes}
       </div>
@@ -353,7 +353,7 @@ function TestQuestion({
                       aria-disabled={pick === null || undefined}
                       aria-label={`Шалгах: ${label}`}
                       onClick={check}
-                      className={`hit rounded-full px-5 py-2 text-sm font-semibold disabled:bg-neutral-800 disabled:text-neutral-500 ${pick === null ? 'bg-neutral-800 text-neutral-500' : 'bg-blue-500 text-black hover:bg-blue-400'}`}
+                      className={`btn min-w-28 ${pick === null ? 'btn-quiet text-neutral-400' : 'btn-main'}`}
                     >
                       Шалгах
                     </button>

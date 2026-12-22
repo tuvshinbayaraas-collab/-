@@ -157,7 +157,7 @@ export default function SolveCard({
               onClick={() => void send()}
               disabled={busy || (boxes && !p.boxes)}
               aria-disabled={!ready || undefined}
-              className={`hit rounded-full px-5 py-2 text-sm font-semibold disabled:opacity-50 ${ready ? 'bg-blue-500 text-black hover:bg-blue-400' : 'bg-neutral-800 text-neutral-500'}`}
+              className={`btn min-w-28 ${ready ? 'btn-main' : 'btn-quiet text-neutral-400'}`}
             >
               {busy ? 'Шалгаж байна…' : 'Шалгах'}
             </button>
