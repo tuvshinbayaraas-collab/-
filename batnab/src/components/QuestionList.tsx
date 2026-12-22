@@ -22,7 +22,8 @@ export function useJump(showAll: () => void) {
       setFull(true);
       if (!document.getElementById(`q${pos}`)) showAll();
     });
-    document.getElementById(`q${pos}`)?.scrollIntoView({behavior: 'smooth', block: 'start'});
+    // A frame later: cards just laid out set their choice columns first (ChoiceGrid), which changes their heights.
+    requestAnimationFrame(() => requestAnimationFrame(() => document.getElementById(`q${pos}`)?.scrollIntoView({behavior: 'smooth', block: 'start'})));
   };
   return {full, jump};
 }

@@ -1,6 +1,7 @@
 import {Camera, Check, Hourglass, ImageOff, Lightbulb, MessageSquare, RotateCcw, X} from 'lucide-react';
 import {useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
 import AskButton from './Ask';
+import ChoiceGrid, {ChoiceText} from './ChoiceGrid';
 import ReportButton from './ReportMistake';
 import {useDbConnected} from '../lib/connection';
 import {auth} from '../lib/firebase';
@@ -231,8 +232,10 @@ export function ProblemView(props: {
   /** The page says once what happens to the first answer, so the problem doesn't repeat it («Эхний хариулт багшид
    * харагдана.»; the line about a photo and the teacher's checking stays). */
   quiet?: boolean;
+  /** The page's own small controls (the notebook's), in the row with «Багшаас асуух». */
+  tools?: ReactNode;
 }) {
-  const {tid, p, num, teacher, onOutcome, onTry, review, ask, heading, mark, stepped, round, note, quiet} = props;
+  const {tid, p, num, teacher, onOutcome, onTry, review, ask, heading, mark, stepped, round, note, quiet, tools} = props;
   const again2 = !!round && round > 1;
   const [help, setHelp] = useState(0);
   const first = review ? undefined : props.first;
@@ -377,7 +380,7 @@ export function ProblemView(props: {
       ) : (
         <form onSubmit={check} className="mt-4">
           {p.kind === 'choice' ? (
-            <div className="flex flex-wrap gap-2">
+            <ChoiceGrid floor="4.5rem" className="gap-2">
               {lettersOf(p).map((l) => {
                 const text = p.choices?.[l];
                 const picked = (done ? outcome.a : pick) === l;
@@ -406,18 +409,22 @@ export function ProblemView(props: {
                     disabled={done}
                     aria-pressed={picked}
                     onClick={() => setPick(l)}
-                    className={`flex min-w-[4.5rem] flex-[1_1_auto] items-center gap-2 rounded-xl border px-3 py-2 text-left transition-colors ${style}`}
+                    className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-left transition-colors ${style}`}
                   >
                     <span
                       className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${retry && right ? 'bg-sky-500 text-black' : right || (picked && ok) ? 'bg-green-500 text-black' : picked ? (done ? (v === null ? 'bg-violet-500 text-black' : 'bg-red-500 text-black') : 'bg-blue-500 text-black') : 'bg-neutral-800'}`}
                     >
                       {LETTER_LABELS[l]}
                     </span>
-                    {text && <MathText text={text} display />}
+                    {text && (
+                      <ChoiceText>
+                        <MathText text={text} display />
+                      </ChoiceText>
+                    )}
                   </button>
                 );
               })}
-            </div>
+            </ChoiceGrid>
           ) : byTeacher ? (
             <textarea
               value={done ? outcome.a : pick}
@@ -502,7 +509,7 @@ export function ProblemView(props: {
                   ? 'Багш: зөв!'
                   : `Багш: буруу.${shownKey ? ` Зөв хариулт: ${shownKey}` : ''}`
                 : ok
-                  ? 'Зөв! Гайхалтай.'
+                  ? 'Зөв!'
                   : ladder
                     ? 'Буруу. Маргааш дахин гарна.'
                     : `Буруу. Зөв хариулт: ${shownKey}`}
@@ -537,10 +544,17 @@ export function ProblemView(props: {
           )}
         </div>
       )}
-      {ask && !teacher && (
-        <div className="mt-3 flex flex-wrap justify-end gap-1 border-t border-neutral-800 pt-2">
-          <ReportButton what={{kind: 'topic', ref: tid, q: p.id, label: ask}} />
-          <AskButton ctx={{s: 'p', t: tid, q: p.id, label: ask}} />
+      {!teacher && (ask || tools) && (
+        <div className="mt-2 border-t border-neutral-800 pt-1.5">
+          <div className="help-row -mx-2">
+            {tools}
+            {ask && (
+              <>
+                <ReportButton what={{kind: 'topic', ref: tid, q: p.id, label: ask}} />
+                <AskButton ctx={{s: 'p', t: tid, q: p.id, label: ask}} />
+              </>
+            )}
+          </div>
         </div>
       )}
       {note}

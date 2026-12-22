@@ -1,7 +1,7 @@
 import {CheckCircle2, ChevronDown, NotebookPen, RotateCcw, Sparkles} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
 import {InactiveNote, LockedNote} from '../components/Notices';
-import {MistakeItem, mistakeExists, mistakeLabel, mistakeTopic, NotebookTools, useLastSeen} from '../components/Practice';
+import {MistakeItem, mistakeExists, mistakeLabel, mistakeTopic, useLastSeen} from '../components/Practice';
 import {choiceAt, useKeys} from '../lib/keys';
 import {addMistakes, isDue, LAST_BOX, reopen, STEPS, useMistakes, whenNext, WHYS, type Mistake} from '../lib/mistakes';
 import {useMyResults} from '../lib/results';
@@ -246,14 +246,8 @@ export default function Mistakes() {
               </button>
               {opened === m.id && (
                 <div className="space-y-3 border-t border-neutral-800 p-3">
-                  {m.done || !isDue(m, now) ? (
-                    <>
-                      <MistakeItem m={m} topics={ts} testKey={m.s === 't' ? keys[m.t] : undefined} stats={stats} practice />
-                      <NotebookTools m={m} />
-                    </>
-                  ) : (
-                    <MistakeItem m={m} topics={ts} testKey={m.s === 't' ? keys[m.t] : undefined} stats={stats} />
-                  )}
+                  {/* Keyed: once it is no longer due, the card starts again as practice. */}
+                  <MistakeItem key={m.done || !isDue(m, now) ? 'practice' : 'due'} m={m} topics={ts} testKey={m.s === 't' ? keys[m.t] : undefined} stats={stats} practice={!!m.done || !isDue(m, now)} />
                   {m.done && (
                     <button type="button" onClick={() => void reopen(m)} className="hit flex min-h-[44px] items-center gap-1.5 rounded-full bg-neutral-800 px-3.5 py-1.5 text-sm font-medium hover:bg-neutral-700">
                       <RotateCcw size={15} /> Дахин дэвтэрт оруулах
@@ -267,7 +261,7 @@ export default function Mistakes() {
             <p className="rounded-2xl bg-neutral-900 px-4 py-6 text-center text-sm text-neutral-400">
               {tab === 'learned'
                 ? `${STEPS} шатаа давсан бодлого энд орно.`
-                : 'Тэмдэглэл бодлогын доорх «Тэмдэглэл нэмэх» товчоор орно.'}
+                : 'Тэмдэглэл бодлогын доорх «Тэмдэглэл» товчоор орно.'}
             </p>
           )}
         </div>

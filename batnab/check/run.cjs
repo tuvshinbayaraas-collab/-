@@ -4,7 +4,8 @@
 //   npm run check -- --big   also both looks for both, 200% text, the database rules' main locks, the page counts
 //                            (lib/usage), the week's problem numbers (scripts/insights.mjs), the agent runner's start
 //                            of a request (scripts/agent.mjs) and a few flows (answer a
-//                            problem, the notebook, the class goal, the home page's one filled button, the number line on
+//                            problem, the problem cards' equal choice columns and helper row, the notebook, the class goal,
+//                            the home page's one filled button, the number line on
 //                            /daily, the home page, the topics page and a topic before the
 //                            database answers (a topic's answers late: its map folded on a phone), change the profile and
 //                            undo, the «Ойлголоо» marks, a game's best per account on a shared phone,
@@ -385,6 +386,77 @@ async function holdBack(page, what, ms = 6000, sent = null) {
 
 // What a part of the page says, in one line; nothing when it isn't there (a check then fails, it doesn't wait or throw).
 const textOf = (loc) => loc.innerText({timeout: 3000}).then((x) => x.replace(/\s+/g, ' '), () => '');
+
+// The problem cards (a topic's and the notebook's): choices in equal columns, a lone last one no wider, each inside its
+// button; the helper buttons one quiet row under «Шалгах», the notebook's among them; right: «Зөв!».
+async function cardsFlow(b, o) {
+  const A = o.A.localId;
+  const now = Date.now();
+  const paths = ['topics/CHKC', 'topicKeys/CHKC', `mistakes/${A}/${mid('p', 'CHKC', 'k1')}`, `mistakes/${A}/${mid('t', '1A', '0')}`, 'keys/1A', `mistakeTests/${A}/1A`, `topicProgress/${A}/CHKC`];
+  const was = {};
+  for (const x of paths) was[x] = await owner('GET', x);
+  const choices = {A: '$12\\sqrt{3}+5$', B: '$7\\sqrt{2}$', C: '$-4$', D: '$\\frac{5\\pi}{6}$', E: '$10\\sqrt{5}-1$'};
+  // Every card's choices: the widths' spread, choices whose content sticks out of the button, rows of each («4+1»).
+  const measure = (pg) =>
+    pg.evaluate(() => {
+      const cards = new Map();
+      for (const x of document.querySelectorAll('main button[aria-pressed]'))
+        if (/^[АБВГД]$/.test(x.firstElementChild?.textContent.trim() ?? '')) cards.set(x.parentElement, [...(cards.get(x.parentElement) ?? []), x]);
+      return [...cards.values()].map((bs) => {
+        const boxes = bs.map((x) => x.getBoundingClientRect());
+        const rows = {};
+        for (const r of boxes) rows[Math.round(r.top)] = (rows[Math.round(r.top)] ?? 0) + 1;
+        const out = bs.filter((x, i) => [...x.children].some((c) => c.getBoundingClientRect().right > boxes[i].right + 1)).length;
+        return {spread: Math.round(Math.max(...boxes.map((r) => r.width)) - Math.min(...boxes.map((r) => r.width))), out, rows: Object.values(rows).join('+')};
+      });
+    });
+  const even = (m, n) => m.length === n && m.every((c) => c.spread <= 1 && !c.out);
+  // The helper buttons of the card holding `text`: their tops against «Шалгах», their size and background.
+  const helpers = (pg, text, names) =>
+    pg.locator('main ol > li', {hasText: text}).evaluate((li, names) => {
+      const all = [...li.querySelectorAll('button')];
+      const send = all.find((x) => x.innerText.trim() === 'Шалгах').getBoundingClientRect();
+      return names.map((n) => {
+        const x = all.find((e) => (e.getAttribute('aria-label') ?? e.innerText).trim().startsWith(n));
+        if (!x) return null;
+        const s = getComputedStyle(x);
+        return {below: x.getBoundingClientRect().top >= send.bottom, top: Math.round(x.getBoundingClientRect().top), size: s.fontSize, bg: s.backgroundColor};
+      });
+    }, names);
+  const quietRow = (h) => h.every((x) => x && x.below && x.top === h[0].top && x.size === '12px' && x.bg === 'rgba(0, 0, 0, 0)');
+  try {
+    await owner('PUT', 'topics/CHKC', {title: 'Картын сэдэв', published: true, order: now + 1, createdAt: now, problems: [{id: 'k1', kind: 'choice', k: true, text: 'Таван сонголт:', choices}]});
+    await owner('PUT', 'topicKeys/CHKC', {k1: 'B'});
+    await owner('PUT', 'keys/1A', 'ABCDE'.repeat(6));
+    await owner('PUT', `mistakeTests/${A}/1A`, true);
+    for (const [s, t, q] of [['p', 'CHKC', 'k1'], ['t', '1A', '0']]) await owner('PUT', `mistakes/${A}/${mid(s, t, q)}`, {s, t, q, box: 0, next: now - 1000, at: now - 5 * DAY});
+    const p = await login(b, 'chk1', devices['Pixel 7'], 'dark');
+    await p.goto(`${B}/mistakes`);
+    await p.getByText('Таван сонголт').waitFor({timeout: 15000});
+    await p.locator('main ol > li', {hasText: 'log'}).first().waitFor({timeout: 15000});
+    await sleep(1500);
+    const nb = await measure(p);
+    check('flow: cards: the notebook (a test question, a topic problem): choices equal, a lone last one no wider, inside their buttons', nb.length >= 2 && even(nb, nb.length) && nb.some((c) => /\+1$/.test(c.rows)), JSON.stringify(nb));
+    const mine = await helpers(p, 'Таван сонголт', ['Яагаад алдсан бэ?', 'Тэмдэглэл нэмэх', 'Багшаас асуух']);
+    check('flow: cards: the notebook: «Яагаад алдсан бэ?», «Тэмдэглэл», «Багшаас асуух» one quiet row in the card, under «Шалгах»', quietRow(mine), JSON.stringify(mine));
+    await p.goto(`${B}/topics/CHKC`);
+    await p.getByText('Таван сонголт').waitFor({timeout: 15000});
+    await sleep(1500);
+    const top = await measure(p);
+    check('flow: cards: a topic: five choices equal, the lone last one no wider', even(top, 1) && /\+1$/.test(top[0].rows), JSON.stringify(top));
+    const ask = await helpers(p, 'Таван сонголт', ['Багшаас асуух']);
+    check('flow: cards: a topic: «Багшаас асуух» quiet, under «Шалгах»', quietRow(ask), JSON.stringify(ask));
+    const card = p.locator('main ol > li').first();
+    await card.locator('button[aria-pressed]').nth(1).click();
+    await card.getByRole('button', {name: 'Шалгах', exact: true}).click();
+    const said = await card.getByText(/^Зөв!/).innerText({timeout: 8000}).catch(() => '');
+    check('flow: cards: a right answer says «Зөв!», no more', said.trim() === 'Зөв!', said || (await textOf(card)));
+    check('flow: cards: no page errors', !p.errs.length, p.errs.join(' | '));
+    await p.context().close();
+  } finally {
+    for (const x of paths) await (was[x] === null ? owner('DELETE', x) : owner('PUT', x, was[x]));
+  }
+}
 
 async function flows(b, o) {
   const p = await login(b, 'chk1', devices['Pixel 7'], 'dark');
@@ -2901,6 +2973,7 @@ async function main() {
       await insights();
       await agentClaim();
       await flows(b, o);
+      await cardsFlow(b, o);
       await resultsFlow(b, o);
       await gamesFlow(b, o);
       await profileFlow(b, o);
@@ -2927,4 +3000,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, profileFlow, profileEditFlow, bankFlow, questionsFlow, gameFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};
+module.exports = {serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, profileFlow, profileEditFlow, bankFlow, questionsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};

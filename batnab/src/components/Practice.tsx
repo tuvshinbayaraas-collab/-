@@ -210,6 +210,7 @@ export function MistakeItem({
           ? `Энэ удаагийнх зөв гэж тоологдсон. Дараагийн давталт: ${dayLabel(m.next)}.`
           : `Энэ бодлогыг давтсан. Дараагийн давталт: ${dayLabel(m.next)}.`);
   const heading = other ? `Төстэй бодлого · ${mistakeLabel(it, topics)}` : label;
+  const tools = <NotebookTools m={m} />;
   // Counted just now: where it went (wrong: the problem itself says tomorrow).
   const moved =
     mine?.right &&
@@ -227,9 +228,9 @@ export function MistakeItem({
         banner
       )}
       {it.s === 'p' ? (
-        <TopicProblem tid={it.t} pid={it.q} topics={topics} heading={heading} boxes={boxes} onAnswered={finish} practice={practice || !!before} />
+        <TopicProblem tid={it.t} pid={it.q} topics={topics} heading={heading} boxes={boxes} tools={tools} onAnswered={finish} practice={practice || !!before} />
       ) : (
-        <TestQuestion test={it.t} q={Number(it.q)} label={heading} testKey={it.t === m.t ? testKey : simKeys[it.t]} boxes={boxes} onAnswered={finish} practice={practice || !!before} />
+        <TestQuestion test={it.t} q={Number(it.q)} label={heading} testKey={it.t === m.t ? testKey : simKeys[it.t]} boxes={boxes} tools={tools} onAnswered={finish} practice={practice || !!before} />
       )}
       {moved && (
         <p role="status" className={`flex items-start gap-2 rounded-xl px-3 py-2 text-sm ${mine?.learned ? 'bg-green-500/10 text-green-200' : 'bg-violet-500/10 text-violet-100'}`}>
@@ -237,7 +238,6 @@ export function MistakeItem({
           <span>{moved}</span>
         </p>
       )}
-      {!practice && <NotebookTools m={m} />}
     </div>
   );
 }
@@ -248,6 +248,7 @@ function TopicProblem({
   topics,
   heading,
   boxes,
+  tools,
   onAnswered,
   practice,
 }: {
@@ -256,6 +257,7 @@ function TopicProblem({
   topics: Topic[];
   heading: string;
   boxes: ReactNode;
+  tools: ReactNode;
   onAnswered: (right: boolean) => void;
   practice?: boolean;
 }) {
@@ -267,7 +269,7 @@ function TopicProblem({
       <div className="flex items-center justify-end px-1">{boxes}</div>
       <Suspense fallback={BodyWait}>
         <ol>
-          <ProblemView tid={t.id} p={p} num={0} heading={heading} review={onAnswered} counts={!practice} ask={heading} stepped={!practice} />
+          <ProblemView tid={t.id} p={p} num={0} heading={heading} review={onAnswered} counts={!practice} ask={heading} stepped={!practice} tools={tools} />
         </ol>
       </Suspense>
     </div>
@@ -285,6 +287,7 @@ function TestQuestion({
   label,
   testKey,
   boxes,
+  tools,
   onAnswered,
   practice,
 }: {
@@ -293,6 +296,7 @@ function TestQuestion({
   label: string;
   testKey?: string | null;
   boxes: ReactNode;
+  tools: ReactNode;
   onAnswered: (right: boolean) => void;
   practice?: boolean;
 }) {
@@ -377,10 +381,6 @@ function TestQuestion({
                         : 'Маргааш дахин гарна. Доорх тусламжийг үзээрэй.'}
                   </p>
                 )}
-                <span className="ml-auto flex flex-wrap justify-end gap-1">
-                  <ReportButton what={{kind: 'test', ref: tid, q: String(qi + 1), label}} />
-                  <AskButton ctx={{s: 't', t: tid, q: String(qi), label}} />
-                </span>
               </div>
               {checked && !ok && (
                 // Its own wait: the help loads on the first wrong answer, without hiding the problem meanwhile.
@@ -404,6 +404,11 @@ function TestQuestion({
                 />
                 </Suspense>
               )}
+              <div className="help-row -mx-2">
+                {tools}
+                <ReportButton what={{kind: 'test', ref: tid, q: String(qi + 1), label}} />
+                <AskButton ctx={{s: 't', t: tid, q: String(qi), label}} />
+              </div>
             </div>
           }
         />
@@ -413,8 +418,9 @@ function TestQuestion({
   );
 }
 
-/** Under a notebook problem: why it went wrong (the student's own word), and their own note on it. */
-export function NotebookTools({m}: {m: Mistake}) {
+/** A notebook problem's helper controls, in its card's row: why it went wrong (the student's own word) and their own
+ * note on it. What they open, and the note kept, takes the line under the row. */
+function NotebookTools({m}: {m: Mistake}) {
   const [editing, setEditing] = useState(false);
   const [picking, setPicking] = useState(false);
   const [text, setText] = useState(m.note ?? '');
@@ -425,87 +431,79 @@ export function NotebookTools({m}: {m: Mistake}) {
       (e) => setError((e as Error).message),
     );
   return (
-    <div className="space-y-2 px-1">
-      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-6 text-xs" role="group" aria-label="Яагаад алдсан бэ?">
-        {picking ? (
-          <>
-            <span className="mr-1 text-neutral-500">Яагаад алдсан бэ?</span>
-            {WHYS.map(([id, name]) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={m.why === id}
-                onClick={() => {
-                  setPicking(false);
-                  void setWhy(m, id).catch((e) => setError((e as Error).message));
-                }}
-                className={`hit rounded-full px-2.5 py-1 font-medium ${m.why === id ? 'bg-rose-500/20 text-rose-200 ring-1 ring-rose-400/60' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
-              >
-                {name}
-              </button>
-            ))}
-          </>
-        ) : m.why ? (
-          <button type="button" onClick={() => setPicking(true)} title="Шалтгаанаа өөрчлөх" className="hit rounded-full bg-rose-500/15 px-2.5 py-1 font-medium text-rose-200 hover:bg-rose-500/25">
-            Шалтгаан: {WHYS.find((w) => w[0] === m.why)?.[1]}
-          </button>
-        ) : (
-          <button type="button" onClick={() => setPicking(true)} className="hit rounded-full px-2.5 py-1 font-medium text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
-            Яагаад алдсан бэ?
-          </button>
-        )}
-        {!editing && !m.note && (
-          <button
-            type="button"
-            onClick={() => setEditing(true)}
-            className="hit flex items-center gap-1.5 rounded-full px-2.5 py-1 font-medium text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200"
-          >
-            <NotebookPen size={13} /> Тэмдэглэл нэмэх
-          </button>
-        )}
-      </div>
-      {editing ? (
-        <div className="space-y-2">
-          <textarea
-            value={text}
-            onChange={(e) => setText(e.target.value.slice(0, NOTE_MAX))}
-            rows={2}
-            autoFocus
-            aria-label="Миний тэмдэглэл"
-            placeholder="Жишээ нь: язгуурын доорх илэрхийлэл ≥ 0 байх ёстой"
-            className="w-full resize-y rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm outline-none focus:border-blue-500"
-          />
-          <div className="flex items-center gap-2 text-sm">
-            <button type="button" onClick={save} className="hit rounded-full bg-blue-500 px-4 py-1.5 font-semibold text-black hover:bg-blue-400">
-              Хадгалах
-            </button>
+    <>
+      <button type="button" onClick={() => setPicking(!picking)} aria-expanded={picking} title={m.why ? 'Шалтгаанаа өөрчлөх' : undefined} className={`help-btn hit ${m.why ? 'text-rose-200' : ''}`}>
+        {m.why ? `Шалтгаан: ${WHYS.find((w) => w[0] === m.why)?.[1]}` : 'Яагаад алдсан бэ?'}
+      </button>
+      {!editing && !m.note && (
+        <button type="button" onClick={() => setEditing(true)} aria-label="Тэмдэглэл нэмэх" className="help-btn hit">
+          <NotebookPen size={13} /> Тэмдэглэл
+        </button>
+      )}
+      {(picking || editing || m.note || error) && (
+        <div className="order-last basis-full space-y-4 px-2">
+          {picking && (
+            <div className="flex flex-wrap gap-x-1.5 gap-y-4" role="group" aria-label="Яагаад алдсан бэ?">
+              {WHYS.map(([id, name]) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={m.why === id}
+                  onClick={() => {
+                    setPicking(false);
+                    void setWhy(m, id).catch((e) => setError((e as Error).message));
+                  }}
+                  className={`hit rounded-full px-2.5 py-1.5 font-medium ${m.why === id ? 'bg-rose-500/20 text-rose-200 ring-1 ring-rose-400/60' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+          )}
+          {editing ? (
+            <div className="space-y-2">
+              <textarea
+                value={text}
+                onChange={(e) => setText(e.target.value.slice(0, NOTE_MAX))}
+                rows={2}
+                autoFocus
+                aria-label="Миний тэмдэглэл"
+                placeholder="Жишээ нь: язгуурын доорх илэрхийлэл ≥ 0 байх ёстой"
+                className="w-full resize-y rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm outline-none focus:border-blue-500"
+              />
+              <div className="flex items-center gap-2 text-sm">
+                <button type="button" onClick={save} className="hit rounded-full bg-blue-500 px-4 py-1.5 font-semibold text-black hover:bg-blue-400">
+                  Хадгалах
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditing(false);
+                    setText(m.note ?? '');
+                  }}
+                  className="hit rounded-full px-3 py-1.5 text-neutral-400 hover:bg-neutral-800"
+                >
+                  Болих
+                </button>
+                <span className="ml-auto text-xs tabular-nums text-neutral-500">
+                  {text.length}/{NOTE_MAX}
+                </span>
+              </div>
+            </div>
+          ) : m.note ? (
             <button
               type="button"
-              onClick={() => {
-                setEditing(false);
-                setText(m.note ?? '');
-              }}
-              className="hit rounded-full px-3 py-1.5 text-neutral-400 hover:bg-neutral-800"
+              onClick={() => setEditing(true)}
+              className="hit flex w-full items-start gap-2 rounded-xl bg-amber-500/10 px-3 py-2 text-left text-sm text-amber-50 hover:bg-amber-500/15"
+              title="Тэмдэглэлээ засах"
             >
-              Болих
+              <NotebookPen size={15} className="mt-0.5 shrink-0 text-amber-300" />
+              <span className="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{m.note}</span>
             </button>
-            <span className="ml-auto text-xs tabular-nums text-neutral-500">
-              {text.length}/{NOTE_MAX}
-            </span>
-          </div>
+          ) : null}
+          {error && <p className="text-xs text-red-400">{error}</p>}
         </div>
-      ) : m.note ? (
-        <button
-          type="button"
-          onClick={() => setEditing(true)}
-          className="hit flex w-full items-start gap-2 rounded-xl bg-amber-500/10 px-3 py-2 text-left text-sm text-amber-50 hover:bg-amber-500/15"
-          title="Тэмдэглэлээ засах"
-        >
-          <NotebookPen size={15} className="mt-0.5 shrink-0 text-amber-300" />
-          <span className="min-w-0 flex-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{m.note}</span>
-        </button>
-      ) : null}
-      {error && <p className="text-xs text-red-400">{error}</p>}
-    </div>
+      )}
+    </>
   );
 }

@@ -3,6 +3,7 @@ import {useEffect, useState} from 'react';
 import {boxScore, useBankImage, type BankKind} from '../lib/bank';
 import {LETTER_LABELS, lettersOf, verdict, type Letter} from '../lib/topics';
 import Boxes, {cellsFull, cellsText, emptyCells} from './Boxes';
+import ChoiceGrid, {ChoiceText} from './ChoiceGrid';
 import MathText from './MathText';
 import {Rich} from './TopicParts';
 
@@ -51,15 +52,6 @@ export default function SolveCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [answer, key, p.id]);
   const letters = lettersOf(p);
-  // How wide the choices need to be: short ones («5», «−3») side by side, longer ones two to a row, sentences one each.
-  const longest = Math.max(0, ...letters.map((l) => (p.choices?.[l] ?? '').replace(/\$|\\[a-z]+|[{}]/gi, '').trim().length));
-  const n = letters.length;
-  const cols =
-    longest <= 4
-      ? `${['grid-cols-1', 'grid-cols-1', 'grid-cols-2', 'grid-cols-3', 'grid-cols-4', 'grid-cols-3'][n]} ${['', 'sm:grid-cols-1', 'sm:grid-cols-2', 'sm:grid-cols-3', 'sm:grid-cols-4', 'sm:grid-cols-5'][n]}`
-      : longest <= 14
-        ? `grid-cols-2 ${['', 'sm:grid-cols-1', 'sm:grid-cols-2', 'sm:grid-cols-3', 'sm:grid-cols-4', 'sm:grid-cols-5'][n]}`
-        : 'grid-cols-1 sm:grid-cols-2';
   const boxes = p.kind === 'boxes';
   const ready = boxes ? cellsFull(pick) : !!pick.trim();
   // Pressed with nothing picked or written: says what's missing instead of being greyed out unexplained.
@@ -103,7 +95,7 @@ export default function SolveCard({
             <Boxes key={p.boxes} layout={p.boxes} value={pick || emptyCells(p.boxes)} onChange={uid ? setPick : undefined} num={num} />
           )
         ) : p.kind === 'choice' ? (
-          <div className={`grid gap-2 ${cols}`} role="group" aria-label="Хариулт сонгох">
+          <ChoiceGrid floor="3.5rem" className="gap-2" label="Хариулт сонгох">
             {letters.map((l) => {
               const text = p.choices?.[l];
               const picked = (mine ?? pick) === l;
@@ -129,14 +121,18 @@ export default function SolveCard({
                   disabled={mine !== undefined || !uid}
                   aria-pressed={picked}
                   onClick={() => setPick(l)}
-                  className={`flex min-w-0 items-center gap-1.5 rounded-xl border px-2 py-2 text-left sm:gap-2 sm:px-3 ${tone}`}
+                  className={`flex items-center gap-1 rounded-xl border px-1.5 py-2 text-left sm:gap-2 sm:px-3 ${tone}`}
                 >
                   <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold ${right ? 'bg-green-500 text-black' : wrong ? 'bg-red-500 text-black' : picked ? 'bg-blue-500 text-black' : 'bg-neutral-800'}`}>{LETTER_LABELS[l]}</span>
-                  {text && <MathText text={text} className="min-w-0 [overflow-wrap:anywhere]" />}
+                  {text && (
+                    <ChoiceText>
+                      <MathText text={text} />
+                    </ChoiceText>
+                  )}
                 </button>
               );
             })}
-          </div>
+          </ChoiceGrid>
         ) : mine !== undefined ? (
           <p className="rounded-xl bg-neutral-800/60 px-3 py-2 text-sm">
             Таны хариулт: <span className="font-semibold">{mine}</span>
