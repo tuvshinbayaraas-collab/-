@@ -37,17 +37,17 @@ export function BankPath({folders, at, onGo, top = 'Сан'}: {folders: BankFold
   const path = pathTo(folders, at);
   return (
     <nav aria-label="Хавтас" className="flex flex-wrap items-center gap-1 text-sm">
-      <button type="button" onClick={() => onGo('')} className={`flex items-center gap-1 rounded-full px-2.5 py-1 ${at ? 'text-blue-400 hover:bg-neutral-800' : 'font-semibold'}`} aria-current={at ? undefined : 'location'}>
+      <button type="button" onClick={() => onGo('')} className={`hit flex items-center gap-1 rounded-full px-2.5 py-1 ${at ? 'text-blue-400 hover:bg-neutral-800' : 'font-semibold'}`} aria-current={at ? undefined : 'location'}>
         <Home size={14} /> {top}
       </button>
       {path.map((f, i) => (
-        <span key={f.id} className="flex items-center gap-1">
+        <span key={f.id} className="flex min-w-0 items-center gap-1">
           <ChevronRight size={14} className="text-neutral-500" />
           <button
             type="button"
             onClick={() => onGo(f.id)}
             aria-current={i === path.length - 1 ? 'location' : undefined}
-            className={`rounded-full px-2.5 py-1 ${i === path.length - 1 ? 'font-semibold' : 'text-blue-400 hover:bg-neutral-800'}`}
+            className={`hit rounded-full px-2.5 py-1 text-left [overflow-wrap:anywhere] ${i === path.length - 1 ? 'font-semibold' : 'text-blue-400 hover:bg-neutral-800'}`}
           >
             {f.name}
           </button>
@@ -64,7 +64,7 @@ export function FolderButton({f, problems, folders, onOpen, shared}: {f: BankFol
     <button type="button" onClick={onOpen} className="flex w-full min-w-0 items-center gap-3 rounded-xl bg-neutral-900 px-3 py-3 text-left hover:bg-neutral-800" data-folder={f.id}>
       <Folder size={20} className="shrink-0 text-amber-300" />
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium">{f.name}</span>
+        <span className="block font-medium [overflow-wrap:anywhere]">{f.name}</span>
         {(what || (shared && f.published)) && (
           <span className="flex flex-wrap items-center gap-x-2 text-xs text-neutral-400">
             {what}
