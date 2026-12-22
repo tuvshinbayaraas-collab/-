@@ -188,15 +188,15 @@ export default function Review({test: testId, id, uid: other}: {test: string; id
               whose={other ? 'Сурагчийн' : 'Таны'}
               footer={
                 !session.admin && !other && (canReport || missed.includes(i)) ? (
-                  <span className="flex flex-wrap justify-end gap-1">
+                  <div className="help-row -mx-2 grow">
                     <ReportButton what={{kind: 'test', ref: testId, q: String(i + 1), label: `${test.title} · ${i + 1}-р бодлого`}} />
                     {missed.includes(i) && learn && (
-                      <Link href={`/learn/${testId}?n=${i + 1}`} className="flex items-center gap-1 rounded-full px-3 py-1.5 text-sm font-medium text-emerald-300 hover:bg-emerald-500/10">
-                        <BookOpenCheck size={15} /> Бодолт
+                      <Link href={`/learn/${testId}?n=${i + 1}`} className="help-btn hit text-emerald-300 hover:bg-emerald-500/10">
+                        <BookOpenCheck size={14} /> Бодолт
                       </Link>
                     )}
                     {missed.includes(i) && <AskButton ctx={{s: 't', t: testId, q: String(i), label: `${test.title} · ${i + 1}-р бодлого`}} />}
-                  </span>
+                  </div>
                 ) : undefined
               }
             />
