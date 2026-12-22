@@ -6,10 +6,16 @@
 //   promoCodes/{code} = {name (whom it is for), at, by? (the uid that used it)}: only Owner reads them
 //   promoMembers/{uid} = {code, at}: written together with the code's `by`; the member reads their own
 //   promoShows/{sid} = {title, cover? (a picture's link), at, eps? {eid: {title?, url (https), n (its place)}}}
+// «Secret» (/promo?secret=1): shows kept apart, behind a 4-digit code each one sets for themselves the first time and
+// gives every time after. The rules hold it, not the page: they give the shows only for 15 minutes after the right code
+// (kept up while the page is open), and after 5 wrong ones take one try a minute.
+//   promoSecret/{sid} = as promoShows
+//   promoPins/{uid} = {h (SHA-256 of the code, with the uid), at}: no one reads `h`, not even its own user
+//   promoOpen/{uid} = {h (the last code given; '' locked), at, n (tries since the last right one)}: own `n` read
 //   promoSeen/{uid}/{eid} = {t (seconds), d? (its length), done?, at}: where the one watching stopped, their own only
 import type {User} from 'firebase/auth';
-import {push, ref, remove, serverTimestamp, set, update} from 'firebase/database';
-import {useEffect, useState} from 'react';
+import {get, onValue, push, ref, remove, serverTimestamp, set, update} from 'firebase/database';
+import {useEffect, useRef, useState} from 'react';
 import {db} from './firebase';
 import {useLive} from './live';
 
@@ -51,6 +57,8 @@ export interface Show {
   cover: string;
   at: number;
   eps: Episode[];
+  /** Kept in «Secret». */
+  secret: boolean;
 }
 export interface Seen {
   t: number;
@@ -69,13 +77,14 @@ const str = (v: unknown) => (typeof v === 'string' ? v : '');
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 type Raw = Record<string, Record<string, unknown> | null>;
 
-const parseShows = (v: unknown): Show[] =>
+const parseShows = (v: unknown, secret = false): Show[] =>
   Object.entries((v ?? {}) as Raw)
     .flatMap(([id, x]) =>
       x && typeof x.title === 'string'
         ? [
             {
               id,
+              secret,
               title: x.title,
               cover: str(x.cover),
               at: num(x.at),
@@ -96,7 +105,25 @@ const parseCodes = (v: unknown): PromoCode[] =>
 
 /** The code the one signed in came in with ('' when they haven't; null while loading). */
 export const useMyCode = (uid: string | null) => useLive(uid ? `promoMembers/${uid}` : null, (v) => str((v as {code?: unknown} | null)?.code));
-export const useShows = (on: boolean) => useLive(on ? 'promoShows' : null, parseShows);
+export const useShows = (on: boolean) => useLive(on ? 'promoShows' : null, (v) => parseShows(v));
+/** «Secret»'s, once opened with the code; `onRefused`: the rules don't give them (any more). */
+export function useSecretShows(onRefused: () => void) {
+  const [shows, setShows] = useState<Show[] | null>(null);
+  const out = useRef(onRefused);
+  out.current = onRefused;
+  useEffect(
+    () =>
+      onValue(
+        ref(db, 'promoSecret'),
+        (s) => setShows(parseShows(s.val(), true)),
+        () => out.current(),
+      ),
+    [],
+  );
+  return shows;
+}
+/** When the one signed in set their code for «Secret» (0: not yet; null while loading). */
+export const usePinSet = (uid: string) => useLive(`promoPins/${uid}/at`, num);
 export const useSeen = (uid: string | null) => useLive(uid ? `promoSeen/${uid}` : null, parseSeen);
 /** Every code (Owner's). */
 export const useCodes = () => useLive('promoCodes', parseCodes);
@@ -164,6 +191,42 @@ export const saveSeen = (uid: string, eid: string, s: {t: number; d: number; don
   set(ref(db, `promoSeen/${uid}/${eid}`), {t: Math.max(0, Math.round(s.t)), d: Math.round(s.d) || null, done: s.done || null, at: serverTimestamp()});
 export const clearSeen = (uid: string, eid: string) => remove(ref(db, `promoSeen/${uid}/${eid}`));
 
+// ---- «Secret»
+
+export const PIN_LENGTH = 4;
+/** What is kept of a code: not the digits themselves. */
+export async function pinHash(uid: string, pin: string) {
+  const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`batnab:${uid}:${pin}`)));
+  return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+const refused = (e: unknown) => /permission/i.test((e as Error).message);
+const opened = (h: string, n: number) => ({h, at: serverTimestamp(), n});
+
+/** The code set (the first time, or anew after the password was given): in at once. */
+export const setPin = (uid: string, h: string) => update(ref(db), {[`promoPins/${uid}`]: {h, at: serverTimestamp()}, [`promoOpen/${uid}`]: opened(h, 0)});
+
+/** A code given: 'in', 'wrong', or 'wait' (too many wrong ones: one a minute now). */
+export async function tryPin(uid: string, h: string): Promise<'in' | 'wrong' | 'wait'> {
+  const n = num((await get(ref(db, `promoOpen/${uid}/n`))).val());
+  try {
+    await set(ref(db, `promoOpen/${uid}`), opened(h, n + 1));
+  } catch (e) {
+    if (n >= 5 && refused(e)) return 'wait';
+    throw e;
+  }
+  try {
+    // Whether it was right only the rules know: they take the next word (or not).
+    await set(ref(db, `promoOpen/${uid}`), opened(h, 0));
+    return 'in';
+  } catch (e) {
+    if (refused(e)) return 'wrong';
+    throw e;
+  }
+}
+/** Still in there. */
+export const keepOpen = (uid: string, h: string) => set(ref(db, `promoOpen/${uid}`), opened(h, 0));
+export const shutSecret = (uid: string) => set(ref(db, `promoOpen/${uid}`), opened('', 0));
+
 // ---- Owner's
 
 export async function addCode(name: string) {
@@ -173,6 +236,8 @@ export async function addCode(name: string) {
 }
 /** The code gone, and with it the one who came in with it (unless another code let them in since). */
 export const closeCode = (c: PromoCode, now: string | undefined) => update(ref(db), {[`promoCodes/${c.code}`]: null, ...(c.by && now === c.code ? {[`promoMembers/${c.by}`]: null} : {})});
+
+const place = (secret: boolean) => (secret ? 'promoSecret' : 'promoShows');
 
 export const MAX_EPISODES = 300;
 /** Where a link given as http is just as good as https. */
@@ -212,7 +277,7 @@ export const writeEpisodes = (eps: Episode[]) => eps.map((e) => (e.title ? `${e.
  * A show saved whole. An episode keeps its id (and so everyone's place in it) while its link is there, or, with a new
  * link, while it stands on the same line.
  */
-export async function saveShow(old: Show | null, d: {title: string; cover: string; eps: {title: string; url: string}[]}) {
+export async function saveShow(old: Show | null, d: {title: string; cover: string; secret: boolean; eps: {title: string; url: string}[]}) {
   const left = new Map((old?.eps ?? []).map((e) => [e.id, e]));
   const ids = d.eps.map((e) => {
     const same = [...left.values()].find((x) => x.url === e.url);
@@ -227,7 +292,11 @@ export async function saveShow(old: Show | null, d: {title: string; cover: strin
     }),
   );
   const sid = old?.id ?? push(ref(db, 'promoShows')).key!;
-  await set(ref(db, `promoShows/${sid}`), {title: d.title.trim().slice(0, 120), cover: d.cover.trim() || null, at: old?.at || serverTimestamp(), eps});
+  // Moved in or out of «Secret»: in one write, so it is never in both nor in neither.
+  await update(ref(db), {
+    [`${place(d.secret)}/${sid}`]: {title: d.title.trim().slice(0, 120), cover: d.cover.trim() || null, at: old?.at || serverTimestamp(), eps},
+    ...(old && old.secret !== d.secret ? {[`${place(old.secret)}/${sid}`]: null} : {}),
+  });
   return sid;
 }
-export const deleteShow = (s: Show) => remove(ref(db, `promoShows/${s.id}`));
+export const deleteShow = (s: Show) => remove(ref(db, `${place(s.secret)}/${s.id}`));

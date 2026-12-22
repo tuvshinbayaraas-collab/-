@@ -188,10 +188,16 @@ export async function logIn(username: string, password: string) {
 // This device stops getting the account's notifications first (lib/push).
 export const logOut = () => forgetPushDevice().then(() => signOut(auth));
 
-export async function changePassword(current: string, next: string) {
+/** The one signed in gives their password again (the sign-in is then a fresh one to the database's rules too). */
+export async function provePassword(current: string) {
   const user = auth.currentUser;
   if (!user?.email) throw new Error('Нэвтэрнэ үү');
   await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, current));
+  return user;
+}
+
+export async function changePassword(current: string, next: string) {
+  const user = await provePassword(current);
   await updatePassword(user, next);
 }
 
