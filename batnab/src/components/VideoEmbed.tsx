@@ -1,12 +1,13 @@
 import {ExternalLink, Maximize, Play, RotateCcw, RotateCw, SkipBack, SkipForward, X} from 'lucide-react';
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useRef, useState, type ReactNode} from 'react';
 
-/** What a video link plays as: YouTube, Google Drive, Vimeo, Facebook, a video file, or (anything else) a link to open. */
+/** What a video link plays as: YouTube, Google Drive, Vimeo, Facebook, bunny.net, a video file, or (anything else) a link to open. */
 export type VideoSource =
   | {kind: 'youtube'; id: string; start: number}
   | {kind: 'drive'; id: string}
   | {kind: 'vimeo'; id: string; hash?: string}
   | {kind: 'facebook'; url: string}
+  | {kind: 'bunny'; path: string}
   | {kind: 'file'; url: string}
   | {kind: 'link'; url: string};
 
@@ -50,9 +51,16 @@ export function videoSource(link: string): VideoSource | null {
   if (host === 'fb.watch' || ((host === 'facebook.com' || host === 'fb.com') && /\/videos\/|^\/watch\/?$|^\/reel\/|^\/share\/[vr]\/|^\/video\.php/.test(u.pathname))) {
     return {kind: 'facebook', url: host === 'fb.watch' ? u.href : `https://www.facebook.com${u.pathname}${u.search}`};
   }
+  // bunny.net Stream: its «play» page and its embed are the same video by the same two ids.
+  if (host === 'player.mediadelivery.net' || host === 'iframe.mediadelivery.net') {
+    const m = /^\/(?:play|embed)\/(\d+)\/([\da-f-]{36})\/?$/i.exec(u.pathname);
+    if (m) return {kind: 'bunny', path: `${m[1]}/${m[2]}`};
+  }
   if (/\.(mp4|webm|ogv|mov|m4v)$/i.test(u.pathname)) return {kind: 'file', url: u.href};
   return {kind: 'link', url: u.href};
 }
+
+const BUNNY = 'https://player.mediadelivery.net';
 
 const frame = (s: VideoSource, at?: number) =>
   s.kind === 'youtube'
@@ -64,10 +72,12 @@ const frame = (s: VideoSource, at?: number) =>
         ? `https://player.vimeo.com/video/${s.id}?autoplay=1${s.hash ? `&h=${s.hash}` : ''}${at ? `#t=${at}s` : ''}`
         : s.kind === 'facebook'
           ? `https://www.facebook.com/plugins/video.php?href=${encodeURIComponent(s.url)}&show_text=false&autoplay=true&allowfullscreen=true`
-          : '';
+          : s.kind === 'bunny'
+            ? `${BUNNY}/embed/${s.path}?autoplay=true${at ? `&t=${at}` : ''}`
+            : '';
 
 /** Whether a point in the video can be jumped to (a Google Drive or Facebook video can't be told where to start). */
-export const canSeek = (s: VideoSource | null) => !!s && (s.kind === 'youtube' || s.kind === 'vimeo' || s.kind === 'file');
+export const canSeek = (s: VideoSource | null) => !!s && (s.kind === 'youtube' || s.kind === 'vimeo' || s.kind === 'bunny' || s.kind === 'file');
 
 /** YouTube's player states, as its player reports them. */
 const ENDED = 0;
@@ -87,6 +97,8 @@ export default function VideoEmbed({
   marks,
   onWatched,
   onTime,
+  poster,
+  after,
 }: {
   link: string;
   title?: string;
@@ -97,10 +109,14 @@ export default function VideoEmbed({
   from?: number;
   /** Its parts («3:20 Дискриминант»): gone through on the whole screen. */
   marks?: {t: number; label: string}[];
-  /** Watched to the end (nine tenths of it): a YouTube video tells. */
+  /** Watched to the end (nine tenths of it): a YouTube or bunny.net video tells. */
   onWatched?: () => void;
-  /** Where it is playing, and how long it is (a YouTube video or a file tells). */
+  /** Where it is playing, and how long it is (a YouTube or bunny.net video or a file tells). */
   onTime?: (t: number, length: number) => void;
+  /** What it shows before it is played (filling its box), under a play button with the title below it. */
+  poster?: ReactNode;
+  /** What goes over it once it has ended (a YouTube or bunny.net video or a file tells). */
+  after?: ReactNode;
 }) {
   const [on, setOn] = useState(false);
   const s = videoSource(link);
@@ -113,12 +129,15 @@ export default function VideoEmbed({
   // and nothing of ours goes over it), and the cover put away by a tap (until it plays again).
   const [played, setPlayed] = useState(false);
   const [away, setAway] = useState(false);
+  const [over, setOver] = useState(false);
   const see = (n: number) => {
     setState(n);
     if (n === 1 || n === 3) {
       setPlayed(true);
       setAway(false);
+      setOver(false);
     }
+    if (n === ENDED) setOver(true);
   };
   // Where the player was loaded from, and a count to load it again.
   const [load, setLoad] = useState<{t?: number; n: number}>({n: 0});
@@ -127,6 +146,7 @@ export default function VideoEmbed({
   watched.current = onWatched;
   const [full, setFull] = useState(false);
   const youtube = s?.kind === 'youtube';
+  const bunny = s?.kind === 'bunny';
   const file = useRef<HTMLVideoElement>(null);
   // Where it is and how fast (for the buttons on the whole screen and the page's parts).
   const [time, setTime] = useState(0);
@@ -135,10 +155,15 @@ export default function VideoEmbed({
   timed.current = onTime;
   const tell = (t: number, d: number) => {
     setTime(t);
+    // Gone back in it after the end.
+    if (d > 0 && t < d - 3) setOver(false);
     timed.current?.(t, d);
   };
 
   const send = (func: string, args: unknown[] = []) => player.current?.contentWindow?.postMessage(JSON.stringify({event: 'command', func, args, id: 1, channel: 'widget'}), '*');
+
+  // bunny.net's player speaks player.js (github.com/embedly/player.js).
+  const sendBunny = (method: string, value?: unknown, listener?: string) => player.current?.contentWindow?.postMessage(JSON.stringify({context: 'player.js', version: '0.0.11', method, value, listener}), BUNNY);
 
   // A point picked: there, in the player already playing; else loaded from there.
   useEffect(() => {
@@ -147,6 +172,9 @@ export default function VideoEmbed({
     if (youtube && ready) {
       send('seekTo', [at.t, true]);
       send('playVideo');
+    } else if (bunny && ready) {
+      sendBunny('setCurrentTime', at.t);
+      sendBunny('play');
     } else setLoad((l) => ({t: at.t, n: l.n + 1}));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [at]);
@@ -204,6 +232,40 @@ export default function VideoEmbed({
     };
   }, [on, youtube, load.n]);
 
+  // The same of bunny.net's: it says when it is ready, then tells its time as it plays.
+  useEffect(() => {
+    if (!on || !bunny) return;
+    setReady(false);
+    const heard = (e: MessageEvent) => {
+      if (!player.current || e.source !== player.current.contentWindow || e.origin !== BUNNY) return;
+      let m: {context?: string; event?: string; value?: {seconds?: unknown; duration?: unknown} | null};
+      try {
+        m = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
+      } catch {
+        return;
+      }
+      if (m?.context !== 'player.js') return;
+      if (m.event === 'ready') {
+        setReady(true);
+        sendBunny('addEventListener', 'timeupdate', 'batnab-time');
+        sendBunny('addEventListener', 'ended', 'batnab-end');
+      } else if (m.event === 'ended') {
+        setOver(true);
+      } else if (m.event === 'timeupdate') {
+        const t = Number(m.value?.seconds);
+        const d = Number(m.value?.duration);
+        if (!Number.isFinite(t) || m.value?.seconds === undefined) return;
+        tell(t, Number.isFinite(d) ? d : 0);
+        if (d > 0 && t / d >= 0.9 && !told.current) {
+          told.current = true;
+          watched.current?.();
+        }
+      }
+    };
+    window.addEventListener('message', heard);
+    return () => window.removeEventListener('message', heard);
+  }, [on, bunny, load.n]);
+
   // On the whole screen: turned on its side on a phone that can (an Android one); back when left.
   useEffect(() => {
     const change = () => {
@@ -245,6 +307,28 @@ export default function VideoEmbed({
   const bar = 'flex h-9 min-w-9 shrink-0 items-center justify-center gap-1 rounded-full bg-white/15 px-2.5 text-sm font-semibold text-white hover:bg-white/25 disabled:opacity-40';
 
   if (!s) return null;
+  const start = poster && (
+    <>
+      {poster}
+      <span className="absolute inset-0 bg-black/15" />
+      <span className="relative flex flex-col items-center gap-2.5">
+        <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white text-black shadow-lg transition-transform group-hover:scale-105 group-active:scale-95">
+          <Play size={28} fill="currentColor" className="translate-x-0.5" aria-hidden />
+        </span>
+        <span className="flex items-center gap-1.5 rounded-full bg-black/65 px-3 py-1 text-sm font-semibold text-white">
+          {title} {s.kind === 'link' && <ExternalLink size={14} aria-hidden />}
+        </span>
+      </span>
+    </>
+  );
+  if (s.kind === 'link' && start)
+    return (
+      <div className={className}>
+        <a href={s.url} target="_blank" rel="noopener noreferrer" className="group relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-xl bg-black">
+          {start}
+        </a>
+      </div>
+    );
   if (s.kind === 'link')
     return (
       <a href={s.url} target="_blank" rel="noopener noreferrer" className={`inline-flex items-center gap-2 rounded-full bg-red-500/15 px-4 py-2 text-sm font-semibold text-red-300 hover:bg-red-500/25 ${className}`}>
@@ -264,6 +348,7 @@ export default function VideoEmbed({
               controls
               autoPlay
               playsInline
+              onEnded={() => setOver(true)}
               onTimeUpdate={(e) => tell(e.currentTarget.currentTime, e.currentTarget.duration || 0)}
               className="h-full w-full"
             />
@@ -289,10 +374,14 @@ export default function VideoEmbed({
             aria-label={`${title}: тоглуулах`}
             className="group absolute inset-0 flex items-center justify-center"
           >
+            {start || (
+              <>
             {s.kind === 'youtube' && <img src={`https://i.ytimg.com/vi/${s.id}/hqdefault.jpg`} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-80" />}
             <span className="relative flex items-center gap-2 rounded-full bg-red-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg transition-transform group-hover:scale-105">
               <Play size={18} fill="currentColor" /> {title}
             </span>
+              </>
+            )}
           </button>
         )}
         {full && (
@@ -349,6 +438,7 @@ export default function VideoEmbed({
             </span>
           </button>
         )}
+        {over && after}
       </div>
       {on && s.kind !== 'file' && document.fullscreenEnabled && (
         <button type="button" onClick={() => void big()} className="mt-2 flex items-center gap-1.5 rounded-full bg-neutral-800 px-3 py-1.5 text-sm font-medium hover:bg-neutral-700" data-video-big>

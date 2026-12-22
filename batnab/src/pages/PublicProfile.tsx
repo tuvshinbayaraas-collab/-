@@ -106,17 +106,17 @@ export default function PublicProfile({uid, self}: {uid: string; self?: Self}) {
     <div className="mx-auto max-w-xl space-y-4 py-4 sm:py-6">
       {self ? (
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2" data-profile-view>
-          <p className="min-w-0 text-sm text-neutral-400">
+          <p className="type-sub min-w-0 flex-[1_1_9rem]">
             {self.profile.prefs?.profileHidden ? (
               <span className="flex items-center gap-1.5">
                 <EyeOff size={15} className="shrink-0" /> Профайлаа нуусан тул бусад харахгүй.
               </span>
             ) : (
-              'Бусдад таны профайл ингэж харагдана.'
+              'Бусдад ингэж харагдана.'
             )}
           </p>
-          <button type="button" onClick={self.onEdit} className="hit flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black hover:bg-blue-400">
-            <Pencil size={15} /> Профайл засах
+          <button type="button" onClick={self.onEdit} aria-label="Профайл засах" className="btn btn-quiet">
+            <Pencil size={16} aria-hidden /> Засах
           </button>
         </div>
       ) : (

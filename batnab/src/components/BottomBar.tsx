@@ -1,7 +1,7 @@
 import {Code2, Home, Languages, MoreHorizontal, Settings, Sigma, UserRound} from 'lucide-react';
 import {useEffect, useState, type ReactNode} from 'react';
 import {Link, useLocation} from '../lib/router';
-import {isAt, useSections, type Place} from '../lib/sections';
+import {isAt, PROMO, promoHere, useSections, type Place} from '../lib/sections';
 import {looksStudent, useSession} from '../lib/session';
 import {useWide} from '../lib/wide';
 import Sheet from './Sheet';
@@ -37,7 +37,7 @@ export default function BottomBar() {
   if (!shown) return null;
   const of = (id: string) => sections.find((s) => s.id === id)?.places ?? [];
   const math = of('math');
-  const more: Place[] = [...of('books'), ...of('games'), ...of('class'), {href: '/profile', label: 'Профайл', icon: UserRound}, {href: '/settings', label: 'Тохиргоо', icon: Settings}];
+  const more: Place[] = [...of('books'), ...of('games'), ...of('class'), ...(promoHere(session.user?.uid) ? [PROMO] : []), {href: '/profile', label: 'Профайл', icon: UserRound}, {href: '/settings', label: 'Тохиргоо', icon: Settings}];
   const tab = (key: string, label: string, icon: ReactNode, on: boolean, act: {href: string} | {open: 'math' | 'more'}) => {
     const look = `flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] leading-none ${on ? 'text-blue-300' : 'text-neutral-400'}`;
     return 'href' in act ? (

@@ -51,8 +51,8 @@ import PublicProfile from './PublicProfile';
 
 const field = 'w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 outline-none focus:border-blue-500';
 const card = 'rounded-2xl bg-neutral-900';
-const primary = 'hit rounded-full bg-blue-500 py-2.5 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50';
-const secondary = 'hit rounded-full bg-neutral-800 py-2.5 text-sm font-semibold hover:bg-neutral-700';
+const primary = 'btn btn-main';
+const secondary = 'btn btn-quiet';
 
 const WAIT = 'Холбогдож байна. Хэдэн секундын дараа дахин дарна уу.';
 const CHECKING = 'Нээсэн зүйлээ шалгаж байна…';
@@ -194,7 +194,7 @@ export default function Profile() {
           Харагдах байдал
         </h2>
         {/* Two columns; one where they would be too narrow (a small phone, large text). */}
-        <div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(min(100%,max(9.5rem,calc(50%-0.25rem))),1fr))] gap-2">
+        <div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(min(100%,max(8rem,calc(50%-0.25rem))),1fr))] gap-2">
           <Tile label="Хүрээ" value={frameOf(profile.frame)?.name} round onClick={() => setOpen('frame')}>
             <Avatar name={shownName(profile)} photo={profile.photo} frame={profile.frame} size={40} />
           </Tile>
@@ -202,14 +202,14 @@ export default function Profile() {
             <ProfileBanner id={profile.banner} className="h-10 w-full rounded-xl" />
           </Tile>
           {!session.admin && (
-            <Tile label="Нэр" value={looks} onClick={() => setOpen('looks')}>
+            <Tile label="Нэрийн өнгө" value={looks} onClick={() => setOpen('looks')}>
               <span className="min-w-0 text-center text-base font-bold leading-tight [overflow-wrap:anywhere]">
                 <LooksName name={shownName(profile)} accent={profile.accent} mood={profile.mood} />
               </span>
             </Tile>
           )}
           {!session.admin && (
-            <Tile label="Карт" value={style} onClick={() => setOpen('style')}>
+            <Tile label="Картын өнгө" value={style} onClick={() => setOpen('style')}>
               <span className={`relative block h-10 w-full overflow-hidden rounded-xl ${themeOf(profile.theme) ? 'profile-theme' : 'bg-neutral-800'}`} style={themeVars(profile.theme)}>
                 <ProfileEffect id={profile.effect} count={6} />
               </span>
@@ -296,7 +296,7 @@ function Row({icon, label, value, onClick}: {icon: ReactNode; label: string; val
 function Tile({label, value, round, onClick, children}: {label: string; value?: string; round?: boolean; onClick: () => void; children: ReactNode}) {
   return (
     <button type="button" onClick={onClick} aria-label={value ? `${label}: ${value}, солих` : `${label}: Нэмэх`} className="card flex min-w-0 flex-col gap-1.5 p-2.5 text-left hover:bg-neutral-800" data-tile={label}>
-      <span className="flex min-h-10 w-full items-center justify-center" aria-hidden>
+      <span className="flex min-h-10 w-full items-center" aria-hidden>
         {value ? (
           children
         ) : (
@@ -594,7 +594,7 @@ function SaveRow({busy, same, gate, onCancel, onSave, cancel = 'Болих', sub
             }
             onSave?.();
           }}
-          className={quiet ? 'hit rounded-full bg-neutral-800 py-2.5 text-sm font-semibold text-neutral-400' : primary}
+          className={quiet ? 'btn btn-quiet text-neutral-400' : primary}
         >
           {busy ? 'Хадгалж байна…' : 'Хадгалах'}
         </button>
@@ -646,7 +646,7 @@ function Identity({profile, onSaved}: {profile: ProfileData; onSaved: Saved}) {
           <span className="profile-ring shrink-0 rounded-full p-1.5">
             <Avatar name={name} photo={profile.photo} frame={profile.frame} size={80} />
           </span>
-          <span className="on-card flex min-h-11 items-center gap-1.5 rounded-full px-3 text-sm font-medium">
+          <span className="on-card flex min-h-11 items-center gap-1.5 rounded-xl px-3 text-sm font-medium">
             <Camera size={16} /> Зураг солих
           </span>
         </button>

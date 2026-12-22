@@ -44,7 +44,8 @@ function firstToday(day: string, place: string) {
 export function useUsage(path: string, query: URLSearchParams) {
   const session = useSession();
   const student = session.ready && isStudent(session) && !session.admin;
-  const place = placeOf(path, query);
+  // (Not «Аниме», a few friends' place: these counts are for the lessons, and anyone may read them.)
+  const place = path === '/promo' ? null : placeOf(path, query);
   useEffect(() => {
     if (!student || !place) return;
     const day = dayKey();
