@@ -9,6 +9,7 @@ import {Link, navigate} from '../lib/router';
 import {useSession} from '../lib/session';
 import {useNow} from '../lib/time';
 import {until} from '../lib/week';
+import GameIcon from './GameIcon';
 import Sheet from './Sheet';
 
 /** How many of the student's duels the hub reads (the newest). */
@@ -31,8 +32,8 @@ const TONE: Record<string, string> = {win: 'bg-green-500/15 text-green-300', los
 
 /**
  * On /games, for a student: duels with classmates, as short as it can be. One row (title, the tally or a line about it,
- * «Invite») when there are none. Invitations first (play or turn down), then the ones under way, then the last results in a
- * fold (shut: they are history, and the tally above them says how they went). «Invite» picks a classmate and a game. Only
+ * «Урих») when there are none. Invitations first (play or turn down), then the ones under way, then the last results in a
+ * fold (shut: they are history, and the tally above them says how they went). «Урих» picks a classmate and a game. Only
  * reads, until a button is pressed. A classmate's name or the tally not yet in is a pulse.
  */
 export default function DuelSection() {
@@ -57,11 +58,11 @@ export default function DuelSection() {
   const t = tally(duels ?? [], uid, now);
   const played = t.win + t.lose + t.draw > 0;
   return (
-    <section className="mt-3 rounded-2xl border border-rose-500/30 bg-gradient-to-br from-rose-500/15 to-transparent p-3" data-duels>
+    <section className="card mt-3 p-3" data-duels>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <Swords size={22} className="shrink-0 text-rose-300" aria-hidden />
-        <div className="min-w-[8rem] flex-1">
-          <h2 className="font-bold leading-tight">Тулаан</h2>
+        <Swords size={22} className="shrink-0 text-neutral-400" aria-hidden />
+        <div className="min-w-[min(8rem,100%)] flex-1">
+          <h2 className="type-section leading-tight">Тулаан</h2>
           {duels === null ? (
             <p className="mt-0.5 text-sm">
               <Pulse className="h-4 w-40 max-w-full" />
@@ -74,28 +75,29 @@ export default function DuelSection() {
             <p className="text-sm text-neutral-300">Ангийнхантайгаа ижил бодлогоор өрсөл</p>
           )}
         </div>
-        <button type="button" onClick={() => setPicking(true)} className="min-h-11 shrink-0 rounded-full bg-rose-500 px-4 text-sm font-semibold text-black hover:bg-rose-400" data-duel-new>
-          <span lang="en">Invite</span>
+        <button type="button" onClick={() => setPicking(true)} className="btn btn-quiet shrink-0" data-duel-new>
+          Урих
         </button>
       </div>
       {/* The lists stay in place while they empty, so a row leaving (an invitation turned down) can fade out. */}
-      <ul ref={inviteList} className={invites.length ? 'mt-2 space-y-2' : ''}>
-        {invites.map(({d}) => (
-          <Invite key={d.id} d={d} from={name(d.a)} now={now} />
+      {/* (One filled button on the page: the newest invitation's «Тоглох».) */}
+      <ul ref={inviteList} className={invites.length ? 'rows mt-2' : ''}>
+        {invites.map(({d}, i) => (
+          <Invite key={d.id} d={d} from={name(d.a)} now={now} main={i === 0} />
         ))}
       </ul>
-      <ul ref={rowList} className={going.length ? 'mt-2 divide-y divide-neutral-800/70 overflow-hidden rounded-xl bg-neutral-900/70' : ''}>
+      <ul ref={rowList} className={going.length ? `divide-y divide-neutral-800 ${invites.length ? '' : 'mt-2 border-t border-neutral-800'}` : ''}>
         {going.map(({d, st}) => (
           <Row key={d.id} d={d} me={uid} st={st} rival={name(rivalOf(d, uid))} note={st.canPlay ? 'Таны ээлж' : d.p[rivalOf(d, uid)] ? 'Тоглож байна' : 'Хүлээж байна'} hot={st.canPlay} />
         ))}
       </ul>
       {over.length > 0 && (
-        <details className="group mt-2 overflow-hidden rounded-xl bg-neutral-900/70" data-duel-last>
-          <summary className="hit flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-medium text-neutral-200 [&::-webkit-details-marker]:hidden">
+        <details className="group mt-2 border-t border-neutral-800" data-duel-last>
+          <summary className="hit flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium text-neutral-200 [&::-webkit-details-marker]:hidden">
             Сүүлийн дүн ({over.length})
             <ChevronDown size={18} aria-hidden className="shrink-0 text-neutral-400 transition-transform group-open:rotate-180" />
           </summary>
-          <ul className="divide-y divide-neutral-800/70 border-t border-neutral-800/70">
+          <ul className="divide-y divide-neutral-800 border-t border-neutral-800">
             {over.map(({d, st}) => (
               <Row key={d.id} d={d} me={uid} st={st} rival={name(rivalOf(d, uid))} note={outcomeWord(st)} tone={TONE[st.outcome!]} />
             ))}
@@ -108,14 +110,12 @@ export default function DuelSection() {
 }
 
 /** A classmate's invitation: play it, or turn it down. */
-function Invite({d, from, now}: {d: Duel; from: string | null; now: number}) {
+function Invite({d, from, now, main}: {d: Duel; from: string | null; now: number; main: boolean}) {
   const game = gameOf(d.g)!;
   const [busy, setBusy] = useState(false);
   return (
-    <li className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 rounded-xl bg-neutral-900/80 px-3 py-1.5" data-duel-invite={d.id}>
-      <span className="text-xl" aria-hidden>
-        {game.sign}
-      </span>
+    <li className="row flex-wrap gap-x-2.5 gap-y-0.5 py-1.5" data-duel-invite={d.id}>
+      <GameIcon game={game.id} size={20} className="shrink-0 text-blue-300" />
       <span className="min-w-[6rem] flex-1">
         <span className="block font-semibold leading-snug break-words">{from ?? <Pulse className="h-4 w-16" />} урилаа</span>
         <span className="block text-xs text-neutral-400">
@@ -133,12 +133,12 @@ function Invite({d, from, now}: {d: Duel; from: string | null; now: number}) {
               .catch((e) => alert((e as Error).message))
               .finally(() => setBusy(false));
           }}
-          className="min-h-11 rounded-full px-2.5 text-sm text-neutral-300 hover:bg-neutral-800 disabled:opacity-50"
+          className="min-h-11 rounded-xl px-2.5 text-sm text-neutral-300 hover:bg-neutral-800 disabled:opacity-50"
           data-duel-decline
         >
           Татгалзах
         </button>
-        <Link href={`/games/duel/${d.id}`} className="inline-flex min-h-11 items-center rounded-full bg-rose-500 px-3.5 text-sm font-semibold text-black hover:bg-rose-400" data-duel-play>
+        <Link href={`/games/duel/${d.id}`} className={`btn ${main ? 'btn-main' : 'btn-quiet'}`} data-duel-play>
           Тоглох
         </Link>
       </span>
@@ -155,8 +155,8 @@ function Row({d, me, st, rival, note, hot, tone}: {d: Duel; me: string; st: Duel
   const theirs = !!d.p[rivalOf(d, me)];
   return (
     <li>
-      <Link href={`/games/duel/${d.id}`} className="flex min-h-11 flex-wrap items-center gap-x-2.5 gap-y-0.5 px-3 py-1.5 hover:bg-neutral-800/60" data-duel-row={d.id} title={game.title}>
-        <span aria-hidden>{game.sign}</span>
+      <Link href={`/games/duel/${d.id}`} className="flex min-h-11 flex-wrap items-center gap-x-2.5 gap-y-0.5 py-1.5 hover:bg-neutral-800/60" data-duel-row={d.id} title={game.title}>
+        <GameIcon game={game.id} size={18} className="shrink-0 text-blue-300" />
         <span className="min-w-0 flex-1 basis-16 break-words">
           {rival ?? <Pulse className="h-4 w-20" />}
           <span className="sr-only"> · {game.title}</span>
@@ -166,7 +166,7 @@ function Row({d, me, st, rival, note, hot, tone}: {d: Duel; me: string; st: Duel
             {st.played ? st.mine : '–'} : {theirs ? st.theirs : '–'}
           </span>
         )}
-        <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${tone ?? (hot ? 'bg-amber-500/15 text-amber-300' : 'bg-neutral-800 text-neutral-300')}`}>{note}</span>
+        <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${tone ?? (hot ? 'bg-blue-500/15 text-blue-200' : 'bg-neutral-800 text-neutral-300')}`}>{note}</span>
         <ChevronRight size={16} className="ml-auto shrink-0 text-neutral-500" aria-hidden />
       </Link>
     </li>
@@ -174,7 +174,7 @@ function Row({d, me, st, rival, note, hot, tone}: {d: Duel; me: string; st: Duel
 }
 
 /**
- * Picking a classmate and a game, then the duel's page (where the challenger can play first). With nobody chosen «Invite» looks
+ * Picking a classmate and a game, then the duel's page (where the challenger can play first). With nobody chosen «Урих» looks
  * quiet (not greyed out) and, pressed, says what is missing; it is disabled only while the invitation is on its way.
  */
 export function ChallengeSheet({me, roster, onClose, game: first, to}: {me: string; roster: Record<string, string> | null; onClose: () => void; game?: GameId; to?: string}) {
@@ -207,7 +207,7 @@ export function ChallengeSheet({me, roster, onClose, game: first, to}: {me: stri
       <p className="text-sm font-medium text-neutral-300" id="duel-game">
         Тоглоом
       </p>
-      <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-labelledby="duel-game">
+      <div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(min(100%,8rem),1fr))] gap-2" role="radiogroup" aria-labelledby="duel-game">
         {GAMES.map((x) => (
           <button
             key={x.id}
@@ -215,10 +215,10 @@ export function ChallengeSheet({me, roster, onClose, game: first, to}: {me: stri
             role="radio"
             aria-checked={g === x.id}
             onClick={() => setG(x.id)}
-            className={`flex min-h-11 items-center gap-2 rounded-xl px-3 py-1.5 text-left text-sm ${g === x.id ? 'bg-rose-500/20 text-rose-100 ring-1 ring-rose-400/60' : 'bg-neutral-800/70 text-neutral-300 hover:bg-neutral-800'}`}
+            className={`flex min-h-11 items-center gap-2 rounded-xl px-3 py-1.5 text-left text-sm ${g === x.id ? 'bg-blue-500/15 text-blue-200 ring-1 ring-blue-400/60' : 'bg-neutral-800/70 text-neutral-300 hover:bg-neutral-800'}`}
             data-duel-game={x.id}
           >
-            <span aria-hidden>{x.sign}</span>
+            <GameIcon game={x.id} size={18} className="shrink-0 text-blue-300" />
             <span className="min-w-0 flex-1 leading-tight">{x.title}</span>
           </button>
         ))}
@@ -245,11 +245,11 @@ export function ChallengeSheet({me, roster, onClose, game: first, to}: {me: stri
               role="radio"
               aria-checked={who === u}
               onClick={() => setWho(u)}
-              className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-1.5 text-left text-sm ${who === u ? 'bg-rose-500/20 text-rose-100' : 'text-neutral-200 hover:bg-neutral-800'}`}
+              className={`flex min-h-11 w-full items-center gap-2 rounded-xl px-3 py-1.5 text-left text-sm ${who === u ? 'bg-blue-500/15 text-blue-200' : 'text-neutral-200 hover:bg-neutral-800'}`}
               data-duel-who={u}
             >
               <span className="min-w-0 flex-1 break-words">{n}</span>
-              {who === u && <Check size={16} className="shrink-0 text-rose-300" aria-hidden />}
+              {who === u && <Check size={16} className="shrink-0 text-blue-300" aria-hidden />}
             </button>
           ))}
           {!shown.length && <p className="px-3 py-2 text-sm text-neutral-400">Олдсонгүй</p>}
@@ -266,10 +266,10 @@ export function ChallengeSheet({me, roster, onClose, game: first, to}: {me: stri
         disabled={busy}
         aria-disabled={!who || undefined}
         onClick={go}
-        className={`mt-4 flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 font-semibold disabled:opacity-50 ${who ? 'bg-rose-500 text-black hover:bg-rose-400' : 'bg-rose-500/20 text-rose-100 ring-1 ring-rose-400/50 hover:bg-rose-500/30'}`}
+        className={`btn mt-4 w-full ${who ? 'btn-main' : 'btn-quiet'}`}
         data-duel-send
       >
-        {busy ? <Loader2 size={18} className="animate-spin motion-reduce:animate-none" /> : <Swords size={18} />} <span lang="en">Invite</span>
+        {busy ? <Loader2 size={18} className="animate-spin motion-reduce:animate-none" /> : <Swords size={18} />} Урих
       </button>
     </Sheet>
   );

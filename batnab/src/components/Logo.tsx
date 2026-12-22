@@ -27,7 +27,8 @@ export default function Logo() {
   return (
     <Link href="/" className="hit flex shrink-0 items-center gap-2.5 rounded-lg" aria-label="Batnab нүүр">
       <LogoMark />
-      <span className="text-xl font-extrabold tracking-tight">Batnab</span>
+      {/* (Inside a `@container` too narrow for the words, the mark alone: the link's name stays.) */}
+      <span className="text-xl font-extrabold tracking-tight @max-[10rem]:hidden">Batnab</span>
     </Link>
   );
 }

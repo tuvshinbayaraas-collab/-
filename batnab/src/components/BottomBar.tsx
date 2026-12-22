@@ -39,16 +39,16 @@ export default function BottomBar() {
   const math = of('math');
   const more: Place[] = [...of('books'), ...of('games'), ...of('class'), ...(promoHere(session.user?.uid) ? [PROMO] : []), {href: '/profile', label: 'Профайл', icon: UserRound}, {href: '/settings', label: 'Тохиргоо', icon: Settings}];
   const tab = (key: string, label: string, icon: ReactNode, on: boolean, act: {href: string} | {open: 'math' | 'more'}) => {
-    const look = `flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] leading-none ${on ? 'text-blue-300' : 'text-neutral-400'}`;
+    const look = `flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] leading-none ${on ? 'font-semibold text-blue-300' : 'text-neutral-400'}`;
     return 'href' in act ? (
       <Link key={key} href={act.href} aria-current={on ? 'page' : undefined} className={look} data-tab={key}>
         {icon}
-        <span className="max-w-full truncate">{label}</span>
+        <span className="max-w-full text-center [overflow-wrap:anywhere]">{label}</span>
       </Link>
     ) : (
-      <button key={key} type="button" onClick={() => setOpen(act.open)} aria-haspopup="dialog" aria-expanded={open === act.open} className={`${look} ${on ? 'font-semibold' : ''}`} data-tab={key}>
+      <button key={key} type="button" onClick={() => setOpen(act.open)} aria-haspopup="dialog" aria-expanded={open === act.open} className={look} data-tab={key}>
         {icon}
-        <span className="max-w-full truncate">{label}</span>
+        <span className="max-w-full text-center [overflow-wrap:anywhere]">{label}</span>
       </button>
     );
   };
@@ -70,7 +70,8 @@ export default function BottomBar() {
       </nav>
       {open && (
         <Sheet title={open === 'math' ? 'Математик' : 'Бусад'} onClose={() => setOpen(null)}>
-          <div className="grid grid-cols-3 gap-1 pb-2" data-bar-sheet={open}>
+          {/* Three across; fewer where the names would break (a narrow phone, large text). */}
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,max(5.5rem,30%)),1fr))] gap-1 pb-2" data-bar-sheet={open}>
             {(open === 'math' ? math : more).map((p) => (
               <Link
                 key={p.href}

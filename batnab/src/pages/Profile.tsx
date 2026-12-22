@@ -153,7 +153,7 @@ export default function Profile() {
           top: undoBar,
           below: (
             <>
-              <p className="pt-2 text-sm text-neutral-400">Доорх нь зөвхөн танд харагдана.</p>
+              <p className="type-sub pt-2">Доорх нь зөвхөн танд харагдана.</p>
               <Growth uid={session.user.uid} />
             </>
           ),
