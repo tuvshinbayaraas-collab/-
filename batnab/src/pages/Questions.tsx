@@ -2,6 +2,7 @@ import {ChevronDown, Trash2} from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {InactiveNote, LockedNote} from '../components/Notices';
 import AskedProblem, {problemHref} from '../components/AskedProblem';
+import PageHeader from '../components/PageHeader';
 import {Rich} from '../components/TopicParts';
 import {deleteQuestion, markSeen, useMyQuestions, type Question} from '../lib/classroom';
 import {formatDate, useMyResults} from '../lib/results';
@@ -25,6 +26,9 @@ function Problem({ctx, href}: {ctx: Question['ctx']; href: string | null}) {
     </details>
   );
 }
+
+/** Taking a question away: words alone, lighter than the answer it stands under. */
+const REMOVE = 'flex min-h-11 items-center gap-1 whitespace-nowrap rounded-xl px-3 text-sm text-neutral-400 hover:bg-neutral-800 hover:text-red-300';
 
 /**
  * /questions: the student's questions to the teacher and the answers, the freshest first, each with the problem it is
@@ -58,11 +62,11 @@ export default function Questions() {
 
   return (
     <div className="mx-auto max-w-3xl py-4 sm:py-6">
-      <h1 className="text-2xl font-bold">Миний асуултууд</h1>
+      <PageHeader title="Миний асуултууд" />
       {!questions ? (
         <Loading small what="Асуултуудыг ачаалж байна…" />
       ) : !questions.length ? (
-        <p className="mt-4 rounded-2xl bg-neutral-900 p-6 text-center text-neutral-400">Бодлогын доорх «Багшаас асуух» товчоор асуугаарай.</p>
+        <p className="card type-sub mt-4 text-center">Бодлогын доорх «Багшаас асуух» товчоор асуугаарай.</p>
       ) : (
         <ul className="mt-4 space-y-3">
           {[...questions]
@@ -70,7 +74,7 @@ export default function Questions() {
             .map((q) => {
               const href = problemHref(q.ctx, results);
               return (
-                <li key={q.id} className={`rounded-2xl bg-neutral-900 p-4 ${(q.reply || q.peer) && !q.seen ? 'ring-1 ring-sky-400/50' : ''}`}>
+                <li key={q.id} className={`card ${(q.reply || q.peer) && !q.seen ? 'ring-1 ring-blue-400/60' : ''}`}>
                   <div className="flex flex-wrap items-baseline justify-between gap-x-2">
                     {href ? (
                       <Link href={href} className="hit min-w-0 flex-[1_1_12rem] text-sm font-medium text-blue-300 [overflow-wrap:anywhere] hover:underline">
@@ -84,40 +88,34 @@ export default function Questions() {
                   {q.ctx.q !== undefined && <Problem ctx={q.ctx} href={href} />}
                   <Rich text={q.text} className="mt-1 text-neutral-100" />
                   {q.peer && (
-                    <div className="mt-3 rounded-xl bg-teal-500/10 p-3">
-                      <p className="text-xs font-semibold text-teal-300">
+                    <div className="mt-3 border-l-2 border-neutral-700 pl-3">
+                      <p className="text-xs font-semibold text-neutral-300">
                         Ангийн дарга {q.peer.name}-ийн тайлбар · {formatDate(q.peer.at)}
                       </p>
                       <Rich text={q.peer.text} className="mt-1 text-sm text-neutral-100" />
                     </div>
                   )}
                   {q.reply || q.peer ? (
-                    <div className={q.reply ? 'mt-3 rounded-xl bg-sky-500/10 p-3' : 'mt-1'}>
+                    <div className={q.reply ? 'mt-3 border-l-2 border-violet-400 pl-3' : 'mt-1'}>
                       {q.reply && (
                         <>
-                          <p className="text-xs font-semibold text-sky-300">Багшийн хариу · {formatDate(q.reply.at)}</p>
+                          <p className="text-xs font-semibold text-violet-300">Багшийн хариу · {formatDate(q.reply.at)}</p>
                           <Rich text={q.reply.text} className="mt-1 text-sm text-neutral-100" />
                         </>
                       )}
-                      <div className={`flex justify-end ${q.reply ? '-mb-2' : ''}`}>
-                        <button
-                          onClick={() => remove(q, 'Энэ асуулт, хариуг нь устгах уу?')}
-                          className="flex min-h-11 items-center gap-1 rounded-full px-3 text-xs text-neutral-400 hover:bg-neutral-800 hover:text-red-300"
-                        >
+                      <div className="mt-1 flex justify-end">
+                        <button onClick={() => remove(q, 'Энэ асуулт, хариуг нь устгах уу?')} className={REMOVE}>
                           <Trash2 size={13} /> Устгах
                         </button>
                       </div>
                     </div>
                   ) : (
                     <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2">
-                      <span className="text-sm text-neutral-500">
+                      <span className="type-sub">
                         Хариу хүлээж байна
                         {q.help ? ' (ангийн дарга ч тайлбарлаж болно)' : ''}
                       </span>
-                      <button
-                        onClick={() => remove(q, 'Энэ асуултыг буцааж авах уу?')}
-                        className="ml-auto flex min-h-11 items-center gap-1 whitespace-nowrap rounded-full px-3 text-xs text-neutral-400 hover:bg-neutral-800"
-                      >
+                      <button onClick={() => remove(q, 'Энэ асуултыг буцааж авах уу?')} className={`${REMOVE} ml-auto`}>
                         <Trash2 size={13} /> Буцааж авах
                       </button>
                     </div>

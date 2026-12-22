@@ -1,9 +1,11 @@
+import {Gamepad2} from 'lucide-react';
 import {useId} from 'react';
 import {seasonOf} from '../lib/englishBoard';
 import {gameOf} from '../lib/games';
 import {animalOf, medalName, medalPeriod, PLACES, type Medal} from '../lib/leaderboard';
 import {medalFor} from '../lib/medals';
 import {testInfo} from '../tests';
+import GameIcon from './GameIcon';
 
 /** The metals: a disc's light and dark, its rim, a glint, and the ribbon's two colours. */
 export const METAL = {
@@ -77,12 +79,12 @@ const hexagon = (r: number, cy = 51) =>
 
 /**
  * A game's medal: a violet ribbon in the metal's colour, a bevelled metal hexagon (unlike the tests' round ones) with the
- * game's sign and its place.
+ * game's icon and its place.
  */
 export function GameMedalArt({place, game, size = 64}: {place: 1 | 2 | 3; game: string; size?: number}) {
   const id = useId();
   const m = METAL[place];
-  const sign = gameOf(game)?.sign ?? '🎮';
+  const info = gameOf(game);
   return (
     <svg width={size} height={size * 1.25} viewBox="0 0 64 80" aria-hidden className="shrink-0 drop-shadow">
       <defs>
@@ -106,9 +108,11 @@ export function GameMedalArt({place, game, size = 64}: {place: 1 | 2 | 3; game: 
       <polygon points={hexagon(27)} fill={`url(#${id}b)`} strokeLinejoin="round" />
       <polygon points={hexagon(22.5)} fill={`url(#${id}d)`} stroke={m.rim} strokeOpacity="0.6" strokeWidth="1" strokeLinejoin="round" />
       <polygon points={hexagon(19)} fill="none" stroke={m.rim} strokeOpacity="0.45" strokeWidth="1.1" strokeDasharray="2 2.3" />
-      <text x="32" y="55" textAnchor="middle" fontSize="18">
-        {sign}
-      </text>
+      {info ? (
+        <GameIcon game={info.id} x="22" y="39" size={20} color={m.rim} strokeWidth={2.6} />
+      ) : (
+        <Gamepad2 x="22" y="39" size={20} color={m.rim} strokeWidth={2.6} />
+      )}
       <circle cx="32" cy="66" r="5.2" fill={m.rim} />
       <text x="32" y="68.7" textAnchor="middle" fontSize="7.5" fontWeight="900" fill={m.edge}>
         {place}

@@ -79,7 +79,8 @@ export default function QuestionCard(props: {
             <MathText text={q.q} className="[overflow-wrap:anywhere]" />
           </div>
         ) : (
-          <MathText text={q.q} className="min-w-0 [overflow-wrap:anywhere]" />
+          // (A formula wider than the card slides in its own box, never the page.)
+          <MathText text={q.q} className="-m-1 min-w-0 overflow-x-auto overflow-y-hidden p-1 [overflow-wrap:anywhere]" />
         )}
       </div>
       {q.fig && (

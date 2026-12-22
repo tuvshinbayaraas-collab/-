@@ -635,7 +635,7 @@
   }
 
   .btn {
-    @apply inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-center text-sm font-semibold disabled:opacity-50;
+    @apply inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl px-[min(1rem,5vw)] py-2 text-center text-sm font-semibold disabled:opacity-50;
   }
   /* Filled: one on a screen at most. */
   .btn-main {

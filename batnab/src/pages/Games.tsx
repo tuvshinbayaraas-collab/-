@@ -1,7 +1,9 @@
 import {CalendarDays, ChevronRight, Flame, Gamepad2, Medal} from 'lucide-react';
 import DuelSection from '../components/Duels';
+import GamePicture from '../components/GamePicture';
 import Loading from '../components/Loading';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
+import PageHeader from '../components/PageHeader';
 import {classTotals, dailyGame, GAMES, liveStreak, ubDay, untilMedals, useDailyBoard, useGameBoard, useStreak, useTry, type GameInfo} from '../lib/games';
 import {useClasses} from '../lib/classes';
 import {Link} from '../lib/router';
@@ -28,9 +30,7 @@ export default function Games() {
 
   return (
     <div className="mx-auto max-w-2xl py-4 sm:py-6">
-      <h1 className="flex items-center gap-2 text-xl font-bold leading-tight">
-        <Gamepad2 size={20} className="shrink-0 text-violet-300" aria-hidden /> Тоглоом
-      </h1>
+      <PageHeader title="Тоглоом" />
       {!settings && <Loading small what="Ачаалж байна…" />}
       <div hidden={!settings}>
         {session.admin && settings && !settings.games && (
@@ -39,13 +39,13 @@ export default function Games() {
         <Daily />
         <DuelSection />
         <h2 className="sr-only">Тоглоомууд</h2>
-        <p className="mt-3 flex items-start gap-2 text-sm text-neutral-300" data-medal-info>
+        <p className="type-sub mt-3 flex items-start gap-2" data-medal-info>
           <Medal size={16} className="mt-0.5 shrink-0 text-amber-300" aria-hidden />
           <span>
             Эхний гурав медаль авна · <b className="whitespace-nowrap text-neutral-100">{untilMedals()}</b> үлдлээ
           </span>
         </p>
-        <ul className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        <ul className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2" data-games>
           {GAMES.map((g) => (
             <Tile key={g.id} game={g} />
           ))}
@@ -73,15 +73,13 @@ function Daily() {
   return (
     <Link
       href="/games/daily"
-      className="press mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl border border-amber-500/30 bg-gradient-to-br from-amber-500/15 to-transparent px-3 py-2.5 hover:brightness-110"
+      className="press card-main mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 hover:brightness-110"
       data-daily-card
     >
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-2xl" aria-hidden>
-        {game.sign}
-      </span>
+      <GamePicture game={game.id} />
       {/* With big text the streak and the arrow go under the words, which never squeeze to a letter a line. */}
       <span className="min-w-0 flex-1 basis-32">
-        <span className="flex items-center gap-1.5 text-xs font-semibold text-amber-300">
+        <span className="flex items-center gap-1.5 text-xs font-semibold text-neutral-300">
           <CalendarDays size={13} aria-hidden /> Өнөөдрийн сорил
         </span>
         <span className="block text-lg font-bold leading-snug text-neutral-50">{game.title}</span>
@@ -116,7 +114,7 @@ function Daily() {
 }
 
 /**
- * One game as a short row: its sign, name, one line on how it goes, and one on the standings (the student's best, who leads
+ * One game as a short row: its picture, name, one line on how it goes, and one on the standings (the student's best, who leads
  * their class, the class that leads). Until the board is in the standings are a pulse, not «nobody played».
  */
 function Tile({game}: {game: GameInfo}) {
@@ -130,11 +128,10 @@ function Tile({game}: {game: GameInfo}) {
   const topName = topClass ? classes?.find((c) => c.id === topClass.cls)?.name : undefined;
   return (
     <li>
-      <Link href={`/games/${game.id}`} className={`press flex h-full items-center gap-2.5 rounded-2xl bg-gradient-to-br px-3 py-2 hover:brightness-110 ${game.tone}`} data-game-tile={game.id}>
-        <span className="w-10 shrink-0 text-center text-3xl" aria-hidden>
-          {game.sign}
-        </span>
-        <span className="min-w-0 flex-1">
+      {/* With big text the words go under the picture, which never squeezes them to a letter a line. */}
+      <Link href={`/games/${game.id}`} className="press card flex h-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 hover:bg-neutral-800" data-game-tile={game.id}>
+        <GamePicture game={game.id} />
+        <span className="min-w-0 flex-1 basis-32">
           <span className="block text-base font-bold leading-snug text-neutral-50">{game.title}</span>
           <span className="block text-sm leading-snug text-neutral-300">{game.short}</span>
           <span className="mt-0.5 block text-xs leading-snug text-neutral-300">
@@ -153,7 +150,7 @@ function Tile({game}: {game: GameInfo}) {
             )}
           </span>
         </span>
-        <ChevronRight size={18} className="shrink-0 text-neutral-400" aria-hidden />
+        <ChevronRight size={18} className="ml-auto shrink-0 text-neutral-400" aria-hidden />
       </Link>
     </li>
   );

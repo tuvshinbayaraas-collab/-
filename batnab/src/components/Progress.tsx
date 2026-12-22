@@ -116,36 +116,42 @@ export function ProgressChart({points}: {points: WeekPoint[]}) {
               })}
             </div>
           </div>
-          <div className="mt-1 flex gap-[2px] pl-9">
-            {points.map((p) => (
-              <span key={p.week} className={`flex-1 text-center text-[10px] tabular-nums ${p.current ? 'font-semibold text-neutral-300' : 'text-neutral-500'}`}>
-                {p.current ? 'Энэ 7 хоног' : short(p.week)}
-              </span>
-            ))}
+          {/* Too narrow for every date (large text): the current week's alone; the table below has them all. */}
+          <div className="@container">
+            <div className="mt-1 flex justify-end gap-[2px] pl-9">
+              {points.map((p) => (
+                <span key={p.week} className={`flex-1 text-center text-[10px] tabular-nums ${p.current ? 'font-semibold text-neutral-300' : 'text-neutral-500 @max-[10rem]:hidden'}`}>
+                  {p.current ? 'Энэ 7 хоног' : short(p.week)}
+                </span>
+              ))}
+            </div>
           </div>
           <details className="group mt-1 text-sm">
             <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 text-neutral-400 hover:text-neutral-200 [&::-webkit-details-marker]:hidden">
               Хүснэгтээр харах
               <ChevronDown size={16} className="shrink-0 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden />
             </summary>
-            <table className="mt-2 w-full text-left">
-              <thead className="text-xs text-neutral-500">
-                <tr>
-                  <th className="py-1 font-medium">Долоо хоног</th>
-                  <th className="py-1 font-medium">Тестүүд</th>
-                  <th className="py-1 text-right font-medium">Дундаж</th>
-                </tr>
-              </thead>
-              <tbody>
-                {[...points].reverse().map((p) => (
-                  <tr key={p.week} className="border-t border-neutral-800">
-                    <td className="py-1.5 tabular-nums">{p.current ? 'Энэ долоо хоног' : `${short(p.week)}–${short(p.week + 6 * DAY)}`}</td>
-                    <td className="py-1.5 text-neutral-400">{p.tests.map((t) => `${t.title} ${typeof t.score === 'number' ? `${t.score}/${t.total}` : '—'}`).join(', ')}</td>
-                    <td className="py-1.5 text-right font-semibold tabular-nums">{p.pct === null ? '—' : `${Math.round(p.pct)}%`}</td>
+            {/* (With large text the table slides in its own box.) */}
+            <div className="overflow-x-auto">
+              <table className="mt-2 w-full text-left">
+                <thead className="text-xs text-neutral-500">
+                  <tr>
+                    <th className="py-1 font-medium">Долоо хоног</th>
+                    <th className="py-1 font-medium">Тестүүд</th>
+                    <th className="py-1 text-right font-medium">Дундаж</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {[...points].reverse().map((p) => (
+                    <tr key={p.week} className="border-t border-neutral-800">
+                      <td className="py-1.5 tabular-nums">{p.current ? 'Энэ долоо хоног' : `${short(p.week)}–${short(p.week + 6 * DAY)}`}</td>
+                      <td className="py-1.5 text-neutral-400">{p.tests.map((t) => `${t.title} ${typeof t.score === 'number' ? `${t.score}/${t.total}` : '—'}`).join(', ')}</td>
+                      <td className="py-1.5 text-right font-semibold tabular-nums">{p.pct === null ? '—' : `${Math.round(p.pct)}%`}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </details>
         </>
       )}
