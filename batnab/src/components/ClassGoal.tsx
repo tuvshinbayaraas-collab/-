@@ -42,33 +42,42 @@ export function Coin({place, got, size = 14}: {place: 1 | 2 | 3; got: boolean; s
   return got ? (
     <span aria-hidden className="inline-block shrink-0 rounded-full" style={{width: size, height: size, background: `radial-gradient(circle at 35% 30%, ${m.edge}, ${m.hi} 45%, ${m.lo})`, boxShadow: `inset 0 0 0 1px ${m.rim}`}} />
   ) : (
-    <span aria-hidden className="inline-block shrink-0 rounded-full border-2 border-neutral-600" style={{width: size, height: size}} />
+    <span aria-hidden className="inline-block shrink-0 rounded-full border-2 border-neutral-600 bg-neutral-900" style={{width: size, height: size}} />
   );
 }
 
-/** The three steps side by side, each filling up to its number of days (`count` so far, for a class of `n`). */
+/**
+ * The week as one number line from 0 to gold: `count` days so far for a class of `n`, a coin standing where each step is
+ * (they are a third of the line apart), its name and number under it.
+ */
 export function Steps({count, n}: {count: number; n: number}) {
   const steps = goals(n);
+  const reached = steps.filter((s) => count >= s.goal).at(-1);
   return (
-    // Side by side; with big text one under another (the names don't fit three across).
-    <ol className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(4.5rem,1fr))] gap-2">
-      {steps.map((s, i) => {
-        const from = i ? steps[i - 1].goal : 0;
-        const got = count >= s.goal;
-        return (
-          <li key={s.id} className="min-w-0">
-            {/* One tick for each day of this step (every 5th when they'd crowd the column). */}
-            <Track value={count - from} total={s.goal - from} tone={METAL[s.place].lo} ticks={8} />
-            <p className="mt-1 flex flex-wrap items-center gap-x-1 text-xs">
-              <Coin place={s.place} got={got} />
-              <span className={got ? 'font-semibold text-neutral-100' : 'text-neutral-400'}>{s.name}</span>
-              <span className="tabular-nums text-neutral-500">{s.goal}</span>
-              {got && <span className="sr-only">, хүрсэн</span>}
-            </p>
-          </li>
-        );
-      })}
-    </ol>
+    <div className="@container mt-3">
+      <Track value={count} total={steps[steps.length - 1].goal} tone={METAL[(reached ?? steps[0]).place].lo} ticks={30} />
+      {/* Pulled up over the line by its height (0.75rem), so the coins sit on it. */}
+      <ol className="relative -mt-3 grid grid-cols-3">
+        {steps.map((s, i) => {
+          const got = count >= s.goal;
+          return (
+            <li key={s.id} className="min-w-0 text-right">
+              <span className="flex h-3 items-center justify-end">
+                <span className={`flex ${i < steps.length - 1 ? 'translate-x-1/2' : ''}`}>
+                  <Coin place={s.place} got={got} size={18} />
+                </span>
+              </span>
+              {/* Centred under its coin where the names have room; with big text they stay in their column. */}
+              <p className={`mt-2 inline-block max-w-full text-xs ${i < steps.length - 1 ? '@[14rem]:translate-x-1/2' : ''}`}>
+                <span className={got ? 'font-semibold text-neutral-100' : 'text-neutral-400'}>{s.name}</span>{' '}
+                <span className="tabular-nums text-neutral-400">{s.goal}</span>
+                {got && <span className="sr-only">, хүрсэн</span>}
+              </p>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 

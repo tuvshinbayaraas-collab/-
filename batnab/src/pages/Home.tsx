@@ -125,7 +125,7 @@ export default function Home() {
         key={t.id}
         href={done && !examOn ? `/review/${t.id}/${mine[0].id}` : `/test/${t.id}`}
         aria-label={state ? `${t.title}: ${state}` : t.title}
-        className="card flex min-h-16 flex-col justify-center px-3 py-2 hover:bg-neutral-800"
+        className="card flex min-h-12 flex-wrap items-center justify-between gap-x-2 px-3 py-2 hover:bg-neutral-800"
       >
         <span className="type-section">{t.title.replace(/^Тест\s*/, '')}</span>
         {state && <span className={`text-sm ${examOn || going ? 'font-medium text-blue-400' : 'tabular-nums text-neutral-300'}`}>{state}</span>}
