@@ -121,6 +121,18 @@
           ".write": "auth != null && auth.uid === $uid && data.parent().child('username').exists() && data.parent().child('disabled').val() !== true",
           ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 150"
         },
+        "pins": {
+          ".write": "auth != null && auth.uid === $uid && data.parent().child('username').exists() && data.parent().child('disabled').val() !== true",
+          ".validate": "newData.isString() && newData.val().length < 200 && newData.val().matches(/^(m:[0-9A-Za-z_]{1,40}|b:[a-z0-9]{2,12})(,(m:[0-9A-Za-z_]{1,40}|b:[a-z0-9]{2,12})){0,3}$/)"
+        },
+        "goal": {
+          ".write": "auth != null && auth.uid === $uid && data.parent().child('username').exists() && data.parent().child('disabled').val() !== true",
+          ".validate": "newData.isString() && newData.val().matches(/^(500|600|700|750|800)$/)"
+        },
+        "fav": {
+          ".write": "auth != null && auth.uid === $uid && data.parent().child('username').exists() && data.parent().child('disabled').val() !== true",
+          ".validate": "newData.isString() && newData.val().matches(/^(num|eq|func|log|trig|seq|calc|geo|solid)$/)"
+        },
         "createdAt": {
           ".validate": "newData.isNumber()"
         },
@@ -427,6 +439,15 @@
         },
         "about": {
           ".validate": "newData.val() === newData.parent().parent().parent().child('users').child($uid).child('about').val()"
+        },
+        "pins": {
+          ".validate": "newData.val() === newData.parent().parent().parent().child('users').child($uid).child('pins').val()"
+        },
+        "goal": {
+          ".validate": "newData.val() === newData.parent().parent().parent().child('users').child($uid).child('goal').val()"
+        },
+        "fav": {
+          ".validate": "newData.val() === newData.parent().parent().parent().child('users').child($uid).child('fav').val()"
         },
         "badges": {
           ".validate": "newData.isString() && newData.val().length <= 300 && newData.val().matches(/^([a-z0-9]+(,[a-z0-9]+)*)?$/)"

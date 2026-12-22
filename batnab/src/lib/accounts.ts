@@ -125,6 +125,8 @@ export const saveLooks = (l: {accent: string | null; mood: string | null; title:
   update(ref(db), {[`users/${me()}/accent`]: l.accent, [`users/${me()}/mood`]: l.mood, [`users/${me()}/title`]: l.title});
 /** The profile's colours and the effect over it (lib/themes); null takes one off. */
 export const saveStyle = (st: {theme: string | null; effect: string | null}) => update(ref(db), {[`users/${me()}/theme`]: st.theme, [`users/${me()}/effect`]: st.effect});
+/** What the card shows of the student's choosing (lib/showcase): «Онцлох», «Зорилго», «Дуртай сэдэв»; null takes it off. */
+export const saveShown = (key: 'pins' | 'goal' | 'fav', value: string | null) => set(ref(db, `users/${me()}/${key}`), value);
 /** The banner across the top of the profile (lib/banners), or none. */
 export const saveBanner = (banner: string | null) => set(ref(db, `users/${me()}/banner`), banner);
 
