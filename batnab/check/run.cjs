@@ -4,7 +4,8 @@
 //   npm run check -- --big   also both looks for both, 200% text, the database rules' main locks, the page counts
 //                            (lib/usage), the week's problem numbers (scripts/insights.mjs), the agent runner's start
 //                            of a request (scripts/agent.mjs) and a few flows (answer a
-//                            problem, the notebook, the class goal, the home page, the topics page and a topic before the
+//                            problem, the notebook, the class goal, the home page's one filled button, the number line on
+//                            /daily, the home page, the topics page and a topic before the
 //                            database answers (a topic's answers late: its map folded on a phone), change the profile and
 //                            undo, the «Ойлголоо» marks, a game's best per account on a shared phone,
 //                            the teacher's key sheet when a key changes elsewhere, a test taken: its answers kept and stored
@@ -444,6 +445,35 @@ async function flows(b, o) {
   check('flow: class goal: «Хэн нэмсэн» lists who added days', /Чи/.test(who) && /Шалгах Найз/.test(who), who);
   await p.keyboard.press('Escape');
   await sleep(600);
+  // The home page's one filled button (README «Дизайн»): none once the day is done; the daily card's while it is not;
+  // a running exam's instead of it. No 🔥 (the streak is a line icon).
+  const filled = () => p.locator('main :is(.btn-main, a.bg-blue-500, button.bg-blue-500)').allInnerTexts();
+  const home = () => textOf(p.locator('main'));
+  const doneButtons = await filled();
+  const yesterday = new Date(Date.now() + 8 * 3600e3 - DAY).toISOString().slice(0, 10);
+  await owner('PUT', `stats/${o.A.localId}`, {streak: 1, best: 1, last: yesterday, days: {[yesterday]: 5}});
+  await sleep(1500);
+  const todoButtons = await filled();
+  const todoText = await home();
+  check('flow: home: no filled button once the day is done, one (the daily card\'s «Эхлэх») while it is not', doneButtons.length === 0 && todoButtons.length === 1 && (await p.locator('[data-today="todo"] .btn-main').count()) === 1, `${JSON.stringify(doneButtons)} ${JSON.stringify(todoButtons)}`);
+  await owner('PUT', 'exams/1B', {start: Date.now() - 60000, end: Date.now() + 3600e3, createdAt: Date.now()});
+  await sleep(2000);
+  const examButtons = await filled();
+  check('flow: home: a running exam has the filled button instead, the daily card\'s is quiet', examButtons.length === 1 && (await p.locator('a.card-main[href="/test/1B"] .btn-main').count()) === 1 && (await p.locator('[data-today="todo"] .btn-quiet').count()) === 1, JSON.stringify(examButtons));
+  const [examBox, dailyBox] = [await p.locator('[data-exam-now] a[href="/test/1B"]').boundingBox(), await p.locator('[data-today]').boundingBox()];
+  check('flow: home: a running exam stands above the daily card', !!examBox && !!dailyBox && examBox.y < dailyBox.y, JSON.stringify([examBox, dailyBox]));
+  await owner('DELETE', 'exams/1B');
+  // «Өдрийн дасгал»: the number line says how far today's set is (two of these three are already answered).
+  await p.evaluate(([k, v]) => localStorage.setItem(k, v), [`batnab.daily.${o.A.localId}.${date}`, JSON.stringify({items: ['n:CHK/c1', 'n:CHK/c2', 'n:CHK/c3'], done: []})]);
+  await p.goto(`${B}/daily`);
+  const line = p.getByRole('progressbar', {name: 'Өнөөдрийн дасгалын явц'});
+  const at = await until(async () => [await line.getAttribute('aria-valuenow', {timeout: 1000}).catch(() => null), await line.getAttribute('aria-valuemax', {timeout: 1000}).catch(() => null)].join('/'), (v) => v === '2/3', 8000);
+  check('flow: daily: the number line shows 2 of 3', at === '2/3', at);
+  const dailyText = await textOf(p.locator('main'));
+  check('flow: home and daily: no 🔥, the streak is an icon with a name', !/🔥/.test(todoText + dailyText) && /Цуваа 1/.test(todoText) && (await p.getByRole('button', {name: /^Цуваа 1 өдөр/}).count()) === 1, `${todoText.slice(0, 150)} | ${dailyText.slice(0, 150)}`);
+  await owner('PUT', `stats/${o.A.localId}`, {streak: 1, best: 1, last: date, days: {[date]: 5}});
+  await p.goto(`${B}/`);
+  await p.locator('[data-home-tests]').waitFor();
   // Opened again with the database slow to answer (a phone far from it): the home page and its tests show at once,
   // from the profile this device kept (lib/session), not after the database.
   const slow = await p.context().newPage();

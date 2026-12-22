@@ -41,7 +41,7 @@ export default function AppNudge() {
     setHidden(true);
   };
   return (
-    <div className="mt-4 flex items-start gap-3 rounded-2xl border border-blue-500/30 bg-blue-500/10 p-3 sm:p-4" role="region" aria-label="Апп суулгах" data-app-nudge>
+    <div className="card mt-4 flex items-start gap-3 p-3 sm:p-4" role="region" aria-label="Апп суулгах" data-app-nudge>
       <img src={appIcon} alt="" className="h-11 w-11 shrink-0 rounded-xl" />
       <div className="min-w-0 flex-1">
         <p className="font-semibold leading-snug">{p === 'ios' ? 'Batnab-г нүүр дэлгэцэд нэмэх үү?' : 'Batnab-г апп болгож суулгах уу?'}</p>
@@ -52,12 +52,12 @@ export default function AppNudge() {
             close();
             void app.start();
           }}
-          className="mt-2.5 rounded-full bg-blue-500 px-4 py-1.5 text-sm font-semibold text-black hover:bg-blue-400"
+          className="btn btn-quiet mt-2"
         >
           {p === 'ios' ? 'Татах' : 'Суулгах'}
         </button>
       </div>
-      <button type="button" onClick={close} aria-label="Дараа" className="-mr-1 -mt-1 shrink-0 rounded-full p-1.5 text-neutral-400 hover:bg-neutral-800">
+      <button type="button" onClick={close} aria-label="Дараа" className="hit -mr-1 -mt-1 shrink-0 rounded-full p-1.5 text-neutral-400 hover:bg-neutral-800">
         <X size={18} />
       </button>
     </div>

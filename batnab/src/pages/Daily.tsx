@@ -1,5 +1,8 @@
+import {Flame} from 'lucide-react';
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {ClassGoalNote} from '../components/ClassGoal';
+import PageHeader from '../components/PageHeader';
+import Track from '../components/Track';
 import {InactiveNote, LockedNote} from '../components/Notices';
 import {ResultCard} from '../components/Perfect';
 import {MistakeItem, mistakeExists, useLastSeen} from '../components/Practice';
@@ -44,7 +47,7 @@ function shuffle<T>(xs: T[], seed: string) {
 
 /**
  * /daily: five problems a day — first those due in the mistakes notebook, then topic problems not yet solved, then
- * solved ones again. Finishing them keeps the 🔥 streak going.
+ * solved ones again. Finishing them keeps the streak going.
  */
 export default function Daily() {
   const session = useSession();
@@ -122,34 +125,32 @@ export default function Daily() {
   const total = saved?.items.length ?? 0;
   const doneCount = saved?.done.length ?? 0;
   return (
-    <div className="mx-auto max-w-3xl py-4 sm:py-6">
-      <header>
-        <div className="flex flex-wrap items-center gap-x-3">
-          <h1 className="min-w-0 grow text-xl font-bold sm:text-2xl">Өдрийн дасгал</h1>
-          {stats && (
-            <button type="button" onClick={() => setBest((v) => !v)} aria-expanded={best} aria-label={`Цуваа ${streak} өдөр. Дэлгэрэнгүй`} className="hit flex items-center text-xl font-extrabold tabular-nums text-orange-300">
-              🔥 {streak}
-            </button>
-          )}
-          {total > 0 && (
-            <span className="text-sm tabular-nums text-neutral-400">
-              {doneCount}/{total}
-            </span>
-          )}
-        </div>
-        {total > 0 && (
-          <div className="mt-1 h-2 overflow-hidden rounded-full bg-neutral-800">
-            <div className="bar h-full rounded-full bg-orange-400" style={{transform: `translateX(${(doneCount / total) * 100 - 100}%)`}} />
-          </div>
-        )}
-        {best && stats && <p className="mt-2 text-sm text-neutral-300">Хамгийн их: {stats.best ?? 0} өдөр</p>}
-        {total > 0 && doneCount === 0 && <p className="mt-2 text-sm text-neutral-400">Өнөөдөр {total} бодлого. Дуусгавал 🔥 нэмэгдэнэ.</p>}
-      </header>
+    <div className="mx-auto max-w-3xl py-4">
+      <PageHeader
+        title="Өдрийн дасгал"
+        side={
+          <>
+            {stats && (
+              <button type="button" onClick={() => setBest((v) => !v)} aria-expanded={best} aria-label={`Цуваа ${streak} өдөр. Дэлгэрэнгүй`} className="hit flex items-center gap-1 text-xl font-bold tabular-nums text-orange-300">
+                <Flame size={20} /> {streak}
+              </button>
+            )}
+            {total > 0 && (
+              <span className="type-sub tabular-nums">
+                {doneCount}/{total}
+              </span>
+            )}
+          </>
+        }
+      />
+      {total > 0 && <Track value={doneCount} total={total} tone="orange" label="Өнөөдрийн дасгалын явц" />}
+      {best && stats && <p className="mt-2 text-sm text-neutral-300">Хамгийн их: {stats.best ?? 0} өдөр</p>}
+      {total > 0 && doneCount === 0 && <p className="type-sub mt-2">Өнөөдөр {total} бодлого. Дуусгавал цуваа нэмэгдэнэ.</p>}
 
       {!ready ? (
         <Loading small what="Бодлогуудыг ачаалж байна…" />
       ) : !saved.items.length ? (
-        <div className="mt-6 rounded-2xl bg-neutral-900 p-8 text-center text-neutral-400">
+        <div className="card mt-4 py-8 text-center text-neutral-400">
           Өнөөдөр дасгал алга. Сэдэв нээгдээгүй, алдааны дэвтэр хоосон.{' '}
           <Link href="/" className="hit text-blue-400 hover:underline">
             Тест өгөх
