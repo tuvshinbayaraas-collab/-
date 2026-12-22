@@ -106,9 +106,10 @@ export function PromoCodes() {
 }
 
 /** A show made or changed: its name, a picture, and all its episodes in one field, a line for each. */
-export function EditShow({show, onClose}: {show: Show | null; onClose: () => void}) {
+export function EditShow({show, inSecret, onClose}: {show: Show | null; inSecret?: boolean; onClose: () => void}) {
   const [title, setTitle] = useState(show?.title ?? '');
   const [cover, setCover] = useState(show?.cover ?? '');
+  const [secret, setSecret] = useState(show?.secret ?? !!inSecret);
   const [first] = useState(() => writeEpisodes(show?.eps ?? []));
   const [text, setText] = useState(first);
   const [say, setSay] = useState('');
@@ -118,23 +119,28 @@ export function EditShow({show, onClose}: {show: Show | null; onClose: () => voi
     ? 'Цувралынхаа нэрийг бичнэ үү.'
     : cover.trim() && !/^https:\/\/\S+$/.test(cover.trim())
       ? 'Зургийн линк https:// гэж эхэлнэ.'
-      : bad || (!eps.length ? 'Ядаж нэг ангийн линк тавина уу.' : show && title.trim() === show.title && cover.trim() === show.cover && text === first ? 'Юу ч өөрчлөөгүй байна.' : '');
+      : bad || (!eps.length ? 'Ядаж нэг ангийн линк тавина уу.' : show && title.trim() === show.title && cover.trim() === show.cover && secret === show.secret && text === first ? 'Юу ч өөрчлөөгүй байна.' : '');
   const save = (e: FormEvent) => {
     e.preventDefault();
     if (missing) return setSay(missing);
     setBusy(true);
     setSay('');
-    saveShow(show, {title, cover, eps}).then(onClose, (err) => {
+    saveShow(show, {title, cover, secret, eps}).then(done, (err) => {
       setBusy(false);
       setSay(why(err));
     });
+  };
+  const done = () => {
+    onClose();
+    // Moved to the other side: it isn't on this page any more.
+    if (show && show.secret !== secret) navigate(show.secret ? '/promo?secret=1' : '/promo');
   };
   const drop = () => {
     if (!show || !confirm(`«${show.title}» цувралыг бүх ангитай нь устгах уу?`)) return;
     deleteShow(show).then(
       () => {
         onClose();
-        navigate('/promo');
+        navigate(show.secret ? '/promo?secret=1' : '/promo');
       },
       (err) => setSay(why(err)),
     );
@@ -172,6 +178,13 @@ export function EditShow({show, onClose}: {show: Show | null; onClose: () => voi
           Зургийн линк
           <span className="type-sub block font-normal">Заавал биш. Хоосон бол видеоных нь зураг, эсвэл зурсан тэнгэр гарна.</span>
           <input value={cover} onChange={(e) => setCover(e.target.value.slice(0, 1000))} inputMode="url" autoCapitalize="off" autoComplete="off" spellCheck={false} className={field} />
+        </label>
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-medium">
+          <input type="checkbox" checked={secret} onChange={(e) => setSecret(e.target.checked)} className="h-5 w-5 shrink-0 accent-blue-500" />
+          <span>
+            Secret дотор байрлуулах
+            <span className="type-sub block font-normal">Ердийн жагсаалтад харагдахгүй.</span>
+          </span>
         </label>
         {say && (
           <p role="status" className="text-sm text-amber-300">

@@ -171,8 +171,8 @@ async function login(b, user, device, theme, local = {}) {
     localStorage.setItem('batnab.push.asked', '1');
     localStorage.setItem('batnab.push.hide', '1');
     for (const [k, v] of Object.entries(local)) localStorage.setItem(k, v);
-    // The phone's first tap asks for the whole screen, which a resized window refuses.
-    Element.prototype.requestFullscreen = undefined;
+    // The phone's first tap asks for the whole screen, which a resized window refuses (`local`: 'check.full' keeps it).
+    if (!localStorage.getItem('check.full')) Element.prototype.requestFullscreen = undefined;
   }, {t: theme, local});
   await page.goto(`${B}/login`);
   await page.fill('input[autocomplete=username]', user);
@@ -839,7 +839,8 @@ async function promoFlow(b, o) {
     check('flow: promo: in by the link with one tap; the code leaves the address, the menu has the place', !/code=/.test(stu.url()) && (await more(stu)) === 1, stu.url());
     // The only show: its episodes on the first page. Its picture is bunny.net's own; not given one, a drawn sky.
     const pic = await until(() => stu.locator('[data-promo-on]').evaluate((e) => [...e.parentElement.querySelectorAll('img')].some((i) => i.naturalWidth > 0 && !i.className.includes('opacity-0'))), (x) => x);
-    const skies = [await stu.locator('[data-promo-ep]').count(), await stu.locator('[data-sky]').count(), await boss.locator('[data-sky]').count()];
+    const top = (p) => p.locator('[data-promo] > div').first().locator('[data-sky]').count();
+    const skies = [await stu.locator('[data-promo-ep]').count(), await top(stu), await top(boss)];
     check('flow: promo: one show: its episodes at once; its picture from bunny.net, else a drawn sky', pic && skies.join() === '2,0,1', `${pic} ${skies} ${await stu.locator('[data-promo] img').evaluateAll((x) => x.map((i) => `${i.src} ${i.naturalWidth} ${i.className}`).join())}`);
     await stu.locator('[data-promo-on] a').click();
     const frame = () => stu.frames().find((f) => f.url().includes('mediadelivery'));
@@ -881,6 +882,31 @@ async function promoFlow(b, o) {
     await stu.locator('[data-promo-ep="73"]').waitFor({timeout: 8000}).catch(() => {});
     const part = async () => [await stu.locator('[data-promo-ep]').count(), await stu.locator('[data-promo-ep]').first().getAttribute('data-promo-ep')].join();
     const p1 = await part();
+    // The whole screen (in a window a computer's size: one made a phone's refuses it): nothing dark over the picture, the
+    // way out seen a moment and when its top edge is touched; the next episode comes without leaving it.
+    const wide = await open('chk1', {viewport: {width: 1280, height: 800}}, 'dark', {'check.full': '1'});
+    await Promise.all([bunny(wide), picture(wide, false)]);
+    await wide.goto(`${B}/promo?show=long&ep=l73`);
+    await wide.getByRole('button', {name: /тоглуулах/i}).click();
+    const inner = () => wide.frames().find((f) => f.url().includes('mediadelivery'));
+    await until(async () => (await inner()?.evaluate(() => typeof window.end).catch(() => '')) ?? '', (x) => x === 'function');
+    await wide.locator('[data-video-big]').click();
+    const exit = wide.locator('[data-video-exit]');
+    await exit.waitFor({timeout: 5000}).catch(() => {});
+    const seenNow = () => (exit.count().then((n) => (n ? exit.evaluate((e) => getComputedStyle(e).opacity) : '')));
+    const bars = await wide.locator('[data-video-bar]').count();
+    const hides = (await until(seenNow, (x) => x === '0')) === '0';
+    const fills = await wide.locator('[data-player]').evaluate((e) => [Math.round(e.getBoundingClientRect().height) === innerHeight, Math.round(e.getBoundingClientRect().width) === innerWidth].join());
+    await inner().evaluate(() => window.end());
+    await wide.locator('[data-promo-after]').getByRole('button', {name: /Үзэх/}).click();
+    const on74 = await until(async () => (/ep=l74/.test(wide.url()) ? wide.locator('[data-player] iframe').count() : 0), (x) => x === 1);
+    const whole = await wide.evaluate(() => !!document.fullscreenElement && !!document.querySelector('[data-video-exit]'));
+    await until(seenNow, (x) => x === '0');
+    await wide.mouse.move(500, 20);
+    const shows = (await until(seenNow, (x) => x === '1')) === '1';
+    await exit.click({timeout: 5000}).catch(() => {});
+    const left = await until(() => wide.evaluate(() => !document.fullscreenElement), (x) => x);
+    check('flow: promo: the whole screen: only the picture; the way out fades and comes back; the next episode without leaving it', bars === 0 && hides && fills === 'true,true' && on74 === 1 && whole && shows && left, JSON.stringify({bars, hides, fills, on74, whole, shows, left}));
     await stu.getByRole('button', {name: '101–120'}).click();
     check('flow: promo: a long show in parts of 50, the one with the episode on open', p1 === '50,51' && (await part()) === '20,101', `${p1} ${await part()}`);
     await sweep(stu, '/promo', 'promo: a friend, dark /promo', {text200: true, taps: true});
@@ -896,6 +922,174 @@ async function promoFlow(b, o) {
     await stu.locator('[data-promo-form]').waitFor({timeout: 8000});
     check('flow: promo: Owner closes the code: the friend\'s open page goes back to the form, the menu entry is gone', (await owner('GET', 'promoCodes')) === null && (await owner('GET', 'promoMembers')) === null && (await more(stu)) === 0);
     check('flow: promo: no page errors', pages.every((p) => !p.errs.length), pages.flatMap((p) => p.errs).join(' | '));
+  } finally {
+    await Promise.all(pages.map((p) => p.context().close()));
+    await clear();
+    await owner('DELETE', `admins/${O.localId}`);
+    await owner('DELETE', `users/${O.localId}`);
+  }
+}
+
+// «Secret» in «Аниме»: shows behind a 4-digit code each one sets for themselves and gives every time. The rules hold it
+// (what the page only hides could be read around it), then the way through it on the page.
+async function secretFlow(b, o) {
+  const [A, a, C, c, t] = [o.A.localId, o.A.idToken, o.C.localId, o.C.idToken, o.T.idToken];
+  const O = await account('chko');
+  await owner('PUT', `admins/${O.localId}`, true);
+  await owner('PUT', `users/${O.localId}`, {username: 'chko', name: 'Шалгах Эзэн'});
+  await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/rgtbn-bb94f/accounts:update', {method: 'POST', headers: {'content-type': 'application/json', Authorization: 'Bearer owner'}, body: JSON.stringify({localId: O.localId, customAttributes: JSON.stringify({batnabOwner: true})})});
+  const own = (await account('chko')).idToken;
+  const clear = () => Promise.all(['promoCodes', 'promoMembers', 'promoShows', 'promoSecret', 'promoPins', 'promoOpen', 'promoSeen'].map((n) => owner('DELETE', n)));
+  const now = {'.sv': 'timestamp'};
+  const [h1, h2] = ['1'.repeat(64), '2'.repeat(64)];
+  // Signed in long ago: the token as it was then (the emulator takes it unsigned).
+  const b64 = (x) => Buffer.from(JSON.stringify(x)).toString('base64url');
+  const old = (uid) => {
+    const s = Math.floor(Date.now() / 1000);
+    return `${b64({alg: 'none', typ: 'JWT'})}.${b64({iss: 'https://securetoken.google.com/rgtbn-bb94f', aud: 'rgtbn-bb94f', auth_time: s - 86400, iat: s, exp: s + 3600, sub: uid, user_id: uid, firebase: {identities: {}, sign_in_provider: 'password'}})}.`;
+  };
+  const newPin = (token, uid, h) => as(token, 'PATCH', '', {[`promoPins/${uid}`]: {h, at: now}, [`promoOpen/${uid}`]: {h, at: now, n: 0}});
+  const open = (token, uid, h, n) => as(token, 'PUT', `promoOpen/${uid}`, {h, at: now, n});
+  const look = (token) => as(token, 'GET', 'promoSecret');
+  const show = {title: 'Нууц цуврал', at: 1, eps: {x1: {url: 'https://example.com/1.mp4', n: 1}, x2: {url: 'https://example.com/2.mp4', n: 2}}};
+  const pages = [];
+  const page = async (...x) => {
+    const p = await login(b, ...x);
+    pages.push(p);
+    return p;
+  };
+  try {
+    await clear();
+    await owner('PUT', 'promoCodes', {SECRETAA: {name: 'Нэг', at: 1, by: A}, SECRETBB: {name: 'Хоёр', at: 1, by: C}});
+    await owner('PUT', 'promoMembers', {[A]: {code: 'SECRETAA', at: 1}, [C]: {code: 'SECRETBB', at: 1}});
+    const put = [await as(own, 'PUT', 'promoSecret/s9', show), await as(t, 'PUT', 'promoSecret/s8', show), await as(a, 'PUT', 'promoSecret/s8', show)];
+    check('rules: secret: only Owner puts shows in', put.join() === '200,401,401', put.join());
+    const before = [await look(a), await look(own), await look(t), await look(null), await as(a, 'GET', 'promoSecret/s9/title'), await open(a, A, h1, 1), await look(a)];
+    check('rules: secret: closed to everyone (Owner too) before their own code is set', before.join() === '401,401,401,401,401,200,401', before.join());
+    await owner('DELETE', 'promoOpen');
+    const set = [await newPin(t, o.T.localId, h1), await newPin(a, C, h1), await as(a, 'PATCH', '', {[`promoPins/${A}`]: {h: '1234', at: now}}), await newPin(a, A, h1), await look(a), await look(c)];
+    check('rules: secret: one sets their own code only, and is in; no one else is by it', set.join() === '401,401,401,200,200,401', set.join());
+    const peek = [await as(a, 'GET', `promoPins/${A}`), await as(a, 'GET', `promoPins/${A}/h`), await as(a, 'GET', `promoOpen/${A}/h`), await as(t, 'GET', `promoPins/${A}`), await as(own, 'GET', 'promoPins'), await as(a, 'GET', `promoPins/${A}/at`), await as(a, 'GET', `promoOpen/${A}/n`)];
+    check('rules: secret: the code is read by no one', peek.join() === '401,401,401,401,401,200,200', peek.join());
+    const lock = [await open(a, A, '', 0), await look(a), await open(a, A, h2, 1), await look(a), await open(a, A, h2, 0), await open(a, A, h1, 2), await look(a), await open(a, A, h1, 0)];
+    check('rules: secret: locked, a wrong code opens nothing, the right one does', lock.join() === '200,401,200,401,401,200,200,200', lock.join());
+    const guesses = [await open(a, A, h2, 1), await open(a, A, h2, 1), await open(a, A, h2, 2), await open(a, A, h2, 3), await open(a, A, h2, 4), await open(a, A, h2, 5), await open(a, A, h1, 6), await open(a, A, h2, 0), await look(a)];
+    await owner('PUT', `promoOpen/${A}/at`, Date.now() - 61000);
+    guesses.push(await open(a, A, h1, 6), await look(a));
+    check('rules: secret: after five wrong codes one try a minute, and the count can\'t be put back', guesses.join() === '200,401,200,200,200,200,401,401,401,200,200', guesses.join());
+    await open(a, A, h1, 0);
+    await owner('PUT', `promoOpen/${A}/at`, Date.now() - 16 * 60000);
+    check('rules: secret: closed again by itself after 15 minutes', (await look(a)) === 401);
+    // (Signed in anew here: in the whole check the first sign-in is long past the five minutes.)
+    const was = old(A);
+    const change = [await as(was, 'GET', `promoPins/${A}/at`), await newPin(was, A, h2), await as(was, 'DELETE', `promoPins/${A}`), await newPin((await account('chk1')).idToken, A, h2), await look(a)];
+    check('rules: secret: a new code only from inside, or just after the password', change.join() === '200,401,401,200,200' && (await newPin(was, A, h1)) === 200, change.join());
+    await owner('DELETE', 'promoCodes/SECRETAA');
+    check('rules: secret: the promo code closed, this is too', (await look(a)) === 401 && (await open(a, A, h1, 0)) === 401);
+    await clear();
+
+    await owner('PUT', 'promoCodes', {SECRETAA: {name: 'Нэг', at: 1, by: A}});
+    await owner('PUT', `promoMembers/${A}`, {code: 'SECRETAA', at: 1});
+    await owner('PUT', 'promoShows/s1', {...show, title: 'Ил цуврал', eps: {o1: show.eps.x1}});
+    const phone = devices['Pixel 7'];
+    const [stu, boss] = await Promise.all([page('chk1', phone, 'dark'), page('chko', phone, 'light')]);
+    const pin = (p) => p.locator('#promo-pin');
+    const mode = (p, m) => p.locator(`[data-promo-pin=${m}]`).waitFor({timeout: 8000});
+    const says = (p, what) => p.locator('#promo-pin-say').filter({hasText: what}).waitFor({timeout: 8000}).then(() => true, () => false);
+    const inside = (p) => p.getByRole('heading', {level: 1, name: 'Secret'}).and(p.locator('[data-promo] h1')).waitFor({timeout: 8000}).then(() => true, () => false);
+    // Owner: their own code first, then a show put in it.
+    await boss.goto(`${B}/promo`);
+    await boss.locator('[data-promo-secret]').click();
+    await mode(boss, 'new');
+    await pin(boss).pressSequentially('4321');
+    await boss.getByText('Кодоо дахин бичнэ үү').waitFor();
+    await pin(boss).pressSequentially('4322');
+    const apart = await says(boss, 'Хоёр код таарсангүй');
+    await pin(boss).pressSequentially('4321');
+    await boss.getByText('Кодоо дахин бичнэ үү').waitFor();
+    await pin(boss).pressSequentially('4321');
+    const bossIn = await inside(boss);
+    await boss.getByRole('button', {name: 'Цуврал нэмэх'}).click();
+    const form = boss.locator('[data-promo-edit]');
+    await form.getByLabel('Нэр', {exact: true}).fill('Нууц цуврал');
+    await form.locator('textarea').fill('https://example.com/1.mp4\nhttps://example.com/2.mp4');
+    const ticked = await form.getByRole('checkbox', {name: /Secret дотор/}).isChecked();
+    await form.getByRole('button', {name: 'Хадгалах'}).click();
+    await boss.locator('[data-promo-on] a').waitFor({timeout: 8000});
+    const at = [Object.values((await owner('GET', 'promoSecret')) ?? {})[0]?.title, Object.keys((await owner('GET', 'promoShows')) ?? {}).join()];
+    check('flow: secret: Owner sets a code (written twice, the same), and what is added inside stays inside', apart && bossIn && ticked && at.join() === 'Нууц цуврал,s1', JSON.stringify({apart, bossIn, ticked, at}));
+
+    // A friend: nothing of it outside; their own code; asked for every time.
+    await stu.goto(`${B}/promo`);
+    await stu.locator('[data-promo-secret]').waitFor({timeout: 10000});
+    const outside = await textOf(stu.locator('main'));
+    await stu.locator('[data-promo-secret]').click();
+    await mode(stu, 'new');
+    for (const again of ['Кодоо дахин бичнэ үү', '']) {
+      await pin(stu).pressSequentially('1357');
+      if (again) await stu.getByText(again).waitFor();
+    }
+    const first = await inside(stu);
+    const sees = await textOf(stu.locator('main'));
+    await stu.getByRole('link', {name: 'Буцах: Аниме'}).click();
+    await stu.locator('[data-promo-secret]').click();
+    await mode(stu, 'give');
+    const shut = (await until(() => owner('GET', `promoOpen/${A}/h`), (x) => x === '')) === '';
+    await pin(stu).press('Enter');
+    const none = await says(stu, '4 оронтой тоогоо');
+    await pin(stu).pressSequentially('1111');
+    const wrong = await says(stu, 'Код буруу байна');
+    await pin(stu).pressSequentially('1357');
+    const second = await inside(stu);
+    await stu.reload();
+    await mode(stu, 'give');
+    check('flow: secret: a friend sets their own code, then is asked for it every time', !/Нууц цуврал/.test(outside) && first && /Нууц цуврал/.test(sees) && shut && none && wrong && second, JSON.stringify({outside: outside.slice(0, 80), first, shut, none, wrong, second}));
+
+    // Forgotten: the account's password, then a new one.
+    await stu.getByRole('button', {name: 'Кодоо мартсан уу?'}).click();
+    await mode(stu, 'password');
+    await pin(stu).fill('buruu-uug');
+    await stu.getByRole('button', {name: 'Үргэлжлүүлэх'}).click();
+    const bad = await says(stu, /нууц үг|буруу/i);
+    await pin(stu).fill(PASS);
+    await stu.getByRole('button', {name: 'Үргэлжлүүлэх'}).click();
+    await mode(stu, 'new');
+    for (const again of ['Кодоо дахин бичнэ үү', '']) {
+      await pin(stu).pressSequentially('2468');
+      if (again) await stu.getByText(again).waitFor();
+    }
+    check('flow: secret: a forgotten code is set anew after the password', bad && (await inside(stu)));
+    // An episode in it; the page out of sight for over a minute: locked.
+    await stu.locator('[data-promo-ep="2"]').click();
+    await stu.locator('[data-promo-page]').waitFor({timeout: 8000});
+    const back = await textOf(stu.locator('[data-promo-page] a').first());
+    await stu.evaluate(() => {
+      const real = Date.now;
+      const see = (v) => {
+        Object.defineProperty(document, 'visibilityState', {configurable: true, get: () => v});
+        document.dispatchEvent(new Event('visibilitychange'));
+      };
+      see('hidden');
+      Date.now = () => real() + 61000;
+      see('visible');
+      Date.now = real;
+    });
+    const locked = await stu.locator('[data-promo-pin=give]').waitFor({timeout: 8000}).then(() => true, () => false);
+    check('flow: secret: its episodes play in it; away for a minute, it is locked', back === 'Secret' && locked, `${back} ${locked}`);
+    await sweep(stu, '/promo?secret=1', 'secret: a friend, dark, the code asked for', {text200: true, taps: true});
+    await sweep(boss, '/promo?secret=1', 'secret: Owner, light, the code asked for', {text200: true, taps: true});
+
+    // Out of it, to where everyone in sees it.
+    await boss.goto(`${B}/promo?secret=1`);
+    await mode(boss, 'give');
+    await pin(boss).pressSequentially('4321');
+    await boss.locator('[data-promo-on] a').click();
+    await boss.getByRole('button', {name: 'Засах'}).click();
+    await boss.locator('[data-promo-edit]').getByRole('checkbox', {name: /Secret дотор/}).uncheck();
+    await boss.locator('[data-promo-edit]').getByRole('button', {name: 'Хадгалах'}).click();
+    const moved = await until(() => owner('GET', 'promoSecret'), (x) => x === null);
+    check('flow: secret: Owner moves a show out of it, whole', moved === null && Object.keys((await owner('GET', 'promoShows')) ?? {}).length === 2);
+    check('flow: secret: no page errors', pages.every((p) => !p.errs.length), pages.flatMap((p) => p.errs).join(' | '));
   } finally {
     await Promise.all(pages.map((p) => p.context().close()));
     await clear();
@@ -3389,6 +3583,7 @@ async function main() {
       await bankFlow(b, o);
       await questionsFlow(b, o);
       await promoFlow(b, o);
+      await secretFlow(b, o);
       await learnFlow(b, o);
       await gameFlow(b, o);
       await keysFlow(b);
@@ -3409,4 +3604,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, profileFlow, profileEditFlow, bankFlow, questionsFlow, promoFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};
+module.exports = {serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, profileFlow, profileEditFlow, bankFlow, questionsFlow, promoFlow, secretFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};
