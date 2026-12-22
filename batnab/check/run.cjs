@@ -960,7 +960,7 @@ async function secretFlow(b, o) {
   };
   try {
     await clear();
-    await owner('PUT', 'promoCodes', {SECRETAA: {name: 'Нэг', at: 1, by: A}, SECRETBB: {name: 'Хоёр', at: 1, by: C}});
+    await owner('PUT', 'promoCodes', {SECRETAA: {name: 'Нэг', at: 1, by: A, secret: true}, SECRETBB: {name: 'Хоёр', at: 1, by: C}});
     await owner('PUT', 'promoMembers', {[A]: {code: 'SECRETAA', at: 1}, [C]: {code: 'SECRETBB', at: 1}});
     const put = [await as(own, 'PUT', 'promoSecret/s9', show), await as(t, 'PUT', 'promoSecret/s8', show), await as(a, 'PUT', 'promoSecret/s8', show)];
     check('rules: secret: only Owner puts shows in', put.join() === '200,401,401', put.join());
@@ -969,6 +969,10 @@ async function secretFlow(b, o) {
     await owner('DELETE', 'promoOpen');
     const set = [await newPin(t, o.T.localId, h1), await newPin(a, C, h1), await as(a, 'PATCH', '', {[`promoPins/${A}`]: {h: '1234', at: now}}), await newPin(a, A, h1), await look(a), await look(c)];
     check('rules: secret: one sets their own code only, and is in; no one else is by it', set.join() === '401,401,401,200,200,401', set.join());
+    // Not picked by Owner: a code of their own opens nothing, and they can't pick themselves; picked, it does.
+    const out = [await newPin(c, C, h1), await open(c, C, h1, 1), await as(c, 'PUT', 'promoCodes/SECRETBB/secret', true), await as(t, 'PUT', 'promoCodes/SECRETBB/secret', true), await as(c, 'GET', 'promoCodes/SECRETAA/secret'), await as(c, 'GET', 'promoCodes/SECRETBB/secret')];
+    out.push(await as(own, 'PUT', 'promoCodes/SECRETBB/secret', true), await newPin(c, C, h1), await look(c), await as(own, 'DELETE', 'promoCodes/SECRETBB/secret'), await look(c), await open(c, C, h1, 0), await as(c, 'GET', 'promoShows'));
+    check('rules: secret: only for the friends Owner picks, until they are picked no more', out.join() === '401,401,401,401,401,200,200,200,200,200,401,401,200', out.join());
     const peek = [await as(a, 'GET', `promoPins/${A}`), await as(a, 'GET', `promoPins/${A}/h`), await as(a, 'GET', `promoOpen/${A}/h`), await as(t, 'GET', `promoPins/${A}`), await as(own, 'GET', 'promoPins'), await as(a, 'GET', `promoPins/${A}/at`), await as(a, 'GET', `promoOpen/${A}/n`)];
     check('rules: secret: the code is read by no one', peek.join() === '401,401,401,401,401,200,200', peek.join());
     const lock = [await open(a, A, '', 0), await look(a), await open(a, A, h2, 1), await look(a), await open(a, A, h2, 0), await open(a, A, h1, 2), await look(a), await open(a, A, h1, 0)];
@@ -1019,9 +1023,18 @@ async function secretFlow(b, o) {
     const at = [Object.values((await owner('GET', 'promoSecret')) ?? {})[0]?.title, Object.keys((await owner('GET', 'promoShows')) ?? {}).join()];
     check('flow: secret: Owner sets a code (written twice, the same), and what is added inside stays inside', apart && bossIn && ticked && at.join() === 'Нууц цуврал,s1', JSON.stringify({apart, bossIn, ticked, at}));
 
-    // A friend: nothing of it outside; their own code; asked for every time.
+    // A friend not picked: nothing says there is such a place, and its address is the shows everyone in sees. Picked:
+    // it is there at once.
+    await stu.goto(`${B}/promo?secret=1`);
+    await stu.locator('[data-promo]').waitFor({timeout: 10000});
+    const hidden = (await stu.locator('[data-promo-secret], [data-promo-pin]').count()) === 0 && !/secret/i.test(await textOf(stu.locator('body')));
+    await boss.goto(`${B}/promo`);
+    const tick = boss.getByRole('checkbox', {name: 'Нэг: Secret харуулах'});
+    await tick.click();
     await stu.goto(`${B}/promo`);
-    await stu.locator('[data-promo-secret]').waitFor({timeout: 10000});
+    const there = await stu.locator('[data-promo-secret]').waitFor({timeout: 10000}).then(() => true, () => false);
+    check('flow: secret: a friend sees it only when Owner picks them', hidden && there && (await tick.isChecked()), JSON.stringify({hidden, there}));
+    // A friend picked: nothing of it outside; their own code; asked for every time.
     const outside = await textOf(stu.locator('main'));
     await stu.locator('[data-promo-secret]').click();
     await mode(stu, 'new');
@@ -1078,6 +1091,16 @@ async function secretFlow(b, o) {
     check('flow: secret: its episodes play in it; away for a minute, it is locked', back === 'Secret' && locked, `${back} ${locked}`);
     await sweep(stu, '/promo?secret=1', 'secret: a friend, dark, the code asked for', {text200: true, taps: true});
     await sweep(boss, '/promo?secret=1', 'secret: Owner, light, the code asked for', {text200: true, taps: true});
+
+    // Picked no more, with it open: back to the shows everyone in sees.
+    await stu.goto(`${B}/promo?secret=1`);
+    await mode(stu, 'give');
+    await pin(stu).pressSequentially('2468');
+    const again = await inside(stu);
+    await boss.goto(`${B}/promo`);
+    await tick.click();
+    const sentOut = await stu.getByRole('heading', {level: 1, name: 'Аниме'}).waitFor({timeout: 8000}).then(() => true, () => false);
+    check('flow: secret: picked no more, the friend is out of it at once', again && sentOut && (await stu.locator('[data-promo-secret], [data-promo-pin]').count()) === 0 && !/Нууц цуврал/.test(await textOf(stu.locator('body'))), JSON.stringify({again, sentOut}));
 
     // Out of it, to where everyone in sees it.
     await boss.goto(`${B}/promo?secret=1`);

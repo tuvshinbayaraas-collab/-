@@ -2358,6 +2358,10 @@
           ".write": "auth != null && root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true && data.parent().child('at').exists() && (!data.exists() || data.val() === auth.uid) && newData.val() === auth.uid && newData.parent().parent().parent().child('promoMembers').child(auth.uid).child('code').val() === $code",
           ".validate": "newData.isString() && newData.val().length <= 128"
         },
+        "secret": {
+          ".read": "auth != null && data.parent().child('by').val() === auth.uid",
+          ".validate": "newData.val() === true"
+        },
         "$other": {
           ".validate": false
         }
@@ -2442,7 +2446,7 @@
       }
     },
     "promoSecret": {
-      ".read": "auth != null && ((auth.token.batnabOwner === true && root.child('admins').child(auth.uid).val() === true) || (root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true && root.child('promoMembers').child(auth.uid).child('code').exists() && root.child('promoCodes').child(root.child('promoMembers').child(auth.uid).child('code').val()).child('by').val() === auth.uid)) && root.child('promoPins').child(auth.uid).child('h').exists() && root.child('promoOpen').child(auth.uid).child('h').val() === root.child('promoPins').child(auth.uid).child('h').val() && root.child('promoOpen').child(auth.uid).child('at').val() > now - 900000",
+      ".read": "auth != null && ((auth.token.batnabOwner === true && root.child('admins').child(auth.uid).val() === true) || (root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true && root.child('promoMembers').child(auth.uid).child('code').exists() && root.child('promoCodes').child(root.child('promoMembers').child(auth.uid).child('code').val()).child('by').val() === auth.uid && root.child('promoCodes').child(root.child('promoMembers').child(auth.uid).child('code').val()).child('secret').val() === true)) && root.child('promoPins').child(auth.uid).child('h').exists() && root.child('promoOpen').child(auth.uid).child('h').val() === root.child('promoPins').child(auth.uid).child('h').val() && root.child('promoOpen').child(auth.uid).child('at').val() > now - 900000",
       ".write": "auth != null && auth.token.batnabOwner === true && root.child('admins').child(auth.uid).val() === true",
       "$sid": {
         ".validate": "$sid.matches(/^[A-Za-z0-9_-]{1,40}$/) && newData.hasChildren(['title', 'at'])",
@@ -2479,7 +2483,7 @@
     },
     "promoPins": {
       "$uid": {
-        ".write": "auth != null && auth.uid === $uid && ((auth.token.batnabOwner === true && root.child('admins').child(auth.uid).val() === true) || (root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true && root.child('promoMembers').child(auth.uid).child('code').exists() && root.child('promoCodes').child(root.child('promoMembers').child(auth.uid).child('code').val()).child('by').val() === auth.uid)) && newData.exists() && (!data.exists() || auth.token.auth_time * 1000 > now - 300000 || (root.child('promoOpen').child($uid).child('h').val() === data.child('h').val() && root.child('promoOpen').child($uid).child('at').val() > now - 900000))",
+        ".write": "auth != null && auth.uid === $uid && ((auth.token.batnabOwner === true && root.child('admins').child(auth.uid).val() === true) || (root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true && root.child('promoMembers').child(auth.uid).child('code').exists() && root.child('promoCodes').child(root.child('promoMembers').child(auth.uid).child('code').val()).child('by').val() === auth.uid && root.child('promoCodes').child(root.child('promoMembers').child(auth.uid).child('code').val()).child('secret').val() === true)) && newData.exists() && (!data.exists() || auth.token.auth_time * 1000 > now - 300000 || (root.child('promoOpen').child($uid).child('h').val() === data.child('h').val() && root.child('promoOpen').child($uid).child('at').val() > now - 900000))",
         ".validate": "newData.hasChildren(['h', 'at'])",
         "h": {
           ".validate": "newData.isString() && newData.val().matches(/^[0-9a-f]{64}$/)"
@@ -2495,7 +2499,7 @@
     },
     "promoOpen": {
       "$uid": {
-        ".write": "auth != null && auth.uid === $uid && ((auth.token.batnabOwner === true && root.child('admins').child(auth.uid).val() === true) || (root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true && root.child('promoMembers').child(auth.uid).child('code').exists() && root.child('promoCodes').child(root.child('promoMembers').child(auth.uid).child('code').val()).child('by').val() === auth.uid)) && newData.exists() && ((newData.child('h').val() === '' && newData.child('n').val() === (data.exists() ? data.child('n').val() : 0)) || (newData.child('n').val() === 0 && root.child('promoPins').child($uid).child('h').val() !== null && data.child('h').val() === root.child('promoPins').child($uid).child('h').val() && newData.child('h').val() === root.child('promoPins').child($uid).child('h').val()) || (newData.child('n').val() === 0 && newData.parent().parent().child('promoPins').child($uid).child('at').val() === now && newData.child('h').val() === newData.parent().parent().child('promoPins').child($uid).child('h').val()) || (newData.child('n').val() === (data.exists() ? data.child('n').val() + 1 : 1) && (!data.exists() || data.child('n').val() < 5 || data.child('at').val() < now - 60000)))",
+        ".write": "auth != null && auth.uid === $uid && ((auth.token.batnabOwner === true && root.child('admins').child(auth.uid).val() === true) || (root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true && root.child('promoMembers').child(auth.uid).child('code').exists() && root.child('promoCodes').child(root.child('promoMembers').child(auth.uid).child('code').val()).child('by').val() === auth.uid && root.child('promoCodes').child(root.child('promoMembers').child(auth.uid).child('code').val()).child('secret').val() === true)) && newData.exists() && ((newData.child('h').val() === '' && newData.child('n').val() === (data.exists() ? data.child('n').val() : 0)) || (newData.child('n').val() === 0 && root.child('promoPins').child($uid).child('h').val() !== null && data.child('h').val() === root.child('promoPins').child($uid).child('h').val() && newData.child('h').val() === root.child('promoPins').child($uid).child('h').val()) || (newData.child('n').val() === 0 && newData.parent().parent().child('promoPins').child($uid).child('at').val() === now && newData.child('h').val() === newData.parent().parent().child('promoPins').child($uid).child('h').val()) || (newData.child('n').val() === (data.exists() ? data.child('n').val() + 1 : 1) && (!data.exists() || data.child('n').val() < 5 || data.child('at').val() < now - 60000)))",
         ".validate": "newData.hasChildren(['h', 'at', 'n'])",
         "h": {
           ".validate": "newData.isString() && newData.val().matches(/^([0-9a-f]{64})?$/)"
