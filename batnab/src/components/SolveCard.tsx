@@ -84,7 +84,7 @@ export default function SolveCard({
     <li className={`rounded-2xl bg-neutral-900 p-4 sm:p-5 ${ok === true ? 'ring-1 ring-green-500/40' : ok === false ? 'ring-1 ring-red-500/40' : ''}`} data-bank-card={p.id}>
       <p className="flex flex-wrap items-baseline gap-x-2 font-bold">
         {num}-р бодлого
-        {from && <span className="min-w-0 truncate text-xs font-normal text-neutral-400">{from}</span>}
+        {from && <span className="min-w-0 text-xs font-normal text-neutral-400 [overflow-wrap:anywhere]">{from}</span>}
       </p>
       {p.img &&
         (url ? (
@@ -149,7 +149,7 @@ export default function SolveCard({
             disabled={!uid}
             placeholder="Хариултаа бичнэ үү"
             aria-label={`${num}-р бодлогын хариулт`}
-            className="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 outline-none focus:border-blue-500"
+            className="min-h-11 w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 outline-none focus:border-blue-500"
           />
         )}
       </div>
@@ -161,7 +161,7 @@ export default function SolveCard({
               onClick={() => void send()}
               disabled={busy || (boxes && !p.boxes)}
               aria-disabled={!ready || undefined}
-              className={`rounded-full px-5 py-2 text-sm font-semibold disabled:opacity-50 ${ready ? 'bg-blue-500 text-black hover:bg-blue-400' : 'bg-neutral-800 text-neutral-500'}`}
+              className={`hit rounded-full px-5 py-2 text-sm font-semibold disabled:opacity-50 ${ready ? 'bg-blue-500 text-black hover:bg-blue-400' : 'bg-neutral-800 text-neutral-500'}`}
             >
               {busy ? 'Шалгаж байна…' : 'Шалгах'}
             </button>
@@ -175,7 +175,10 @@ export default function SolveCard({
           <p className="mt-3 text-xs text-neutral-500">{boxes ? 'Сурагч нүд бүрт цифр эсвэл «−» бичээд «Шалгах» дарна.' : 'Сурагч энд хариултаа сонгоод «Шалгах» дарна.'}</p>
         )
       ) : key === undefined ? (
-        <p className="mt-3 text-sm text-neutral-400">Шалгаж байна…</p>
+        <p className="mt-3" role="status">
+          <span aria-hidden className="inline-block h-5 w-28 animate-pulse rounded bg-neutral-500/25 align-middle motion-reduce:animate-none" />
+          <span className="sr-only">Шалгаж байна</span>
+        </p>
       ) : ok === null ? (
         <p className="mt-3 text-sm text-neutral-300" role="status">
           Хариултаа илгээлээ. Багш энэ бодлогын зөв хариултыг оруулаагүй байна.

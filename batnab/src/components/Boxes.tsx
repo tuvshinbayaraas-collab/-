@@ -84,7 +84,7 @@ export default function Boxes({layout, value, onChange, keyed, num}: {layout: st
                       onClick={() => setAt(idx)}
                       aria-pressed={edit ? on : undefined}
                       aria-label={`${letter} нүд: ${shown(c) || 'хоосон'}`}
-                      className={`relative flex h-12 w-10 items-center justify-center rounded-lg border bg-neutral-950 text-xl font-bold tabular-nums disabled:cursor-default ${on ? 'border-blue-500 ring-2 ring-blue-500/50' : 'border-neutral-700'}`}
+                      className={`hit relative flex h-12 w-10 items-center justify-center rounded-lg border bg-neutral-950 text-xl font-bold tabular-nums disabled:cursor-default ${on ? 'border-blue-500 ring-2 ring-blue-500/50' : 'border-neutral-700'}`}
                       data-cell={letter}
                     >
                       <span className="absolute left-1 top-0.5 text-[11px] font-medium leading-none text-neutral-400">{letter}</span>
