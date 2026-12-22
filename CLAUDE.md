@@ -218,7 +218,15 @@ Working efficiently:
   `kinds: ["rate_limit_event"]`, `limit: 100`. In the newest one, read `rate_limit_info.unifiedWindows.five_hour.utilization`
   and `seven_day.utilization`. If either is 0.70 or more, start no new work: push what is done and end. If it cannot be
   read, limit the run to one page; the main chat pauses the schedule when needed.
-- One page per run.
+- One page per run, except small work (below).
+- Small work, two workers at once (owner's own words, 2026-12-22: «жижиг ажилдаа 2 agent-ийг зэрэг ажиллуулж хурдан
+  дуусгадаг болго»). Small means one worker finishes it in one go, 1 to 3 files; effort `low` or `medium`. Start two
+  workers with two Agent calls in one message. The two tasks must not share a file: split the files before starting; if
+  they overlap, run them one after the other. Neither touches `check/run.cjs`: workers write their checks in the report
+  and the director adds them. Workers do not run the emulators or the big check (one set of ports). When both are done,
+  one checker runs `check -- --big` once for both. One commit each. This lifts «one page per run» for small work: two
+  small tasks per run. Big and design work stays with one worker. If the 5-hour usage is above 50%, do not run in
+  parallel: go one at a time. The 70% rule above stays.
 - Fewer agents (the owner asked to cut token use, 2026-12-18): one worker and one checker (the quality lead) for a page. The
   section lead plans only when a page needs a plan the director cannot write from the code, and reviews only when the
   checker found something. Read files and logs by the part you need (`sed -n`, `grep`), not whole. Don't read a page's
