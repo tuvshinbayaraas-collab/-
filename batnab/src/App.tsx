@@ -51,6 +51,7 @@ const People = lazy(() => import('./pages/People'));
 const Topics = lazy(() => import('./pages/Topics'));
 const Bank = lazy(() => import('./pages/Bank'));
 const Videos = lazy(() => import('./pages/Videos'));
+const Promo = lazy(() => import('./pages/Promo'));
 const Code = lazy(() => import('./pages/Code'));
 const English = lazy(() => import('./pages/English'));
 const Books = lazy(() => import('./pages/Books'));
@@ -118,6 +119,7 @@ export default function App() {
   else if (path === '/topics') page = <Topics />;
   else if (path === '/bank') page = <Bank />;
   else if (path === '/videos') page = <Videos />;
+  else if (path === '/promo') page = <Promo />;
   else if (path === '/code') page = <Code />;
   else if (path === '/english') page = <English />;
   else if (path === '/books') page = <Books />;

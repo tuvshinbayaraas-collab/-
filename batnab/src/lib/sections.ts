@@ -3,7 +3,7 @@
 // shows them along its top (components/SectionBar). One list for the top bar, the phone's menu and the section bars.
 import {useLearnIndex} from './learn';
 import {useSettings} from './settings';
-import {BookMarked, BookOpen, BookOpenCheck, Code2, Flame, Footprints, Gamepad2, Home, Languages, Library, ListChecks, MessageCircleQuestion, NotebookPen, PlayCircle, Trophy, Users, Zap, type LucideIcon} from 'lucide-react';
+import {BookMarked, BookOpen, BookOpenCheck, Code2, Flame, Footprints, Gamepad2, Home, Languages, Library, ListChecks, MessageCircleQuestion, NotebookPen, PlayCircle, Popcorn, Trophy, Users, Zap, type LucideIcon} from 'lucide-react';
 
 export interface Place {
   href: string;
@@ -62,6 +62,28 @@ export function sectionsFor(on: Turned): Section[] {
     },
   ];
   return s;
+}
+
+/** «Аниме» (lib/promo): in the menus of Owner and of those let in with a code only. */
+export const PROMO: Place = {href: '/promo', label: 'Аниме', icon: Popcorn};
+
+// Whether the menus of this device show it: Owner or a member has been in on it (no one else is shown it, and no
+// one's visit reads the database for it).
+const HERE = 'batnab.promo';
+export function keepHere(uid: string, on: boolean) {
+  try {
+    if (on) localStorage.setItem(HERE, uid);
+    else if (localStorage.getItem(HERE) === uid) localStorage.removeItem(HERE);
+  } catch {
+    // storage blocked: the link still works
+  }
+}
+export function promoHere(uid: string | undefined) {
+  try {
+    return !!uid && localStorage.getItem(HERE) === uid;
+  } catch {
+    return false;
+  }
 }
 
 /** Whether `path` is the place `href` (or a page under it: a topic under /topics, a game under /games). */

@@ -3,7 +3,7 @@ import {Fragment, lazy, Suspense, useState, type ReactNode} from 'react';
 import {useOffline} from '../lib/connection';
 import {Link, useLocation} from '../lib/router';
 import {logOut, shownName, useSession} from '../lib/session';
-import {isAt, useSections, type Place} from '../lib/sections';
+import {isAt, PROMO, promoHere, useSections, type Place} from '../lib/sections';
 import {useWide} from '../lib/wide';
 import {lightSupported, useTheme} from '../lib/theme';
 import Avatar from './Avatar';
@@ -103,7 +103,7 @@ export default function Header() {
   const groups = [
     {label: 'Математик', places: of('math')},
     {label: 'Бусад хичээл', places: [...of('english'), ...of('code'), ...of('books')]},
-    {label: 'Тоглоом, анги', places: [...of('games'), ...of('class')]},
+    {label: 'Тоглоом, анги', places: [...of('games'), ...of('class'), ...(promoHere(user?.uid) ? [PROMO] : [])]},
     {label: 'Би', places: [{href: '/profile', label: 'Профайл', icon: UserRound}, {href: '/settings', label: 'Тохиргоо', icon: Settings}]},
   ]
     .map((g) => ({...g, places: admin ? g.places.filter((p) => !mineOnly.has(p.href)) : g.places}))
@@ -119,7 +119,7 @@ export default function Header() {
         {href: '/admin/report', label: 'Тайлан'},
       ]
     : active
-      ? sections.map((sec) => (sec.places.length === 1 ? {href: sec.places[0].href, label: sec.label} : {label: sec.label, places: sec.places}))
+      ? [...sections.map((sec) => (sec.places.length === 1 ? {href: sec.places[0].href, label: sec.label} : {label: sec.label, places: sec.places})), ...(promoHere(user?.uid) ? [{href: PROMO.href, label: PROMO.label}] : [])]
       : [];
   const here = (href: string) =>
     href === '/' ? path === '/' : path === href || (href !== '/admin' && path.startsWith(href + '/')) || (href === '/admin' && path.startsWith('/admin') && !path.startsWith('/admin/report'));

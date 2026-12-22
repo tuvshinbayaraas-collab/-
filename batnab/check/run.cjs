@@ -285,6 +285,7 @@ const STUDENT = (o) => [
   '/lessons',
   '/videos',
   '/bank',
+  '/promo',
   '/live',
   '/test/1A',
   '/credits',
@@ -718,6 +719,159 @@ async function until(read, pred, ms = 6000) {
 
 // «Сурах»: the «Ойлголоо» marks are kept on the account (lib/learn): a mark kept on the phone moves into it, a tap saves
 // it, another phone and the teacher see it.
+// «Аниме» (/promo): the rules (Owner's alone; a code lets in one person, until it is closed), then the way through it:
+// the code form, Owner's codes and shows, in by the link, a bunny.net video going on from where it was stopped.
+async function promoFlow(b, o) {
+  const [A, a, c, t] = [o.A.localId, o.A.idToken, o.C.idToken, o.T.idToken];
+  const phone = devices['Pixel 7'];
+  const O = await account('chko');
+  await owner('PUT', `admins/${O.localId}`, true);
+  await owner('PUT', `users/${O.localId}`, {username: 'chko', name: 'Шалгах Эзэн'});
+  await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/rgtbn-bb94f/accounts:update', {method: 'POST', headers: {'content-type': 'application/json', Authorization: 'Bearer owner'}, body: JSON.stringify({localId: O.localId, customAttributes: JSON.stringify({batnabOwner: true})})});
+  const own = (await account('chko')).idToken;
+  const NODES = ['promoCodes', 'promoMembers', 'promoShows', 'promoSeen'];
+  const clear = () => Promise.all(NODES.map((n) => owner('DELETE', n)));
+  const now = {'.sv': 'timestamp'};
+  const come = (token, uid, code) => as(token, 'PATCH', '', {[`promoCodes/${code}/by`]: uid, [`promoMembers/${uid}`]: {code, at: now}});
+  const show = {title: 'Цуврал', at: 1, eps: {e1: {url: 'https://example.com/1.mp4', n: 1}}};
+  const pages = [];
+  const open = async (...x) => {
+    const p = await login(b, ...x);
+    pages.push(p);
+    return p;
+  };
+  try {
+    await clear();
+    const made = [await as(own, 'PUT', 'promoCodes/CHECKAAA', {name: 'Нэг', at: now}), await as(own, 'PUT', 'promoCodes/CHECKBBB', {name: 'Хоёр', at: now}), await as(own, 'PUT', 'promoShows/s1', show), await as(own, 'GET', 'promoCodes'), await as(own, 'GET', 'promoShows')];
+    check('rules: promo: Owner makes codes and shows and reads them', made.every((x) => x === 200), made.join());
+    const others = [];
+    for (const [who, token] of [['teacher', t], ['student', a], ['no one', null]]) {
+      for (const n of ['promoCodes', 'promoMembers', 'promoShows', 'promoCodes/CHECKAAA']) if ((await as(token, 'GET', n)) !== 401) others.push(`${who} reads ${n}`);
+      if ((await as(token, 'PUT', 'promoCodes/CHECKCCC', {name: 'x', at: now})) !== 401) others.push(`${who} makes a code`);
+      if ((await as(token, 'PUT', 'promoShows/s2', show)) !== 401) others.push(`${who} makes a show`);
+    }
+    check('rules: promo: another teacher, a student, no one signed in: reads none of it, makes none of it', !others.length, others.join(', '));
+    const half = [await as(a, 'PUT', 'promoCodes/CHECKAAA/by', A), await as(a, 'PUT', `promoMembers/${A}`, {code: 'CHECKAAA', at: now}), await come(a, A, 'CHECKZZZ'), await come(a, o.C.localId, 'CHECKAAA'), await come(null, A, 'CHECKAAA')];
+    check('rules: promo: not in with half of it, a code that isn\'t there, for someone else, or signed out', half.every((x) => x === 401), half.join());
+    await owner('PUT', `users/${A}/disabled`, true);
+    const shut = await come(a, A, 'CHECKAAA');
+    await owner('DELETE', `users/${A}/disabled`);
+    const inn = await come(a, A, 'CHECKAAA');
+    check('rules: promo: in with a code (not a disabled student)', shut === 401 && inn === 200 && (await as(a, 'GET', 'promoShows')) === 200, `${shut},${inn}`);
+    const used = [await come(c, o.C.localId, 'CHECKAAA'), await as(c, 'GET', 'promoShows'), await as(a, 'GET', 'promoCodes'), await as(a, 'PUT', 'promoShows/s2', show), await as(a, 'DELETE', 'promoCodes/CHECKAAA'), await as(a, 'DELETE', 'promoCodes/CHECKAAA/by')];
+    check('rules: promo: a used code lets no one else in; a member changes neither codes nor shows', used.every((x) => x === 401), used.join());
+    const place = {t: 10, d: 100, at: now};
+    const marks = [await as(a, 'PUT', `promoSeen/${A}/e1`, place), await as(a, 'GET', `promoSeen/${A}`), await as(a, 'PUT', `promoSeen/${o.C.localId}/e1`, place), await as(c, 'PUT', `promoSeen/${o.C.localId}/e1`, place), await as(c, 'GET', `promoSeen/${A}`), await as(a, 'PUT', `promoSeen/${A}/e1`, {...place, t: -1})];
+    check('rules: promo: a member keeps their own place, no one else\'s', marks.join() === '200,200,401,401,401,401', marks.join());
+    const bad = [await as(own, 'PUT', 'promoShows/s3', {...show, eps: {e1: {url: 'http://example.com/1.mp4', n: 1}}}), await as(own, 'PUT', 'promoShows/s3', {...show, more: 1}), await as(own, 'PUT', 'promoCodes/abc', {name: 'x', at: now})];
+    check('rules: promo: only https links, no other fields, a whole code', bad.every((x) => x === 401), bad.join());
+    await as(own, 'DELETE', 'promoCodes/CHECKAAA');
+    check('rules: promo: the code closed: out at once', (await as(a, 'GET', 'promoShows')) === 401 && (await as(a, 'PUT', `promoSeen/${A}/e1`, place)) === 401);
+    await clear();
+
+    // bunny.net's player, stood in for by a page that speaks player.js.
+    const player = `<script>
+      const say = (event, value, listener) => parent.postMessage(JSON.stringify({context: 'player.js', version: '0.0.11', event, value, listener}), '*');
+      addEventListener('message', (e) => { const m = JSON.parse(e.data); if (m.method === 'addEventListener' && m.value === 'timeupdate') window.tell = (s) => say('timeupdate', {seconds: s, duration: 1000}, m.listener); });
+      say('ready', {});
+    </script>`;
+    const bunny = (p) => p.route('https://player.mediadelivery.net/**', (r) => r.fulfill({contentType: 'text/html', body: player}));
+    const [stu, boss, tea] = await Promise.all([open('chk1', phone, 'dark'), open('chko', phone, 'light'), open('chkt', phone, 'dark')]);
+    const go = (p) => p.getByRole('button', {name: 'Орох', exact: true});
+    const more = async (p) => {
+      await p.locator('[data-tab=more]').click();
+      const n = await p.locator('[data-bar-sheet] a[href="/promo"]').count();
+      await p.keyboard.press('Escape');
+      return n;
+    };
+    await stu.goto(`${B}/promo`);
+    await go(stu).click();
+    const empty = await textOf(stu.locator('#promo-say'));
+    await stu.getByLabel('Код').fill('авс');
+    await go(stu).click();
+    const few = await textOf(stu.locator('#promo-say'));
+    await stu.getByLabel('Код').fill('checkzzz');
+    await go(stu).click();
+    await stu.getByText('Код буруу эсвэл өөр хүн ашигласан байна').waitFor({timeout: 8000});
+    check('flow: promo: the form says what is missing, and that a code is wrong; no menu entry before', /Кодоо бичнэ/.test(empty) && /5 нь дутуу/.test(few) && (await more(stu)) === 0, `${empty} | ${few}`);
+    // Another teacher: nothing of it on the dashboard or in the menu, only the form at its address.
+    await tea.goto(`${B}/admin?tab=video`);
+    await tea.locator('[data-video-tab]').waitFor();
+    const dash = await tea.locator('a[href="/promo"]').count();
+    await tea.goto(`${B}/promo`);
+    await tea.locator('[data-promo-form]').waitFor({timeout: 10000});
+    check('flow: promo: another teacher sees none of it, only the form', dash === 0 && !/Аниме|Найзуудын код|Цуврал/.test(await textOf(tea.locator('body'))));
+
+    await boss.goto(`${B}/promo`);
+    await boss.getByLabel('Найзын нэр').fill('Бат');
+    await boss.getByRole('button', {name: 'Код үүсгэх'}).click();
+    await boss.locator('[data-promo-code]').waitFor({timeout: 8000});
+    const code = await boss.locator('[data-promo-code]').getAttribute('data-promo-code');
+    await boss.getByRole('button', {name: 'Цуврал нэмэх'}).click();
+    const form = boss.locator('[data-promo-edit]');
+    await form.getByLabel('Нэр', {exact: true}).fill('Уулын зам');
+    const id = (n) => `00000000-1111-2222-3333-44444444444${n}`;
+    await form.locator('textarea').fill('линкгүй');
+    const wrong = await textOf(form.locator('[data-promo-count]'));
+    // As bunny.net gives it («(id) (link)»), and with a name.
+    await form.locator('textarea').fill(`(${id(1)})  (https://player.mediadelivery.net/play/1/${id(1)})\nТөгсгөл https://player.mediadelivery.net/play/1/${id(2)}`);
+    const count = await textOf(form.locator('[data-promo-count]'));
+    await form.getByRole('button', {name: 'Хадгалах'}).click();
+    await boss.locator('[data-promo-show]').waitFor({timeout: 8000});
+    const kept = Object.values((await owner('GET', 'promoShows')) ?? {})[0];
+    const eps = Object.values(kept?.eps ?? {}).sort((x, y) => x.n - y.n);
+    check('flow: promo: Owner makes a code and a show, a line for each episode, bunny.net\'s own «(id) (link)» read', /^[A-HJKMNP-Z2-9]{8}$/.test(code) && /1-р мөрөнд линк алга/.test(wrong) && count === '2 анги' && eps.length === 2 && !eps[0].title && eps[0].url === `https://player.mediadelivery.net/play/1/${id(1)}` && eps[1].title === 'Төгсгөл', JSON.stringify({code, wrong, count, kept}));
+
+    await bunny(stu);
+    await stu.goto(`${B}/promo?code=${code.toLowerCase()}`);
+    await go(stu).click();
+    await stu.locator('[data-promo-show]').waitFor({timeout: 8000});
+    check('flow: promo: in by the link with one tap; the code leaves the address, the menu has the place', !/code=/.test(stu.url()) && (await more(stu)) === 1, stu.url());
+    await stu.locator('[data-promo-show]').click();
+    const frame = () => stu.frames().find((f) => f.url().includes('mediadelivery'));
+    const play = async () => {
+      await stu.getByRole('button', {name: /тоглуулах/i}).click();
+      await until(async () => (await frame()?.evaluate(() => typeof window.tell).catch(() => '')) ?? '', (x) => x === 'function');
+    };
+    const seen = async () => Object.values((await owner('GET', `promoSeen/${A}`)) ?? {})[0] ?? null;
+    await play();
+    await frame().evaluate(() => window.tell(100));
+    const s1 = await until(seen, (x) => x?.t === 100);
+    await stu.reload();
+    await stu.locator('[data-promo-resume]').waitFor({timeout: 10000});
+    const resume = await textOf(stu.locator('[data-promo-resume]'));
+    await play();
+    const src = frame().url();
+    check('flow: promo: a bunny.net video plays on the page and goes on from where it was stopped', s1?.t === 100 && s1.d === 1000 && /1:40 дээрээс/.test(resume) && src.includes(`/embed/1/${id(1)}`) && /[?&]t=100\b/.test(src), JSON.stringify({s1, resume, src}));
+    await frame().evaluate(() => window.tell(950));
+    const s2 = await until(seen, (x) => x?.done === true);
+    await stu.locator('[data-promo-next].btn-main').waitFor({timeout: 5000}).catch(() => {});
+    const next = await stu.locator('[data-promo-next].btn-main').count();
+    await stu.goto(`${B}/promo`);
+    await stu.locator('[data-promo-on]').waitFor({timeout: 8000}).catch(() => {});
+    const on = await textOf(stu.locator('[data-promo-on]')).catch(() => '');
+    check('flow: promo: near the end it is watched, and the next episode is what to go on with', s2?.done === true && next === 1 && /Төгсгөл/.test(on), JSON.stringify({s2, next, on}));
+    const sid = await stu.locator('[data-promo-show]').getAttribute('data-promo-show');
+    await sweep(stu, '/promo', 'promo: a friend, dark /promo', {text200: true, taps: true});
+    await sweep(stu, `/promo?show=${sid}`, 'promo: a friend, dark, a show', {text200: true, taps: true});
+    await sweep(boss, '/promo', 'promo: Owner, light /promo', {text200: true, taps: true});
+
+    // Closed while the friend has the page open: back to the form, and the code opens nothing any more.
+    await stu.goto(`${B}/promo`);
+    await stu.locator('[data-promo-show]').waitFor({timeout: 8000});
+    await boss.goto(`${B}/promo`);
+    await boss.getByRole('button', {name: 'Бат: код хаах'}).click();
+    await stu.locator('[data-promo-form]').waitFor({timeout: 8000});
+    check('flow: promo: Owner closes the code: the friend\'s open page goes back to the form, the menu entry is gone', (await owner('GET', 'promoCodes')) === null && (await owner('GET', 'promoMembers')) === null && (await more(stu)) === 0);
+    check('flow: promo: no page errors', pages.every((p) => !p.errs.length), pages.flatMap((p) => p.errs).join(' | '));
+  } finally {
+    await Promise.all(pages.map((p) => p.context().close()));
+    await clear();
+    await owner('DELETE', `admins/${O.localId}`);
+    await owner('DELETE', `users/${O.localId}`);
+  }
+}
+
 async function learnFlow(b, o) {
   const A = o.A.localId;
   const old = `batnab.learn.${A}.1A`;
@@ -3202,6 +3356,7 @@ async function main() {
       await profileEditFlow(b, o);
       await bankFlow(b, o);
       await questionsFlow(b, o);
+      await promoFlow(b, o);
       await learnFlow(b, o);
       await gameFlow(b, o);
       await keysFlow(b);
@@ -3222,4 +3377,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, profileFlow, profileEditFlow, bankFlow, questionsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};
+module.exports = {serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, profileFlow, profileEditFlow, bankFlow, questionsFlow, promoFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};
