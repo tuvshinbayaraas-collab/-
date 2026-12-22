@@ -30,6 +30,7 @@
 //                            «Миний ахиц» one folded line opening to the same numbers, no tap under 44px, headings in order, no name cut
 //                            with «…», no sideways scroll, drawn at once with the database 5s late and nothing wrong shown, the ЭЕШ table
 //                            opening a folder, the teacher's preview, an answer and the daily streak written only once the session is live;
+//                            the student's questions (/questions): problems folded, freshest answer first, nothing written before live;
 //                            notes the student's buttons under 44px (not a failure: the list to work down).
 // Needs firebase-tools (npx fetches it) and Playwright with its Chromium. Exit code 1 when anything failed.
 const {spawn, execSync} = require('child_process');
@@ -2655,6 +2656,120 @@ async function bankFlow(b, o) {
   }
 }
 
+// «Миний асуултууд» (/questions) on a phone: the heading at once with the database 5s late and no empty sentence yet; each
+// problem folded (a test's not downloaded until opened), no right answer in it; the freshest answer on top; taps 44px; no
+// sideways scroll (320px, 200% text); no «seen» mark, delete or withdraw before the session is live, all three after; the
+// empty state; the teacher's line. The questions are put back as they were.
+async function questionsFlow(b, o) {
+  const [A, C, now, hour] = [o.A.localId, o.C.localId, Date.now(), 3600e3];
+  const teacherWas = await owner('GET', `users/${o.T.localId}`);
+  const was = [await owner('GET', `questions/${A}`), await owner('GET', `questions/${C}`)];
+  const ctx = (s, t, q, label) => ({s, t, q, label});
+  const made = {
+    chkQold: {text: 'Хуучин асуулт', at: now - 90 * hour, ctx: ctx('t', '1A', '0', 'Тест 1A · 1-р бодлого'), reply: {text: 'Шинэ хариу.', at: now}},
+    chkQ: {text: 'Яагаад?', at: now - 5 * hour, ctx: ctx('p', 'CHK', 'c1', 'Шалгах сэдэв · 1-р бодлого'), reply: {text: 'Ингэнэ.', at: now - hour}},
+    chkQwait: {text: 'Хүлээж буй асуулт', at: now - 2 * hour, ctx: ctx('p', 'CHK', 'c3', 'Шалгах сэдэв · 3-р бодлого')},
+  };
+  const pages = [];
+  const open = async (user, hold, sent) => {
+    const pg = await login(b, user, devices['Pixel 7'], 'dark');
+    pages.push(pg);
+    await sleep(1500);
+    if (hold) pg.held = await holdBack(pg, hold, 6000, sent);
+    return pg;
+  };
+  const card = (pg, text) => pg.locator('main li').filter({hasText: text});
+  try {
+    await owner('PUT', `questions/${A}`, made);
+    await owner('DELETE', `questions/${C}`);
+
+    const late = await open('chk1', /./);
+    const t0 = Date.now();
+    await late.goto(`${B}/questions`);
+    const frame = await late.locator('main h1').waitFor({timeout: 4000}).then(() => Date.now() - t0, () => null);
+    await sleep(800);
+    const early = await textOf(late.locator('main'));
+    check('flow: questions: database slow: the heading at once with a loading line, no empty-state sentence', frame !== null && frame < 2000 && /Асуултуудыг ачаалж байна/.test(early) && !/асуугаарай|алга|асуугаагүй/.test(early), `${frame}ms; ${early.slice(0, 150)}`);
+    await late.context().close();
+
+    const p = await open('chk1');
+    const asked = [];
+    p.on('request', (r) => asked.push(r.url()));
+    await p.goto(`${B}/questions`);
+    await card(p, 'Хуучин асуулт').waitFor({timeout: 15000});
+    await sleep(1000);
+    const order = await p.locator('main li').allInnerTexts();
+    check('flow: questions: the freshest answer on top, though asked first', order.length === 3 && /Хуучин асуулт/.test(order[0]) && /Яагаад/.test(order[1]), order.map((x) => x.slice(0, 30)).join(' | '));
+    const folded = await textOf(p.locator('main'));
+    const testLoaded = () => asked.some((u) => /test1A/.test(u));
+    const loadedEarly = testLoaded();
+    check('flow: questions: problems folded, the test not downloaded', !/Нэгдүгээр/.test(folded) && !loadedEarly && (await p.locator('main details[open]').count()) === 0, `${loadedEarly}; ${folded.slice(0, 150)}`);
+    await card(p, 'Яагаад').locator('summary').click();
+    await card(p, 'Хуучин асуулт').locator('summary').click();
+    const shown = await until(() => textOf(p.locator('main')), (v) => /Нэгдүгээр/.test(v) && !/ачаалж/.test(v));
+    await sleep(500);
+    // The choices all look the same: none is marked as the right one.
+    const looks = await card(p, 'Яагаад').locator('details b').evaluateAll((bs) => new Set(bs.map((x) => x.parentElement.className)).size);
+    check('flow: questions: a tap opens the problem, with no right answer marked', /Нэгдүгээр/.test(shown) && testLoaded() && looks === 1 && !/Зөв хариу/.test(shown), `${looks} looks; ${shown.slice(0, 200)}`);
+    const taps = await smallTaps(p, 'main');
+    check('flow: questions: no tap under 44px', !taps.length, taps.join(', '));
+    const wide = () => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    await p.setViewportSize({width: 320, height: 640});
+    await sleep(500);
+    const w320 = await wide();
+    await p.setViewportSize({width: 390, height: 664});
+    await p.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+    await sleep(600);
+    const w200 = await wide();
+    check('flow: questions: no sideways scroll at 320px and at 390px with 200% text, problems open', w320 <= 0 && w200 <= 0, `${w320}px, ${w200}px`);
+    check('flow: questions: no page errors', !p.errs.length, p.errs.join(' | '));
+    await p.context().close();
+
+    await owner('PUT', `questions/${A}`, made);
+    const sent = [];
+    const gate = await open('chk1', /users\/|admins\//, sent);
+    let dialogs = 0;
+    gate.on('dialog', () => dialogs++);
+    await gate.goto(`${B}/questions`);
+    await card(gate, 'Хүлээж буй').waitFor({timeout: 5000}).catch(() => {});
+    await card(gate, 'Хүлээж буй').getByRole('button', {name: 'Буцааж авах'}).click({timeout: 2000}).catch(() => {});
+    await card(gate, 'Яагаад').getByRole('button', {name: 'Устгах'}).click({timeout: 2000}).catch(() => {});
+    await sleep(800);
+    const wrote = () => sent.filter((m) => m.a !== 'q' && /questions\//.test(`${m.p},${m.keys}`));
+    const said = await textOf(gate.locator('main'));
+    const kept = await owner('GET', `questions/${A}`);
+    check(
+      'flow: questions: before the session is live nothing is asked, deleted or marked seen; «Холбогдож байна» said',
+      gate.held.size > 0 && !dialogs && !wrote().length && Object.keys(kept ?? {}).length === 3 && !kept.chkQ.seen && /Холбогдож байна/.test(said),
+      `${dialogs} dialogs; ${wrote().length} writes; ${said.slice(0, 200)}`,
+    );
+    const seen = await until(() => owner('GET', `questions/${A}`), (v) => v?.chkQ?.seen && v?.chkQold?.seen, 12000);
+    check('flow: questions: once live the answers are marked seen', seen?.chkQ?.seen === true && seen?.chkQold?.seen === true, JSON.stringify(seen));
+    await card(gate, 'Хүлээж буй').getByRole('button', {name: 'Буцааж авах'}).click({timeout: 2000}).catch(() => {});
+    await card(gate, 'Яагаад').getByRole('button', {name: 'Устгах'}).click({timeout: 2000}).catch(() => {});
+    const left = await until(() => owner('GET', `questions/${A}`), (v) => Object.keys(v ?? {}).length === 1);
+    check('flow: questions: once live, withdraw and delete ask and then work', dialogs === 2 && Object.keys(left ?? {}).join() === 'chkQold' && !gate.errs.length, `${dialogs} dialogs; ${Object.keys(left ?? {})}; ${gate.errs.join(' | ')}`);
+    await gate.context().close();
+
+    const none = await open('chk2');
+    await none.goto(`${B}/questions`);
+    const empty = await until(() => textOf(none.locator('main')), (v) => /асуугаарай/.test(v), 15000);
+    check('flow: questions: no questions: one line says how to ask', /Бодлогын доорх «Багшаас асуух» товчоор асуугаарай\./.test(empty) && !/алга|асуугаагүй/.test(empty) && !none.errs.length, empty.slice(0, 200));
+    await none.context().close();
+
+    // The teacher with no student profile (the seeded one has one, and so is a student too).
+    await owner('DELETE', `users/${o.T.localId}`);
+    const teacher = await open('chkt');
+    await teacher.goto(`${B}/questions`);
+    const line = await until(() => textOf(teacher.locator('main')), (v) => /самбарын/.test(v), 15000);
+    check('flow: questions: the teacher is sent to the dashboard, as before', /Сурагчдын асуулт багшийн самбарын «Асуулт» хэсэгт байна\./.test(line) && !teacher.errs.length, line.slice(0, 200));
+  } finally {
+    for (const pg of pages) await pg.context().close().catch(() => {});
+    await owner('PUT', `users/${o.T.localId}`, teacherWas);
+    for (const [i, uid] of [A, C].entries()) await (was[i] === null ? owner('DELETE', `questions/${uid}`) : owner('PUT', `questions/${uid}`, was[i]));
+  }
+}
+
 // The «Agent» runner (scripts/agent.mjs plan, as on its runs): a new split request starts; one the teacher dropped
 // stays dropped, and one with pages missing fails. The start is one step (a transaction), so a request dropped or removed
 // while the runner reads the list is not started or brought back.
@@ -2761,6 +2876,7 @@ async function main() {
       await profileFlow(b, o);
       await profileEditFlow(b, o);
       await bankFlow(b, o);
+      await questionsFlow(b, o);
       await learnFlow(b, o);
       await gameFlow(b, o);
       await keysFlow(b);
@@ -2781,4 +2897,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, profileFlow, profileEditFlow, bankFlow, gameFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};
+module.exports = {serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, profileFlow, profileEditFlow, bankFlow, questionsFlow, gameFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};
