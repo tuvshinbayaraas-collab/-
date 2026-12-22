@@ -4,9 +4,10 @@
 // database is.
 //   se: a Standard Ebooks repository (github.com/standardebooks, CC0), packed as an EPUB without its big cover drawing
 //   ws: pages of Wikisource, made into an EPUB
+//   aka: other names the class may already have it under
 // Written as the site itself does (src/lib/books.ts): the file in parts, then the book, so none shows half there. Only new
 // books are written: one that is there, or was once added (bookShelf/{bid} = when; the teacher may have taken it off), is
-// never touched. The log is public: names and sizes only.
+// never touched; one the class has already under its own name is left out, with a warning. The log is public: names and sizes only.
 //   node scripts/books.mjs            adds what is due («live» in the list; else as with --dry)
 //   node scripts/books.mjs --dry      makes the books and says what it would add
 //   node scripts/books.mjs --dry --all  the same for the whole list
@@ -148,6 +149,13 @@ function cover(b, picture, dir) {
   return out;
 }
 
+const plain = (s) => s.toLowerCase().replace(/ё/g, 'е').replace(/ө/g, 'о').replace(/ү/g, 'у').replace(/\b(the|a|an|of)\b/g, '').replace(/[^\p{L}\p{N}]/gu, '');
+/** The class's own book that is this one under its Mongolian or English name (the English one is in the repository's). */
+export function twin(b, books) {
+  const known = [b.title, ...(b.aka ?? []), b.se?.split('_')[1]?.replace(/-/g, ' ')].filter(Boolean).map(plain).filter((x) => x.length >= 5 && x !== 'shortfiction');
+  return Object.keys(books).find((id) => known.some((k) => plain(books[id].title ?? '').includes(k)));
+}
+
 /** A book's file and cover, made in `dir`. */
 export async function make(b, dir) {
   const {src, picture} = b.se ? fromStandard(b, dir) : await fromWiki(b, dir);
@@ -208,7 +216,10 @@ async function main() {
     db = getDatabase();
     before = (await db.ref('books').get()).val() ?? {};
     const shelf = (await db.ref('bookShelf').get()).val() ?? {};
-    todo = due.filter((b) => !before[b.id] && !shelf[b.id]);
+    const theirs = Object.fromEntries(Object.entries(before).filter(([id]) => !shelf[id]));
+    const twins = list.books.filter((b) => twin(b, theirs));
+    if (twins.length) console.log(`::warning::the class has these already, another should take their place: ${twins.map((b) => `${b.on} ${b.id}${before[b.id] ? ' (added)' : ''}`).join(', ')}`);
+    todo = due.filter((b) => !before[b.id] && !shelf[b.id] && !twins.includes(b));
   }
   console.log(`${today()}: ${due.length} due, ${todo.length} to add${live ? '' : ' (dry: nothing is written)'}`);
   let used = Object.values(before).reduce((n, b) => n + (b.size ?? 0), 0);
