@@ -21,8 +21,8 @@
 //                            алга» before it has come, the name unchanged, even with the database 5s late), «Амжилтууд» folded,
 //                            the first 3 medals, no tap under 44px, no sideways scroll, both looks and every profile colour,
 //                            and what others see of the same student as before, the badges' strip at the picture's side inside the
-//                            card at 320px and 200% text); «Профайл засах» (/profile?edit=1) and its sheets: short (412px: 1230px or
-//                            less, rows 62px or less), no tap under 44px and nothing cut with «…» in the page and every sheet (the
+//                            card at 320px and 200% text); «Профайл засах» (/profile?edit=1) and its sheets: short (412px: 1210px or
+//                            less, rows 62px or less), tiles showing the picks, the focus back to what opened a sheet, no tap under 44px and nothing cut with «…» in the page and every sheet (the
 //                            picture's and its crop view too), no sideways scroll (320px, 200% text), both looks; nothing written
 //                            («Хадгалах», «Арилгах», Enter) before the database has answered: quiet button, one line, the sheet and
 //                            what was typed kept, and written once it has; nothing locked, open or titled before what is earned has
@@ -2038,8 +2038,9 @@ async function profileFlow(b, o) {
 }
 
 // «Профайл засах» (/profile?edit=1) and its sheets (nickname, frame, banner, name colour, profile colour and effect, «Миний тухай»,
-// password, picture), on a phone: short (the height at 412px, a row 60px or less, «Миний тухай» says «Бичсэн» and not the text again,
-// the meter's «Дутуу:» on the chips' line), every tap in the page and in each sheet 44px, nothing cut with «…», no sideways scroll
+// password, picture), on a phone: short (the height at 412px, a row 62px or less, «Миний тухай» shows what is written), the four
+// tiles (empty: dashed and «Нэмэх»), the meter one line with a number line and gone at 5/5, a pick shows on the card and the tile
+// with the focus back on the tile, «Болсон» the one filled button; every tap in the page and in each sheet 44px, nothing cut with «…», no sideways scroll
 // (320px, 200% text; the sheets too), both looks; «Хадгалах» (and «Арилгах») write nothing before the database has answered
 // (session.live), keep the sheet and what was typed, say so in one line, and write once it has; nothing locked, open or titled
 // while what the student has earned is still on its way (a tap says it is being looked up; a pulse for the titles), and right
@@ -2053,7 +2054,8 @@ async function profileEditFlow(b, o) {
   const mainOf = (pg) => textOf(pg.locator('main'));
   const height = (pg) => pg.evaluate(() => document.documentElement.scrollHeight);
   const dialog = (pg) => pg.locator('[role=dialog]').last();
-  const row = (pg, label) => pg.locator('main div.divide-y > button').filter({hasText: label});
+  // A tile (how the profile looks) or a row (the rest), by its name: what opens a sheet.
+  const row = (pg, label) => pg.locator(`main [data-tile="${label}"], main [data-row="${label}"]`);
   const openRow = async (pg, label) => {
     await row(pg, label).click();
     await dialog(pg).waitFor();
@@ -2104,20 +2106,23 @@ async function profileEditFlow(b, o) {
     await plain.locator('main h1').waitFor();
     await sleep(1500);
     const plainHeight = await height(plain);
-    const rows = await plain.locator('main div.divide-y > button').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+    const rows = await plain.locator('main .rows > button').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
     const aboutRow = await textOf(row(plain, 'Миний тухай'));
-    const meter = await plain.evaluate(() => {
-      const m = document.querySelector('[data-profile-meter]');
-      const label = [...(m?.querySelectorAll('span') ?? [])].find((e) => e.textContent.trim() === 'Дутуу:');
-      const chip = m?.querySelector('button');
-      const mid = (e) => (e.getBoundingClientRect().top + e.getBoundingClientRect().bottom) / 2;
-      return {text: (m?.innerText ?? '').replace(/\s+/g, ' '), apart: label && chip ? Math.abs(mid(label) - mid(chip)) : 999};
-    });
+    const tiles = await plain.locator('main [data-tile]').evaluateAll((els) => els.map((e) => ({tile: e.dataset.tile, says: e.getAttribute('aria-label'), text: e.innerText.replace(/\s+/g, ' '), dashed: !!e.querySelector('.border-dashed')})));
+    const meterAt = plain.locator('[data-profile-meter]');
+    const meter = {text: await textOf(meterAt), track: await meterAt.locator('.track').count(), buttons: await meterAt.locator('button').count()};
     note(`profile edit: 412px dark: page ${plainHeight}px, rows ${rows.join('/')}px`);
-    check('flow: profile edit: the page is 1230px or less at 412px (dark)', plainHeight <= 1230, `${plainHeight}px`);
-    check('flow: profile edit: seven rows, each 44 to 62px tall', rows.length === 7 && rows.every((h) => h >= 43.5 && h <= 62), rows.join(', '));
-    check('flow: profile edit: the «Миний тухай» row says «Бичсэн», not the text again', /Бичсэн/.test(aboutRow) && !/Шалгах бичвэр/.test(aboutRow), aboutRow);
-    check('flow: profile edit: the meter has «Дутуу:» on the line of its chips, no «Дутуу байгаа хэсгүүд»', /Дутуу: \+ Зураг/.test(meter.text) && meter.apart < 6 && !/Дутуу байгаа/.test(meter.text), `${meter.text}; ${meter.apart}px apart`);
+    check('flow: profile edit: the page is 1210px or less at 412px (dark)', plainHeight <= 1210, `${plainHeight}px`);
+    check('flow: profile edit: three rows, each 44 to 62px tall', rows.length === 3 && rows.every((h) => h >= 43.5 && h <= 62), rows.join(', '));
+    check('flow: profile edit: the «Миний тухай» row says what is written there', /Шалгах бичвэр\./.test(aboutRow), aboutRow);
+    check(
+      'flow: profile edit: the tiles «Хүрээ», «Баннер», «Нэр», «Карт», each empty one a dashed space and «Нэмэх», read as «…: Нэмэх»',
+      tiles.map((t) => t.tile).join() === 'Хүрээ,Баннер,Нэр,Карт' && tiles.every((t) => t.dashed && t.text === `${t.tile} Нэмэх` && t.says === `${t.tile}: Нэмэх`),
+      JSON.stringify(tiles),
+    );
+    check('flow: profile edit: the meter is one line «Профайл 2/5» with a number line, no «Дутуу» buttons', meter.text === 'Профайл 2/5' && meter.track === 1 && meter.buttons === 0, JSON.stringify(meter));
+    const filled = await plain.locator('main button.btn-main').evaluateAll((els) => els.map((e) => e.innerText.trim()));
+    check('flow: profile edit: «Болсон» is the one filled button', filled.join() === 'Болсон', filled.join());
     const plainTaps = await smallTaps(plain, 'main');
     const plainCut = await ellipsis(plain, 'main');
     check('flow: profile edit: no tap under 44px and nothing cut with «…» in the page (dark)', !plainTaps.length && !plainCut.length, `${plainTaps.slice(0, 6).join(', ')} ${plainCut.join(', ')}`);
@@ -2132,8 +2137,8 @@ async function profileEditFlow(b, o) {
       ['Nickname', 'Nickname'],
       ['Хүрээ', 'Хүрээ сонгох'],
       ['Баннер', 'Баннер сонгох'],
-      ['Нэрийн өнгө', 'Нэрийн өнгө, тэмдэг, цол'],
-      ['Профайлын өнгө', 'Профайлын өнгө, эффект'],
+      ['Нэр', 'Нэрийн өнгө, тэмдэг, цол'],
+      ['Карт', 'Профайлын өнгө, эффект'],
       ['Миний тухай', 'Миний тухай'],
       ['Нууц үг', 'Нууц үг солих'],
     ];
@@ -2172,7 +2177,7 @@ async function profileEditFlow(b, o) {
           await dialog(pg).locator('button[aria-pressed]', {has: pg.locator('svg.lucide-lock')}).first().click().catch(() => {});
           await sleep(300);
           seenNow.push(await measure(pg, 'special tab'));
-        } else if (/Профайлын өнгө/.test(label)) {
+        } else if (label === 'Карт') {
           await dialog(pg).locator('button[aria-pressed]', {has: pg.locator('svg.lucide-lock')}).first().click().catch(() => {});
           await sleep(300);
           seenNow.push(await measure(pg, 'a locked tile'));
@@ -2205,7 +2210,7 @@ async function profileEditFlow(b, o) {
     const lockedIn = (pg) => dialog(pg).locator('svg.lucide-lock').count();
     const sayings = (pg) => dialog(pg).locator('[aria-label*="түгжээтэй"]').count();
     const pre = {};
-    await openRow(pend, 'Нэрийн өнгө');
+    await openRow(pend, 'Нэр');
     await sleep(300);
     const looksText = await textOf(dialog(pend));
     pre.looks = {
@@ -2214,7 +2219,7 @@ async function profileEditFlow(b, o) {
       titles: await dialog(pend).locator('[role=group][aria-label="Цол"] button').count(),
     };
     await closeSheet(pend);
-    await openRow(pend, 'Профайлын өнгө');
+    await openRow(pend, 'Карт');
     await sleep(200);
     await dialog(pend).getByRole('button', {name: 'Оч', exact: true}).click();
     await sleep(200);
@@ -2254,7 +2259,7 @@ async function profileEditFlow(b, o) {
       `${locks} locks; gold ${goldOn}; ${after.slice(0, 200)}`,
     );
     await closeSheet(pend);
-    await openRow(pend, 'Нэрийн өнгө');
+    await openRow(pend, 'Нэр');
     await sleep(300);
     const titledText = await textOf(dialog(pend));
     const titled = {
@@ -2324,7 +2329,7 @@ async function profileEditFlow(b, o) {
     await late.goto(`${B}/profile?edit=1`);
     const frame = await late.locator('main h1').waitFor({timeout: 4000}).then(() => Date.now() - t0, () => null);
     const drawn = frame === null ? '' : await mainOf(late);
-    check('flow: profile edit: database 14s late: the page shows within 2s with its rows and «Профайл засах»', frame !== null && frame < 2000 && /Профайл засах/.test(drawn) && /Nickname/.test(drawn) && /Нууц үг/.test(drawn), `${frame}ms; ${drawn.slice(0, 200)}`);
+    check('flow: profile edit: database 14s late: the page shows within 2s with its tiles, rows and «Профайл засах»', frame !== null && frame < 2000 && /Профайл засах/.test(drawn) && /Хүрээ/.test(drawn) && /Nickname/.test(drawn) && /Нууц үг/.test(drawn), `${frame}ms; ${drawn.slice(0, 200)}`);
     const wrote = (from) => sent.slice(from).filter((m) => (m.a === 'p' || m.a === 'm') && new RegExp(`users/${A}|people/${A}|pub/${A}`).test(`${m.p},${m.keys}`));
     // Presses a sheet's button before the database has answered: nothing written, the sentence, the sheet open.
     const refuses = async (name, pg, press) => {
@@ -2367,7 +2372,7 @@ async function profileEditFlow(b, o) {
       return {extra: {label: 'what was typed stays', ok: (await dialog(late).getByLabel('Миний тухай').inputValue()) === 'Өөр бичвэр.'}};
     });
     await closeSheet(late);
-    for (const [label, name] of [['Хүрээ', 'frame'], ['Баннер', 'banner'], ['Нэрийн өнгө', 'name colour'], ['Профайлын өнгө', 'colour and effect']]) {
+    for (const [label, name] of [['Хүрээ', 'frame'], ['Баннер', 'banner'], ['Нэр', 'name colour'], ['Карт', 'colour and effect']]) {
       await openRow(late, label);
       await dialog(late).locator('button[aria-pressed=false]').first().click();
       const picked = await dialog(late).locator('button[aria-pressed=true]').count();
@@ -2375,7 +2380,7 @@ async function profileEditFlow(b, o) {
         await press(saveBtn());
         return {extra: {label: 'the pick stays', ok: (await dialog(late).locator('button[aria-pressed=true]').count()) === picked}};
       });
-      if (label !== 'Профайлын өнгө') await closeSheet(late);
+      if (label !== 'Карт') await closeSheet(late);
     }
     // The picture too (the colour and effect sheet is closed first).
     await closeSheet(late);
@@ -2393,7 +2398,7 @@ async function profileEditFlow(b, o) {
     await closeSheet(late);
     // Once it has answered the same press writes (the colour and effect sheet again, with a pick). Its replies come 14s late too, so
     // what is written is read from the database, and the rest (the notice, «Арилгах», Enter, «Буцаах») is tried on a page of its own.
-    await openRow(late, 'Профайлын өнгө');
+    await openRow(late, 'Карт');
     await dialog(late).locator('button[aria-pressed=false]').first().click();
     const live = await until(() => quietOf(saveBtn()), (q) => !!q && q.aria === null, 20000);
     check('flow: profile edit: once the database has answered «Хадгалах» is the blue button again and the sentence is gone', !!live && live.aria === null && !WAIT.test(await textOf(dialog(late))), JSON.stringify(live));
@@ -2423,6 +2428,42 @@ async function profileEditFlow(b, o) {
     await next.locator('[data-profile-undo]').getByRole('button', {name: /Буцаах/}).click();
     await until(() => owner('GET', `users/${A}/nickname`), (v) => v === 'Нэгээ', 6000);
     check('flow: profile edit: «Буцаах» puts the nickname back', (await owner('GET', `users/${A}/nickname`)) === 'Нэгээ', JSON.stringify(await owner('GET', `users/${A}/nickname`)));
+
+    // A tile's pick: the card and the tile follow at once, and the focus goes back to the tile that opened the sheet.
+    const focused = () => next.evaluate(() => document.activeElement?.dataset.tile || document.activeElement?.dataset.row || document.activeElement?.getAttribute('aria-label') || document.activeElement?.tagName);
+    const meterText = () => textOf(next.locator('[data-profile-meter]'));
+    await openRow(next, 'Хүрээ');
+    await dialog(next).getByRole('tab', {name: 'Энгийн'}).click();
+    await dialog(next).getByRole('button', {name: 'Ногоон', exact: true}).click();
+    await dialog(next).getByRole('button', {name: 'Хадгалах'}).click();
+    await next.locator('[role=dialog]').waitFor({state: 'detached', timeout: 8000}).catch(() => {});
+    await sleep(400);
+    const picked = await next.evaluate(() => ({
+      says: document.querySelector('[data-tile="Хүрээ"]')?.getAttribute('aria-label'),
+      card: document.querySelector('main button[aria-label="Зураг солих"] [data-frame]')?.dataset.frame,
+      tile: document.querySelector('[data-tile="Хүрээ"] [data-frame]')?.dataset.frame,
+    }));
+    const focus = await focused();
+    check('flow: profile edit: a frame picked from its tile: the card and the tile show it, and the focus is on the tile again', picked.says === 'Хүрээ: Ногоон, солих' && picked.card === 'mint' && picked.tile === 'mint' && focus === 'Хүрээ', `${JSON.stringify(picked)}; focus ${focus}`);
+    const back = [];
+    for (const label of ['Нууц үг', 'Баннер']) {
+      await openRow(next, label);
+      await closeSheet(next);
+      await sleep(200);
+      back.push(await focused());
+    }
+    await next.locator('main button[aria-label="Зураг солих"]').click();
+    await dialog(next).waitFor();
+    await sleep(400);
+    await closeSheet(next);
+    await sleep(200);
+    back.push(await focused());
+    check('flow: profile edit: a sheet closed with Escape gives the focus back to its row, tile or picture', back.join() === 'Нууц үг,Баннер,Зураг солих', back.join());
+    const three = await meterText();
+    await owner('PUT', `users/${A}/photo`, 'letter:teal');
+    await owner('PUT', `users/${A}/about`, 'Шалгах бичвэр.');
+    await until(() => next.locator('[data-profile-meter]').count(), (n) => n === 0, 8000);
+    check('flow: profile edit: «Профайл 3/5» with a nickname, frame and banner; gone once all five are there', three === 'Профайл 3/5' && (await next.locator('[data-profile-meter]').count()) === 0, `${three}; ${await meterText()}`);
     check('flow: profile edit: no page errors (after the change)', !next.errs.length, next.errs.join(' | '));
   } finally {
     for (const pg of pages) await pg.context().close().catch(() => {});
