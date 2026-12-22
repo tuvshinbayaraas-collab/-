@@ -174,7 +174,7 @@ export default function PublicProfile({uid, self}: {uid: string; self?: Self}) {
             <MyAchievements uid={uid} pins={person?.pins} medals={medals} />
           ) : (
             // The medals while the leaderboard or the games are open.
-            <Achievements pins={person?.pins} medals={lb || gm ? medals : []} badges={person?.badges ?? []} withMedals={lb || gm} mine={mine} self={false} />
+            <Achievements pins={person?.pins} medals={lb || gm ? medals : []} badges={person?.badges ?? []} withMedals={lb || gm} withBadges={!!person} mine={mine} self={false} />
           )}
 
           {mine && !self && (

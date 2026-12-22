@@ -2144,6 +2144,26 @@ async function profileFlow(b, o) {
       `${there.slice(0, 300)}; names: ${names.join(' → ')}; wrong: ${await late.evaluate(() => window.__wrong)}`,
     );
     check('flow: profile: database 5s late: no page errors', !late.errs.length, late.errs.join(' | '));
+
+    // A student who hid their profile (no `people` entry) but is on this week's leaderboard: a classmate gets the medals and
+    // nothing about achievements (there is nothing to read them from).
+    for (const pg of pages) await pg.context().close().catch(() => {});
+    const week = Date.now() - ((Date.now() - 144_000_000) % (7 * DAY));
+    const onBoard = `leaderboard/${week}/1A/${A}`;
+    const boardWas = await owner('GET', onBoard);
+    await owner('PUT', onBoard, {name: 'Нэгээ', score: 20, total: 30, seconds: 600, at: Date.now()});
+    await owner('DELETE', `people/${A}`);
+    const hid = await login2('dark', {}, 'chk2');
+    await open(hid, `/u/${A}`, (v) => /Бүх медаль, амжилт \(\d+\)/.test(v));
+    await toggleOf(hid).click({timeout: 3000}).catch(() => {});
+    await sleep(300);
+    const hidText = await mainOf(hid);
+    check(
+      'flow: profile: a hidden profile on the leaderboard: a classmate sees the medals and no «Амжилтууд» block',
+      (await medalsShown(hid)) > 0 && (await listed(hid)) === 0 && !/Амжилтууд|Одоогоор амжилт алга/.test(hidText),
+      hidText.slice(0, 300),
+    );
+    await (boardWas === null ? owner('DELETE', onBoard) : owner('PUT', onBoard, boardWas));
   } finally {
     for (const pg of pages) await pg.context().close().catch(() => {});
     if (kept) await clearProfile(o, kept);

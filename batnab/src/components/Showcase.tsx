@@ -69,9 +69,10 @@ function BadgeList({ids}: {ids: string[]}) {
  * The achievements on a profile card: the 4 picked («Онцлох», lib/showcase) large in a row, each opening a card that says
  * what it was for; under them «Бүх медаль, амжилт (N)», opening to every badge and medal. `medals` and `badges` (ids) are
  * null while on their way. Nothing earned: one line to the student themself (`mine`), nothing at all to others.
- * `withMedals`: the medals are shown here (not while the leaderboard and the games are off, for others).
+ * `withMedals`: the medals are shown here (not while the leaderboard and the games are off, for others). `withBadges`: not
+ * for others when the student has no directory entry (a hidden profile): their badges aren't known.
  */
-export default function Achievements({pins, medals, badges, withMedals, mine, self}: {pins?: string; medals: Medal[] | null; badges: string[] | null; withMedals: boolean; mine: boolean; self: boolean}) {
+export default function Achievements({pins, medals, badges, withMedals, withBadges = true, mine, self}: {pins?: string; medals: Medal[] | null; badges: string[] | null; withMedals: boolean; withBadges?: boolean; mine: boolean; self: boolean}) {
   const [open, setOpen] = useState<Pin | null>(null);
   const [all, setAll] = useState(false);
   if (!medals || !badges)
@@ -107,15 +108,17 @@ export default function Achievements({pins, medals, badges, withMedals, mine, se
       </h2>
       {all && (
         <>
-          <div className="mt-4">
-            <h3 className="font-semibold">
-              Амжилтууд{' '}
-              <span className="text-sm font-normal text-neutral-300">
-                {earned}/{BADGES.length}
-              </span>
-            </h3>
-            {earned ? <BadgeList ids={badges} /> : <p className="mt-1 text-sm text-neutral-400">Одоогоор амжилт алга.</p>}
-          </div>
+          {withBadges && (
+            <div className="mt-4">
+              <h3 className="font-semibold">
+                Амжилтууд{' '}
+                <span className="text-sm font-normal text-neutral-300">
+                  {earned}/{BADGES.length}
+                </span>
+              </h3>
+              {earned ? <BadgeList ids={badges} /> : <p className="mt-1 text-sm text-neutral-400">Одоогоор амжилт алга.</p>}
+            </div>
+          )}
           {withMedals && (
             <div className="mt-4" data-medals>
               <h3 className="font-semibold">
