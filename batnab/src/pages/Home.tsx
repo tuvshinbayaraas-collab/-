@@ -1,9 +1,10 @@
-import {BookMarked, BookOpen, Check, ChevronRight, FlaskConical, GraduationCap, Lock, LogIn, School, Timer, Trophy} from 'lucide-react';
+import {BookMarked, BookOpen, Check, ChevronRight, GraduationCap, Presentation, School, Timer, Trophy} from 'lucide-react';
+import {lazy, Suspense} from 'react';
 import AppNudge from '../components/AppNudge';
 import {LogoMark} from '../components/Logo';
 import PageHeader from '../components/PageHeader';
 import Track from '../components/Track';
-import {InactiveNote, loginHref} from '../components/Notices';
+import {InactiveNote} from '../components/Notices';
 import Today, {Shortcuts} from '../components/Today';
 import Loading from '../components/Loading';
 import {inProgress} from '../lib/attempt';
@@ -22,6 +23,9 @@ import {weekStart} from '../lib/week';
 import {useWide} from '../lib/wide';
 import {TESTS, testInfo} from '../tests';
 
+// What someone not signed in sees: the site introduced (its own download, students never need it).
+const Intro = lazy(() => import('./Intro'));
+
 export default function Home() {
   const session = useSession();
   const settings = useSettings();
@@ -37,7 +41,6 @@ export default function Home() {
   const keys = useKeys(student && results ? results.map((r) => r.test) : []);
   const groups = [...new Set(TESTS.map((t) => t.group))];
   const owner = session.user?.uid ?? 'guest';
-  const trial = settings?.trial ? testInfo(settings.trial) : undefined;
   const exams = useExams() ?? {};
   const soon = Object.values(exams).some((e) => e.end > Date.now() - 60_000);
   const now = useNow(soon ? 1000 : 60_000);
@@ -59,6 +62,12 @@ export default function Home() {
   const later = myExams.filter((x) => !first.some(([test]) => test === x[0]));
 
   if (session.ready && session.user && !session.admin && !student) return <InactiveNote blocked={!!session.profile?.disabled} />;
+  if (!seems.user)
+    return (
+      <Suspense fallback={<Loading />}>
+        <Intro />
+      </Suspense>
+    );
 
   const examCard = ([test, e]: [string, Exam]) => <ExamCard key={test} test={test} exam={e} uid={session.user!.uid} now={now} main={test === mainExam} />;
 
@@ -71,7 +80,6 @@ export default function Home() {
   const best = (id: string) => bestOf(id)?.g ?? null;
 
   const testCards = (t: (typeof TESTS)[number]) => {
-    const locked = session.ready && !session.user && trial?.id !== t.id;
     const mine = (results ?? []).filter((r) => r.test === t.id);
     const top = bestOf(t.id);
     // What the best attempt says to go over (the weakest topics with mistakes).
@@ -80,17 +88,16 @@ export default function Home() {
     const done = !going && mine.length > 0 && student && settings?.retakes === false;
     const exam = exams[t.id];
     const examOn = !!exam && student && examState(exam, now) !== 'ended';
-    const action = locked ? 'Нэвтэрч өгнө' : examOn ? 'Шалгалт' : going ? 'Үргэлжлүүлэх' : done ? 'Хариултаа харах' : mine.length ? 'Дахин өгөх' : 'Эхлэх';
+    const action = examOn ? 'Шалгалт' : going ? 'Үргэлжлүүлэх' : done ? 'Хариултаа харах' : mine.length ? 'Дахин өгөх' : 'Эхлэх';
     return (
       <Link
         key={t.id}
-        href={locked ? loginHref(`/test/${t.id}`) : done && !examOn ? `/review/${t.id}/${mine[0].id}` : `/test/${t.id}`}
-        className={`card group flex min-w-0 flex-col items-start gap-2 p-3 hover:bg-neutral-800 sm:flex-row sm:items-center sm:gap-4 sm:p-4 ${locked ? 'opacity-70' : ''}`}
+        href={done && !examOn ? `/review/${t.id}/${mine[0].id}` : `/test/${t.id}`}
+        className={`card group flex min-w-0 flex-col items-start gap-2 p-3 hover:bg-neutral-800 sm:flex-row sm:items-center sm:gap-4 sm:p-4`}
       >
         <div className="w-full min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-lg font-semibold">
             {t.title}
-            {!session.user && trial?.id === t.id && <span className="rounded-full bg-neutral-800 px-2 py-0.5 text-xs font-medium text-neutral-200">Туршилт</span>}
             {examOn && (
               <span className="rounded-full bg-blue-500/15 px-2 py-0.5 text-xs font-medium text-blue-300">
                 Шалгалт {dayLabel(exam.start)} {clock(exam.start)}
@@ -105,8 +112,7 @@ export default function Home() {
           {review.length > 0 && <p className="mt-0.5 text-sm text-neutral-300">Давтах: {review.map((r) => r.name).join(', ')}</p>}
         </div>
         <span className="flex max-w-full flex-wrap items-center gap-1 text-sm font-medium text-blue-400">
-          {locked && <Lock size={14} />}
-          {action} {!locked && <ChevronRight size={16} />}
+          {action} <ChevronRight size={16} />
         </span>
       </Link>
     );
@@ -160,7 +166,7 @@ export default function Home() {
           }
         />
       ) : (
-        <Hero trial={trial ? {id: trial.id} : undefined} guest={session.ready && !session.user} admin={session.admin} />
+        <Hero />
       )}
       {/* A phone without the app yet (an iPhone above all, which never offers it itself): the app offered. */}
       {greet && !seems.admin && <AppNudge />}
@@ -179,11 +185,18 @@ export default function Home() {
             )}
             {student && <Today uid={session.user!.uid} classId={session.profile?.class} examOn={open >= 0} />}
             {student && session.admin && (
-              <Link href="/admin" className="card mt-3 flex items-center gap-3 hover:bg-neutral-800">
-                <GraduationCap size={22} className="text-neutral-400" />
-                <span className="flex-1 font-semibold">Багшийн самбар</span>
-                <ChevronRight size={18} />
-              </Link>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <Link href="/admin" className="card flex items-center gap-3 hover:bg-neutral-800">
+                  <GraduationCap size={22} className="text-neutral-400" />
+                  <span className="flex-1 font-semibold">Багшийн самбар</span>
+                  <ChevronRight size={18} />
+                </Link>
+                <Link href="/about" className="card flex items-center gap-3 hover:bg-neutral-800">
+                  <Presentation size={22} className="text-neutral-400" />
+                  <span className="flex-1 font-semibold">Танилцуулга</span>
+                  <ChevronRight size={18} />
+                </Link>
+              </div>
             )}
 
             {student && later.length > 0 && (
@@ -204,7 +217,7 @@ export default function Home() {
                 <TopicsSection classId={session.profile?.class} uid={session.user!.uid} />
               </>
             ) : (
-              /* Without the side column (a guest, the teacher) the three tests stand side by side on a computer. */
+              /* Without the side column (the teacher) the three tests stand side by side on a computer. */
               <div className="mt-8 space-y-6 lg:grid lg:grid-cols-3 lg:gap-6 lg:space-y-0">
                 {groups.map((g) => (
                   <section key={g}>
@@ -259,11 +272,8 @@ export default function Home() {
   );
 }
 
-/**
- * The top of the page for a guest (sign in, or try the trial test) and the teacher (their dashboard): the name, what
- * the site is, and on a computer a sample question beside it.
- */
-function Hero({trial, guest, admin}: {trial?: {id: string}; guest: boolean; admin: boolean}) {
+/** The top of the teacher's page: their dashboard and the introduction to show others; on a computer a sample question. */
+function Hero() {
   return (
     <section className="relative overflow-hidden rounded-3xl border border-blue-500/20 bg-gradient-to-br from-blue-600/25 via-blue-500/10 to-transparent px-5 py-6 sm:px-8 sm:py-9 lg:px-10 lg:py-12">
       <MathMarks className="hidden sm:block" />
@@ -274,23 +284,12 @@ function Hero({trial, guest, admin}: {trial?: {id: string}; guest: boolean; admi
         <h1 className="type-title sm:mt-3 sm:text-4xl">Математикийн тест</h1>
         <p className="type-body mt-2 text-neutral-300 sm:mt-3">Тест бүр 30 бодлоготой. Дуусгамагц оноо, алдсан бодлогоо харна.</p>
         <div className="mt-5 flex flex-wrap gap-2.5 sm:mt-6 sm:gap-3">
-          {guest && (
-            <>
-              <Link href="/login" className="btn btn-main press">
-                <LogIn size={18} /> Нэвтрэх
-              </Link>
-              {trial && (
-                <Link href={`/test/${trial.id}`} className="btn btn-quiet press">
-                  <FlaskConical size={18} /> Туршилтаар өгөх
-                </Link>
-              )}
-            </>
-          )}
-          {admin && (
-            <Link href="/admin" className="btn btn-main press">
-              <GraduationCap size={18} /> Багшийн самбар
-            </Link>
-          )}
+          <Link href="/admin" className="btn btn-main press">
+            <GraduationCap size={18} /> Багшийн самбар
+          </Link>
+          <Link href="/about" className="btn btn-quiet press">
+            <Presentation size={18} /> Танилцуулга
+          </Link>
         </div>
       </div>
       <SampleQuestion />

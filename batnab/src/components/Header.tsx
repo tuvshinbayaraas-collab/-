@@ -1,4 +1,4 @@
-import {BookMarked, ChevronDown, CircleHelp, Download, GraduationCap, ListChecks, LogIn, LogOut, Moon, Settings, Sun, UserRound} from 'lucide-react';
+import {BookMarked, ChevronDown, CircleHelp, Download, GraduationCap, ListChecks, LogIn, LogOut, Moon, Presentation, Settings, Sun, UserRound} from 'lucide-react';
 import {Fragment, lazy, Suspense, useState, type ReactNode} from 'react';
 import {useOffline} from '../lib/connection';
 import {Link, useLocation} from '../lib/router';
@@ -221,6 +221,9 @@ export default function Header() {
                         <CircleHelp size={20} /> Заавар
                       </button>
                     )}
+                    <Link href="/about" onClick={() => setMenuOpen(false)} aria-current={path === '/about' ? 'page' : undefined} className={rowAt('/about')}>
+                      <Presentation size={20} /> Танилцуулга
+                    </Link>
                     {lightSupported && (
                       <button
                         onClick={() => {
@@ -263,13 +266,13 @@ export default function Header() {
         ) : (
           ready && (
             <div className="flex items-center gap-1">
-              <button onClick={openGuide} aria-label="Заавар" title="Заавар" className="rounded-full p-2 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
+              <button onClick={openGuide} aria-label="Заавар" title="Заавар" className="hit rounded-full p-2 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
                 <CircleHelp size={20} />
               </button>
               {path !== '/login' && (
                 <Link href="/login" aria-label="Нэвтрэх" className="hit flex items-center gap-2 rounded-full border border-neutral-700 px-3 py-1.5 text-sm font-medium text-blue-400 hover:bg-blue-500/10">
                   <LogIn size={18} />
-                  <span className="@max-[10rem]:hidden">Нэвтрэх</span>
+                  <span className="@max-[17rem]:hidden">Нэвтрэх</span>
                 </Link>
               )}
             </div>

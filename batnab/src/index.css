@@ -151,6 +151,12 @@
     transform: translateY(5px);
   }
 }
+/* A line drawn downwards (the introduction's days). */
+@keyframes grow-down {
+  from {
+    transform: scaleY(0);
+  }
+}
 /* «+3» or «−5 с» by the score: comes up, stays a moment, fades. */
 @keyframes float-up {
   0% {

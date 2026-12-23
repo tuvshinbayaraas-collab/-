@@ -305,7 +305,7 @@ const STUDENT = (o) => [
   '/credits',
 ];
 const TABS = ['overview', 'exams', 'students', 'topics', 'bank', 'video', 'lessons', 'code', 'tasks', 'questions', 'keys', 'agent', 'settings'];
-const TEACHER = (o) => [...TABS.map((t) => `/admin?tab=${t}`), `/admin/student/${o.A.localId}`, '/admin/topic/CHK', '/admin/report', '/topics', '/topics/CHK', '/profile', '/people', '/settings'];
+const TEACHER = (o) => [...TABS.map((t) => `/admin?tab=${t}`), `/admin/student/${o.A.localId}`, '/admin/topic/CHK', '/admin/report', '/topics', '/topics/CHK', '/profile', '/people', '/settings', '/about'];
 
 async function rules(o) {
   const a = o.A.idToken;
@@ -3923,6 +3923,64 @@ async function studentsFlow(b, o) {
   }
 }
 
+// «Танилцуулга»: a visitor's front page and /about: no guide over it, the trial test's button works, both looks, 320px and 200%
+// text; on a computer «Дэлгэцэд үзүүлэх» shows it a part at a time over the whole screen, each part fitting it, turned by the
+// arrows and a clicker, closed by Esc with the text's size put back; the teacher finds it from their home page and the menu.
+async function introFlow(b, o) {
+  const errs = [];
+  for (const look of ['light', 'dark']) {
+    const c = await b.newContext({...devices['Pixel 7'], colorScheme: look});
+    const p = await c.newPage();
+    p.errs = [];
+    p.on('pageerror', (e) => p.errs.push(e.message));
+    await p.addInitScript((t) => localStorage.setItem('batnab.theme', t), look);
+    await sweep(p, '/', `guest ${look} /`, {text200: true, taps: look === 'dark'});
+    await p.goto(`${B}/`);
+    await p.locator('[data-intro] h1').waitFor();
+    await sleep(2500);
+    const heads = await p.evaluate(() => [...document.querySelectorAll('main h1, main h2, main h3')].map((h) => +h.tagName[1]));
+    check(`flow: introduction ${look}: one h1, no level skipped, no guide over it`, heads.filter((h) => h === 1).length === 1 && heads.every((h, i) => !i || h - heads[i - 1] <= 1) && !(await p.locator('[role=dialog]').count()), heads.join());
+    if (look === 'dark') {
+      await p.locator('main a[href^="/test/"]').first().click();
+      await p.waitForURL(/\/test\/1A/);
+      const opened = await p.locator('body', {hasText: /1\.А/}).waitFor({timeout: 10000}).then(() => true, () => false);
+      check('flow: introduction: the trial test opens without signing in', opened, (await textOf(p.locator('body'))).slice(0, 200));
+    }
+    errs.push(...p.errs);
+    await c.close();
+  }
+  const t = await login(b, 'chkt', {viewport: {width: 1366, height: 768}}, 'light');
+  await t.goto(`${B}/`);
+  await t.locator('main a[href="/about"]').click();
+  await t.locator('[data-intro] h1').waitFor();
+  const was = await t.evaluate(() => document.documentElement.style.fontSize);
+  const stage = t.locator('[data-stage]');
+  for (const [w, h] of [[1366, 768], [1920, 1080], [1024, 768]]) {
+    await t.setViewportSize({width: w, height: h});
+    await t.locator('main button', {hasText: 'Дэлгэцэд үзүүлэх'}).click();
+    const over = [];
+    const seen = [];
+    for (let i = 0; i < 5; i++) {
+      await sleep(250);
+      const at = await stage.evaluate((e) => [e.scrollHeight - e.clientHeight, e.scrollWidth - e.clientWidth, e.querySelector('h1, h2').innerText]);
+      if (at[0] > 1 || at[1] > 1) over.push(`${i + 1}: ${at.slice(0, 2).join('/')}`);
+      seen.push(at[2]);
+      await t.keyboard.press(i % 2 ? 'ArrowRight' : 'PageDown');
+    }
+    await t.keyboard.press('PageUp');
+    await sleep(200);
+    const back = /4 \/ 5/.test(await textOf(stage));
+    await t.keyboard.press('Escape');
+    await sleep(200);
+    check(`flow: introduction on a big screen ${w}×${h}: five parts, each fits, Esc closes it`, new Set(seen).size === 5 && !over.length && back && !(await stage.count()) && (await t.evaluate(() => document.documentElement.style.fontSize)) === was, JSON.stringify({seen, over, back}));
+  }
+  await t.locator('header button[aria-label="Миний бүртгэл"]').click();
+  check('flow: introduction: in the menu too', (await t.locator('header a[href="/about"]').count()) === 1);
+  errs.push(...t.errs);
+  await t.context().close();
+  check('flow: introduction: no page errors', !errs.length, errs.join(' | '));
+}
+
 // «Миний асуултууд» (/questions) on a phone: the heading at once with the database 5s late and no empty sentence yet; each
 // problem folded (a test's not downloaded until opened), no right answer in it; the freshest answer on top; taps 44px; no
 // sideways scroll (320px, 200% text); no «seen» mark, delete or withdraw before the session is live, all three after; the
@@ -4150,6 +4208,7 @@ async function main() {
       await secretFlow(b, o);
       await shelfFlow(b, o);
       await booksFlow(b, o);
+      await introFlow(b, o);
       await keptFlow(b, o);
       await studentsFlow(b, o);
       await learnFlow(b, o);
@@ -4172,4 +4231,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, narrowFlow, profileFlow, profileEditFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};
+module.exports = {serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, narrowFlow, profileFlow, profileEditFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};

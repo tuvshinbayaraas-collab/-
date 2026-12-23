@@ -30,6 +30,7 @@ const Login = lazy(() => import('./pages/Login'));
 const Profile = lazy(() => import('./pages/Profile'));
 const Admin = lazy(() => import('./pages/admin/Admin'));
 const Credits = lazy(() => import('./pages/Credits'));
+const Intro = lazy(() => import('./pages/Intro'));
 /**
  * The credits page is tiny: it comes down in the background, so the footer link opens it at once. Once it's here it's
  * shown straight away (a lazy page would still show "Ачаалж байна…" for a moment).
@@ -112,6 +113,7 @@ export default function App() {
   else if (path === '/login') page = <Login />;
   else if (path === '/profile') page = <Profile />;
   else if (path === '/credits') page = CreditsReady ? <CreditsReady /> : <Credits />;
+  else if (path === '/about') page = <Intro stage />;
   else if (path === '/leaderboard') page = <Leaderboard />;
   else if (path === '/settings') page = <SettingsPage />;
   else if (parts[0] === 'u' && parts.length === 2) page = <PublicProfile uid={parts[1]} />;
