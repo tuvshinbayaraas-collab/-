@@ -453,7 +453,10 @@ const doneSeen = (uid: string): Record<string, number> | null => {
   }
 };
 
-/** Topic id → how many of its problems are answered; null until that is known (from the answers, or before them from here). */
+/**
+ * Topic id → how many of its problems are answered; null until that is known (from the answers, or before them from here).
+ * Before the answers, a topic not in it may still have been begun on another device: say nothing of it, neither 0 nor «Шинэ».
+ */
 export function useDone(uid: string | undefined, topics: Topic[] | null, progress: Progress | null): Record<string, number> | null {
   const n = useMemo(() => {
     if (!topics) return null;

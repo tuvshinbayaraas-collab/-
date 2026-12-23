@@ -19,7 +19,8 @@ export default function Topics() {
   const session = useSession();
   const topics = useTopicsSeen();
   const uid = session.user && !session.admin ? session.user.uid : undefined;
-  const counts = useDone(uid, topics, useProgress(uid));
+  const progress = useProgress(uid);
+  const counts = useDone(uid, topics, progress);
   const classes = useClasses();
   const [more, setMore] = useState(false);
   if (!session.ready) return <Loading />;
@@ -28,8 +29,6 @@ export default function Topics() {
 
   const shown = topics?.filter((t) => session.admin || forClassOf(t, session.profile?.class));
   const myClass = classes?.find((c) => c.id === session.profile?.class)?.name;
-  // The teacher has no answers to wait for (useProgress gives `{}`); a student's come after the topics.
-  const known = counts !== null;
   return (
     <div className="mx-auto max-w-3xl py-4 sm:py-6" data-topics>
       <PageHeader
@@ -61,6 +60,8 @@ export default function Topics() {
             // Every problem can be done (one without a right answer goes to the teacher to check).
             const total = t.problems.length;
             const done = Math.min(counts?.[t.id] ?? 0, total);
+            // The teacher has no answers to wait for (useProgress gives `{}`); a student's come after the topics.
+            const known = progress !== null || done > 0;
             const pics = t.lesson.filter((b) => b.t === 'img').length;
             const videos = t.lesson.filter((b) => b.t === 'vid').length + t.problems.filter((p) => p.vid).length;
             const answers = !session.admin && known && total > 0;

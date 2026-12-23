@@ -718,6 +718,8 @@ async function flows(b, o) {
   // held apart, the SDK would take the early reply for an empty answer and show a false «Шинэ».
   const late = await p.context().newPage();
   const asked = await holdBack(late, 'topicProgress');
+  // (What this device last saw of their answers doesn't have this topic: begun on another one.)
+  await late.addInitScript((uid) => localStorage.setItem('batnab.done', JSON.stringify({uid, n: {OTHER: 1}})), o.A.localId);
   await late.addInitScript(() => {
     new MutationObserver(() => {
       if (document.querySelector('[data-topics]')?.textContent?.includes('Шинэ')) window.__newPill = true;
@@ -4178,12 +4180,15 @@ async function keptFlow(b, o) {
     await holdBack(s, 'topicProgress', 5000);
     await s.goto(B + '/');
     const orders = [];
+    let begins = '';
     for (const t0 = Date.now(); Date.now() - t0 < 8000; await sleep(120)) {
       const now = await s.locator('[data-home-topics] .row').allInnerTexts();
       const text = now.map((x) => x.replace(/\s+/g, ' ').trim()).join(' | ');
-      if (text && orders[orders.length - 1] !== text) orders.push(text);
+      const rows = text.replace(/ \d+\/\d+/g, '');
+      if (text && !orders.length) begins = text;
+      if (text && orders[orders.length - 1] !== rows) orders.push(rows);
     }
-    check('flow: kept: Home\'s topics stand in their order before the answers come, and don\'t move after', orders.length === 1 && /Хадгалах сэдэв 2 2\/20 \|.*Хадгалах сэдэв 9/.test(orders[0]), JSON.stringify(orders));
+    check('flow: kept: Home\'s topics stand in their order before the answers come, and don\'t move after', orders.length === 1 && /Хадгалах сэдэв 2 2\/20 \|.*Хадгалах сэдэв 9(?! 0)/.test(begins), JSON.stringify({begins, orders}));
     await owner('DELETE', mine);
     await s.goto(B + '/topics');
     await until(() => shows(/Хадгалах сэдэв 9/), 5000);

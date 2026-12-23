@@ -389,9 +389,14 @@ function TopicsSection({classId, uid}: {classId?: string; uid: string}) {
                 <p className="font-semibold leading-snug break-words">{t.title}</p>
                 {done > 0 && done < total && <Track value={done} total={total} className="mt-1" />}
               </div>
-              <span className="type-sub shrink-0 tabular-nums">
-                {done}/{total}
-              </span>
+              {/* (Before the answers have come 0 may be wrong: begun on another device.) */}
+              {progress || done > 0 ? (
+                <span className="type-sub shrink-0 tabular-nums">
+                  {done}/{total}
+                </span>
+              ) : (
+                <span className="h-4 w-8 shrink-0 animate-pulse rounded bg-neutral-800" aria-hidden />
+              )}
             </Link>
           );
         })}
