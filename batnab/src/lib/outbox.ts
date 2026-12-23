@@ -7,9 +7,10 @@
 // refusal with the answer there means it is saved, and it is dropped; a refusal without it (the topic closed, or a
 // sign-in not yet fresh after long without a connection) is tried again a few times. A day's practice is skipped
 // when the database already has that day or a later one.
-import {get, ref, update} from 'firebase/database';
+import {get, ref, set, update} from 'firebase/database';
 import {useSyncExternalStore} from 'react';
 import {auth, db} from './firebase';
+import {newMark} from './students';
 
 interface Item {
   id: string;
@@ -72,7 +73,9 @@ export async function sendKept(uid: string, what: string, ops: Record<string, un
   save([...load().filter((x) => x.id !== id), {id, uid, ops, at: Date.now(), n, ...(skipIf ? {skipIf} : {})}]);
   inFlight.set(id, (inFlight.get(id) ?? 0) + 1);
   try {
-    await update(ref(db), ops);
+    const sent = update(ref(db), ops);
+    mark(uid, ops);
+    await sent;
   } finally {
     const left = (inFlight.get(id) ?? 1) - 1;
     if (left) inFlight.set(id, left);
@@ -80,6 +83,14 @@ export async function sendKept(uid: string, what: string, ops: Record<string, un
     drop(id, n);
   }
 }
+
+/**
+ * An answer in a topic: the student's mark for the teacher's pages (lib/students), right behind it and on its own, so
+ * that nothing about the mark can hold the answer back.
+ */
+const mark = (uid: string, ops: Record<string, unknown>) => {
+  if (Object.keys(ops).some((p) => p.startsWith('topicProgress/'))) set(ref(db, `fresh/${uid}/p`), newMark()).catch(() => {});
+};
 
 /** Counts a refusal of something not in the database: kept to try again, or dropped after TRIES. */
 const refused = (it: Item) => {
@@ -114,7 +125,9 @@ export async function flushKept(uid: string) {
             continue;
           }
         }
-        await update(ref(db), it.ops);
+        const sent = update(ref(db), it.ops);
+        mark(uid, it.ops);
+        await sent;
         drop(it.id, it.n);
       } catch {
         // Refused: saved already if it is there (an answer is written once); if not, tried again another time.

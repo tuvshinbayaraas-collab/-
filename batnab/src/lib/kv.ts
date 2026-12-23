@@ -19,7 +19,13 @@ export function kv<V>(name: string) {
   return {
     get: async (k: string) => ask((await store('readonly')).get(k) as IDBRequest<V | undefined>),
     put: async (k: string, v: V) => void (await ask((await store('readwrite')).put(v, k))),
+    /** Several at once; undefined takes one out. */
+    putAll: async (rows: [string, V | undefined][]) => {
+      const s = await store('readwrite');
+      await Promise.all(rows.map(([k, v]) => (v === undefined ? ask(s.delete(k)) : ask(s.put(v, k)))));
+    },
     drop: async (k: string) => ask((await store('readwrite')).delete(k)),
+    clear: async () => ask((await store('readwrite')).clear()),
     keys: async () => (await ask((await store('readonly')).getAllKeys())).map(String),
     all: async () => {
       const s = await store('readonly');

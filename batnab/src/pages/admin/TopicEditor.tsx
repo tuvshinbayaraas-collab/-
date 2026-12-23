@@ -29,7 +29,7 @@ import {
   type Trashed,
   useTopicImage,
   useTopicKeys,
-  useTopics,
+  useLiveTopics,
   verdict,
   type Block,
   type Letter,
@@ -59,7 +59,7 @@ const icon = 'rounded-lg p-1.5 text-neutral-400 hover:bg-neutral-800 hover:text-
 
 /** /admin/topic/{id}: write the lesson and the problems, then open the topic to students; see how they did. */
 export default function TopicEditor({id, data}: {id: string; data: AdminData}) {
-  const topics = useTopics();
+  const topics = useLiveTopics();
   const keys = useTopicKeys(id);
   if (!topics || !keys) return <Loading small />;
   const topic = topics.find((t) => t.id === id);
@@ -79,7 +79,7 @@ const snapshot = (t: Topic, k: Record<string, string>) =>
   JSON.stringify([t.title.trim(), t.intro?.trim() ?? '', t.published, Object.keys(t.classes ?? {}).sort(), t.lesson, t.problems, Object.entries(k).filter(([, v]) => v).sort()]);
 
 function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>; data: AdminData}) {
-  const topics = useTopics();
+  const topics = useLiveTopics();
   const progress = useAllProgress();
   const marks = useAllMarks();
   const [draft, setDraft] = useState<Topic>(() => structuredClone(topic));

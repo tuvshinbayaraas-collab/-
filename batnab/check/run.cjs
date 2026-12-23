@@ -98,6 +98,9 @@ const owner = async (method, p, body) => {
   const said = await fetch(`${DB}/${p}.json?${NS}`, {method, headers: {Authorization: 'Bearer owner'}, body: body === undefined ? undefined : JSON.stringify(body)}).then((r) => r.json());
   // (Topics written from outside the teacher's page: without their signatures, students' pages read them whole.)
   if (method !== 'GET' && /^topics(\/|$)/.test(p)) await owner('DELETE', 'topicSigs');
+  // (And a student's record or answers: without its mark, the teacher's page would show what it keeps, src/lib/students.)
+  const of = method !== 'GET' && /^(users|topicProgress)(?:\/([^/]+))?/.exec(p);
+  if (of) for (const uid of of[2] ? [of[2]] : Object.keys(body ?? {})) await owner('PUT', `fresh/${uid}/${of[1] === 'users' ? 'u' : 'p'}`, `x${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`);
   return said;
 };
 // As a signed-in person (their token) or no one: the status code (200 allowed, 401 refused).
@@ -3774,6 +3777,9 @@ async function keptFlow(b, o) {
     check('flow: kept: the topics are downloaded once', one.topics > 10 && two.topics === 0 && two.bytes < one.bytes / 5 && /Хадгалах сэдэв 9/.test(await s.locator('main').innerText()), JSON.stringify({one, two}));
     note(`kept: a student's page: ${Math.round(bare.bytes / 1024)} KB before, ${Math.round(two.bytes / 1024)} KB now`);
 
+    // (The pages where topics are edited read them whole and keep the signatures right; the others don't.)
+    await open(t, '/admin?tab=topics');
+    check('flow: kept: the teacher\'s other pages read no topics again', again.topics === 0 && t.got.topics >= 1, JSON.stringify({again, now: t.got}));
     s.got.topics = 0;
     await fetch(`${DB}/topics/KP3/title.json?${NS}&auth=${o.T.idToken}`, {method: 'PUT', body: JSON.stringify('Өөрчилсөн сэдэв')});
     const came = await until(async () => /Өөрчилсөн сэдэв/.test(await s.locator('main').innerText()));
@@ -3787,6 +3793,133 @@ async function keptFlow(b, o) {
   } finally {
     for (const p of pages) await p.context().close().catch(() => {});
     for (const id of ids) await owner('DELETE', `topics/${id}`);
+  }
+}
+
+// The students' records and answers kept on the teacher's device (lib/students): everyone's is read once, the next visit reads
+// none of it; an answer, a new nickname and a new name show without a reload and after one, that student's alone read; what is
+// kept goes at sign-out. And the marks' rules.
+async function studentsFlow(b, o) {
+  const [A, C] = [o.A.localId, o.C.localId];
+  const pages = [];
+  const was = await owner('GET', `users/${A}`);
+  const page = async (user, device) => {
+    const p = await login(b, user, device, 'dark');
+    pages.push(p);
+    p.asked = [];
+    await p.routeWebSocket(/127\.0\.0\.1:9000/, (ws) => {
+      const server = ws.connectToServer();
+      ws.onMessage((m) => {
+        const of = /"a":"[qg]","b":\{"p":"\/?((?:users|topicProgress|topics|fresh)(?:\/[\w-]+)?)"/.exec(String(m));
+        if (of) p.asked.push(of[1]);
+        server.send(m);
+      });
+      server.onMessage((m) => ws.send(m));
+    });
+    return p;
+  };
+  const open = async (p, url) => {
+    p.asked = [];
+    await p.goto(B + url);
+    await p.locator('main h1').first().waitFor();
+    await sleep(2500);
+    return p.asked.filter((x) => x !== `users/${o.T.localId}` && x !== 'fresh');
+  };
+  const shows = async (p, re, ms = 8000) => {
+    for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) if (re.test(await textOf(p.locator('main')))) return true;
+    return false;
+  };
+  const keptHere = (p) =>
+    p.evaluate(async () => {
+      const count = (name) =>
+        new Promise((done) => {
+          const r = indexedDB.open(name);
+          r.onerror = () => done(-1);
+          r.onsuccess = () => {
+            const db = r.result;
+            const st = [...db.objectStoreNames][0];
+            if (!st) return done(0);
+            const c = db.transaction(st).objectStore(st).count();
+            c.onsuccess = () => (db.close(), done(c.result));
+          };
+        });
+      return {students: await count('batnab-students'), answers: await count('batnab-answers'), flag: localStorage.getItem('batnab.students')};
+    });
+  try {
+    await owner('PUT', 'topics/CHKS', {title: 'Хадгалсан хариулт', published: true, order: 5, createdAt: 1, problems: [{id: 's1', kind: 'choice', k: true, text: 'Нэгдүгээр: $2+2=?$', choices: {A: '3', B: '4'}}]});
+    await owner('PUT', 'topicKeys/CHKS', {s1: 'B'});
+    const t = await page('chkt', {viewport: {width: 1280, height: 900}});
+    const one = await open(t, '/admin?tab=students');
+    const two = await open(t, '/admin?tab=students');
+    check('flow: students kept: everyone is read once, not on every visit', one.includes('users') && one.includes('topicProgress') && !two.some((x) => /^(users|topicProgress|topics)/.test(x)) && /Хоёр Сурагч/.test(await textOf(t.locator('main'))), JSON.stringify({one, two}));
+
+    // An answer given on the student's page.
+    const s = await page('chk1', devices['Pixel 7']);
+    await open(t, '/admin/topic/CHKS?tab=results');
+    t.asked = [];
+    await open(s, '/topics/CHKS');
+    await s.locator('main button[aria-pressed]').nth(1).click();
+    await s.locator('main form button', {hasText: 'Шалгах'}).first().click();
+    const mark = await (async () => {
+      for (let i = 0; i < 40; i++, await sleep(150)) {
+        const m = (await owner('GET', `fresh/${A}`))?.p;
+        if (m && !m.startsWith('x') && (await owner('GET', `topicProgress/${A}/CHKS/s1/a`)) === 'B') return m;
+      }
+    })();
+    await sleep(1500);
+    check('flow: students kept: an answer is marked, and read alone', !!mark && t.asked.filter((x) => x.startsWith('topicProgress')).join() === `topicProgress/${A}`, JSON.stringify({mark, asked: t.asked}));
+    const three = await open(t, '/admin?tab=topics');
+    check('flow: students kept: the next visit has the answer without reading it again', !three.some((x) => x === 'users' || x.startsWith('topicProgress')) && (await shows(t, /Хадгалсан хариулт[^]*?1\/\d+ бодсон/)), JSON.stringify({three, A, C}));
+
+    // The student's own change, written by their page's signature; the teacher's, marked with it.
+    await open(t, '/admin?tab=students');
+    await fetch(`${DB}/users/${A}/nickname.json?${NS}&auth=${o.A.idToken}`, {method: 'PUT', body: JSON.stringify('Шинэ хоч')});
+    const nick = await shows(t, /Шинэ хоч/);
+    check('flow: students kept: a new nickname shows at once, that student alone read', nick && t.asked.filter((x) => x.startsWith('users/') && !x.includes(o.T.localId)).join() === `users/${A}`, JSON.stringify({nick, asked: t.asked}));
+    const u = await page('chkt', {viewport: {width: 1280, height: 900}});
+    await open(u, `/admin/student/${C}`);
+    await open(t, '/admin?tab=students');
+    await u.locator('button[aria-label="Нэр засах"]').click();
+    await u.locator('main form input').first().fill('Өөр Нэр');
+    await u.locator('main form button[aria-label="Хадгалах"]').first().click();
+    const name = await shows(t, /Өөр Нэр/);
+    await sleep(1500);
+    const four = await open(t, '/admin?tab=students');
+    check('flow: students kept: a new name shows on the other device, and stays', name && /Өөр Нэр/.test(await textOf(t.locator('main'))) && !four.some((x) => /^(users|topicProgress)/.test(x)), JSON.stringify({name, four}));
+
+    const before = await keptHere(t);
+    await t.goto(`${B}/`);
+    await sleep(1000);
+    await t.locator('header button[aria-label="Миний бүртгэл"]').click();
+    await t.locator('button', {hasText: 'Гарах'}).click();
+    await sleep(2500);
+    const after = await keptHere(t);
+    check('flow: students kept: gone from the device at sign-out', before.students > 1 && before.answers >= 1 && !!before.flag && after.students === 0 && after.answers === 0 && !after.flag, JSON.stringify({before, after}));
+
+    const [a, T] = [o.A.idToken, o.T.idToken];
+    const said = [];
+    for (const [who, method, at, body] of [
+      [T, 'GET', 'fresh'],
+      [a, 'GET', `fresh/${A}`],
+      [a, 'PUT', `fresh/${A}/p`, 'abc1'],
+      [T, 'PUT', `fresh/${C}/u`, 'abc1'],
+      [a, 'GET', 'fresh'],
+      [null, 'GET', 'fresh'],
+      [a, 'PUT', `fresh/${C}/p`, 'abc1'],
+      [null, 'PUT', `fresh/${A}/p`, 'abc1'],
+      [a, 'PUT', `fresh/${A}/p`, 'A b'],
+      [a, 'PUT', `fresh/${A}/z`, 'abc1'],
+      [a, 'DELETE', `fresh/${A}/p`],
+    ])
+      said.push(await as(who, method, at, body));
+    check('rules: the students\' marks: their own, and the teacher', said.join() === '200,200,200,200,401,401,401,401,401,401,401', said.join());
+    const errs = pages.flatMap((p) => p.errs);
+    check('flow: students kept: no page errors', !errs.length, errs.join(' | '));
+  } finally {
+    for (const p of pages) await p.context().close().catch(() => {});
+    await owner('PUT', `users/${A}`, was);
+    await owner('PUT', `users/${C}/name`, 'Хоёр Сурагч');
+    for (const x of ['topics/CHKS', 'topicKeys/CHKS', `topicProgress/${A}/CHKS`]) await owner('DELETE', x);
   }
 }
 
@@ -4018,6 +4151,7 @@ async function main() {
       await shelfFlow(b, o);
       await booksFlow(b, o);
       await keptFlow(b, o);
+      await studentsFlow(b, o);
       await learnFlow(b, o);
       await gameFlow(b, o);
       await keysFlow(b);
@@ -4038,4 +4172,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, narrowFlow, profileFlow, profileEditFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, keptFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};
+module.exports = {serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, narrowFlow, profileFlow, profileEditFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};

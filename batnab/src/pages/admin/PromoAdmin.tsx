@@ -5,6 +5,7 @@ import Sheet from '../../components/Sheet';
 import {useLive} from '../../lib/live';
 import {addCode, closeCode, deleteShow, KINDS, MAX_EPISODES, readEpisodes, saveShow, showCode, showSecret, useCodes, type Draft, type PromoCode, type Show} from '../../lib/promo';
 import {navigate} from '../../lib/router';
+import {useAllUsers} from '../../lib/students';
 
 const field = 'mt-1 w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 text-base outline-none placeholder:text-neutral-500 focus:border-blue-500';
 const why = (e: unknown) => `Болсонгүй: ${(e as Error).message}`;
@@ -13,7 +14,7 @@ const why = (e: unknown) => `Болсонгүй: ${(e as Error).message}`;
 export function PromoCodes() {
   const codes = useCodes();
   const members = useLive('promoMembers', (v) => (v ?? {}) as Record<string, {code?: string}>);
-  const users = useLive('users', (v) => (v ?? {}) as Record<string, {name?: string; username?: string}>);
+  const users = useAllUsers();
   const [name, setName] = useState('');
   const [say, setSay] = useState('');
   // The link last copied; `text`: shown to copy by hand where the browser doesn't let the page do it.

@@ -103,8 +103,11 @@ async function teacher() {
   if (user.disabled) await auth.updateUser(user.uid, {disabled: false});
 
   const profile = db.ref(`users/${user.uid}`);
-  if (!(await profile.child('username').get()).exists()) await profile.update({username: ADMIN, name: 'Багш', createdAt: Date.now()});
-  else await profile.update({username: ADMIN});
+  if (!(await profile.child('username').get()).exists()) {
+    await profile.update({username: ADMIN, name: 'Багш', createdAt: Date.now()});
+    // (So the teachers' pages, which keep the records, read this one: src/lib/students.ts.)
+    await db.ref(`fresh/${user.uid}/u`).set('new');
+  } else await profile.update({username: ADMIN});
   return user.uid;
 }
 
@@ -141,8 +144,11 @@ async function owner() {
   if (user.disabled) await auth.updateUser(user.uid, {disabled: false});
 
   const profile = db.ref(`users/${user.uid}`);
-  if (!(await profile.child('username').get()).exists()) await profile.update({username: OWNER, name: 'Owner', createdAt: Date.now()});
-  else await profile.update({username: OWNER});
+  if (!(await profile.child('username').get()).exists()) {
+    await profile.update({username: OWNER, name: 'Owner', createdAt: Date.now()});
+    // (So the teachers' pages, which keep the records, read this one: src/lib/students.ts.)
+    await db.ref(`fresh/${user.uid}/u`).set('new');
+  } else await profile.update({username: OWNER});
   return user.uid;
 }
 

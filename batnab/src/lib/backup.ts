@@ -5,6 +5,7 @@
 import {get, ref, update} from 'firebase/database';
 import {db} from './firebase';
 import {isDrawn} from './avatars';
+import {changed} from './students';
 
 /** Every part saved: [the database node, how deep its records are (topics/{tid}: 1, results/{uid}/{test}/{id}: 3)]. */
 const NODES: [string, number][] = [
@@ -202,6 +203,12 @@ const withoutStamp = (v: unknown) => {
   return rest;
 };
 
+/** The students whose record or answers are among these writes: their new marks (lib/students). */
+function marksFor(batch: Record<string, unknown>) {
+  const of = (node: string) => [...new Set(Object.keys(batch).flatMap((p) => (p.startsWith(`${node}/`) ? [p.split('/')[1]] : [])))];
+  return {...changed(of('users'), 'u'), ...changed(of('topicProgress'), 'p')};
+}
+
 export async function restoreBackup(b: Backup, parts: PartId[], onStep?: (done: number, total: number) => void) {
   const chosen = PARTS.filter((x) => parts.includes(x.id));
   // What a student's record may point to: the classes there are (and those coming back), whether photos are on.
@@ -243,7 +250,7 @@ export async function restoreBackup(b: Backup, parts: PartId[], onStep?: (done: 
   const failed = new Map<string, string>();
   for (const [i, job] of jobs.entries()) {
     if (!failed.has(job.part.label))
-      await update(ref(db), job.batch).then(
+      await update(ref(db), {...job.batch, ...marksFor(job.batch)}).then(
         () => (written += Object.keys(job.batch).length),
         (e: Error) => failed.set(job.part.label, e.message),
       );
