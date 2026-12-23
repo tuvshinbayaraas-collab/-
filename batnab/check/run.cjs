@@ -282,6 +282,7 @@ const STUDENT = (o) => [
   '/topics',
   '/topics/CHK',
   '/daily',
+  '/tasks',
   '/mistakes',
   '/results',
   '/leaderboard',
@@ -305,7 +306,7 @@ const STUDENT = (o) => [
   '/credits',
 ];
 const TABS = ['overview', 'exams', 'students', 'topics', 'bank', 'video', 'lessons', 'code', 'tasks', 'questions', 'keys', 'agent', 'settings'];
-const TEACHER = (o) => [...TABS.map((t) => `/admin?tab=${t}`), `/admin/student/${o.A.localId}`, '/admin/topic/CHK', '/admin/report', '/topics', '/topics/CHK', '/profile', '/people', '/settings', '/about'];
+const TEACHER = (o) => [...TABS.map((t) => `/admin?tab=${t}`), `/admin/student/${o.A.localId}`, '/admin/topic/CHK', '/admin/report', '/topics', '/topics/CHK', '/profile', '/people', '/settings', '/eej'];
 
 async function rules(o) {
   const a = o.A.idToken;
@@ -663,7 +664,7 @@ async function flows(b, o) {
   const early2 = lesson ? await textOf(topic) : '';
   check(
     'flow: /topics/CHK: answers late: the lesson shows, no problem and no «Бодлого» list yet',
-    lesson && asked2.size > 0 && !/Нэгдүгээр|Задаргаа|\d+\/\d+/.test(early2) && (await wait.locator('main ol > li').count()) === 0 && (await wait.getByRole('heading', {name: 'Бодлого', exact: true}).count()) === 0,
+    lesson && asked2.size > 0 && !/Нэгдүгээр|Бодлогууд$|\d+\/\d+/.test(early2) && (await wait.locator('main ol > li').count()) === 0 && (await wait.getByRole('heading', {name: 'Бодлого', exact: true}).count()) === 0,
     `lesson: ${lesson}; asked: ${asked2.size}; the page: ${early2}`,
   );
   const saved1 = wait.locator('main ol > li').first();
@@ -671,7 +672,7 @@ async function flows(b, o) {
   const saved1Text = came ? (await saved1.innerText()).replace(/\s+/g, ' ') : '';
   const count = came ? await textOf(topic.locator('header')) : '';
   check('flow: /topics/CHK: then the problems come with the answer saved, and the count of them answered', came && answers > 0 && /Зөв!/.test(saved1Text) && count.includes(`${answers}/3`), `${answers} answered; the first: ${saved1Text.slice(0, 120)}; the head: ${count}`);
-  const map = wait.getByRole('button', {name: /Задаргаа/});
+  const map = wait.getByRole('button', {name: /^Бодлогууд/});
   const cells = wait.locator('[role=list][aria-label=Бодлогууд] button');
   const expanded = () => map.getAttribute('aria-expanded', {timeout: 3000}).catch(() => null);
   const folded = (await expanded()) === 'false' && (await cells.count()) === 0 && (wait.viewportSize()?.width ?? 0) < 1024;
@@ -3923,35 +3924,42 @@ async function studentsFlow(b, o) {
   }
 }
 
-// «Танилцуулга»: a visitor's front page and /about: no guide over it, the trial test's button works, both looks, 320px and 200%
-// text; on a computer «Дэлгэцэд үзүүлэх» shows it a part at a time over the whole screen, each part fitting it, turned by the
-// arrows and a clicker, closed by Esc with the text's size put back; the teacher finds it from their home page and the menu.
+// /eej, the introduction for parents: only by its address (the front page and the menus stay as they were, no link to it);
+// the trial test's button works, both looks, 320px and 200% text; on a computer «Дэлгэцэд үзүүлэх» shows it a part at a time
+// over the whole screen, each part fitting it, turned by the arrows and a clicker, closed by Esc with the text's size put back.
 async function introFlow(b, o) {
   const errs = [];
+  const linked = (p) => p.locator('a[href*="eej"], a[href="/about"], [data-intro]').count();
   for (const look of ['light', 'dark']) {
     const c = await b.newContext({...devices['Pixel 7'], colorScheme: look});
     const p = await c.newPage();
     p.errs = [];
     p.on('pageerror', (e) => p.errs.push(e.message));
-    await p.addInitScript((t) => localStorage.setItem('batnab.theme', t), look);
-    await sweep(p, '/', `guest ${look} /`, {text200: true, taps: look === 'dark'});
-    await p.goto(`${B}/`);
+    await p.addInitScript((t) => (localStorage.setItem('batnab.theme', t), localStorage.setItem('batnab.guide.hidden.guest', '1')), look);
+    for (const at of ['/', '/eej']) await sweep(p, at, `guest ${look} ${at}`, {text200: true, taps: look === 'dark'});
+    await p.goto(`${B}/eej`);
     await p.locator('[data-intro] h1').waitFor();
     await sleep(2500);
     const heads = await p.evaluate(() => [...document.querySelectorAll('main h1, main h2, main h3')].map((h) => +h.tagName[1]));
-    check(`flow: introduction ${look}: one h1, no level skipped, no guide over it`, heads.filter((h) => h === 1).length === 1 && heads.every((h, i) => !i || h - heads[i - 1] <= 1) && !(await p.locator('[role=dialog]').count()), heads.join());
+    check(`flow: /eej ${look}: one h1, no level skipped, no guide over it`, heads.filter((h) => h === 1).length === 1 && heads.every((h, i) => !i || h - heads[i - 1] <= 1) && !(await p.locator('[role=dialog]').count()), heads.join());
     if (look === 'dark') {
       await p.locator('main a[href^="/test/"]').first().click();
       await p.waitForURL(/\/test\/1A/);
       const opened = await p.locator('body', {hasText: /1\.А/}).waitFor({timeout: 10000}).then(() => true, () => false);
-      check('flow: introduction: the trial test opens without signing in', opened, (await textOf(p.locator('body'))).slice(0, 200));
+      check('flow: /eej: the trial test opens without signing in', opened, (await textOf(p.locator('body'))).slice(0, 200));
+      await p.goto(`${B}/`);
+      await p.getByText('Нэвтэрч өгнө').first().waitFor();
+      check('flow: /eej: a visitor\'s front page is the tests, with no way there', !(await linked(p)) && (await p.locator('main a[href="/login"]').count()) === 1);
     }
     errs.push(...p.errs);
     await c.close();
   }
   const t = await login(b, 'chkt', {viewport: {width: 1366, height: 768}}, 'light');
   await t.goto(`${B}/`);
-  await t.locator('main a[href="/about"]').click();
+  await t.locator('main h1').waitFor();
+  await t.locator('header button[aria-label="Миний бүртгэл"]').click();
+  check('flow: /eej: no way there from the home page or the menu', !(await linked(t)));
+  await t.goto(`${B}/eej`);
   await t.locator('[data-intro] h1').waitFor();
   const was = await t.evaluate(() => document.documentElement.style.fontSize);
   const stage = t.locator('[data-stage]');
@@ -3972,13 +3980,115 @@ async function introFlow(b, o) {
     const back = /4 \/ 5/.test(await textOf(stage));
     await t.keyboard.press('Escape');
     await sleep(200);
-    check(`flow: introduction on a big screen ${w}×${h}: five parts, each fits, Esc closes it`, new Set(seen).size === 5 && !over.length && back && !(await stage.count()) && (await t.evaluate(() => document.documentElement.style.fontSize)) === was, JSON.stringify({seen, over, back}));
+    check(`flow: /eej on a big screen ${w}×${h}: five parts, each fits, Esc closes it`, new Set(seen).size === 5 && !over.length && back && !(await stage.count()) && (await t.evaluate(() => document.documentElement.style.fontSize)) === was, JSON.stringify({seen, over, back}));
   }
-  await t.locator('header button[aria-label="Миний бүртгэл"]').click();
-  check('flow: introduction: in the menu too', (await t.locator('header a[href="/about"]').count()) === 1);
   errs.push(...t.errs);
   await t.context().close();
-  check('flow: introduction: no page errors', !errs.length, errs.join(' | '));
+  check('flow: /eej: no page errors', !errs.length, errs.join(' | '));
+}
+
+// The assignments: one line on the home page (never the whole list), a number in the menu, «Даалгавар» (/tasks) with a line
+// each and «Дэлгэрэнгүй» for more (kept). A test done before the weekly reset still counts as done, for the student and the
+// teacher. C++ under «Бусад», on a phone and a computer. And a topic: straight to the problem to do, then on to the next.
+async function tasksFlow(b, o) {
+  const now = Date.now();
+  const WEEK = 7 * DAY;
+  const week = now - ((now - 144_000_000) % WEEK);
+  const uid = o.A.localId;
+  const more = {
+    chkB: {kind: 'test', ref: '1A', due: now + 2 * DAY, createdAt: week - 2 * DAY, classes: {CA: true}}, // done last week
+    chkC: {kind: 'test', ref: '2A', due: now - DAY, createdAt: now - 3 * DAY, classes: {CA: true}}, // its time over
+    chkD: {kind: 'test', ref: '3A', due: now - 10 * DAY, createdAt: now - 12 * DAY, classes: {CA: true}}, // long over
+    chkE: {kind: 'test', ref: '4A', due: now + DAY, createdAt: now - DAY, classes: {CB: true}}, // another class's
+  };
+  const was = {history: await owner('GET', `history/${uid}`), progress: await owner('GET', `topicProgress/${uid}/CHK`), rounds: await owner('GET', `topicRounds/${uid}`), results: await owner('GET', `results/${uid}`)};
+  await owner('DELETE', `results/${uid}`);
+  await owner('DELETE', `topicRounds/${uid}`);
+  await owner('PATCH', 'assignments', more);
+  await owner('PUT', `history/${uid}`, {[week - WEEK]: {'1A': {score: 20, total: 30, n: 1}}});
+  await owner('PUT', `topicProgress/${uid}/CHK`, {c3: {a: 'B', at: now - 5 * DAY}});
+  const errs = [];
+  try {
+    const p = await login(b, 'chk1', devices['Pixel 7'], 'dark');
+    await p.goto(`${B}/`);
+    const line = p.locator('[data-home-tasks]');
+    await line.waitFor({timeout: 15000});
+    const box = await line.boundingBox();
+    check('flow: tasks: the home page has them in one line: how many are left and the first one', (await line.count()) === 1 && (await line.getAttribute('data-home-tasks')) === '2' && box.height < 100 && /Шалгах сэдэв: \d+ цаг үлдсэн, 1 нь хэтэрсэн/.test(await textOf(line)), `${box.height}px ${await textOf(line)}`);
+    const tabs = await p.locator('[data-bottom-bar] [data-tab]').evaluateAll((els) => els.map((e) => e.dataset.tab).join());
+    const n = await p.locator('[data-tab=tasks] [data-task-count]').waitFor({timeout: 10000}).then(() => p.locator('[data-tab=tasks] [data-task-count]').getAttribute('data-task-count'), () => null);
+    await p.locator('[data-tab=more]').click();
+    const inMore = await p.locator('[data-bar-sheet] a').evaluateAll((els) => els.map((e) => e.getAttribute('href')).join());
+    await p.keyboard.press('Escape');
+    check('flow: tasks: «Даалгавар» in the bottom bar with the number left, C++ under «Бусад»', tabs === 'home,math,english,tasks,more' && n === '2' && inMore.startsWith('/books,/code,/games'), `${tabs} ${n} ${inMore}`);
+    await line.click();
+    await p.waitForURL(/\/tasks$/);
+    const page = p.locator('[data-tasks]');
+    await page.locator('li').first().waitFor();
+    const text = await textOf(page);
+    check('flow: tasks: a line each: to do, over; not another class\'s; the done ones folded', /Шалгах сэдэв/.test(text) && /1\/3/.test(text) && /Тест 2\.А/.test(text) && /Тест 3\.А/.test(text) && !/Тест 4\.А|хүртэл/.test(text) && !(await page.getByText('Тест 1.А').isVisible()), text);
+    await page.locator('[data-tasks-done] summary').click();
+    check('flow: tasks: a test done before the weekly reset is still done', await page.locator('[data-tasks-done] li', {hasText: 'Тест 1.А'}).isVisible() && !/Хоцорч/.test(await textOf(page.locator('[data-tasks-done]'))));
+    await page.getByRole('button', {name: 'Дэлгэрэнгүй'}).click();
+    const full = await textOf(page);
+    await p.reload();
+    await page.locator('li').first().waitFor();
+    check('flow: tasks: «Дэлгэрэнгүй» says the day and how far, and stays so', /хүртэл/.test(full) && /3 бодлогоос 1 бодсон/.test(full) && /хүртэл/.test(await textOf(page)), full);
+    // The topic: to the first problem to do, then on to the next one.
+    await page.locator('a[href="/topics/CHK"]').click();
+    const go = p.locator('[data-to-problems]', {hasText: 'Үргэлжлүүлэх: 1-р бодлого'});
+    await go.waitFor({timeout: 15000});
+    check('flow: tasks: the topic says when it is due', /Даалгавар: .*үлдсэн/.test(await textOf(p.locator('[data-topic] header'))));
+    await go.click();
+    const at = (i) => until(async () => Math.round((await p.locator('main ol > li').nth(i).boundingBox()).y), (y) => y > 40 && y < 140, 4000);
+    const y1 = await at(0);
+    const one = p.locator('main ol > li').first();
+    await one.locator('form button', {hasText: '4'}).click();
+    await one.getByRole('button', {name: 'Шалгах', exact: true}).click();
+    await one.locator('[data-next]').click({timeout: 15000});
+    await sleep(900);
+    const two = await p.locator('main ol > li').nth(1).boundingBox();
+    const view = p.viewportSize().height;
+    check('flow: tasks: «Үргэлжлүүлэх» goes to the problem to do, «Дараагийн бодлого» to the next', y1 > 40 && y1 < 140 && two.y > 40 && two.y < view / 2, `${y1} ${two.y}`);
+    await p.locator('main ol > li').nth(1).locator('input').fill('25');
+    await p.locator('main ol > li').nth(1).getByRole('button', {name: 'Шалгах', exact: true}).click();
+    await p.locator('main ol > li').nth(1).getByText('Зөв!').waitFor({timeout: 15000});
+    check('flow: tasks: every problem answered: no «Дараагийн бодлого» left', !(await p.locator('main ol > li').nth(1).locator('[data-next]').count()));
+    await p.goto(`${B}/`);
+    const left = await until(() => line.getAttribute('data-home-tasks', {timeout: 1000}).catch(() => null), (v) => v === '1', 15000);
+    check('flow: tasks: the topic done, one is left, and the line goes straight to it', left === '1' && (await line.getAttribute('href')) === '/test/2A', `${left} ${await line.getAttribute('href')}`);
+    const kept = await until(() => owner('GET', `classWork/CA/chkB/${uid}`), (v) => v === 'done', 15000);
+    check('flow: tasks: done before the reset stays done for the class leader', kept === 'done', String(kept));
+    errs.push(...p.errs);
+    await p.context().close();
+    // On a computer: the same places in the top bar.
+    const c = await login(b, 'chk1', {viewport: {width: 1024, height: 800}}, 'light');
+    await c.goto(`${B}/tasks`);
+    await c.locator('header nav a[href="/tasks"] [data-task-count]').waitFor({timeout: 15000}).catch(() => {});
+    await c.locator('[data-nav-section="Бусад"]').click();
+    const menu = await c.locator('header [role=menu] a').evaluateAll((els) => els.map((e) => e.getAttribute('href')).join());
+    const wide = await c.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    check('flow: tasks: on a computer «Даалгавар» in the top bar, C++ under «Бусад», all fits', (await c.locator('header nav a[href="/tasks"][aria-current=page]').count()) === 1 && menu === '/books,/code,/games' && wide <= 0, `${menu} ${wide}`);
+    errs.push(...c.errs);
+    await c.context().close();
+    const t = await login(b, 'chkt', {viewport: {width: 1280, height: 900}}, 'light');
+    await t.goto(`${B}/admin?tab=tasks`);
+    const row = t.locator('main li', {hasText: 'Тест: Тест 1.А'}).first();
+    await row.waitFor({timeout: 20000});
+    const seen = await until(() => textOf(row), (v) => /1\/\d+ хийсэн/.test(v), 10000);
+    await sleep(1500);
+    check('flow: tasks: the teacher sees a test done before the reset as done, and leaves it so', /1\/\d+ хийсэн/.test(seen) && (await owner('GET', `classWork/CA/chkB/${uid}`)) === 'done', seen);
+    errs.push(...t.errs);
+    await t.context().close();
+  } finally {
+    for (const id of Object.keys(more)) await owner('DELETE', `assignments/${id}`);
+    await owner('PUT', `history/${uid}`, was.history);
+    await owner('PUT', `topicProgress/${uid}/CHK`, was.progress);
+    await owner('PUT', `topicRounds/${uid}`, was.rounds);
+    await owner('PUT', `results/${uid}`, was.results);
+    for (const id of Object.keys(more)) await owner('DELETE', `classWork/CA/${id}`);
+  }
+  check('flow: tasks: no page errors', !errs.length, errs.join(' | '));
 }
 
 // «Миний асуултууд» (/questions) on a phone: the heading at once with the database 5s late and no empty sentence yet; each
@@ -4209,6 +4319,7 @@ async function main() {
       await shelfFlow(b, o);
       await booksFlow(b, o);
       await introFlow(b, o);
+      await tasksFlow(b, o);
       await keptFlow(b, o);
       await studentsFlow(b, o);
       await learnFlow(b, o);
@@ -4231,4 +4342,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, narrowFlow, profileFlow, profileEditFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};
+module.exports = {serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, narrowFlow, profileFlow, profileEditFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};

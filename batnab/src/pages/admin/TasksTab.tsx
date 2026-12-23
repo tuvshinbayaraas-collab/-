@@ -1,9 +1,9 @@
 import {CheckCircle2, ChevronDown, ClipboardList, Lock, LockOpen, Megaphone, Plus, School, Send, Timer, Trash2, TriangleAlert, Vote as VoteIcon, X} from 'lucide-react';
 import {useState, type FormEvent} from 'react';
-import {assignmentState, assignmentTitle, dueLeft} from '../../components/Today';
+import {assignmentState, assignmentTitle, beforeReset, dueLeft} from '../../lib/tasks';
 import {createAssignment, deleteAnnouncement, deleteAssignment, openTopicTo, postAnnouncement, topicGap, useAnnouncements, useAssignments} from '../../lib/classroom';
 import {useClasses} from '../../lib/classes';
-import {forClass} from '../../lib/live';
+import {forClass, useLive} from '../../lib/live';
 import {clock, dayLabel, useNow} from '../../lib/time';
 import {attemptTime, timeText, topicTimeKey, useAllTimeOn, type TimeOn} from '../../lib/timeOn';
 import {closePoll, createPoll, deleteIdea, deletePoll, entries, MAX_OPTIONS, pickers, picks, TOP, useIdeas, usePicks, usePolls, useVotes, type Poll, type Vote} from '../../lib/polls';
@@ -135,6 +135,8 @@ function Assignments({data, picked}: {data: AdminData; picked: string}) {
       setBusy(false);
     }
   };
+  // Who did a test given before the weekly reset (its results are gone by now): as their own pages kept it.
+  const kept = useLive(assignments?.some((a) => beforeReset(a)) ? 'classWork' : null, (v) => (v ?? {}) as Record<string, Record<string, Record<string, unknown> | undefined> | undefined>);
   const shown = (assignments ?? []).filter((a) => !picked || forClass(a.classes, picked)).sort((a, b) => Number(a.due < now) - Number(b.due < now) || a.due - b.due);
 
   return (
@@ -189,7 +191,11 @@ function Assignments({data, picked}: {data: AdminData; picked: string}) {
         <ul className="divide-y divide-neutral-800 rounded-2xl bg-neutral-900">
           {shown.map((a) => {
             const who = data.students.filter((s) => !s.profile.disabled && forClass(a.classes, s.profile.class));
-            const rows = who.map((s) => ({s, st: assignmentState(a, topics, progress?.[s.uid], data.results.filter((r) => r.uid === s.uid))}));
+            const before = beforeReset(a);
+            const rows = who.map((s) => {
+              const st = assignmentState(a, topics, progress?.[s.uid], data.results.filter((r) => r.uid === s.uid));
+              return {s, st: before && !st.done && kept?.[s.profile.class ?? '']?.[a.id]?.[s.uid] === 'done' ? {...st, done: true} : st};
+            });
             const done = rows.filter((r) => r.st.done);
             const over = a.due < now;
             const names = Object.keys(a.classes ?? {}).map((id) => classes.find((c) => c.id === id)?.name).filter(Boolean);

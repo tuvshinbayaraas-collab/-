@@ -1,10 +1,12 @@
-import {Code2, Home, Languages, MoreHorizontal, Settings, Sigma, UserRound} from 'lucide-react';
-import {useEffect, useState, type ReactNode} from 'react';
+import {ClipboardList, Home, Languages, MoreHorizontal, Settings, Sigma, UserRound} from 'lucide-react';
+import {lazy, Suspense, useEffect, useState, type ReactNode} from 'react';
 import {Link, useLocation} from '../lib/router';
-import {isAt, PROMO, promoHere, useSections, type Place} from '../lib/sections';
+import {isAt, OTHER, PROMO, promoHere, useSections, type Place} from '../lib/sections';
 import {looksStudent, useSession} from '../lib/session';
 import {useWide} from '../lib/wide';
 import Sheet from './Sheet';
+
+const TaskCount = lazy(() => import('./TaskCount'));
 
 /** The bar's height (and the room left for it at the foot of the page). */
 const BAR = 56;
@@ -13,7 +15,7 @@ const BAR = 56;
 const busy = (path: string, query: URLSearchParams) => (/^\/(test|games|print|live)(\/|$)/.test(path) && path !== '/games') || /^\/lessons\/./.test(path) || (path === '/english' && query.has('play')) || (path === '/books' && query.has('read'));
 
 /**
- * On a phone, a student's sections along the foot of the screen, as in an app: Нүүр, Математик, Англи, C++, Бусад.
+ * On a phone, a student's sections along the foot of the screen, as in an app: Нүүр, Математик, Англи, Даалгавар, Бусад.
  * Математик and Бусад open their places from the bottom; the rest go straight to their page. Not on a computer (the top
  * bar has them), not for the teacher (the dashboard), not while working on a test, a game or a quiz.
  */
@@ -37,7 +39,7 @@ export default function BottomBar() {
   if (!shown) return null;
   const of = (id: string) => sections.find((s) => s.id === id)?.places ?? [];
   const math = of('math');
-  const more: Place[] = [...of('books'), ...of('games'), ...of('class'), ...(promoHere(session.user?.uid) ? [PROMO] : []), {href: '/profile', label: 'Профайл', icon: UserRound}, {href: '/settings', label: 'Тохиргоо', icon: Settings}];
+  const more: Place[] = [...OTHER.flatMap(of), ...of('class'), ...(promoHere(session.user?.uid) ? [PROMO] : []), {href: '/profile', label: 'Профайл', icon: UserRound}, {href: '/settings', label: 'Тохиргоо', icon: Settings}];
   const tab = (key: string, label: string, icon: ReactNode, on: boolean, act: {href: string} | {open: 'math' | 'more'}) => {
     const look = `flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[11px] leading-none ${on ? 'font-semibold text-blue-300' : 'text-neutral-400'}`;
     return 'href' in act ? (
@@ -65,7 +67,19 @@ export default function BottomBar() {
         {tab('home', 'Нүүр', <Home size={21} />, path === '/', {href: '/'})}
         {tab('math', 'Математик', <Sigma size={21} />, math.some((p) => isAt(path, p.href)), {open: 'math'})}
         {tab('english', 'Англи', <Languages size={21} />, isAt(path, '/english'), {href: '/english'})}
-        {tab('code', 'C++', <Code2 size={21} />, isAt(path, '/code'), {href: '/code'})}
+        {tab(
+          'tasks',
+          'Даалгавар',
+          // (The number sits on the sign it counts.)
+          <span className="relative">
+            <ClipboardList size={21} />
+            <Suspense fallback={null}>
+              <TaskCount className="absolute -right-3 -top-1.5 ring-2 ring-page" />
+            </Suspense>
+          </span>,
+          isAt(path, '/tasks'),
+          {href: '/tasks'},
+        )}
         {tab('more', 'Бусад', <MoreHorizontal size={21} />, more.some((p) => isAt(path, p.href)), {open: 'more'})}
       </nav>
       {open && (

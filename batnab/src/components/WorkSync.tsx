@@ -17,7 +17,7 @@ import {forgetStudents} from '../lib/students';
 import {useNow} from '../lib/time';
 import {keepTopicSigs, useProgress, useTopics} from '../lib/topics';
 import {useEarned} from './Badges';
-import {assignmentFor, assignmentState} from './Today';
+import {assignmentFor, assignmentState, useTaskHistory} from '../lib/tasks';
 
 const DAY = 86_400_000;
 
@@ -149,13 +149,15 @@ function Marks({uid, cls}: {uid: string; cls: string}) {
   const topics = useTopics();
   const progress = useProgress(uid);
   const results = useMyResults();
-  if (!assignments || !topics || !progress || !results) return null;
+  // (A test done before the weekly reset stays «done».)
+  const history = useTaskHistory(uid, assignments);
+  if (!assignments || !topics || !progress || !results || !history) return null;
   return (
     <>
       {assignments
         .filter((a) => a.due > now - 3 * DAY && assignmentFor(a, topics, cls))
         .map((a) => {
-          const s = assignmentState(a, topics, progress, results);
+          const s = assignmentState(a, topics, progress, results, history);
           return <Mark key={a.id} cls={cls} aid={a.id} uid={uid} want={s.done ? 'done' : s.count > 0 ? 'started' : null} />;
         })}
     </>

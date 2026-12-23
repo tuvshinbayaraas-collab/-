@@ -4,7 +4,7 @@ import AskedProblem, {problemHref} from '../components/AskedProblem';
 import Loading from '../components/Loading';
 import {LockedNote} from '../components/Notices';
 import {ReasonPicker, reportText} from '../components/ReportMistake';
-import {assignmentFor, assignmentTitle} from '../components/Today';
+import {assignmentFor, assignmentTitle} from '../lib/tasks';
 import {useAssignments, type Assignment} from '../lib/classroom';
 import {useClasses} from '../lib/classes';
 import {

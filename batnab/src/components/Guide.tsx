@@ -14,18 +14,15 @@ export function useGuideRole(): GuideRole | null {
   return session.user ? null : 'guest';
 }
 
-/**
- * Opens the welcome guide on the first page of a visit (never in the middle of a test), and shows it when asked. A guest's
- * front page introduces the site itself (pages/Intro): theirs opens only when asked, over nothing they came to read.
- */
+/** Opens the welcome guide on the first page of a visit (never in the middle of a test), and shows it when asked. */
 export default function GuideHost() {
   const role = useGuideRole();
   const {path} = useLocation();
   const open = useGuideOpen();
 
   useEffect(() => {
-    if (!role || role === 'guest') return;
-    const start = path === '/' || (role === 'teacher' && path === '/admin');
+    if (!role) return;
+    const start = role === 'teacher' ? path === '/' || path === '/admin' : path === '/' || path === '/login';
     if (start && !guideHidden(role) && !guideSeen(role)) openGuide();
   }, [role, path]);
 

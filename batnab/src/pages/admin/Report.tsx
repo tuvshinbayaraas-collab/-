@@ -1,5 +1,5 @@
 import {ArrowLeft, Printer} from 'lucide-react';
-import {assignmentState} from '../../components/Today';
+import {assignmentState} from '../../lib/tasks';
 import {useAllQuestions, useAssignments} from '../../lib/classroom';
 import {useClasses} from '../../lib/classes';
 import type {History} from '../../lib/history';
@@ -90,7 +90,7 @@ export default function Report({data, picked}: {data: AdminData; picked: string}
                 const v = t.by.get(s.uid);
                 return v ? [acc[0] + v[0], acc[1] + v[1]] : acc;
               }, [0, 0]);
-              const done = tasks.filter((a) => forClass(a.classes, s.profile.class) && assignmentState(a, topics, progress[s.uid], data.results.filter((r) => r.uid === s.uid)).done).length;
+              const done = tasks.filter((a) => forClass(a.classes, s.profile.class) && assignmentState(a, topics, progress[s.uid], data.results.filter((r) => r.uid === s.uid), history[s.uid]).done).length;
               const mineTasks = tasks.filter((a) => forClass(a.classes, s.profile.class)).length;
               const tr = trend(s.uid);
               return (

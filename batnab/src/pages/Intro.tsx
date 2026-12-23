@@ -1,21 +1,17 @@
-// «Танилцуулга»: what the site is, for someone not signed in (a parent, above all), and /about for anyone. Written so that
-// a parents' meeting can go through it: «Дэлгэцэд үзүүлэх» on a computer shows it a part at a time, large, turned with the
+// /eej: what the site is, for parents. Reached only by its address (or the QR code on it): nothing on the site links here, so
+// it is in no student's way. Written so that a parents' meeting can go through it: «Дэлгэцэд үзүүлэх» on a computer shows it a part at a time, large, turned with the
 // arrows or a clicker. The little pictures in it are made-up examples drawn as the site draws the real ones.
-import {ArrowLeft, ArrowRight, Check, Flame, FlaskConical, LogIn, Presentation, X} from 'lucide-react';
+import {ArrowLeft, ArrowRight, Check, Flame, FlaskConical, Presentation, X} from 'lucide-react';
 import {useEffect, useRef, useState, type ReactNode} from 'react';
 import {LogoMark} from '../components/Logo';
 import {Link} from '../lib/router';
-import {useSession} from '../lib/session';
 import {useSettings} from '../lib/settings';
 import {testInfo} from '../tests';
 
-const SITE = 'batnab.web.app';
+const PAGE = 'batnab.web.app/eej';
 
-/** `stage`: its own page (/about), with the button that shows it on a big screen. */
-export default function Intro({stage}: {stage?: boolean}) {
-  const session = useSession();
+export default function Intro() {
   const settings = useSettings();
-  const guest = !session.user;
   // (Тест 1.А until the settings come, as it is unless the teacher changed it: the buttons don't move about.)
   const trial = testInfo(settings ? settings.trial : '1A');
   const [at, setAt] = useState<number | null>(null);
@@ -38,16 +34,9 @@ export default function Intro({stage}: {stage?: boolean}) {
             </p>
             {!showing && (
               <div className="mt-6 flex flex-wrap gap-2.5">
-                {guest && (
-                  <Link href="/login" className="btn btn-main press">
-                    <LogIn size={18} /> Нэвтрэх
-                  </Link>
-                )}
-                {stage && (
-                  <button type="button" onClick={() => setAt(0)} className={`btn press hidden lg:inline-flex ${guest ? 'btn-quiet' : 'btn-main'}`}>
-                    <Presentation size={18} /> Дэлгэцэд үзүүлэх
-                  </button>
-                )}
+                <button type="button" onClick={() => setAt(0)} className="btn btn-main press hidden lg:inline-flex">
+                  <Presentation size={18} /> Дэлгэцэд үзүүлэх
+                </button>
                 {trial && (
                   <Link href={`/test/${trial.id}`} className="btn btn-quiet press">
                     <FlaskConical size={18} /> Тест туршиж үзэх
@@ -142,7 +131,7 @@ export default function Intro({stage}: {stage?: boolean}) {
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:gap-14">
           <SiteCode className={`hidden shrink-0 lg:block ${showing ? 'w-[22rem]' : 'w-56'}`} />
           <div>
-            <p className="hidden text-3xl font-bold tracking-tight lg:block">{SITE}</p>
+            <p className="hidden text-3xl font-bold tracking-tight lg:block">{PAGE}</p>
             <p className="max-w-[34rem] text-lg text-neutral-300 lg:mt-3 lg:text-xl">
               <span className="hidden lg:inline">Утасныхаа камераар уншуулаад нээнэ. </span>
               {trial ? `Нэвтрэхгүйгээр ${trial.title}-г өгч үзэж болно. Дүн нь хадгалагдахгүй.` : 'Нэвтрэх нэрээ багшаасаа авна.'}
@@ -379,9 +368,9 @@ function Notebook() {
   );
 }
 
-/** The site's address for a phone's camera (always dark on white, so it reads in either look). */
+/** This page's address for a phone's camera (always dark on white, so it reads in either look). */
 const SiteCode = ({className = ''}: {className?: string}) => (
-  <svg viewBox="0 0 33 33" role="img" aria-label={`${SITE} хаягийн QR код`} shapeRendering="crispEdges" className={`rounded-2xl bg-white ${className}`}>
-    <path fill="#000" d="M4 4h7v1h-7zM13 4h1v1h-1zM16 4h3v1h-3zM22 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM12 5h3v1h-3zM17 5h1v1h-1zM20 5h1v1h-1zM22 5h1v1h-1zM28 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h5v1h-5zM19 6h2v1h-2zM22 6h1v1h-1zM24 6h3v1h-3zM28 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM12 7h1v1h-1zM15 7h1v1h-1zM17 7h2v1h-2zM20 7h1v1h-1zM22 7h1v1h-1zM24 7h3v1h-3zM28 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM16 8h2v1h-2zM20 8h1v1h-1zM22 8h1v1h-1zM24 8h3v1h-3zM28 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM13 9h1v1h-1zM15 9h1v1h-1zM17 9h2v1h-2zM20 9h1v1h-1zM22 9h1v1h-1zM28 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h7v1h-7zM12 11h1v1h-1zM15 11h1v1h-1zM19 11h2v1h-2zM4 12h1v1h-1zM10 12h1v1h-1zM12 12h3v1h-3zM16 12h7v1h-7zM25 12h3v1h-3zM9 13h1v1h-1zM11 13h2v1h-2zM15 13h2v1h-2zM18 13h2v1h-2zM23 13h5v1h-5zM9 14h3v1h-3zM13 14h1v1h-1zM19 14h1v1h-1zM22 14h1v1h-1zM24 14h2v1h-2zM27 14h2v1h-2zM4 15h2v1h-2zM7 15h3v1h-3zM11 15h1v1h-1zM13 15h1v1h-1zM16 15h1v1h-1zM18 15h5v1h-5zM25 15h1v1h-1zM28 15h1v1h-1zM5 16h1v1h-1zM7 16h1v1h-1zM9 16h3v1h-3zM14 16h1v1h-1zM16 16h1v1h-1zM20 16h1v1h-1zM22 16h2v1h-2zM28 16h1v1h-1zM4 17h3v1h-3zM9 17h1v1h-1zM12 17h1v1h-1zM18 17h2v1h-2zM21 17h1v1h-1zM23 17h1v1h-1zM27 17h1v1h-1zM4 18h1v1h-1zM7 18h1v1h-1zM10 18h1v1h-1zM12 18h2v1h-2zM15 18h2v1h-2zM19 18h1v1h-1zM21 18h5v1h-5zM27 18h2v1h-2zM4 19h1v1h-1zM6 19h1v1h-1zM12 19h4v1h-4zM18 19h3v1h-3zM22 19h2v1h-2zM25 19h2v1h-2zM28 19h1v1h-1zM4 20h1v1h-1zM6 20h1v1h-1zM8 20h1v1h-1zM10 20h2v1h-2zM13 20h1v1h-1zM15 20h1v1h-1zM17 20h8v1h-8zM26 20h1v1h-1zM12 21h1v1h-1zM14 21h1v1h-1zM16 21h1v1h-1zM18 21h1v1h-1zM20 21h1v1h-1zM24 21h1v1h-1zM4 22h7v1h-7zM13 22h1v1h-1zM15 22h1v1h-1zM17 22h2v1h-2zM20 22h1v1h-1zM22 22h1v1h-1zM24 22h1v1h-1zM28 22h1v1h-1zM4 23h1v1h-1zM10 23h1v1h-1zM16 23h1v1h-1zM19 23h2v1h-2zM24 23h1v1h-1zM4 24h1v1h-1zM6 24h3v1h-3zM10 24h1v1h-1zM14 24h1v1h-1zM16 24h1v1h-1zM19 24h6v1h-6zM26 24h3v1h-3zM4 25h1v1h-1zM6 25h3v1h-3zM10 25h1v1h-1zM13 25h2v1h-2zM18 25h5v1h-5zM27 25h2v1h-2zM4 26h1v1h-1zM6 26h3v1h-3zM10 26h1v1h-1zM13 26h4v1h-4zM19 26h1v1h-1zM25 26h2v1h-2zM28 26h1v1h-1zM4 27h1v1h-1zM10 27h1v1h-1zM14 27h2v1h-2zM20 27h2v1h-2zM23 27h2v1h-2zM28 27h1v1h-1zM4 28h7v1h-7zM12 28h2v1h-2zM16 28h3v1h-3zM20 28h2v1h-2zM25 28h1v1h-1zM28 28h1v1h-1z" />
+  <svg viewBox="0 0 33 33" role="img" aria-label={`${PAGE} хаягийн QR код`} shapeRendering="crispEdges" className={`rounded-2xl bg-white ${className}`}>
+    <path fill="#000" d="M4 4h7v1h-7zM12 4h4v1h-4zM17 4h2v1h-2zM22 4h7v1h-7zM4 5h1v1h-1zM10 5h1v1h-1zM12 5h5v1h-5zM18 5h1v1h-1zM20 5h1v1h-1zM22 5h1v1h-1zM28 5h1v1h-1zM4 6h1v1h-1zM6 6h3v1h-3zM10 6h1v1h-1zM12 6h2v1h-2zM15 6h1v1h-1zM17 6h1v1h-1zM19 6h1v1h-1zM22 6h1v1h-1zM24 6h3v1h-3zM28 6h1v1h-1zM4 7h1v1h-1zM6 7h3v1h-3zM10 7h1v1h-1zM13 7h2v1h-2zM17 7h2v1h-2zM20 7h1v1h-1zM22 7h1v1h-1zM24 7h3v1h-3zM28 7h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM10 8h1v1h-1zM12 8h2v1h-2zM15 8h4v1h-4zM20 8h1v1h-1zM22 8h1v1h-1zM24 8h3v1h-3zM28 8h1v1h-1zM4 9h1v1h-1zM10 9h1v1h-1zM17 9h2v1h-2zM22 9h1v1h-1zM28 9h1v1h-1zM4 10h7v1h-7zM12 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM22 10h7v1h-7zM13 11h8v1h-8zM4 12h1v1h-1zM7 12h10v1h-10zM18 12h2v1h-2zM21 12h1v1h-1zM24 12h1v1h-1zM26 12h3v1h-3zM6 13h1v1h-1zM8 13h1v1h-1zM12 13h1v1h-1zM14 13h1v1h-1zM18 13h2v1h-2zM23 13h5v1h-5zM5 14h1v1h-1zM7 14h5v1h-5zM14 14h3v1h-3zM18 14h2v1h-2zM21 14h2v1h-2zM25 14h1v1h-1zM28 14h1v1h-1zM5 15h4v1h-4zM12 15h3v1h-3zM18 15h2v1h-2zM22 15h1v1h-1zM25 15h4v1h-4zM4 16h1v1h-1zM6 16h2v1h-2zM10 16h1v1h-1zM12 16h1v1h-1zM14 16h3v1h-3zM20 16h1v1h-1zM22 16h2v1h-2zM28 16h1v1h-1zM4 17h4v1h-4zM9 17h1v1h-1zM11 17h1v1h-1zM13 17h1v1h-1zM16 17h2v1h-2zM19 17h1v1h-1zM21 17h1v1h-1zM24 17h1v1h-1zM27 17h1v1h-1zM4 18h3v1h-3zM9 18h4v1h-4zM14 18h1v1h-1zM16 18h2v1h-2zM19 18h4v1h-4zM24 18h5v1h-5zM4 19h1v1h-1zM15 19h2v1h-2zM18 19h3v1h-3zM22 19h2v1h-2zM25 19h2v1h-2zM28 19h1v1h-1zM4 20h1v1h-1zM7 20h1v1h-1zM10 20h3v1h-3zM14 20h1v1h-1zM16 20h2v1h-2zM19 20h6v1h-6zM26 20h2v1h-2zM12 21h1v1h-1zM18 21h1v1h-1zM20 21h1v1h-1zM24 21h1v1h-1zM26 21h2v1h-2zM4 22h7v1h-7zM12 22h2v1h-2zM15 22h1v1h-1zM17 22h2v1h-2zM20 22h1v1h-1zM22 22h1v1h-1zM24 22h1v1h-1zM28 22h1v1h-1zM4 23h1v1h-1zM10 23h1v1h-1zM12 23h2v1h-2zM17 23h4v1h-4zM24 23h1v1h-1zM4 24h1v1h-1zM6 24h3v1h-3zM10 24h1v1h-1zM12 24h1v1h-1zM14 24h1v1h-1zM16 24h1v1h-1zM19 24h6v1h-6zM4 25h1v1h-1zM6 25h3v1h-3zM10 25h1v1h-1zM12 25h1v1h-1zM15 25h1v1h-1zM17 25h6v1h-6zM27 25h2v1h-2zM4 26h1v1h-1zM6 26h3v1h-3zM10 26h1v1h-1zM14 26h2v1h-2zM17 26h1v1h-1zM19 26h1v1h-1zM21 26h1v1h-1zM24 26h5v1h-5zM4 27h1v1h-1zM10 27h1v1h-1zM14 27h2v1h-2zM18 27h1v1h-1zM23 27h2v1h-2zM26 27h3v1h-3zM4 28h7v1h-7zM12 28h1v1h-1zM14 28h3v1h-3zM20 28h2v1h-2zM25 28h1v1h-1zM28 28h1v1h-1z" />
   </svg>
 );
