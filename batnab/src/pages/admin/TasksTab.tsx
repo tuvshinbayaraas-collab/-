@@ -1,9 +1,11 @@
-import {CheckCircle2, ChevronDown, ClipboardList, Lock, LockOpen, Megaphone, Plus, School, Send, Timer, Trash2, TriangleAlert, Vote as VoteIcon, X} from 'lucide-react';
+import {CheckCircle2, ChevronDown, ClipboardList, Lock, LockOpen, Megaphone, Plus, School, Send, Table2, Timer, Trash2, TriangleAlert, Vote as VoteIcon, X} from 'lucide-react';
 import {useState, type FormEvent} from 'react';
 import {assignmentState, assignmentTitle, beforeReset, dueLeft} from '../../lib/tasks';
 import {createAssignment, deleteAnnouncement, deleteAssignment, openTopicTo, postAnnouncement, topicGap, useAnnouncements, useAssignments} from '../../lib/classroom';
 import {useClasses} from '../../lib/classes';
+import type {History} from '../../lib/history';
 import {forClass, useLive} from '../../lib/live';
+import {Link} from '../../lib/router';
 import {clock, dayLabel, useNow} from '../../lib/time';
 import {attemptTime, timeText, topicTimeKey, useAllTimeOn, type TimeOn} from '../../lib/timeOn';
 import {closePoll, createPoll, deleteIdea, deletePoll, entries, MAX_OPTIONS, pickers, picks, TOP, useIdeas, usePicks, usePolls, useVotes, type Poll, type Vote} from '../../lib/polls';
@@ -135,15 +137,22 @@ function Assignments({data, picked}: {data: AdminData; picked: string}) {
       setBusy(false);
     }
   };
-  // Who did a test given before the weekly reset (its results are gone by now): as their own pages kept it.
-  const kept = useLive(assignments?.some((a) => beforeReset(a)) ? 'classWork' : null, (v) => (v ?? {}) as Record<string, Record<string, Record<string, unknown> | undefined> | undefined>);
+  // Who did a test given before the weekly reset (its results are gone by now): as the report counts it.
+  const history = useLive(assignments?.some((a) => beforeReset(a)) ? 'history' : null, (v) => (v ?? {}) as Record<string, History>);
   const shown = (assignments ?? []).filter((a) => !picked || forClass(a.classes, picked)).sort((a, b) => Number(a.due < now) - Number(b.due < now) || a.due - b.due);
 
   return (
     <section className="space-y-3">
-      <h2 className="flex items-center gap-2 font-semibold">
-        <ClipboardList size={18} className="text-blue-300" /> Даалгавар
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h2 className="flex items-center gap-2 font-semibold">
+          <ClipboardList size={18} className="text-blue-300" /> Даалгавар
+        </h2>
+        {shown.length > 0 && (
+          <Link href="/admin/report?view=tasks" className="hit inline-flex items-center gap-1.5 text-sm text-blue-300">
+            <Table2 size={16} /> Хэн хийснийг хүснэгтээр
+          </Link>
+        )}
+      </div>
       <form onSubmit={submit} className="space-y-3 rounded-2xl bg-neutral-900 p-4 sm:p-5">
         <div className="flex rounded-full bg-neutral-800 p-1 text-sm" role="radiogroup" aria-label="Юу даалгах вэ">
           {(
@@ -191,10 +200,8 @@ function Assignments({data, picked}: {data: AdminData; picked: string}) {
         <ul className="divide-y divide-neutral-800 rounded-2xl bg-neutral-900">
           {shown.map((a) => {
             const who = data.students.filter((s) => !s.profile.disabled && forClass(a.classes, s.profile.class));
-            const before = beforeReset(a);
             const rows = who.map((s) => {
-              const st = assignmentState(a, topics, progress?.[s.uid], data.results.filter((r) => r.uid === s.uid));
-              return {s, st: before && !st.done && kept?.[s.profile.class ?? '']?.[a.id]?.[s.uid] === 'done' ? {...st, done: true} : st};
+              return {s, st: assignmentState(a, topics, progress?.[s.uid], data.results.filter((r) => r.uid === s.uid), history?.[s.uid])};
             });
             const done = rows.filter((r) => r.st.done);
             const over = a.due < now;
@@ -202,9 +209,9 @@ function Assignments({data, picked}: {data: AdminData; picked: string}) {
             return (
               <li key={a.id} className="px-4 py-3">
                 <div className="flex items-center gap-3">
-                  <button onClick={() => setOpen(open === a.id ? null : a.id)} className="min-w-0 flex-1 text-left">
-                    <span className="block truncate font-medium">
-                      {a.kind === 'test' ? 'Тест: ' : 'Сэдэв: '}
+                  <button type="button" onClick={() => setOpen(open === a.id ? null : a.id)} aria-expanded={open === a.id} className="min-w-0 flex-1 text-left">
+                    <span className="block font-medium [overflow-wrap:anywhere]">
+                      {a.kind === 'topic' && 'Сэдэв: '}
                       {assignmentTitle(a, topics)}
                     </span>
                     <span className={`block text-xs ${over ? 'text-neutral-500' : 'text-neutral-400'}`}>
@@ -217,7 +224,7 @@ function Assignments({data, picked}: {data: AdminData; picked: string}) {
                     </span>
                     <span className="block text-[11px] text-neutral-500">хийсэн</span>
                   </span>
-                  <button onClick={() => confirm('Энэ даалгаврыг устгах уу?') && deleteAssignment(a.id).catch((e) => alert(e.message))} aria-label="Устгах" className="rounded-lg p-1.5 text-neutral-500 hover:bg-neutral-800 hover:text-red-400">
+                  <button onClick={() => confirm('Энэ даалгаврыг устгах уу?') && deleteAssignment(a.id).catch((e) => alert(e.message))} aria-label={`Устгах: ${assignmentTitle(a, topics)}`} className="hit rounded-lg p-1.5 text-neutral-500 hover:bg-neutral-800 hover:text-red-400">
                     <Trash2 size={15} />
                   </button>
                 </div>
@@ -247,6 +254,9 @@ function Assignments({data, picked}: {data: AdminData; picked: string}) {
                 </div>
                 {open === a.id && (
                   <div className="mt-3">
+                    <Link href={`/admin/report?task=${a.id}`} className="hit mb-2 inline-flex items-center gap-1.5 text-sm text-blue-300">
+                      <Table2 size={16} /> Дүнтэй нь харах, хэвлэх
+                    </Link>
                     <p className="flex items-center gap-1.5 text-xs text-neutral-500">
                       <Timer size={13} /> Зарцуулсан хугацаа. Нэр дээр дарж бодлого бүрийнхийг харна. Зөвхөн танд харагдана.
                     </p>
@@ -261,7 +271,7 @@ function Assignments({data, picked}: {data: AdminData; picked: string}) {
                             <li key={s.uid} className="py-1.5">
                               <button type="button" onClick={() => setTimeOpen(timeOpen === k ? null : k)} disabled={!time} aria-expanded={timeOpen === k} className="flex w-full items-center gap-2 text-left">
                                 {st.done ? <CheckCircle2 size={14} className="shrink-0 text-green-400" /> : <span className={`h-3.5 w-3.5 shrink-0 rounded-full border-2 ${over ? 'border-red-400' : 'border-neutral-600'}`} />}
-                                <span className={`min-w-0 truncate ${st.done ? 'text-neutral-400' : ''}`}>{s.profile.name}</span>
+                                <span className={`min-w-0 [overflow-wrap:anywhere] ${st.done ? 'text-neutral-400' : ''}`}>{s.profile.name}</span>
                                 {st.late && <span className="shrink-0 text-xs text-amber-300">хоцорсон</span>}
                                 {!st.done && a.kind === 'topic' && st.total > 0 && st.count > 0 && (
                                   <span className="shrink-0 text-xs text-neutral-500">

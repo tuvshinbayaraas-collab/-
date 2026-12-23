@@ -480,6 +480,17 @@
     size: A4;
     margin: 14mm;
   }
+  /* (A report with many columns: the paper lies on its side.) */
+  @page wide {
+    size: A4 landscape;
+    margin: 12mm;
+  }
+  .print-wide {
+    page: wide;
+  }
+  :root {
+    color-scheme: light !important; /* (or the paper's margins are black in the dark look) */
+  }
   html,
   body {
     background: #fff !important;

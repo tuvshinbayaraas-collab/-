@@ -306,7 +306,7 @@ const STUDENT = (o) => [
   '/credits',
 ];
 const TABS = ['overview', 'exams', 'students', 'topics', 'bank', 'video', 'lessons', 'code', 'tasks', 'questions', 'keys', 'agent', 'settings'];
-const TEACHER = (o) => [...TABS.map((t) => `/admin?tab=${t}`), `/admin/student/${o.A.localId}`, '/admin/topic/CHK', '/admin/report', '/topics', '/topics/CHK', '/profile', '/people', '/settings', '/eej'];
+const TEACHER = (o) => [...TABS.map((t) => `/admin?tab=${t}`), `/admin/student/${o.A.localId}`, '/admin/topic/CHK', '/admin/report', '/admin/report?view=tasks', '/admin/report?task=chkA', '/topics', '/topics/CHK', '/profile', '/people', '/settings', '/eej'];
 
 async function rules(o) {
   const a = o.A.idToken;
@@ -4073,11 +4073,34 @@ async function tasksFlow(b, o) {
     await c.context().close();
     const t = await login(b, 'chkt', {viewport: {width: 1280, height: 900}}, 'light');
     await t.goto(`${B}/admin?tab=tasks`);
-    const row = t.locator('main li', {hasText: 'Тест: Тест 1.А'}).first();
+    const row = t.locator('main li', {hasText: 'Тест 1.А'}).first();
     await row.waitFor({timeout: 20000});
     const seen = await until(() => textOf(row), (v) => /1\/\d+ хийсэн/.test(v), 10000);
     await sleep(1500);
     check('flow: tasks: the teacher sees a test done before the reset as done, and leaves it so', /1\/\d+ хийсэн/.test(seen) && (await owner('GET', `classWork/CA/chkB/${uid}`)) === 'done', seen);
+    // The report: who did which, all at once; one of them with the score, the day; the class's own number says the same.
+    await t.locator('main a[href="/admin/report?view=tasks"]').click();
+    const grid = t.locator('[data-task-report]');
+    await grid.locator('tbody tr').first().waitFor({timeout: 20000});
+    const name = await owner('GET', `users/${uid}/name`);
+    const mine = grid.locator('tbody tr', {has: t.getByRole('rowheader', {name, exact: true})});
+    const heads = await grid.locator('thead th').allInnerTexts();
+    const col = async (title) => mine.locator('td').nth(heads.findIndex((h) => h.trim().startsWith(title)) - 1);
+    const said = async (title) => (await (await col(title)).locator('[aria-label]').first().getAttribute('aria-label').catch(() => null)) ?? '';
+    const marks = [await said('Тест 1.А'), await said('Тест 2.А'), await said('Тест 3.А'), await said('Шалгах сэдэв')];
+    const total = (await mine.locator('td').first().innerText()).trim();
+    check('flow: tasks: the report has everyone\'s: done before the reset, not done, a topic done', marks.join() === 'Хийсэн,Хийгээгүй,Хийгээгүй,Хийсэн' && total === '2/4', `${marks.join()} ${total} ${heads.join(' | ')}`);
+    await grid.locator('thead a', {hasText: 'Тест 1.А'}).click();
+    const one1 = t.locator('[data-one-task]');
+    await one1.locator('tbody tr').first().waitFor({timeout: 15000});
+    const testRow = await textOf(one1.locator('tbody tr', {hasText: name}).first());
+    await t.goto(`${B}/admin/report?task=chkA`);
+    await one1.locator('tbody tr').first().waitFor({timeout: 15000}).catch(() => {});
+    const topicRow = await textOf(one1.locator('tbody tr', {hasText: name}).first());
+    check('flow: tasks: one assignment\'s report: each student with the score and the day', /Хийсэн 67% \(20\/30\)/.test(testRow) && /Хийсэн, \d\d\.\d\d .*% \(\d\/3\)/.test(topicRow), `${testRow} || ${topicRow}`);
+    await t.locator('main nav[aria-label="Тайлан"] a', {hasText: 'Ерөнхий'}).click();
+    const whole = await textOf(t.locator('main table tbody tr', {hasText: name}).first());
+    check('flow: tasks: the class report counts them the same', whole.includes(' 2/4 '), whole);
     errs.push(...t.errs);
     await t.context().close();
   } finally {

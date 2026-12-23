@@ -1,38 +1,75 @@
 import {ArrowLeft, Printer} from 'lucide-react';
-import {assignmentState} from '../../lib/tasks';
-import {useAllQuestions, useAssignments} from '../../lib/classroom';
+import {useAllQuestions} from '../../lib/classroom';
 import {useClasses} from '../../lib/classes';
 import type {History} from '../../lib/history';
 import {percent} from '../../lib/keys';
 import {forClass, useLive} from '../../lib/live';
 import {formatDate} from '../../lib/results';
-import {Link} from '../../lib/router';
+import {Link, useLocation} from '../../lib/router';
 import type {Stats} from '../../lib/stats';
 import {useAllMarks, useAllProgress, useTopics} from '../../lib/topics';
 import {TESTS} from '../../tests';
 import {gradeOf, mean, type AdminData} from './data';
+import {cell, OneTaskReport, TasksReport, useTaskRows} from './TaskReport';
 import {pctOf, topicScores, useAllTopicKeys} from './WeakTopics';
 import Loading from '../../components/Loading';
 
-const cell = 'border border-neutral-700 px-2 py-1.5 print:border-neutral-400';
-
-/** /admin/report: the picked class on one page — this week's tests, topics, assignments, the trend — to print or save as PDF. */
+/**
+ * /admin/report: the picked class to print or save as PDF. «Ерөнхий» has this week's tests, topics, assignments and the trend
+ * on one page; «Даалгавар» (?view=tasks, one of them ?task={id}) who did which assignment (./TaskReport).
+ */
 export default function Report({data, picked}: {data: AdminData; picked: string}) {
+  const {query} = useLocation();
   const classes = useClasses();
+  const name = classes?.find((c) => c.id === picked)?.name ?? '';
+  const task = query.get('task');
+  const tasks = !!task || query.get('view') === 'tasks';
+  const tab = (on: boolean) => `flex min-h-11 items-center rounded-full px-4 text-sm font-medium ${on ? 'bg-blue-500 text-black' : 'bg-neutral-900 text-neutral-300 hover:bg-neutral-800'}`;
+  return (
+    <div className="space-y-5 print:space-y-3 print:text-black">
+      <div className="flex flex-wrap items-center gap-2 print:hidden">
+        <nav aria-label="Тайлан" className="flex flex-wrap gap-2">
+          <Link href="/admin/report" aria-current={tasks ? undefined : 'page'} className={tab(!tasks)}>
+            Ерөнхий
+          </Link>
+          <Link href="/admin/report?view=tasks" aria-current={tasks ? (task ? 'true' : 'page') : undefined} className={tab(tasks)}>
+            Даалгавар
+          </Link>
+        </nav>
+        <button type="button" onClick={() => print()} className="ml-auto flex min-h-11 items-center gap-2 rounded-full bg-neutral-900 px-4 text-sm font-medium text-neutral-200 hover:bg-neutral-800">
+          <Printer size={16} /> Хэвлэх / PDF
+        </button>
+      </div>
+      {task ? (
+        <>
+          <Link href="/admin/report?view=tasks" className="hit inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200 print:hidden">
+            <ArrowLeft size={16} /> Бүх даалгавар
+          </Link>
+          <OneTaskReport data={data} picked={picked} name={name} id={task} />
+        </>
+      ) : tasks ? (
+        <TasksReport data={data} picked={picked} name={name} />
+      ) : (
+        <ClassReport data={data} name={name} />
+      )}
+    </div>
+  );
+}
+
+function ClassReport({data, name}: {data: AdminData; name: string}) {
   const topics = useTopics();
   const progress = useAllProgress();
   const keys = useAllTopicKeys();
   const marks = useAllMarks();
-  const assignments = useAssignments();
+  const tasks = useTaskRows(data);
   const history = useLive('history', (v) => (v ?? {}) as Record<string, History>);
   const stats = useLive('stats', (v) => (v ?? {}) as Record<string, Partial<Stats>>);
   const questions = useAllQuestions();
-  if (!topics || !progress || !keys || !marks || !assignments || !history || !stats) return <Loading small />;
+  if (!topics || !progress || !keys || !marks || !tasks || !history || !stats) return <Loading small />;
 
-  const name = classes?.find((c) => c.id === picked)?.name ?? 'Бүх анги';
   const students = data.students.filter((s) => !s.profile.disabled);
   const scores = topicScores(students, topics, progress, keys, marks).filter((s) => s.judged);
-  const tasks = assignments.filter((a) => !picked || forClass(a.classes, picked));
+  const work = new Map(students.map((s) => [s.uid, tasks.flatMap((t) => t.rows.filter((r) => r.student.uid === s.uid))]));
   const best = (uid: string, test: string) => {
     const ps = data.results.filter((r) => r.uid === uid && r.test === test).flatMap((r) => (gradeOf(r, data.keys) ? [percent(gradeOf(r, data.keys)!)] : []));
     return ps.length ? Math.max(...ps) : null;
@@ -52,23 +89,15 @@ export default function Report({data, picked}: {data: AdminData; picked: string}
   const asked = (t: {id: string; classes?: Record<string, true>}) => [...(askers.get(t.id) ?? [])].filter((uid) => forClass(t.classes, byUid.get(uid)!.profile.class)).length;
 
   return (
-    <div className="space-y-5 print:space-y-3 print:text-black">
-      <div className="flex flex-wrap items-center gap-3 print:hidden">
-        <Link href="/admin?tab=students" className="hit inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
-          <ArrowLeft size={16} /> Самбар
-        </Link>
-        <button onClick={() => print()} className="ml-auto flex items-center gap-2 rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400">
-          <Printer size={16} /> Хэвлэх / PDF
-        </button>
-      </div>
+    <>
       <header>
-        <h2 className="text-2xl font-bold">Ангийн тайлан — {name}</h2>
+        <h2 className="text-2xl font-bold">{name ? `${name} ангийн` : 'Бүх ангийн'} тайлан</h2>
         <p className="text-sm text-neutral-400 print:text-neutral-600">
-          {formatDate(Date.now())} · {students.length} сурагч · энэ долоо хоногийн тест, сэдэв, даалгавар
+          {formatDate(Date.now())} · {students.length} сурагч · энэ долоо хоногийн тест, сэдэв
         </p>
       </header>
 
-      <div className="overflow-x-auto">
+      <div role="region" aria-label="Сурагч бүрийн дүн" tabIndex={0} className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-blue-400 print:overflow-visible">
         <table className="w-full border-collapse text-sm">
           <thead className="bg-neutral-900 text-left print:bg-neutral-100">
             <tr>
@@ -90,8 +119,7 @@ export default function Report({data, picked}: {data: AdminData; picked: string}
                 const v = t.by.get(s.uid);
                 return v ? [acc[0] + v[0], acc[1] + v[1]] : acc;
               }, [0, 0]);
-              const done = tasks.filter((a) => forClass(a.classes, s.profile.class) && assignmentState(a, topics, progress[s.uid], data.results.filter((r) => r.uid === s.uid), history[s.uid]).done).length;
-              const mineTasks = tasks.filter((a) => forClass(a.classes, s.profile.class)).length;
+              const given = work.get(s.uid)!;
               const tr = trend(s.uid);
               return (
                 <tr key={s.uid}>
@@ -102,7 +130,7 @@ export default function Report({data, picked}: {data: AdminData; picked: string}
                     </td>
                   ))}
                   <td className={`${cell} text-center tabular-nums`}>{mine[0] ? `${pctOf(mine[1], mine[0])}% (${mine[0]})` : '—'}</td>
-                  <td className={`${cell} text-center tabular-nums`}>{mineTasks ? `${done}/${mineTasks}` : '—'}</td>
+                  <td className={`${cell} text-center tabular-nums`}>{given.length ? `${given.filter((r) => r.done).length}/${given.length}` : '—'}</td>
                   <td className={`${cell} text-center tabular-nums`}>{tr.length ? tr.map((x) => Math.round(x)).join(' → ') : '—'}</td>
                   <td className={`${cell} text-center tabular-nums`}>{stats[s.uid]?.best ?? 0}</td>
                 </tr>
@@ -134,8 +162,8 @@ export default function Report({data, picked}: {data: AdminData; picked: string}
         </section>
       )}
       <p className="text-xs text-neutral-500 print:text-neutral-600">
-        Тест нь энэ долоо хоногийн шилдэг оролдлого. Ахиц нь сүүлийн 4 долоо хоногийн дундаж хувь. 🔥 нь өдрийн дасгалын хамгийн урт цуваа.
+        Тест нь энэ долоо хоногийн шилдэг оролдлого. Даалгавар нь сүүлийн 30 хоногт өгснөөс хийсэн нь. Ахиц нь сүүлийн 4 долоо хоногийн дундаж хувь. 🔥 нь өдрийн дасгалын хамгийн урт цуваа.
       </p>
-    </div>
+    </>
   );
 }

@@ -25,7 +25,7 @@ export function dueLeft(due: number, now: number) {
 }
 
 /**
- * How far a student is with an assignment: done (and when), or how many problems so far. `results` are this week's tests
+ * How far a student is with an assignment: done (and when: `at`, null when only the week is known), or how many problems so far. `results` are this week's tests
  * only; one done before Saturday's reset is in `history` (its week, not its hour, so it is late only if the whole week was).
  */
 export function assignmentState(a: Assignment, topics: Topic[] | null, progress: Progress | null | undefined, results: {test: string; at: number}[], history?: History | null) {
@@ -35,7 +35,7 @@ export function assignmentState(a: Assignment, topics: Topic[] | null, progress:
       .map(Number)
       .filter((w) => w >= weekOf(a.createdAt) && !!history![w]?.[a.ref]);
     const done = at.length > 0 || weeks.length > 0;
-    return {done, late: done && Math.min(...at, ...weeks) > a.due, count: 0, total: 0};
+    return {done, late: done && Math.min(...at, ...weeks) > a.due, at: at.length && !weeks.length ? Math.min(...at) : null, count: 0, total: 0};
   }
   const t = topics?.find((x) => x.id === a.ref);
   const ps = t?.problems ?? [];
@@ -43,7 +43,7 @@ export function assignmentState(a: Assignment, topics: Topic[] | null, progress:
   const answered = ps.filter((p) => mine[p.id]);
   const last = Math.max(0, ...answered.map((p) => mine[p.id].at));
   const done = ps.length > 0 && answered.length === ps.length;
-  return {done, late: done && last > a.due, count: answered.length, total: ps.length};
+  return {done, late: done && last > a.due, at: done ? last : null, count: answered.length, total: ps.length};
 }
 
 /** Whether how a student did it may be only in the history: a test given before this week began. */
