@@ -669,6 +669,8 @@ async function flows(b, o) {
   );
   const saved1 = wait.locator('main ol > li').first();
   const came = await saved1.waitFor({timeout: 15000}).then(() => true, () => false);
+  // (Whether it was right comes a moment after the answers: its key is read once they are here.)
+  await saved1.getByText('Зөв!').waitFor({timeout: 5000}).catch(() => {});
   const saved1Text = came ? (await saved1.innerText()).replace(/\s+/g, ' ') : '';
   const count = came ? await textOf(topic.locator('header')) : '';
   check('flow: /topics/CHK: then the problems come with the answer saved, and the count of them answered', came && answers > 0 && /Зөв!/.test(saved1Text) && count.includes(`${answers}/3`), `${answers} answered; the first: ${saved1Text.slice(0, 120)}; the head: ${count}`);
@@ -4371,4 +4373,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, narrowFlow, profileFlow, profileEditFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};
+module.exports = {flows, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, narrowFlow, profileFlow, profileEditFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};
