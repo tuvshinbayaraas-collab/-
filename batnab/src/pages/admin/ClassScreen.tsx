@@ -4,6 +4,7 @@ import {Presentation} from 'lucide-react';
 import {useState, type ReactNode} from 'react';
 import Loading from '../../components/Loading';
 import {Stage, type Part} from '../../components/Stage';
+import NewYear from '../../components/NewYear';
 import {formatDate} from '../../lib/results';
 import {dayLabel} from '../../lib/time';
 import {useAllMarks, useAllProgress, useTopics} from '../../lib/topics';
@@ -45,7 +46,7 @@ export default function ClassScreen({data, name}: {data: AdminData; name: string
     part('Идэвх', <Days active={active} of={sheets.length} tall={big} />),
     part('Сэдвүүд', <Topics topics={topics} />),
   ];
-  if (big) return <Stage label={`${title}, ангийн дүн`} parts={parts} at={at} onAt={setAt} foot={`${title} · ${sheets.length} сурагч`} />;
+  if (big) return <Stage label={`${title}, ангийн дүн`} parts={parts} at={at} onAt={setAt} foot={<><span>{title} · {sheets.length} сурагч</span> <NewYear className="ml-4" /></>} />;
   return (
     <section data-class-screen className="space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
@@ -54,6 +55,7 @@ export default function ClassScreen({data, name}: {data: AdminData; name: string
           <p className={`text-sm ${soft}`}>
             {formatDate(Date.now())} · {sheets.length} сурагч · нэр гарахгүй
           </p>
+          <NewYear className="mt-1 text-sm" />
         </div>
         <button type="button" onClick={() => setAt(0)} className="btn btn-main press hidden md:inline-flex print:hidden" data-show>
           <Presentation size={18} /> Дэлгэц дүүргэх
@@ -96,9 +98,9 @@ function Tasks({tasks, most}: {tasks: TaskRows[]; most: number}) {
           const done = rows.filter(isDone).length;
           const begun = rows.filter((r) => r.state === 'part' || r.state === 'short').length;
           const bits = [
-            {n: done, word: 'дуусгасан', look: BLUE},
-            {n: begun, word: over ? 'дутуу' : 'эхэлсэн', look: `${BLUE} opacity-45`},
-            {n: rows.length - done - begun, word: over ? 'хийгээгүй' : 'эхлээгүй', look: 'bg-neutral-700 [print-color-adjust:exact] print:bg-neutral-300'},
+            {n: done, word: 'хийсэн', look: BLUE},
+            {n: begun, word: over ? 'дуусгаж амжаагүй' : 'хийж байгаа', look: `${BLUE} opacity-45`},
+            {n: rows.length - done - begun, word: over ? 'орж амжаагүй' : 'эхлээгүй', look: 'bg-neutral-700 [print-color-adjust:exact] print:bg-neutral-300'},
           ].filter((b) => b.n);
           return (
             <li key={a.id} className="break-inside-avoid">
@@ -127,14 +129,14 @@ function Tasks({tasks, most}: {tasks: TaskRows[]; most: number}) {
           );
         })}
       </ul>
-      {tasks.length > most && <p className={`mt-4 text-sm ${soft}`}>Хугацаа нь хамгийн ойр {most} нь. Нийт {tasks.length} даалгавартай.</p>}
+      {tasks.length > most && <p className={`mt-4 text-sm ${soft}`}>Нийт {tasks.length} даалгавраас {most} нь.</p>}
     </>
   );
 }
 
 function Weeks({weeks, tall}: {weeks: {at: number; pct: number; n: number}[]; tall: boolean}) {
   const last = weeks[weeks.length - 1];
-  if (!last) return <None>Гурав ба түүнээс олон сурагч өгсөн тест одоогоор алга.</None>;
+  if (!last) return <None>Тест өгсөн сурагч цөөн байна.</None>;
   const before = weeks[weeks.length - 2];
   return (
     <>
@@ -178,13 +180,13 @@ function Days({active, of, tall}: {active: number[]; of: number; tall: boolean})
         <span>{day(from)}</span>
         <span>өнөөдөр</span>
       </p>
-      <p className="mt-2 text-sm">Багана бүр нэг өдөр. Хамгийн олондоо {top} сурагч нэг өдөр бодсон.</p>
+      <p className="mt-2 text-sm">Нэг багана нэг өдөр. Хамгийн ихдээ {top} сурагч бодсон.</p>
     </>
   );
 }
 
 function Topics({topics}: {topics: {id: string; title: string; pct: number}[]}) {
-  if (!topics.length) return <None>Гурав ба түүнээс олон сурагч бодсон сэдэв одоогоор алга.</None>;
+  if (!topics.length) return <None>Сэдэв бодсон сурагч цөөн байна.</None>;
   // A few: all of them. More: the best three, and of the others those the class still finds hard, the hardest first.
   const few = topics.length <= 4;
   const good = few ? topics : topics.slice(0, 3);
@@ -211,10 +213,10 @@ function Topics({topics}: {topics: {id: string; title: string; pct: number}[]}) 
   return (
     <>
       <div className="space-y-6">
-        {list(few ? '' : 'Хамгийн сайн', good)}
-        {list('Дахин давтах', weak)}
+        {list(few ? '' : 'Сайн байгаа', good)}
+        {list('Давтах', weak)}
       </div>
-      <p className={`mt-4 text-sm ${soft}`}>Хувь нь эхний удаадаа зөв бодсон хэмжээ.</p>
+      <p className={`mt-4 text-sm ${soft}`}>Эхний удаад зөв бодсон хувь.</p>
     </>
   );
 }

@@ -4546,7 +4546,7 @@ async function parentsFlow(b, o) {
     chkF: {kind: 'topic', ref: 'CHK', due: far, createdAt: now - DAY, classes: {CA: true}},
     chkG: {kind: 'topic', ref: 'CHK', due: now - 2 * DAY, createdAt: now - 9 * DAY, classes: {CA: true}},
   };
-  const mates = {chkP1: 'Ариун Шалгах', chkP2: 'Билгүүн Шалгах', chkP3: 'Цэцэг Шалгах'};
+  const mates = {chkP1: 'Ариун Шалгах', chkP2: 'Билгүүн Шалгах', chkP3: 'Цэцэг Шалгах', chkP4: 'Дорж Шалгах'};
   const was = {history: await owner('GET', `history/${uid}`), progress: await owner('GET', `topicProgress/${uid}/CHK`), chkA: await owner('GET', 'assignments/chkA')};
   await owner('DELETE', 'assignments/chkA');
   await owner('PATCH', 'assignments', more);
@@ -4554,7 +4554,7 @@ async function parentsFlow(b, o) {
   await owner('PUT', `topicProgress/${uid}/CHK`, {c3: {a: 'B', at: now - 5 * DAY}});
   for (const [id, name] of Object.entries(mates)) {
     await owner('PUT', `users/${id}`, {username: id.toLowerCase(), name, class: 'CA'});
-    await owner('PUT', `history/${id}`, {[week - WEEK]: {'1A': {score: 12, total: 30, n: 1}}});
+    if (id !== 'chkP4') await owner('PUT', `history/${id}`, {[week - WEEK]: {'1A': {score: 12, total: 30, n: 1}}});
   }
   const pages = [];
   try {
@@ -4594,8 +4594,21 @@ async function parentsFlow(b, o) {
     check('flow: parents: a student\'s own sheet: one on the page, no one else on it', (await sheet.count()) === 1 && !others.length && t.url().endsWith(`&s=${uid}`), JSON.stringify({others, url: t.url()}));
     check(
       'flow: parents: the sheet: homework, the weeks of tests with the class\'s mean, the days',
-      /0\/2 дуусгасан, 2\/6 бодлого бодсон/.test(text) && /Дутуу , ?1\/3 бодсон/.test(text.replace('Дутуу,', 'Дутуу ,')) && /50%.*80%/.test(text) && /Сүүлийнх нь 80%, ангийн дундаж 50%/.test(text) && /Сүүлд өгсөн тест: 1\.А 24\/30/.test(text) && /Хичээллэсэн өдөр [1-9] /.test(text),
+      /Даалгавар 2 бодлого бодсон/.test(text) && /Дуусгаж амжаагүй ?, ?1\/3 бодсон/.test(text) && /Тестийн дүн нь 50%-иас 80% болсон\./.test(text) && !/ийгээгүй|утуу/.test(text) && /50%.*80%/.test(text) && /Сүүлийнх нь 80%, ангийнх 50%/.test(text) && /Сүүлд өгсөн тест: 1\.А 24\/30/.test(text) && /Бодлого бодсон өдөр [1-9] /.test(text),
       text,
+    );
+    // Kind to the ones behind: below the class's mean it isn't compared, and with nothing done one sentence says so, no row of noughts.
+    const kind = {};
+    for (const id of ['chkP1', 'chkP4']) {
+      await t.goto(`${B}/admin/report?view=parents&s=${id}`);
+      kind[id] = await until(() => textOf(sheet), (v) => v.includes(mates[id]), 15000);
+    }
+    await t.goto(`${B}/admin/report?view=parents&s=${uid}`);
+    await until(() => textOf(sheet), (v) => v.includes(name), 15000);
+    check(
+      'flow: parents: kind to the ones behind: no class mean above a low one, «орж амжаагүй» once for one with nothing yet',
+      /40%/.test(kind.chkP1) && !/ангийнх/.test(kind.chkP1) && (kind.chkP4.match(/амжаагүй/g) ?? []).length === 1 && !/%|0\/|Тест/.test(kind.chkP4.replace(/^.*?байгаа\./, '')) && /Даалгавар/.test(kind.chkP4) && !Object.values(kind).some((v) => /ийгээгүй|утуу/.test(v)),
+      JSON.stringify(kind),
     );
     const titled = await t.title();
     await t.locator('[data-parent-sheets] a[aria-label^="Дараах"]').click();
@@ -4620,7 +4633,7 @@ async function parentsFlow(b, o) {
     const shared = await until(() => ph.evaluate(() => window.__shared ?? ''), Boolean, 5000);
     check(
       'flow: parents: the sheet as a message: copied on a computer, shared from a phone, no one else in it',
-      sent.startsWith(name) && /Даалгавар: 0\/2 дуусгасан/.test(sent) && /дутуу, 1\/3 бодсон/.test(sent) && /Тестийн дундаж: 80%/.test(sent) && /1\.А 24\/30/.test(sent) && !/undefined|NaN|false/.test(sent) && !Object.values(mates).some((m) => sent.includes(m)) && shared === sent && wide > 200 && !ph.errs.length,
+      sent.startsWith(name) && /Даалгавар: 2 бодлого бодсон/.test(sent) && /дуусгаж амжаагүй, 1\/3 бодсон/.test(sent) && /50%-иас 80% болсон/.test(sent) && /Тестийн дундаж: 80%/.test(sent) && /1\.А 24\/30/.test(sent) && !/undefined|NaN|false/.test(sent) && !Object.values(mates).some((m) => sent.includes(m)) && shared === sent && wide > 200 && !ph.errs.length,
       JSON.stringify({sent, same: shared === sent, wide, errs: ph.errs}),
     );
     await ph.context().close();
