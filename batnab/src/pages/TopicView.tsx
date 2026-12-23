@@ -1,5 +1,6 @@
 import {ArrowLeft, BookOpen, ChevronDown, ListChecks, Pencil, RotateCcw} from 'lucide-react';
 import {lazy, Suspense, useEffect, useRef, useState, type MouseEvent} from 'react';
+import {loadKatex} from '../components/katexLoad';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import {isPerfect, PerfectTitle, ResultCard} from '../components/Perfect';
 import {ProblemView, Rich, TopicPicture} from '../components/TopicParts';
@@ -18,6 +19,9 @@ import {topicTimeKey, useTimeOn} from '../lib/timeOn';
 import {forClassOf, problemNo, readKey, useAllMarks, useAllProgress, useMarks, useProgress, useRounds, useTopics, verdict, type Problem, type Topic} from '../lib/topics';
 import Loading from '../components/Loading';
 import {useAllUsers} from '../lib/students';
+
+// Problems are sure to be shown here: KaTeX starts downloading with the page.
+void loadKatex();
 
 // Бодоо comes after the page is on screen (its code and what it reads are not needed to read or solve a problem).
 const TopicBuddy = lazy(() => import('../components/FloatBuddy').then((m) => ({default: m.TopicBuddy})));

@@ -1,6 +1,7 @@
 import {ArrowLeft, CalendarCheck, Crown, Flame, Loader2, Play as PlayIcon, RotateCcw, Timer, Trash2, Trophy, Volume2, VolumeX} from 'lucide-react';
 import {useEffect, useRef, useState, type ReactNode} from 'react';
 import MathText from '../components/MathText';
+import {loadKatex} from '../components/katexLoad';
 import RollUp, {Rolling} from '../components/RollUp';
 import GamePicture from '../components/GamePicture';
 import {useClasses} from '../lib/classes';
@@ -78,6 +79,9 @@ export interface DuelPlay {
   after: ReactNode;
 }
 
+/** The games whose problems are formulas: the clock waits for KaTeX. */
+const MATH_GAMES = ['graph', 'tf', 'ees'];
+
 type Phase = 'ready' | 'prep' | 'count' | 'play' | 'done';
 
 /**
@@ -118,6 +122,11 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
   const topRef = useRef(1);
   const bestRef = useRef(0);
   const beatRef = useRef(false);
+  const left = useRef(false);
+  useEffect(() => {
+    left.current = false;
+    return () => void (left.current = true);
+  }, []);
 
   const mine = board?.find((e) => e.uid === uid)?.s ?? 0;
   const best = Math.max(stats?.best ?? 0, bestHere(uid, game.id));
@@ -132,6 +141,10 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
     return () => clearTimeout(t);
   }, [loading]);
   const counts = daily && student && tried === false;
+  const math = MATH_GAMES.includes(game.id);
+  useEffect(() => {
+    if (math) void loadKatex();
+  }, [math]);
 
   const finish = () => {
     for (const f of endHooks.current) f();
@@ -188,6 +201,17 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
     endHooks.current = [];
     topRef.current = startLevel;
     bestRef.current = best;
+    // Before the day's try or a duel's go is taken: a timed game never starts on formulas not yet drawn.
+    if (math) {
+      setPhase('prep');
+      const here = await Promise.race([loadKatex(), new Promise<boolean>((r) => setTimeout(() => r(false), 15000))]);
+      if (left.current) return; // gone to another page meanwhile: nothing is taken
+      if (!here) {
+        setPhase('ready');
+        setResult({saved: false, error: 'Эхлүүлж чадсангүй. Интернэтээ шалгаад хуудсаа дахин ачаална уу.'});
+        return;
+      }
+    }
     let yes = false;
     if (counts) {
       setPhase('prep');
@@ -375,7 +399,7 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
                 )}
               </ul>
               {duel?.intro}
-              {duel && result?.error && <p className="mt-3 text-sm text-red-400">{result.error}</p>}
+              {result?.error && <p className="mt-3 text-sm text-red-400">{result.error}</p>}
             </>
           )}
           {duel ? null : daily ? (

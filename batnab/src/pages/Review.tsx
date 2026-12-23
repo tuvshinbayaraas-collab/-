@@ -1,5 +1,6 @@
 import {ArrowLeft, BookOpenCheck} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
+import {loadKatex} from '../components/katexLoad';
 import Loading from '../components/Loading';
 import {CenterNote, LockedNote} from '../components/Notices';
 import {isPerfect, PerfectBadge, perfectText} from '../components/Perfect';
@@ -22,6 +23,9 @@ import {useNow} from '../lib/time';
 import {skillOf, type Skill} from '../tests/skills';
 import {loadTest, testInfo} from '../tests';
 import type {Test} from '../tests/types';
+
+// Problems are sure to be shown here: KaTeX starts downloading with the page.
+void loadKatex();
 
 /**
  * A handed-in test in book order: /review/{test}/{resultId}, /review/{test}/exam for the scheduled exam, or ?u={uid}
