@@ -16,7 +16,7 @@ import {Link} from '../lib/router';
 import {isStudent, likely, shownName, useSession} from '../lib/session';
 import {useSettings} from '../lib/settings';
 import {clock, dayLabel, span, useNow} from '../lib/time';
-import {forClassOf, useProgress, useTopics, type Topic} from '../lib/topics';
+import {forClassOf, useDone, useProgress, useTopicsSeen, type Topic} from '../lib/topics';
 import {skillStats, toReview} from '../lib/skills';
 import {weekStart} from '../lib/week';
 import {useWide} from '../lib/wide';
@@ -349,11 +349,13 @@ function MathMarks({className = ''}: {className?: string}) {
 
 /** Up to three of the student's class's topics (the ones under way first, then the newest), with how far they've got. */
 function TopicsSection({classId, uid}: {classId?: string; uid: string}) {
-  const topics = useTopics();
+  const topics = useTopicsSeen();
   const progress = useProgress(uid);
+  const counts = useDone(uid, topics, progress);
   const all = (topics ?? []).filter((t) => forClassOf(t, classId));
-  if (!all.length) return null;
-  const doneIn = (t: Topic) => t.problems.filter((p) => progress?.[t.id]?.[p.id]).length;
+  // (The first time on a device the order isn't known before the answers: nothing until then, rather than a list that moves.)
+  if (!all.length || !counts) return null;
+  const doneIn = (t: Topic) => Math.min(counts[t.id] ?? 0, t.problems.length);
   // Under way, then not started, then finished; the newest first in each.
   const rank = (t: Topic) => {
     const d = doneIn(t);

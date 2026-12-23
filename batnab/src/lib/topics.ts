@@ -18,7 +18,7 @@
 //                             the teacher hasn't checked it yet); the answer then carries `w: true` (its text may
 //                             be empty), so the teacher's page knows there is one without loading every photo.
 import {get, onValue, push, ref, serverTimestamp, set, update} from 'firebase/database';
-import {useEffect, useState, useSyncExternalStore} from 'react';
+import {useEffect, useMemo, useState, useSyncExternalStore} from 'react';
 import {auth, db} from './firebase';
 import {keepSigs, keptLive} from './keptLive';
 import {sharedLive, useLive, useSignIns} from './live';
@@ -124,6 +124,13 @@ export function useTopics(): Topic[] | null {
   const s = useSession();
   const from = !s.ready ? waiting : s.user ? kept : live;
   return useSyncExternalStore(from.subscribe, from.get);
+}
+
+/** As useTopics, but the copy kept on the device is there before the database answers: for showing only, never write from it. */
+export function useTopicsSeen(): Topic[] | null {
+  const s = useSession();
+  const from = !s.ready ? waiting : s.user ? kept : live;
+  return useSyncExternalStore(from.subscribe, s.ready && s.user ? kept.getSeen : from.get);
 }
 
 // The teacher's page keeps the topics' signatures right (lib/keptLive), so everyone's devices know what has changed. For
@@ -432,6 +439,36 @@ export function useProgress(uid: string | undefined) {
     );
   }, [uid]);
   return uid ? p : {};
+}
+
+// How many problems of each topic one has answered, as last seen on this device. The kept topics are shown before the answers
+// have come: with these the list stands in its right order at once, and doesn't move under the finger a moment later.
+const DONE = 'batnab.done';
+const doneSeen = (uid: string): Record<string, number> | null => {
+  try {
+    const s = JSON.parse(localStorage.getItem(DONE) ?? 'null') as {uid?: unknown; n?: Record<string, number>} | null;
+    return s?.uid === uid && s.n ? s.n : null;
+  } catch {
+    return null;
+  }
+};
+
+/** Topic id → how many of its problems are answered; null until that is known (from the answers, or before them from here). */
+export function useDone(uid: string | undefined, topics: Topic[] | null, progress: Progress | null): Record<string, number> | null {
+  const n = useMemo(() => {
+    if (!topics) return null;
+    if (!progress) return uid ? doneSeen(uid) : null;
+    return Object.fromEntries(topics.flatMap((t) => [[t.id, t.problems.filter((p) => progress[t.id]?.[p.id]).length] as const]).filter(([, d]) => d));
+  }, [uid, topics, progress]);
+  const text = uid && progress && n && Object.keys(n).length ? JSON.stringify({uid, n}) : '';
+  useEffect(() => {
+    try {
+      if (text) localStorage.setItem(DONE, text);
+    } catch {
+      // (No room or not allowed: the count comes with the answers, as before.)
+    }
+  }, [text]);
+  return n;
 }
 
 /** Everyone's answers, for the teacher (`on` false: not read): kept on their device, live (lib/students). */

@@ -477,15 +477,30 @@ async function holdBack(page, what, ms = 6000, sent = null) {
       }
       server.send(msg);
     });
+    // (A big message comes as its count, then that many parts: held or passed on as one, so nothing gets in between.)
+    let parts = null;
+    let left = 0;
     server.onMessage((msg) => {
-      let hold = typeof msg === 'string' && has(msg);
+      if (parts) {
+        parts.push(msg);
+        if (--left) return;
+      } else if (typeof msg === 'string' && /^\d{1,6}$/.test(msg) && +msg > 0) {
+        parts = [msg];
+        left = +msg;
+        return;
+      }
+      const frames = parts ?? [msg];
+      const whole = parts ? parts.slice(1).join('') : msg;
+      parts = null;
+      let hold = typeof whole === 'string' && has(whole);
       try {
-        if (asked.has(JSON.parse(msg).d?.r)) hold = true;
+        if (asked.has(JSON.parse(whole).d?.r)) hold = true;
       } catch {
         // not JSON
       }
-      if (hold) setTimeout(() => ws.send(msg), ms);
-      else ws.send(msg);
+      const pass = () => frames.forEach((f) => ws.send(f));
+      if (hold) setTimeout(pass, ms);
+      else pass();
     });
   });
   // The pages above that were cut off before their websocket opened left the SDK's note that websockets failed, and it then
@@ -4144,13 +4159,59 @@ async function keptFlow(b, o) {
     check('flow: kept: a topic the teacher changes shows at once, and comes alone', came && s.got.topics === 1, JSON.stringify({came, ...s.got}));
     await fetch(`${DB}/topics/KP4.json?${NS}&auth=${o.T.idToken}`, {method: 'DELETE'});
     check('flow: kept: a deleted one goes', await until(async () => !/Хадгалах сэдэв 4/.test(await s.locator('main').innerText())));
+    // With the signatures held back, what is kept on the device shows at once (Home and /topics); the answer then replaces it.
+    const shows = async (re) => re.test(await textOf(s.locator('main')));
+    await holdBack(s, 'topicSigs', 8000);
+    for (const [url, name] of [['/topics', '/topics'], ['/', 'Home']]) {
+      // (Home shows three topics: the newest first.)
+      await s.goto(B + url);
+      const t0 = Date.now();
+      const early = await until(() => shows(/Хадгалах сэдэв 9/), 5000);
+      check(`flow: kept: ${name} shows the kept topics before the database answers`, early, await textOf(s.locator('main')));
+      note(`kept: ${name}: list after ${Date.now() - t0} ms, the signatures held back 8 s`);
+    }
+    // The one under way stands first from the first moment, before the answers have come, and nothing moves when they do.
+    const mine = `topicProgress/${o.A.localId}/KP2`;
+    await owner('PUT', mine, {q0: {a: 'A', at: Date.now()}, q1: {a: 'B', at: Date.now()}});
+    await s.goto(B + '/');
+    await until(() => shows(/2\/20/), 12000);
+    await holdBack(s, 'topicProgress', 5000);
+    await s.goto(B + '/');
+    const orders = [];
+    for (const t0 = Date.now(); Date.now() - t0 < 8000; await sleep(120)) {
+      const now = await s.locator('[data-home-topics] .row').allInnerTexts();
+      const text = now.map((x) => x.replace(/\s+/g, ' ').trim()).join(' | ');
+      if (text && orders[orders.length - 1] !== text) orders.push(text);
+    }
+    check('flow: kept: Home\'s topics stand in their order before the answers come, and don\'t move after', orders.length === 1 && /Хадгалах сэдэв 2 2\/20 \|.*Хадгалах сэдэв 9/.test(orders[0]), JSON.stringify(orders));
+    await owner('DELETE', mine);
+    await s.goto(B + '/topics');
+    await until(() => shows(/Хадгалах сэдэв 9/), 5000);
+    await owner('PUT', 'topics/KP9new', {title: 'Шинээр нэмсэн сэдэв', published: true, order: 20, createdAt: 2, problems: []});
+    await owner('DELETE', 'topics/KP8');
+    // (Written from outside the teacher's page: owner() took the signatures away, the teacher's open page writes them again.)
+    const fresh = await until(async () => (await shows(/Шинээр нэмсэн сэдэв/)) && !(await shows(/Хадгалах сэдэв 8/)), 20000);
+    check('flow: kept: the fresh list replaces the kept one', fresh, await textOf(s.locator('main')));
+    await s.goto(B + '/');
+    await s.locator('header button[aria-label="Миний бүртгэл"]').click();
+    await s.locator('button', {hasText: 'Гарах'}).click();
+    await sleep(1500);
+    await s.goto(B + '/topics');
+    await s.locator('main').waitFor();
+    await sleep(2000);
+    const seen = await textOf(s.locator('main'));
+    check('flow: kept: a signed-out visitor sees none of the kept topics', /нэвтэрнэ үү/.test(seen) && !/Хадгалах сэдэв|Шинээр нэмсэн/.test(seen), seen);
+    await s.goto(B + '/');
+    await s.locator('main').waitFor();
+    await sleep(2000);
+    check('flow: kept: nor on Home', !(await shows(/Хадгалах сэдэв|Шинээр нэмсэн/)));
     const [a, T] = [o.A.idToken, o.T.idToken];
     const said = [await as(a, 'GET', 'topicSigs'), await as(null, 'GET', 'topicSigs'), await as(a, 'PUT', 'topicSigs/KP1', 'abc'), await as(T, 'PUT', 'topicSigs/KP1', 'x y'), await as(T, 'PUT', 'topicSigs/none', 'abc')];
     check('rules: topics\' signatures: students read, the teacher writes, only of topics there are', said.join() === '200,401,401,401,401', said.join());
     check('flow: kept: no page errors', !s.errs.length && !t.errs.length, [...s.errs, ...t.errs].join(' | '));
   } finally {
     for (const p of pages) await p.context().close().catch(() => {});
-    for (const id of ids) await owner('DELETE', `topics/${id}`);
+    for (const id of [...ids, 'KP9new']) await owner('DELETE', `topics/${id}`);
   }
 }
 
