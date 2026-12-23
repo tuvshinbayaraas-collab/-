@@ -3896,6 +3896,42 @@ async function studentsFlow(b, o) {
     const four = await open(t, '/admin?tab=students');
     check('flow: students kept: a new name shows on the other device, and stays', name && /Өөр Нэр/.test(await textOf(t.locator('main'))) && !four.some((x) => /^(users|topicProgress)/.test(x)), JSON.stringify({name, four}));
 
+    // A student hides their profile (and leaves the leaderboard) and closes the app before their mark is written, while
+    // the teacher's pages are away: what the teacher's device keeps of them is old, and nothing of it is published again.
+    const week = String(Date.now() - ((Date.now() - 144_000_000) % (7 * DAY)));
+    const onBoard = `leaderboard/${week}/1A/${A}`;
+    const keep = {};
+    for (const x of ['keys/1A', `results/${A}/1A`, onBoard, `people/${A}`]) keep[x] = await owner('GET', x);
+    const hide = async (p, set, gone) => {
+      for (const x of pages) await x.goto(`${B}/manifest.webmanifest`);
+      const was = (await owner('GET', `fresh/${A}`))?.u;
+      const said = [];
+      for (const k of set) said.push(await as(o.A.idToken, 'PUT', `users/${A}/prefs/${k}`, true));
+      for (const x of gone) if ((await as(o.A.idToken, 'DELETE', x)) !== 200) await owner('DELETE', x);
+      await open(p, '/admin?tab=students');
+      await sleep(1500);
+      const left = await Promise.all(gone.map((x) => owner('GET', x)));
+      const now = (await owner('GET', `fresh/${A}`))?.u;
+      return {said: said.join(), left, read: p.asked.includes(`users/${A}`), marked: !!now && now !== was};
+    };
+    await open(t, '/admin?tab=students');
+    const open1 = await until(() => owner('GET', `people/${A}`), (v) => !!v);
+    const h1 = await hide(t, ['profileHidden'], [`people/${A}`]);
+    check('flow: students kept: a profile hidden while the teacher was away is not put back in the directory', !!open1 && h1.said === '200' && h1.left[0] === null && h1.marked, JSON.stringify({open1: !!open1, ...h1}));
+    await owner('DELETE', `users/${A}/prefs/profileHidden`);
+    await owner('PUT', 'keys/1A', 'ABCDE'.repeat(6));
+    await owner('PUT', `results/${A}/1A/chkS`, {answers: 'ABCDE'.repeat(6), seconds: 600, at: Date.now()});
+    // (Twice: the first visit reads the record changed just above, the second shows the page has it kept.)
+    for (const x of pages) await x.goto(`${B}/manifest.webmanifest`);
+    await open(t, '/admin?tab=students');
+    await open(t, '/admin?tab=students');
+    const board1 = await until(() => owner('GET', onBoard), (v) => !!v);
+    const h2 = await hide(t, ['lbOff'], [onBoard]);
+    check('flow: students kept: off the leaderboard while the teacher was away: not put back on it', !!board1 && h2.said === '200' && h2.left[0] === null && h2.marked, JSON.stringify({board1: !!board1, ...h2}));
+    await owner('DELETE', `users/${A}/prefs/lbOff`);
+    for (const [x, v] of Object.entries(keep)) await (v === null ? owner('DELETE', x) : owner('PUT', x, v));
+    await open(t, '/admin?tab=students');
+
     const before = await keptHere(t);
     await t.goto(`${B}/`);
     await sleep(1000);
