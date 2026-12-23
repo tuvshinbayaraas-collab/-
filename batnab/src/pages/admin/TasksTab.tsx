@@ -1,3 +1,4 @@
+import ReadyButton from '../../components/ReadyButton';
 import {CheckCircle2, ChevronDown, ClipboardList, Lock, LockOpen, Megaphone, Plus, School, Send, Table2, Timer, Trash2, TriangleAlert, Vote as VoteIcon, X} from 'lucide-react';
 import {useState, type FormEvent} from 'react';
 import {assignmentState, assignmentTitle, beforeReset, dueLeft} from '../../lib/tasks';
@@ -344,9 +345,9 @@ function Announcements({picked}: {picked: string}) {
       <form onSubmit={submit} className="space-y-3 rounded-2xl bg-neutral-900 p-4 sm:p-5">
         <textarea value={text} maxLength={600} rows={3} onChange={(e) => setText(e.target.value)} placeholder="Жишээ: Маргааш 2-р цагт шалгалттай. Логарифмаа давтаарай!" className={`${field} resize-y`} aria-label="Зарлал" />
         <Targets value={to} onChange={setTo} />
-        <button disabled={busy || !text.trim()} className={primary}>
+        <ReadyButton submit busy={busy} missing={!text.trim() && 'Зарлалаа бичээрэй.'} className={primary}>
           <Send size={16} /> {busy ? 'Илгээж байна…' : 'Зарлах'}
-        </button>
+        </ReadyButton>
         <p className="text-xs text-neutral-500">Сурагчдын нүүр хуудсанд 3 долоо хоног харагдана. Сурагч хааж болно.</p>
       </form>
       {shown.length > 0 && (
@@ -448,9 +449,14 @@ function Polls({data, picked}: {data: AdminData; picked: string}) {
           </label>
         </div>
         <Targets value={to} onChange={setTo} />
-        <button disabled={busy || !ready} className="flex items-center gap-2 rounded-full bg-violet-500 px-5 py-2 text-sm font-semibold text-black hover:bg-violet-400 disabled:opacity-50">
+        <ReadyButton
+          submit
+          busy={busy}
+          missing={!ready && (q.trim() ? 'Хоёроос доошгүй сонголт бичих эсвэл «санаагаа бичиж болно»-г асаана.' : 'Асуултаа бичээрэй.')}
+          className="flex items-center gap-2 rounded-full bg-violet-500 px-5 py-2 text-sm font-semibold text-black hover:bg-violet-400 disabled:opacity-50"
+        >
           <VoteIcon size={16} /> {busy ? 'Илгээж байна…' : 'Асуулга илгээх'}
-        </button>
+        </ReadyButton>
         <p className="text-xs text-neutral-500">
           Хаах хүртэл сурагчдын нүүр хуудсанд гарна. Хоёроос доошгүй сонголт бичих эсвэл «санаагаа бичиж болно»-г асаана. Хариуг зөвхөн та харна.
           {ideas && ' Сурагч бүр 3 хүртэл санаа нэмж, дуртай сонголтдоо санал өгнө. Саналын тоог бүгд харна, хэн юу сонгосныг зөвхөн та харна. Сонголтгүй ч болно.'}

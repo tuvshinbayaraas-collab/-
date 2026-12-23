@@ -147,7 +147,7 @@ function FolderHead({folder, folders, problems}: {folder: BankFolder; folders: B
         </>
       ) : (
         <>
-          <h3 className="min-w-0 flex-1 truncate text-lg font-semibold">{folder.name}</h3>
+          <h3 className="min-w-0 flex-1 text-lg font-semibold [overflow-wrap:anywhere]">{folder.name}</h3>
           <button type="button" onClick={() => setName(folder.name)} className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-neutral-300 hover:bg-neutral-800">
             <Pencil size={14} /> Нэр солих
           </button>

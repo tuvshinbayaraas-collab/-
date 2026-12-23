@@ -26,20 +26,22 @@ export default function Make24({play}: {play: Play}) {
   const deal = (xs: number[]): Card[] => xs.map((n) => ({id: nextId.current++, v: q(n)}));
   const [k, setK] = useState(0);
   const [lad, setLad] = useState(() => ladder(play.start, 3));
-  const [nums, setNums] = useState(() => newPuzzle(daily ? levelOfSet(0) : Math.min(3, play.start), undefined, play.rngAt?.(0)));
+  const [nums, setNums] = useState(() => (play.queue?.[0] as number[] | undefined) ?? newPuzzle(daily ? levelOfSet(0) : Math.min(3, play.start), undefined, play.rngAt?.(0)));
   const [cards, setCards] = useState<Card[]>(() => deal(nums));
   const [history, setHistory] = useState<Card[][]>([]);
   const [sel, setSel] = useState<number | null>(null);
   const [op, setOp] = useState<Op | null>(null);
-  const [state, setState] = useState<'' | 'won' | 'wrong'>('');
+  const [state, setState] = useState<'' | 'won' | 'wrong' | 'way'>('');
   const [solved, setSolved] = useState(0);
+  // An operation pressed before a number: the line over the cards says what comes first.
+  const [first, setFirst] = useState(false);
   const g = grade(nums);
   // The four on the table when the time runs out go into the review with a way.
   const open = useRef(nums);
   open.current = state === 'won' ? [] : nums;
   useEffect(() => {
     play.onEnd(() => {
-      if (open.current.length) play.miss({q: `Сүүлийн тоонууд: ${open.current.join(', ')}`, right: wayFor(open.current)});
+      if (open.current.length) play.miss({q: `Сүүлийн тоонууд: ${open.current.join(', ')}`, right: wayFor(open.current), item: open.current});
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -59,10 +61,11 @@ export default function Make24({play}: {play: Play}) {
     setLad(next);
     const i = k + 1;
     setK(i);
-    return newPuzzle(daily ? levelOfSet(i) : next.level, nums, play.rngAt?.(i));
+    return (play.queue?.[i] as number[] | undefined) ?? newPuzzle(daily ? levelOfSet(i) : next.level, nums, play.rngAt?.(i));
   };
   const tap = (c: Card) => {
     if (state) return;
+    setFirst(false);
     // The card picked again: put down (and its operation with it).
     if (c.id === sel) {
       setSel(null);
@@ -83,8 +86,7 @@ export default function Make24({play}: {play: Play}) {
       setState('won');
       play.add(g);
       setSolved((n) => n + 1);
-      const xs = following(true);
-      setTimeout(() => fresh(xs), 900);
+      play.then(true, 900, () => fresh(following(true)));
     } else {
       setState('wrong');
       setTimeout(() => {
@@ -106,9 +108,9 @@ export default function Make24({play}: {play: Play}) {
     <div className="space-y-4">
       {/* One line, whatever it says: the cards under it stay put. */}
       <Fit nowrap className="h-5 text-center text-sm text-neutral-400">
-        {state === 'won' ? '24 боллоо!' : state === 'wrong' ? '24 болсонгүй. Дахиад оролдоорой.' : sel === null ? 'Тоогоо сонго' : op === null ? 'Үйлдлээ сонго' : 'Нөгөө тоогоо сонго'}
+        {state === 'won' ? '24 боллоо!' : state === 'wrong' ? '24 болсонгүй. Дахиад оролдоорой.' : state === 'way' ? 'Аргыг нь доороос хараарай' : first ? <span className="font-semibold text-amber-300">Эхлээд тоогоо сонго</span> : sel === null ? 'Тоогоо сонго' : op === null ? 'Үйлдлээ сонго' : 'Нөгөө тоогоо сонго'}
         <span className="ml-2 text-neutral-500">
-          · {GRADE[g]}, +{g} · бодсон: {solved}
+          · {play.free ? GRADE[g] : `${GRADE[g]}, +${g} · бодсон: ${solved}`}
         </span>
       </Fit>
       <div className={`grid grid-cols-2 gap-3 ${state === 'wrong' ? 'animate-[shake_.4s_ease-in-out]' : ''}`} role="group" aria-label="Тоонууд">
@@ -132,21 +134,20 @@ export default function Make24({play}: {play: Play}) {
           <button
             key={o}
             type="button"
-            onClick={() => sel !== null && !state && setOp(op === o ? null : o)}
-            disabled={sel === null || !!state}
+            onClick={() => (state ? undefined : sel === null ? setFirst(true) : setOp(op === o ? null : o))}
             aria-pressed={op === o}
             aria-label={{'+': 'Нэмэх', '−': 'Хасах', '×': 'Үржих', '÷': 'Хуваах'}[o]}
-            className={`press h-14 rounded-xl text-3xl font-bold disabled:opacity-40 ${op === o ? 'bg-amber-400 text-black' : 'bg-neutral-800 hover:bg-neutral-700'}`}
+            className={`press h-14 rounded-xl text-3xl font-bold ${op === o ? 'bg-amber-400 text-black' : sel === null ? 'bg-neutral-900 text-neutral-400' : 'bg-neutral-800 hover:bg-neutral-700'}`}
           >
             {o}
           </button>
         ))}
       </div>
       <div className="grid grid-cols-3 gap-2 text-sm font-medium">
-        <button type="button" onClick={undo} disabled={!history.length || !!state} className="flex items-center justify-center gap-1.5 rounded-full bg-neutral-800 py-2.5 hover:bg-neutral-700 disabled:opacity-40">
+        <button type="button" onClick={undo} disabled={!history.length || !!state} className="flex items-center justify-center gap-1.5 min-h-11 rounded-full bg-neutral-800 px-2 py-2 hover:bg-neutral-700 disabled:opacity-40">
           <Undo2 size={16} /> Буцаах
         </button>
-        <button type="button" onClick={() => !state && fresh(nums)} className="flex items-center justify-center gap-1.5 rounded-full bg-neutral-800 py-2.5 hover:bg-neutral-700">
+        <button type="button" onClick={() => !state && fresh(nums)} className="flex items-center justify-center gap-1.5 min-h-11 rounded-full bg-neutral-800 px-2 py-2 hover:bg-neutral-700">
           <RotateCcw size={16} /> Дахин
         </button>
         <button
@@ -154,12 +155,19 @@ export default function Make24({play}: {play: Play}) {
           onClick={() => {
             if (state) return;
             play.penalty(10);
-            play.miss({q: `Алгассан тоонууд: ${nums.join(', ')}`, right: wayFor(nums)});
-            fresh(following(false));
+            play.miss({q: `Алгассан тоонууд: ${nums.join(', ')}`, right: wayFor(nums), item: nums});
+            if (play.free) setState('way');
+            play.then(false, 0, () => fresh(following(false)));
           }}
-          className="flex items-center justify-center gap-1.5 rounded-full bg-neutral-800 py-2.5 hover:bg-neutral-700"
+          className="flex items-center justify-center gap-1.5 min-h-11 rounded-full bg-neutral-800 px-2 py-2 hover:bg-neutral-700"
         >
-          <SkipForward size={16} /> Алгасах
+          {play.free ? (
+            'Аргыг харах'
+          ) : (
+            <>
+              <SkipForward size={16} /> Алгасах
+            </>
+          )}
         </button>
       </div>
     </div>

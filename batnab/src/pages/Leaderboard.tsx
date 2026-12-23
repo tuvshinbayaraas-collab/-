@@ -75,7 +75,7 @@ export default function Leaderboard() {
           aria-expanded={rules}
           aria-label="Эрэмбийн дүрэм"
           title="Эрэмбийн дүрэм"
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${rules ? 'bg-blue-500/20 text-blue-200' : 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200'}`}
+          className={`hit flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${rules ? 'bg-blue-500/20 text-blue-200' : 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200'}`}
         >
           <CircleHelp size={20} />
         </button>
@@ -94,7 +94,7 @@ export default function Leaderboard() {
             role="tab"
             aria-selected={tab === t}
             onClick={() => pick(t)}
-            className={`rounded-full py-2 ${tab === t ? 'bg-blue-500/20 text-blue-100 ring-1 ring-blue-400/40' : 'text-neutral-400 hover:text-neutral-200'}`}
+            className={`min-h-11 rounded-full py-2 ${tab === t ? 'bg-blue-500/20 text-blue-100 ring-1 ring-blue-400/40' : 'text-neutral-400 hover:text-neutral-200'}`}
           >
             {label}
           </button>
@@ -161,7 +161,7 @@ export default function Leaderboard() {
                 </span>
                 <Link
                   href={`/test/${tab === 'test' ? test : (TESTS.find((t) => !taken.some((r) => r.test === t.id)) ?? TESTS[0]).id}`}
-                  className="flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-2 font-semibold text-black hover:bg-blue-400"
+                  className="flex min-h-11 items-center gap-1.5 rounded-full bg-blue-500 px-4 py-2 font-semibold text-black hover:bg-blue-400"
                 >
                   Тест эхлэх <ArrowRight size={16} />
                 </Link>

@@ -4,8 +4,7 @@ import GamePicture from '../components/GamePicture';
 import Loading from '../components/Loading';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import PageHeader from '../components/PageHeader';
-import {classTotals, dailyGame, GAMES, liveStreak, ubDay, untilMedals, useDailyBoard, useGameBoard, useStreak, useTry, type GameInfo} from '../lib/games';
-import {useClasses} from '../lib/classes';
+import {dailyGame, GAMES, liveStreak, standing, ubDay, untilMedals, useDailyBoard, useGameBoard, useMyScore, useStreak, useTry, type GameInfo} from '../lib/games';
 import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
 import {useSettings} from '../lib/settings';
@@ -114,18 +113,19 @@ function Daily() {
 }
 
 /**
- * One game as a short row: its picture, name, one line on how it goes, and one on the standings (the student's best, who leads
- * their class, the class that leads). Until the board is in the standings are a pulse, not «nobody played».
+ * One game as a short row: its picture, name, one line on how it goes, and one on the standings: the student's best, their place
+ * in the class and who leads it (only the class's scores are read; for the teacher, the one who leads). Until the board is
+ * in the standings are a pulse, not «nobody played».
  */
 function Tile({game}: {game: GameInfo}) {
   const session = useSession();
-  const classes = useClasses();
-  const board = useGameBoard(game.id);
-  const myClass = session.profile?.class;
-  const mine = board?.find((e) => e.uid === session.user?.uid)?.s;
-  const lead = board?.find((e) => !myClass || session.admin || e.cls === myClass);
-  const topClass = board ? classTotals(board)[0] : undefined;
-  const topName = topClass ? classes?.find((c) => c.id === topClass.cls)?.name : undefined;
+  const uid = session.user?.uid;
+  const myClass = session.admin ? undefined : session.profile?.class;
+  const board = useGameBoard(game.id, true, myClass ? {cls: myClass} : {top: 1});
+  const best = useMyScore(game.id, session.admin ? undefined : uid);
+  const mine = best ?? 0;
+  const lead = board?.[0];
+  const place = myClass && board && mine ? standing(board, uid, mine) : null;
   return (
     <li>
       {/* With big text the words go under the picture, which never squeezes them to a letter a line. */}
@@ -135,18 +135,14 @@ function Tile({game}: {game: GameInfo}) {
           <span className="block text-base font-bold leading-snug text-neutral-50">{game.title}</span>
           <span className="block text-sm leading-snug text-neutral-300">{game.short}</span>
           <span className="mt-0.5 block text-xs leading-snug text-neutral-300">
-            {board === null ? (
+            {board === null || (best === null && !session.admin) ? (
               <Pulse className="h-3.5 w-40 max-w-full" />
-            ) : !board.length ? (
-              'Энэ 14 хоногт тоглосон хүн алга'
             ) : !lead ? (
-              `${mine ? `Таны оноо: ${mine} · ` : ''}Ангид тань тоглосон хүн алга`
+              `${mine ? `Таны оноо: ${mine} · ` : ''}${myClass ? 'Ангиас тань тоглосон хүн алга' : 'Энэ 14 хоногт тоглосон хүн алга'}`
+            ) : place?.place === 1 ? (
+              `Таны оноо: ${mine} · ${place.others ? 'Ангидаа тэргүүлж байна' : 'Ангиасаа ганцаараа тоглосон'}`
             ) : (
-              <>
-                {mine ? `Таны оноо: ${mine} · ` : ''}
-                {`${session.admin || !myClass ? 'Тэргүүлж буй' : 'Ангидаа тэргүүлж буй'}: ${lead.name} (${lead.s})`}
-                {topClass && (topName ? ` · Тэргүүлж буй анги: ${topName}` : classes === null && <Pulse className="ml-2 h-3.5 w-10" />)}
-              </>
+              `${mine ? `Таны оноо: ${mine} · ` : ''}${place ? `Ангидаа ${place.place}-р байр · ` : ''}Тэргүүлэгч: ${lead.name} (${lead.s})`
             )}
           </span>
         </span>

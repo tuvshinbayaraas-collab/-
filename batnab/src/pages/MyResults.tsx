@@ -3,6 +3,7 @@ import {useEffect, useRef, useState} from 'react';
 import Loading from '../components/Loading';
 import {InactiveNote, LockedNote} from '../components/Notices';
 import PageHeader from '../components/PageHeader';
+import {ProgressChart, useWeeks} from '../components/Progress';
 import SkillBreakdown from '../components/SkillBreakdown';
 import {isPerfect, PerfectBadge, perfectText} from '../components/Perfect';
 import {formatDuration} from '../lib/attempt';
@@ -19,6 +20,16 @@ const FIRST = 6;
 
 /** Where a number will be while its key is still on the way. */
 const Pulse = ({className}: {className: string}) => <span aria-hidden className={`inline-block animate-pulse rounded bg-neutral-800 align-middle ${className}`} />;
+
+/** With no test this week yet: how the weeks before went (the page would say nothing till the first test). */
+function PastWeeks({uid}: {uid: string}) {
+  const weeks = useWeeks(uid, [], {});
+  return weeks?.length ? (
+    <div className="mt-6" data-past-weeks>
+      <ProgressChart points={weeks} />
+    </div>
+  ) : null;
+}
 
 export default function MyResults() {
   const session = useSession();
@@ -56,10 +67,11 @@ export default function MyResults() {
         <Loading what="Дүнг ачаалж байна…" small />
       ) : !results.length ? (
         <div className="mt-6">
-          <p className="type-sub">Одоогоор дүн алга.</p>
+          <p className="type-sub">Энэ долоо хоногт тест өгөөгүй байна.</p>
           <Link href="/" className="btn btn-main mt-3">
             Тест өгөх
           </Link>
+          {session.user && <PastWeeks uid={session.user.uid} />}
         </div>
       ) : (
         <>

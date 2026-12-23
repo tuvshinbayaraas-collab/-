@@ -1,4 +1,4 @@
-import {ArrowLeft, Ban, Check, ImageOff, Pencil, RotateCcw, Trash2, X} from 'lucide-react';
+import {ArrowLeft, Ban, Check, ImageOff, Pencil, Printer, RotateCcw, Trash2, X} from 'lucide-react';
 import {useState} from 'react';
 import Avatar from '../../components/Avatar';
 import {formatDuration} from '../../lib/attempt';
@@ -28,7 +28,7 @@ export default function StudentDetail({uid, data}: {uid: string; data: AdminData
     return (
       <div className="py-16 text-center text-neutral-400">
         Сурагч олдсонгүй.{' '}
-        <Link href="/admin?tab=students" className="text-blue-400 hover:underline">
+        <Link href="/admin?tab=students" className="hit text-blue-400 hover:underline">
           Сурагчид
         </Link>
       </div>
@@ -65,7 +65,7 @@ export default function StudentDetail({uid, data}: {uid: string; data: AdminData
       </Link>
       <section className="flex flex-wrap items-center gap-5 rounded-2xl bg-neutral-900 p-5">
         <Avatar name={shownName(p)} photo={p.photo} frame={p.frame} size={72} />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-48">
           {editing ? (
             <form
               onSubmit={(e) => {
@@ -114,7 +114,7 @@ export default function StudentDetail({uid, data}: {uid: string; data: AdminData
             </p>
           )}
           <p className="text-sm">
-            <Link href={`/u/${uid}`} className="text-blue-400 hover:underline">
+            <Link href={`/u/${uid}`} className="hit text-blue-400 hover:underline">
               Сурагчдад харагдах профайл
             </Link>
           </p>
@@ -139,6 +139,11 @@ export default function StudentDetail({uid, data}: {uid: string; data: AdminData
           )}
         </div>
         <div className="flex flex-wrap gap-2">
+          {!p.disabled && (
+            <Link href={`/admin/report?view=parents&s=${uid}`} className="flex items-center gap-2 rounded-full bg-neutral-800 px-4 py-1.5 text-sm font-medium hover:bg-neutral-700" data-for-parents>
+              <Printer size={15} /> Эцэг эхэд
+            </Link>
+          )}
           <button
             disabled={busy}
             onClick={() => act(() => setBlocked(uid, !p.disabled))}
@@ -182,7 +187,7 @@ export default function StudentDetail({uid, data}: {uid: string; data: AdminData
           <ul className="divide-y divide-neutral-800 rounded-2xl bg-neutral-900">
             {graded.map(({r, g}) => (
               <li key={`${r.test}/${r.id}`} className="flex items-center gap-3 px-4 py-2.5">
-                <Link href={`/review/${r.test}/${r.id}?u=${uid}`} className="min-w-0 flex-1 hover:underline">
+                <Link href={`/review/${r.test}/${r.id}?u=${uid}`} className="hit min-w-0 flex-1 hover:underline">
                   <span className="font-medium">{TESTS.find((t) => t.id === r.test)?.title}</span>
                   <span className="block text-sm text-neutral-400">
                     {formatDate(r.at)} • {formatDuration(r.seconds)}

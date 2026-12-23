@@ -105,7 +105,7 @@ export function PacksOffer({uid, have, quiet}: {uid: string; have: WordSet[]; qu
         data-packs-offer="folded"
       >
         <PackagePlus size={16} className="shrink-0 text-emerald-300" />
-        <span className="min-w-0 flex-1 truncate">1000 үгийн сан · 11-р анги</span>
+        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">1000 үгийн сан · 11-р анги</span>
         <ChevronDown size={16} className="shrink-0 text-neutral-500" />
       </button>
     );
@@ -121,18 +121,18 @@ export function PacksOffer({uid, have, quiet}: {uid: string; have: WordSet[]; qu
             {there ? `11-р ангийн 20 сэдвээс ${Math.min(there, PACK_COUNT)}-г нэмсэн. Үлдсэнийг нь нэмэх үү?` : '11-р ангийн 1000 үг, 20 сэдэв. Нэмбэл өдөр бүр хэдэн шинэ үг гарна.'}
           </p>
         </div>
-        <button type="button" onClick={() => fold(true)} aria-label="Хураах" aria-expanded className="-mr-1 -mt-1 shrink-0 rounded-full p-2 text-neutral-400 hover:bg-neutral-800">
+        <button type="button" onClick={() => fold(true)} aria-label="Хураах" aria-expanded className="hit -mr-1 -mt-1 shrink-0 rounded-full p-2 text-neutral-400 hover:bg-neutral-800">
           <ChevronUp size={18} />
         </button>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={addAll} disabled={!!busy} className="rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-black hover:bg-emerald-400 disabled:opacity-60" data-packs-offer-add>
+        <button type="button" onClick={addAll} disabled={!!busy} className="min-h-11 rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-black hover:bg-emerald-400 disabled:opacity-60" data-packs-offer-add>
           {busy || (there ? 'Үлдсэнийг нэмэх' : 'Бүгдийг нэмэх')}
         </button>
-        <button type="button" onClick={() => setSheet(true)} disabled={!!busy} className="rounded-full bg-neutral-800 px-4 py-2 text-sm font-semibold hover:bg-neutral-700 disabled:opacity-60" data-packs-offer-pick>
+        <button type="button" onClick={() => setSheet(true)} disabled={!!busy} className="min-h-11 rounded-full bg-neutral-800 px-4 py-2 text-sm font-semibold hover:bg-neutral-700 disabled:opacity-60" data-packs-offer-pick>
           Сэдэв сонгох
         </button>
-        <button type="button" onClick={() => fold(true)} className="rounded-full px-3 py-2 text-sm text-neutral-300 hover:bg-neutral-800" data-packs-offer-fold>
+        <button type="button" onClick={() => fold(true)} className="min-h-11 rounded-full px-3 py-2 text-sm text-neutral-300 hover:bg-neutral-800" data-packs-offer-fold>
           Хураах
         </button>
       </div>
@@ -363,7 +363,7 @@ function Students({picked, onPick}: {picked: Set<string>; onPick: (s: Set<string
           <li key={r.id}>
             <label className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-neutral-900">
               <input type="checkbox" checked={picked.has(r.id)} onChange={(e) => flip([r.id], e.target.checked)} className="h-4 w-4 accent-emerald-500" data-packs-student={r.login} />
-              <span className="min-w-0 flex-1 truncate text-sm">{r.name}</span>
+              <span className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">{r.name}</span>
               <span className="shrink-0 text-xs text-neutral-500">@{r.login}</span>
             </label>
           </li>

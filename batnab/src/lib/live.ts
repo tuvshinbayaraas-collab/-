@@ -1,6 +1,6 @@
 // A database path read live: null while loading (or with no path); on an error, what `parse` makes of nothing.
 import {onAuthStateChanged} from 'firebase/auth';
-import {onValue, ref} from 'firebase/database';
+import {equalTo, limitToLast, onValue, orderByChild, query, ref} from 'firebase/database';
 import {useEffect, useState, useSyncExternalStore} from 'react';
 import {auth, db} from './firebase';
 
@@ -27,13 +27,17 @@ export const onSignInChange = subscribeSignIn;
 /** Changes when someone else signs in or out (see above): a read keyed on it is made again then. */
 export const useSignIns = () => useSyncExternalStore(subscribeSignIn, () => signIns);
 
-export function useLive<T>(path: string | null | undefined, parse: (v: unknown) => T): T | null {
-  const key = `${useSignIns()}|${path}`;
+/** Only some of a path's entries (by a child the rules index): those where it is `is`, or the `last` highest. */
+export type Some = {by: string; is: string} | {by: string; last: number};
+
+export function useLive<T>(path: string | null | undefined, parse: (v: unknown) => T, some?: Some): T | null {
+  const key = `${useSignIns()}|${path}|${some ? JSON.stringify(some) : ''}`;
   const [state, setState] = useState<{key: string; value: T} | null>(null);
   useEffect(() => {
     if (!path) return;
+    const at = ref(db, path);
     return onValue(
-      ref(db, path),
+      !some ? at : query(at, orderByChild(some.by), 'is' in some ? equalTo(some.is) : limitToLast(some.last)),
       (s) => setState({key, value: parse(s.val())}),
       () => setState({key, value: parse(null)}),
     );

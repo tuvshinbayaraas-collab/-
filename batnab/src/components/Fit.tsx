@@ -1,4 +1,5 @@
 import {useLayoutEffect, useRef, type ReactNode} from 'react';
+import {useKatex} from './katexLoad';
 
 /**
  * Text that keeps to its box. The box's size is set from outside (a fixed height, or a share of one); a problem too long
@@ -21,6 +22,8 @@ export default function Fit({children, className = '', nowrap = false, min = 0.5
       t.style.fontSize = `${s}em`;
     }
   };
+  // Redrawn, and so measured again, when KaTeX arrives and the formulas inside take their size.
+  useKatex();
   useLayoutEffect(() => fit.current());
   useLayoutEffect(() => {
     const again = () => fit.current();

@@ -1,5 +1,6 @@
 import {ArrowLeft, Printer} from 'lucide-react';
 import {useEffect, useState} from 'react';
+import {useKatex} from '../components/katexLoad';
 import {CenterNote, LockedNote} from '../components/Notices';
 import {Rich} from '../components/TopicParts';
 import {useLive} from '../lib/live';
@@ -32,6 +33,8 @@ export default function PrintTopic({id}: {id: string}) {
   const [solutions, setSolutions] = useState(false);
   // Pictures still loading: printing waits for none.
   const [loading, setLoading] = useState<Set<string>>(new Set());
+  // Nor does it print before the formulas are drawn.
+  const math = useKatex().waiting;
   const track = (iid: string, done: boolean) =>
     setLoading((s) => {
       if (done ? !s.has(iid) : s.has(iid)) return s;
@@ -61,10 +64,10 @@ export default function PrintTopic({id}: {id: string}) {
           <h1 className="mr-auto font-semibold">Дасгалын хуудас хэвлэх</h1>
           <button
             onClick={() => print()}
-            disabled={loading.size > 0}
+            disabled={loading.size > 0 || math}
             className="flex items-center gap-2 rounded-full bg-blue-500 px-5 py-2 font-semibold text-black hover:bg-blue-400 disabled:bg-neutral-800 disabled:text-neutral-500"
           >
-            <Printer size={16} /> {loading.size ? `Зураг ачаалж байна (${loading.size})…` : 'Хэвлэх / PDF'}
+            <Printer size={16} /> {loading.size ? `Зураг ачаалж байна (${loading.size})…` : math ? 'Томьёо ачаалж байна…' : 'Хэвлэх / PDF'}
           </button>
         </div>
         <div className="flex flex-wrap gap-x-5 gap-y-2 text-neutral-300">

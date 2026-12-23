@@ -265,7 +265,7 @@ export function StatBody({x, keyed, asked, go, fold}: {x: ProblemStat; keyed?: s
   const missedNames = missed.map((a, i) => (
     <span key={a.s.uid}>
       {i > 0 && ', '}
-      <Link href={`/admin/student/${a.s.uid}`} className="text-neutral-200 hover:underline">
+      <Link href={`/admin/student/${a.s.uid}`} className="hit text-neutral-200 hover:underline">
         {a.s.profile.name}
       </Link>
     </span>

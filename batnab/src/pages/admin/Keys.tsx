@@ -131,7 +131,7 @@ export default function Keys({data, initial}: {data: AdminData; initial?: string
       <section className="rounded-2xl bg-neutral-900 p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <h2 className="flex items-center gap-2 text-lg font-semibold">
-            <KeyRound size={18} /> {info.title} — зөв хариултууд
+            <KeyRound size={18} /> {info.title}: зөв хариултууд
           </h2>
           <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${filled === info.count ? 'bg-green-500/15 text-green-300' : 'bg-neutral-800 text-neutral-300'}`}>
             {filled}/{info.count} бөглөсөн

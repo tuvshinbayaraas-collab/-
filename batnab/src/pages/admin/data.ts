@@ -6,17 +6,22 @@ import {awardEnglishMedals, seasonStart} from '../../lib/englishBoard';
 import {awardGameMedals, roundStart} from '../../lib/games';
 import {db} from '../../lib/firebase';
 import {sigOf} from '../../lib/keptLive';
-import {useSignIns} from '../../lib/live';
+import {sharedLive, useSignIns} from '../../lib/live';
 import {choiceAt, grade, percent, type Grade} from '../../lib/keys';
 import {compare, finishedWeeks, medalData, parseWeek, publicName, pubOf, weekKey, weekMedals, type Entry} from '../../lib/leaderboard';
 import {entryOf} from '../../lib/people';
 import {archiveOps, type History} from '../../lib/history';
 import {flatten, type Result} from '../../lib/results';
 import type {Profile} from '../../lib/session';
+import type {Stats} from '../../lib/stats';
 import {useSettings} from '../../lib/settings';
-import {readUser, useAllUsers} from '../../lib/students';
+import {readUser, staleUsers, useAllUsers} from '../../lib/students';
 import {inThisWeek, weekStart} from '../../lib/week';
 import {TESTS, testInfo, type TestInfo} from '../../tests';
+
+/** The class's weeks before and its days of practice, for the report: read once, so its tabs also open while the internet is gone. */
+export const useAllHistory = sharedLive('history', (v) => (v ?? {}) as Record<string, History>, {}).use;
+export const useAllDays = sharedLive('stats', (v) => (v ?? {}) as Record<string, Partial<Stats>>, {}).use;
 
 /** Where the class leaders' things were kept before: the teacher's page clears them away. */
 const LEGACY = ['doneBy', 'doneCount', 'helpAnswers'];
@@ -105,7 +110,7 @@ export function useAdminData() {
     const {users, admins, results, keys, leaderboard, error} = raw;
     if (!users || !admins || !results || !keys || !leaderboard || error || !settings?.leaderboard) return;
     const fixes = leaderboardFixes(users, admins, results, keys, leaderboard);
-    if (Object.keys(fixes).length) update(ref(db), fixes).catch(() => {});
+    if (Object.keys(fixes).length && !staleUsers(users, publishedIn(fixes))) update(ref(db), fixes).catch(() => {});
   }, [raw, settings?.leaderboard, settings?.photos]);
   // A finished 14-day round of the games: each game's top 3 get its medals, once (lib/games). Nothing is taken away.
   useEffect(() => {
@@ -162,6 +167,9 @@ export function useAdminData() {
         // What the class leaders' counts were kept in before (replaced by classWork, and their explanations going
         // straight to the asker): cleared away.
         legacy.forEach((x, i) => x?.exists() && (ops[old[i]] = null));
+        // (Not from a record that may be old: this runs again with the new one.)
+        // (Nor is the old clearing counted as done.)
+        if (staleUsers(users, publishedIn(ops))) return void (old.length && (legacyDone = false));
         return (Object.keys(ops).length ? update(ref(db), ops) : Promise.resolve()).then(() => picsSeen(pics));
       })
       .catch(() => {});
@@ -207,6 +215,12 @@ export function useAdminData() {
 }
 
 type Picture = {photo?: string; frame?: string};
+/** The students these writes publish something about (what is only removed doesn't count). */
+const publishedIn = (ops: Record<string, unknown>) =>
+  Object.entries(ops).flatMap(([path, v]) => {
+    const uid = v === null ? null : /^(?:people|pub|classRoster\/[^/]+|leaderboard\/[^/]+\/[^/]+)\/([^/]+)/.exec(path)?.[1];
+    return uid ? [uid] : [];
+  });
 const activeIn = (users: Record<string, Profile>, admins: Record<string, boolean>) => (uid: string) => !admins[uid] && typeof users[uid]?.username === 'string' && !users[uid].disabled;
 
 /** What this device last saw the pictures right for: the week, and each student's picture's signature. */

@@ -676,7 +676,7 @@ function ManageSheet({b, reads, onClose, onError}: {b: SharedBook; reads: Reads;
             <ul className="divide-y divide-neutral-800 text-sm" data-book-read-list>
               {read.map((r) => (
                 <li key={r.uid} className="flex items-center gap-2 py-1.5">
-                  <span className="min-w-0 flex-1 truncate">{nameOf(r.uid)}</span>
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{nameOf(r.uid)}</span>
                   <span className="text-xs text-neutral-500">{new Date(r.at).toLocaleDateString('mn-MN', {month: 'numeric', day: 'numeric'})}</span>
                   <span className="w-12 text-right tabular-nums">{r.p >= 99 ? 'Дууссан' : `${r.p}%`}</span>
                 </li>

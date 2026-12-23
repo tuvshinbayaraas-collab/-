@@ -1,5 +1,6 @@
 import {ArrowDown, ArrowUp, Check, ChevronLeft, Code2, Eye, EyeOff, Loader2, Plus, Trash2, Wand2} from 'lucide-react';
 import {useEffect, useState} from 'react';
+import ReadyButton from '../../components/ReadyButton';
 import CodeEditor, {CodeView} from '../../components/CodeEditor';
 import Loading from '../../components/Loading';
 import {Rich} from '../../components/TopicParts';
@@ -84,9 +85,9 @@ function ProblemList({problems, subs}: {problems: CodeProblem[]; subs: Record<st
         }}
       >
         <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={MAX_TITLE} placeholder="Шинэ бодлогын нэр, жишээ нь «A+B»" aria-label="Шинэ бодлогын нэр" className={`${field} min-w-0 flex-1`} />
-        <button type="submit" disabled={!title.trim()} className="flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50">
+        <ReadyButton submit missing={!title.trim() && 'Бодлогын нэрийг бичээрэй.'} className="flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black hover:bg-blue-400">
           <Plus size={15} /> Нэмэх
-        </button>
+        </ReadyButton>
       </form>
       {error && <p className="text-sm text-red-300">{error}</p>}
       {!problems.length ? (
@@ -98,7 +99,7 @@ function ProblemList({problems, subs}: {problems: CodeProblem[]; subs: Record<st
               <button type="button" onClick={() => go(p.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 font-bold text-sky-300">{i + 1}</span>
                 <span className="min-w-0">
-                  <span className="block truncate font-semibold">{p.title}</span>
+                  <span className="block font-semibold [overflow-wrap:anywhere]">{p.title}</span>
                   <span className="flex flex-wrap items-center gap-x-2 text-xs text-neutral-400">
                     {p.published ? (
                       <span className="flex items-center gap-1 text-green-300">
@@ -375,7 +376,7 @@ function Submissions({p, subs, data}: {p: CodeProblem; subs: Record<string, Reco
           {rows.map((r) => (
             <li key={r.uid} className="rounded-xl bg-neutral-900 px-3 py-2" data-code-sub={r.uid}>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-                <span className="min-w-0 flex-1 truncate font-medium">{r.name}</span>
+                <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{r.name}</span>
                 <span className={r.s.solved ? 'text-green-300' : 'text-amber-200'}>{r.s.solved ? 'Шийдсэн ✓' : `${r.s.best}/${r.s.total} тест`}</span>
                 <span className="text-xs text-neutral-500">{new Date(r.s.at).toLocaleString('mn-MN', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'})}</span>
                 <button type="button" onClick={() => setShown(shown === r.uid ? null : r.uid)} aria-expanded={shown === r.uid} className="rounded-full px-2.5 py-1 text-xs font-medium text-blue-300 hover:bg-neutral-800">

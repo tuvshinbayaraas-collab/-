@@ -84,7 +84,7 @@ export default function Code() {
             key={id}
             href={`/code?tab=${id}`}
             aria-current={tab === id ? 'page' : undefined}
-            className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 py-2 text-sm font-medium sm:px-3 ${tab === id ? 'bg-neutral-700 text-neutral-50' : 'text-neutral-400 hover:text-neutral-200'}`}
+            className={`flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 py-2 text-sm font-medium sm:px-3 ${tab === id ? 'bg-neutral-700 text-neutral-50' : 'text-neutral-400 hover:text-neutral-200'}`}
           >
             <span className="hidden sm:inline">{icon}</span> <span className="truncate">{label}</span>
           </Link>
@@ -241,7 +241,7 @@ function FullShell({title, onExit, actions, editor, panel, panelTitle, open, set
       data-code-full
     >
       <div className="flex h-12 shrink-0 items-center gap-1.5 border-b border-neutral-800 px-2">
-        <button type="button" onClick={onExit} aria-label="Бүтэн дэлгэцээс гарах" className="flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-sm text-neutral-300 hover:bg-neutral-800" data-full-exit>
+        <button type="button" onClick={onExit} aria-label="Бүтэн дэлгэцээс гарах" className="hit flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-sm text-neutral-300 hover:bg-neutral-800" data-full-exit>
           <Minimize2 size={16} /> <span className="hidden sm:inline">Гарах</span>
         </button>
         <p className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</p>
@@ -339,7 +339,7 @@ function Playground() {
     </label>
   );
   const runButton = (
-    <button type="button" onClick={() => void run()} disabled={busy} className="flex items-center gap-2 rounded-full bg-green-500 px-4 py-2 text-sm font-semibold text-black hover:bg-green-400 disabled:opacity-60 sm:px-5 sm:py-2.5" data-run>
+    <button type="button" onClick={() => void run()} disabled={busy} className="flex min-h-11 items-center gap-2 rounded-full bg-green-500 px-4 py-2 text-sm font-semibold text-black hover:bg-green-400 disabled:opacity-60 sm:px-5 sm:py-2.5" data-run>
       {busy ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />} {busy ? 'Ажиллаж байна…' : 'Ажиллуулах'}
     </button>
   );
@@ -376,7 +376,7 @@ function Playground() {
               setResult(null);
             }
           }}
-          className="flex items-center gap-1.5 rounded-full px-3 py-2.5 text-sm text-neutral-300 hover:bg-neutral-800"
+          className="flex min-h-11 items-center gap-1.5 rounded-full px-3 py-2.5 text-sm text-neutral-300 hover:bg-neutral-800"
         >
           <RotateCcw size={15} /> Шинэ
         </button>
@@ -392,7 +392,7 @@ function Playground() {
 /** «Бүтэн дэлгэц»: into the full-screen view. */
 function FullButton({onClick}: {onClick: () => void}) {
   return (
-    <button type="button" onClick={onClick} className="flex items-center gap-1.5 rounded-full px-3 py-2.5 text-sm text-neutral-300 hover:bg-neutral-800" data-full-enter>
+    <button type="button" onClick={onClick} className="flex min-h-11 items-center gap-1.5 rounded-full px-3 py-2.5 text-sm text-neutral-300 hover:bg-neutral-800" data-full-enter>
       <Maximize2 size={15} /> Бүтэн дэлгэц
     </button>
   );
@@ -645,7 +645,7 @@ function ProblemView({p, uid, sub}: {p: CodeProblem; uid: string | null; sub?: C
         </button>
       )}
       {uid && (
-        <button type="button" onClick={() => void go('send')} disabled={!!busy} className="flex items-center gap-2 rounded-full bg-green-500 px-4 py-2 text-sm font-semibold text-black hover:bg-green-400 disabled:opacity-60 sm:px-5 sm:py-2.5" data-send-code>
+        <button type="button" onClick={() => void go('send')} disabled={!!busy} className="flex min-h-11 items-center gap-2 rounded-full bg-green-500 px-4 py-2 text-sm font-semibold text-black hover:bg-green-400 disabled:opacity-60 sm:px-5 sm:py-2.5" data-send-code>
           {busy === 'send' ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Илгээх
         </button>
       )}

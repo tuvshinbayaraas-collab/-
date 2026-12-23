@@ -30,7 +30,7 @@ export function ClassBar({data, picked}: {data: AdminData; picked: string}) {
   const loose = data.students.filter((s) => !s.profile.class || !classes.some((c) => c.id === s.profile.class));
 
   const chip = (active: boolean) =>
-    `flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${active ? 'bg-blue-500 text-black' : 'bg-neutral-900 text-neutral-300 hover:bg-neutral-800'}`;
+    `flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors sm:min-h-0 ${active ? 'bg-blue-500 text-black' : 'bg-neutral-900 text-neutral-300 hover:bg-neutral-800'}`;
   return (
     <>
       {!classes.length ? (

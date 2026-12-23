@@ -12,7 +12,7 @@ export default function Ees({play}: {play: Play}) {
   const daily = !!play.rngAt;
   const [n, setN] = useState(0);
   const [lad, setLad] = useState(() => ladder(play.start));
-  const [it, setIt] = useState<Item>(() => itemAt(daily ? levelOfItem(0) : play.start, undefined, play.rngAt?.(0)));
+  const [it, setIt] = useState<Item>(() => (play.queue?.[0] as Item | undefined) ?? itemAt(daily ? levelOfItem(0) : play.start, undefined, play.rngAt?.(0)));
   const [picked, setPicked] = useState<number | null>(null);
   const busy = useRef(false);
 
@@ -24,21 +24,18 @@ export default function Ees({play}: {play: Play}) {
     if (good) play.add(it.level);
     else {
       play.penalty(4);
-      play.miss({q: it.q, your: `${LETTERS[i]}. ${it.choices[i]}`, right: `${LETTERS[it.right]}. ${it.choices[it.right]}`, why: it.why});
+      play.miss({q: it.q, your: `${LETTERS[i]}. ${it.choices[i]}`, right: `${LETTERS[it.right]}. ${it.choices[it.right]}`, why: it.why, item: it});
     }
     const next = climb(lad, good);
     play.reached(next.top);
     const k = n + 1;
-    setTimeout(
-      () => {
-        setN(k);
-        setLad(next);
-        setIt((x) => itemAt(daily ? levelOfItem(k) : next.level, x.q, play.rngAt?.(k)));
-        setPicked(null);
-        busy.current = false;
-      },
-      good ? 400 : 1600,
-    );
+    play.then(good, good ? 400 : 1600, () => {
+      setN(k);
+      setLad(next);
+      setIt((x) => (play.queue?.[k] as Item | undefined) ?? itemAt(daily ? levelOfItem(k) : next.level, x.q, play.rngAt?.(k)));
+      setPicked(null);
+      busy.current = false;
+    });
   };
   const chooseRef = useRef(choose);
   chooseRef.current = choose;
@@ -81,7 +78,8 @@ export default function Ees({play}: {play: Play}) {
           );
         })}
       </div>
-      {picked !== null && picked !== it.right && (
+      <p className="hidden text-center text-xs text-neutral-500 sm:block">Гараар: 1–5</p>
+      {picked !== null && picked !== it.right && !play.free && (
         <p className="rounded-xl bg-neutral-800/60 px-3 py-2 text-sm text-neutral-300">
           <MathText text={it.why} />
         </p>

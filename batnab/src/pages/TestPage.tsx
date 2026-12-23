@@ -1,5 +1,6 @@
 import {Clock, Eye, Flag, FlaskConical, RotateCcw} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
+import {loadKatex} from '../components/katexLoad';
 import Loading from '../components/Loading';
 import {CenterNote, InactiveNote, LockedNote, LoginButton} from '../components/Notices';
 import RollUp from '../components/RollUp';
@@ -29,6 +30,9 @@ import {skillOf, type Skill} from '../tests/skills';
 import ExamRunner, {ExamWait} from './ExamRunner';
 import {loadTest, testInfo} from '../tests';
 import type {Test} from '../tests/types';
+
+// Problems are sure to be shown here: KaTeX starts downloading with the page.
+void loadKatex();
 
 /** student: results are saved; trial: a guest trying the trial test; preview: the teacher looking at a test. */
 type Mode = 'student' | 'trial' | 'preview';

@@ -53,6 +53,8 @@ function perStudent<V>(path: string, what: What, name: string) {
   let wholeAt = 0;
   /** Asked for and not here yet. */
   const waiting = new Set<string>();
+  /** Asked for and refused: what is here of them may be old. */
+  const failed = new Set<string>();
   let ready = false;
   let visit = 0;
   const say = () => {
@@ -115,7 +117,7 @@ function perStudent<V>(path: string, what: What, name: string) {
       onValue(
         ref(db, `${path}/${uid}`),
         (s) => (take(uid, s.val()), waiting.delete(uid), say()),
-        () => (waiting.delete(uid), say()),
+        () => (failed.add(uid), waiting.delete(uid), say()),
       ),
     );
   };
@@ -200,6 +202,7 @@ function perStudent<V>(path: string, what: What, name: string) {
     marks = {};
     live.clear();
     waiting.clear();
+    failed.clear();
     whole = ready = false;
     wholeAt = 0;
     value = null;
@@ -223,7 +226,15 @@ function perStudent<V>(path: string, what: What, name: string) {
       listen();
     }
   });
-  return {subscribe, get: () => value, clear: () => box.clear(), read: (uid: string) => void (ready && !values.has(uid) && follow(uid))};
+  const stale = (from: unknown, uids: string[]) => {
+    // (Newer ones are already on their way to the page.)
+    if (from !== value) return true;
+    if (whole) return false;
+    const old = uids.filter((uid) => !live.has(uid) || waiting.has(uid) || failed.has(uid));
+    old.forEach(follow);
+    return old.length > 0;
+  };
+  return {stale, subscribe, get: () => value, clear: () => box.clear(), read: (uid: string) => void (ready && !values.has(uid) && follow(uid))};
 }
 
 const records = perStudent<Profile>('users', 'u', 'students');
@@ -234,6 +245,12 @@ const none = {subscribe: () => () => {}, get: () => null};
 export const useAllUsers = (on = true) => useSyncExternalStore(on ? records.subscribe : none.subscribe, on ? records.get : none.get) as Record<string, Profile> | null;
 /** A student none of these pages know of, who does have a record (made without a mark): read, so they do. */
 export const readUser = (uid: string) => records.read(uid);
+/**
+ * Before the teacher's page publishes something about these students from `users` (useAllUsers): true if a record of
+ * theirs may be old (a student who hid their profile and closed the app before the mark was written). Those only kept
+ * here are read, live from then on; don't write, `users` changes when they are here.
+ */
+export const staleUsers = (users: Record<string, Profile>, uids: string[]) => records.stale(users, uids);
 /** Every student's first answers (lib/topics useAllProgress). */
 export const useAnswers = (on: boolean) => useSyncExternalStore(on ? answers.subscribe : none.subscribe, on ? answers.get : none.get);
 

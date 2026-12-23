@@ -480,14 +480,6 @@
     size: A4;
     margin: 14mm;
   }
-  /* (A report with many columns: the paper lies on its side.) */
-  @page wide {
-    size: A4 landscape;
-    margin: 12mm;
-  }
-  .print-wide {
-    page: wide;
-  }
   :root {
     color-scheme: light !important; /* (or the paper's margins are black in the dark look) */
   }
@@ -595,6 +587,32 @@
     position: absolute;
     inset-block: min(0px, calc(50% - 22px));
     inset-inline: min(0px, calc(50% - 22px));
+  }
+}
+
+/* The teacher's pages on a phone: every button, list and field at least 44px under a finger. On a computer they stay
+   small, as a lot is on the screen at once. (Outside the layers, so it wins over a button's own height.) */
+@media (max-width: 639px) {
+  [data-teacher] :is(button, select, textarea, summary, a.flex, a.inline-flex, input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='hidden'])):not(.hit),
+  [data-teacher] label:has(> :is([type='checkbox'], [type='radio'])) {
+    min-height: 44px;
+  }
+  [data-teacher] button:not(.hit) {
+    min-width: 44px;
+  }
+  /* (the numbers and names of the tables) */
+  [data-teacher] :is(th, td) > a {
+    display: flex;
+    align-items: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  [data-teacher] :is(td, thead th) > a {
+    justify-content: center;
+  }
+  /* A sign alone in its button stays in the middle of it. */
+  [data-teacher] button[aria-label] > svg:only-child {
+    margin-inline: auto;
   }
 }
 

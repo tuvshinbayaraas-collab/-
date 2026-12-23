@@ -59,6 +59,16 @@ const PICTURES: Record<GameId, ReactNode> = {
       ))}
     </>
   ),
+  angle: (
+    <>
+      <path d="M10 48L25.3 35.1A20 20 0 0 1 30 48Z" fill={BLUE} fillOpacity="0.3" />
+      <path d="M25.3 35.1A20 20 0 0 1 30 48" fill="none" stroke={BLUE} strokeWidth="3" strokeLinecap="round" />
+      <path d="M55 48H10L48 16" fill="none" stroke={INK} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+      <text x="43" y="42" fontSize="15" fill={BLUE} {...words}>
+        x°
+      </text>
+    </>
+  ),
 };
 
 /** A game's picture, where the game itself is offered (a list, a mention: `GameIcon`). */

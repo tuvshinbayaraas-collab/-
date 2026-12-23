@@ -1,5 +1,6 @@
 import {Download} from 'lucide-react';
 import {useState} from 'react';
+import ReadyButton from '../../components/ReadyButton';
 import Switch, {SavedNote, useSavedNote} from '../../components/Switch';
 import {pushSupport} from '../../lib/push';
 import {hidePushBar, usePushBarHidden} from '../../lib/pushBar';
@@ -105,13 +106,13 @@ export default function SettingsTab({data}: {data: AdminData}) {
         </p>
         <h3 className="mt-4 text-sm font-semibold">Энэ долоо хоногийн дүнг хадгалж авах</h3>
         <p className="mt-1 text-sm text-neutral-400">Бүх оролдлогыг Excel-д нээгддэг CSV файлаар татна. Цэвэрлэгдэхээс өмнө татаж аваарай.</p>
-        <button
+        <ReadyButton
           onClick={() => download(`batnab-dun-${today}.csv`, resultsCsv(data))}
-          disabled={!data.results.length}
-          className="mt-3 flex items-center gap-2 rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50"
+          missing={!data.results.length && 'Энэ долоо хоногт тест өгсөн сурагч алга. Дүн ороод ирэхээр татаж болно.'}
+          className="mb-2 mt-3 flex items-center gap-2 rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400"
         >
           <Download size={16} /> CSV татах ({data.results.length})
-        </button>
+        </ReadyButton>
       </section>
 
       <BackupSection />

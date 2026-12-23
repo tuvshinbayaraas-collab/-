@@ -16,18 +16,28 @@ import {gradeOf, type AdminData, type Student} from './data';
 import {pctOf, topicScores} from './WeakTopics';
 
 const DAY = 86_400_000;
-export const cell = 'border border-neutral-700 px-2 py-1.5 print:border-neutral-400';
+export const cell = 'border border-neutral-700 px-2 py-1.5 print:border-neutral-400 print:py-0.5';
 const head = 'bg-neutral-900 text-left print:bg-neutral-100';
 
-type State = 'done' | 'late' | 'part' | 'not' | 'wait';
-type Row = ReturnType<typeof assignmentState> & {student: Student; state: State};
+type State = 'done' | 'late' | 'part' | 'short' | 'not' | 'wait';
+export type Row = ReturnType<typeof assignmentState> & {student: Student; state: State};
+export interface TaskRows {
+  a: Assignment;
+  title: string;
+  /** Its time is over. */
+  over: boolean;
+  rows: Row[];
+}
 /** In the order they are listed under an assignment: who still has to do it comes first. */
-const STATES: State[] = ['not', 'wait', 'part', 'late', 'done'];
-const WORDS: Record<State, string> = {not: 'Хийгээгүй', wait: 'Хараахан хийгээгүй', part: 'Эхэлсэн', late: 'Хоцорч хийсэн', done: 'Хийсэн'};
-const isDone = (r: Row) => r.state === 'done' || r.state === 'late';
+const STATES: State[] = ['not', 'short', 'wait', 'part', 'late', 'done'];
+export const WORDS: Record<State, string> = {not: 'Хийгээгүй', wait: 'Хараахан хийгээгүй', short: 'Дутуу', part: 'Эхэлсэн', late: 'Хоцорч хийсэн', done: 'Хийсэн'};
+export const isDone = (r: Row) => r.state === 'done' || r.state === 'late';
 
-/** The last month's assignments (as the students' own list), the newest first, each with the students it is for; null while loading. */
-export function useTaskRows(data: AdminData): {a: Assignment; title: string; rows: Row[]}[] | null {
+/**
+ * The assignments still open or over within the last month (as the students' own list), each with the students it is for: those
+ * due nearest to today first (one open until summer comes last). Null while loading.
+ */
+export function useTaskRows(data: AdminData): TaskRows[] | null {
   const now = useNow(60_000);
   const assignments = useAssignments();
   const topics = useTopics();
@@ -41,24 +51,41 @@ export function useTaskRows(data: AdminData): {a: Assignment; title: string; row
   for (const r of data.results) (results.get(r.uid) ?? results.set(r.uid, []).get(r.uid)!).push(r);
   return assignments
     .filter((a) => a.due > now - KEEP_DAYS * DAY)
-    .sort((a, b) => b.due - a.due)
+    .sort((a, b) => Math.abs(a.due - now) - Math.abs(b.due - now))
     .map((a) => ({
       a,
       title: assignmentTitle(a, topics),
+      over: a.due < now,
       rows: students
         .filter((s) => assignmentFor(a, topics, s.profile.class))
         .map((student): Row => {
           const st = assignmentState(a, topics, progress[student.uid], results.get(student.uid) ?? [], history?.[student.uid]);
-          return {...st, student, state: st.done ? (st.late ? 'late' : 'done') : st.count ? 'part' : a.due < now ? 'not' : 'wait'};
+          return {...st, student, state: st.done ? (st.late ? 'late' : 'done') : st.count ? (a.due < now ? 'short' : 'part') : a.due < now ? 'not' : 'wait'};
         }),
     }))
     .filter((t) => t.rows.length);
 }
 
+/** How far through a topic's problems: thin, under the numbers. */
+export function Bar({row}: {row: Row}) {
+  return (
+    <span className="mt-0.5 block h-1 overflow-hidden rounded-full bg-neutral-800 [print-color-adjust:exact] print:bg-neutral-300">
+      <span className={`block h-full rounded-full ${row.state === 'short' ? 'bg-red-400' : 'bg-[#3987e5]'}`} style={{width: `${row.total ? (row.count / row.total) * 100 : 0}%`}} />
+    </span>
+  );
+}
+
 /** A student's assignment in the table: a mark, or how many problems so far. */
 function Mark({row}: {row: Row}) {
-  if (row.state === 'part') return <span aria-label={`Эхэлсэн: ${row.total} бодлогоос ${row.count}`}>{`${row.count}/${row.total}`}</span>;
-  if (row.state === 'wait') return <span role="img" aria-label={WORDS.wait} className="mx-auto block h-1.5 w-1.5 rounded-full bg-neutral-500" />;
+  if (row.state === 'part' || row.state === 'short')
+    return (
+      <span role="img" aria-label={`${WORDS[row.state]}: ${row.total} бодлогоос ${row.count}`} className="mx-auto block w-14">
+        {row.count}/{row.total}
+        <Bar row={row} />
+        {row.state === 'short' && <span className="block text-xs leading-tight text-red-300 print:text-red-800">дутуу</span>}
+      </span>
+    );
+  if (row.state === 'wait') return <span role="img" aria-label={WORDS.wait} className="mx-auto block h-1.5 w-1.5 rounded-full bg-neutral-500 [print-color-adjust:exact]" />;
   if (row.state === 'not') return <X size={18} role="img" aria-label={WORDS.not} className="mx-auto text-red-400 print:text-red-700" />;
   return (
     <>
@@ -81,19 +108,38 @@ function Scroll({label, children}: {label: string; children: ReactNode}) {
   );
 }
 
+/** The problems of the topics given, answered of all: "54/200". */
+function solved(rows: Row[]) {
+  const all = rows.reduce((n, r) => n + r.total, 0);
+  return all ? `${rows.reduce((n, r) => n + r.count, 0)}/${all}` : '—';
+}
+
 const of = (picked: string, name: string) => (picked ? `${name} ангийн` : 'Бүх ангийн');
+
+/**
+ * The paper's width upright and on its side, in px. A table wider than that (its names on one line, no word of a title broken) is
+ * printed smaller, or its last columns would be cut at the edge; one that would be too small to read upright, on the side.
+ */
+const [UPRIGHT, SIDEWAYS] = [688, 1032];
 
 /** Everyone's, all the assignments at once. */
 export function TasksReport({data, picked, name}: {data: AdminData; picked: string; name: string}) {
   const tasks = useTaskRows(data);
   if (!tasks) return <Loading small />;
   const students = data.students.filter((s) => !s.profile.disabled);
+  const over = tasks.filter((t) => t.over).length;
+  // (A test has no problems counted one by one here.)
+  const counted = tasks.some((t) => t.rows.some((r) => r.total));
+  const longest = (words: string[]) => Math.max(0, ...words.map((w) => w.length));
+  const wide = longest(students.map((s) => s.profile.name)) * 7.6 + 190 + tasks.reduce((n, t) => n + Math.max(75, longest(t.title.split(/\s+/)) * 7.9 + 18), 0);
+  const side = UPRIGHT / wide < 0.72;
   return (
-    <section data-task-report className={`space-y-4 ${tasks.length > 6 ? 'print-wide' : ''}`}>
+    <section data-task-report className="space-y-4">
+      {wide > UPRIGHT && <style media="print">{`${side ? '@page {size: A4 landscape; margin: 12mm}' : ''} [data-task-report] {zoom: ${Math.floor(Math.min(1, (side ? SIDEWAYS : UPRIGHT) / wide) * 100) / 100}}`}</style>}
       <header>
         <h2 className="text-2xl font-bold">{of(picked, name)} даалгавар</h2>
         <p className="text-sm text-neutral-400 print:text-neutral-600">
-          {formatDate(Date.now())} · {students.length} сурагч · сүүлийн {KEEP_DAYS} хоногийн {tasks.length} даалгавар
+          {formatDate(Date.now())} · {students.length} сурагч · {tasks.length} даалгавар{over > 0 && ` (хугацаа нь дууссан: ${over})`}
         </p>
       </header>
       {!tasks.length ? (
@@ -113,14 +159,19 @@ export function TasksReport({data, picked, name}: {data: AdminData; picked: stri
                     Сурагч
                   </th>
                   <th scope="col" className={`${cell} text-center align-bottom`}>
-                    Нийт
+                    Дуусгасан
                   </th>
-                  {tasks.map(({a, title, rows}) => (
+                  {counted && (
+                    <th scope="col" className={`${cell} text-center align-bottom`}>
+                      Бодсон бодлого
+                    </th>
+                  )}
+                  {tasks.map(({a, title, over, rows}) => (
                     <th key={a.id} scope="col" className={`${cell} min-w-24 max-w-40 text-center print:min-w-0 align-bottom font-normal`}>
-                      <Link href={`/admin/report?task=${a.id}`} className="hit block font-semibold text-blue-300 [overflow-wrap:anywhere] hover:underline print:text-black">
+                      <Link href={`/admin/report?task=${a.id}`} className="hit block font-semibold text-blue-300 [overflow-wrap:anywhere] hover:underline print:text-black print:[overflow-wrap:break-word]">
                         {title}
                       </Link>
-                      <span className="block text-xs text-neutral-400 print:text-neutral-600">{dayLabel(a.due)}</span>
+                      <span className="block text-xs text-neutral-400 print:text-neutral-600">{dayLabel(a.due)} {over ? 'дууссан' : 'хүртэл'}</span>
                       <span className="block text-xs tabular-nums text-neutral-300 print:text-neutral-600">
                         {rows.filter(isDone).length}/{rows.length} хийсэн
                       </span>
@@ -138,6 +189,7 @@ export function TasksReport({data, picked, name}: {data: AdminData; picked: stri
                         {s.profile.name}
                       </th>
                       <td className={`${cell} text-center tabular-nums`}>{given.length ? `${given.filter(isDone).length}/${given.length}` : '—'}</td>
+                      {counted && <td className={`${cell} text-center tabular-nums`}>{solved(given)}</td>}
                       {mine.map((r, i) => (
                         <td key={tasks[i].a.id} className={`${cell} text-center tabular-nums`}>
                           {r && <Mark row={r} />}
@@ -157,9 +209,9 @@ export function TasksReport({data, picked, name}: {data: AdminData; picked: stri
               <X size={15} className="text-red-400 print:text-red-700" /> хийгээгүй, хугацаа нь өнгөрсөн
             </li>
             <li className="flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full bg-neutral-500" /> хийгээгүй, хугацаа нь болоогүй
+              <span className="h-1.5 w-1.5 rounded-full bg-neutral-500 [print-color-adjust:exact]" /> хийгээгүй, хугацаа нь болоогүй
             </li>
-            <li>3/8: 8 бодлогоос 3-ыг бодсон</li>
+            <li>3/8: 8 бодлогоос 3-ыг бодсон (зөв, бурууг тоолоогүй)</li>
             <li>хоосон: өгөөгүй даалгавар</li>
           </ul>
         </>
@@ -209,7 +261,7 @@ export function OneTaskReport({data, picked, name, id}: {data: AdminData; picked
   };
   const sorted = [...rows].sort((x, y) => STATES.indexOf(x.state) - STATES.indexOf(y.state) || x.student.profile.name.localeCompare(y.student.profile.name, 'mn'));
   const n = (s: State) => rows.filter((r) => r.state === s).length;
-  const sum = [`${n('done') + n('late')} хийсэн${n('late') ? ` (${n('late')} нь хоцорсон)` : ''}`, n('part') && `${n('part')} эхэлсэн`, `${n('not') + n('wait')} хийгээгүй`].filter(Boolean).join(', ');
+  const sum = [`${n('done') + n('late')} хийсэн${n('late') ? ` (${n('late')} нь хоцорсон)` : ''}`, n('part') && `${n('part')} эхэлсэн`, n('short') && `${n('short')} дутуу`, `${n('not') + n('wait')} хийгээгүй`].filter(Boolean).join(', ');
   return (
     <section data-one-task className="space-y-4">
       <header>
@@ -246,9 +298,9 @@ export function OneTaskReport({data, picked, name, id}: {data: AdminData; picked
                     {r.student.profile.name}
                   </th>
                   <td className={cell}>
-                    <span className={r.state === 'not' ? 'text-red-300 print:text-red-800' : r.state === 'late' ? 'text-amber-300 print:text-amber-800' : r.state === 'done' ? 'text-green-300 print:text-green-800' : ''}>{WORDS[r.state]}</span>
+                    <span className={r.state === 'not' || r.state === 'short' ? 'text-red-300 print:text-red-800' : r.state === 'late' ? 'text-amber-300 print:text-amber-800' : r.state === 'done' ? 'text-green-300 print:text-green-800' : ''}>{WORDS[r.state]}</span>
                     <span className="text-neutral-400 print:text-neutral-600">
-                      {r.state === 'part' && `, ${r.count}/${r.total} бодсон`}
+                      {(r.state === 'part' || r.state === 'short') && `, ${r.count}/${r.total} бодсон`}
                       {isDone(r) && r.at !== null && `, ${dayLabel(r.at)} ${clock(r.at)}`}
                     </span>
                   </td>
