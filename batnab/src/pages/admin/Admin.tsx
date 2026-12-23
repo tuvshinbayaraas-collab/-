@@ -1,5 +1,5 @@
 import {BarChart3, BookOpen, Bot, CalendarClock, ClipboardList, Code2, Footprints, KeyRound, Library, MessageCircleQuestion, PlayCircle, Printer, Settings2, Users} from 'lucide-react';
-import {useEffect, useMemo, useRef} from 'react';
+import {lazy, Suspense, useEffect, useMemo, useRef} from 'react';
 import {CenterNote, LockedNote} from '../../components/Notices';
 import {Link, useLocation} from '../../lib/router';
 import {useAgentTasks} from '../../lib/agents';
@@ -9,24 +9,45 @@ import {useSession} from '../../lib/session';
 import {ClassBar, forClass} from './Classes';
 import {useAdminData} from './data';
 import {useClassWorkFix} from './classWork';
-import AgentTab from './AgentTab';
-import BankTab from './BankTab';
-import VideoTab from './VideoTab';
-import CodeTab from './CodeTab';
-import Exams from './Exams';
-import Keys from './Keys';
-import LessonsTab from './LessonsTab';
-import Overview from './Overview';
-import QuestionsTab from './QuestionsTab';
-import Report from './Report';
-import SettingsTab from './SettingsTab';
-import StudentDetail from './StudentDetail';
-import TasksTab from './TasksTab';
-import Students from './Students';
-import TopicEditor from './TopicEditor';
-import TopicsTab from './TopicsTab';
 import Loading from '../../components/Loading';
 import {kickOnOpen} from '../../lib/pushKick';
+
+// Each part of the dashboard comes down when it is opened (a tab's from the moment it is pointed at).
+const PARTS = {
+  overview: () => import('./Overview'),
+  exams: () => import('./Exams'),
+  students: () => import('./Students'),
+  topics: () => import('./TopicsTab'),
+  bank: () => import('./BankTab'),
+  video: () => import('./VideoTab'),
+  lessons: () => import('./LessonsTab'),
+  code: () => import('./CodeTab'),
+  tasks: () => import('./TasksTab'),
+  questions: () => import('./QuestionsTab'),
+  keys: () => import('./Keys'),
+  agent: () => import('./AgentTab'),
+  settings: () => import('./SettingsTab'),
+  student: () => import('./StudentDetail'),
+  topic: () => import('./TopicEditor'),
+  report: () => import('./Report'),
+};
+const Overview = lazy(PARTS.overview);
+const Exams = lazy(PARTS.exams);
+const Students = lazy(PARTS.students);
+const TopicsTab = lazy(PARTS.topics);
+const BankTab = lazy(PARTS.bank);
+const VideoTab = lazy(PARTS.video);
+const LessonsTab = lazy(PARTS.lessons);
+const CodeTab = lazy(PARTS.code);
+const TasksTab = lazy(PARTS.tasks);
+const QuestionsTab = lazy(PARTS.questions);
+const Keys = lazy(PARTS.keys);
+const AgentTab = lazy(PARTS.agent);
+const SettingsTab = lazy(PARTS.settings);
+const StudentDetail = lazy(PARTS.student);
+const TopicEditor = lazy(PARTS.topic);
+const Report = lazy(PARTS.report);
+const fetchPart = (id: keyof typeof PARTS) => void PARTS[id]().catch(() => {});
 
 const TABS = [
   {id: 'overview', label: 'Анализ', icon: BarChart3},
@@ -62,6 +83,12 @@ export default function Admin({student, topic, report}: {student?: string; topic
     const box = nav.current;
     if (el && box && (el.offsetLeft < box.scrollLeft || el.offsetLeft + el.offsetWidth > box.scrollLeft + box.clientWidth)) box.scrollTo({left: el.offsetLeft - box.clientWidth / 2 + el.offsetWidth / 2});
   }, [where, session.admin]);
+  // The part's code comes alongside the students' data, not after it.
+  const tab = TABS.find((t) => t.id === query.get('tab'))?.id ?? 'overview';
+  const part = student ? 'student' : report ? 'report' : topic ? 'topic' : tab;
+  useEffect(() => {
+    if (session.admin) fetchPart(part);
+  }, [session.admin, part]);
   const questions = useAllQuestions();
   const unanswered = (questions ?? []).filter((q) => !q.reply && data?.students.some((s) => s.uid === q.uid)).length;
   // The agents' work waiting for the teacher's say.
@@ -71,7 +98,6 @@ export default function Admin({student, topic, report}: {student?: string; topic
   if (!session.user) return <LockedNote title="Багшийн самбар" text="Багшийн бүртгэлээр нэвтэрнэ үү." />;
   if (!session.admin) return <CenterNote title="Энэ хуудсыг зөвхөн багш харна" />;
 
-  const tab = TABS.find((t) => t.id === query.get('tab'))?.id ?? 'overview';
   return (
     <div className="mx-auto max-w-5xl py-4">
       <div className="flex flex-wrap items-center gap-3 print:hidden">
@@ -90,6 +116,8 @@ export default function Admin({student, topic, report}: {student?: string; topic
             <Link
               key={t.id}
               href={`/admin?tab=${t.id}`}
+              onPointerEnter={() => fetchPart(t.id)}
+              onFocus={() => fetchPart(t.id)}
               aria-current={active ? 'page' : undefined}
               className={`relative -mb-px flex min-w-[4.25rem] shrink-0 flex-col items-center gap-1 border-b-2 px-2 py-2 text-xs font-medium sm:min-w-0 sm:flex-row sm:gap-2 sm:px-3 sm:py-2.5 sm:text-sm ${active ? 'border-blue-500 text-neutral-50' : 'border-transparent text-neutral-400 hover:text-neutral-200'}`}
             >
@@ -106,41 +134,43 @@ export default function Admin({student, topic, report}: {student?: string; topic
       </nav>
       {error && <p className="mt-4 rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-300">Өгөгдөл уншихад алдаа гарлаа: {error}</p>}
       <div className="mt-5">
-        {!data || !all ? (
-          <Loading small />
-        ) : student ? (
-          <StudentDetail uid={student} data={all} />
-        ) : report ? (
-          <Report data={data} picked={picked} />
-        ) : topic ? (
-          <TopicEditor id={topic} data={data} />
-        ) : tab === 'tasks' ? (
-          <TasksTab data={data} picked={picked} />
-        ) : tab === 'questions' ? (
-          <QuestionsTab data={data} />
-        ) : tab === 'topics' ? (
-          <TopicsTab data={data} />
-        ) : tab === 'exams' ? (
-          <Exams data={data} test={query.get('test') ?? undefined} />
-        ) : tab === 'students' ? (
-          <Students data={data} all={all} picked={picked} />
-        ) : tab === 'keys' ? (
-          <Keys data={data} initial={query.get('test') ?? undefined} />
-        ) : tab === 'bank' ? (
-          <BankTab />
-        ) : tab === 'video' ? (
-          <VideoTab />
-        ) : tab === 'lessons' ? (
-          <LessonsTab data={data} />
-        ) : tab === 'code' ? (
-          <CodeTab data={data} />
-        ) : tab === 'agent' ? (
-          <AgentTab />
-        ) : tab === 'settings' ? (
-          <SettingsTab data={data} />
-        ) : (
-          <Overview data={data} test={query.get('test') ?? undefined} />
-        )}
+        <Suspense fallback={<Loading small />}>
+          {!data || !all ? (
+            <Loading small />
+          ) : student ? (
+            <StudentDetail uid={student} data={all} />
+          ) : report ? (
+            <Report data={data} picked={picked} />
+          ) : topic ? (
+            <TopicEditor id={topic} data={data} />
+          ) : tab === 'tasks' ? (
+            <TasksTab data={data} picked={picked} />
+          ) : tab === 'questions' ? (
+            <QuestionsTab data={data} />
+          ) : tab === 'topics' ? (
+            <TopicsTab data={data} />
+          ) : tab === 'exams' ? (
+            <Exams data={data} test={query.get('test') ?? undefined} />
+          ) : tab === 'students' ? (
+            <Students data={data} all={all} picked={picked} />
+          ) : tab === 'keys' ? (
+            <Keys data={data} initial={query.get('test') ?? undefined} />
+          ) : tab === 'bank' ? (
+            <BankTab />
+          ) : tab === 'video' ? (
+            <VideoTab />
+          ) : tab === 'lessons' ? (
+            <LessonsTab data={data} />
+          ) : tab === 'code' ? (
+            <CodeTab data={data} />
+          ) : tab === 'agent' ? (
+            <AgentTab />
+          ) : tab === 'settings' ? (
+            <SettingsTab data={data} />
+          ) : (
+            <Overview data={data} test={query.get('test') ?? undefined} />
+          )}
+        </Suspense>
       </div>
     </div>
   );

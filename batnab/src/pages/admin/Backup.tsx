@@ -1,7 +1,8 @@
 import {DatabaseBackup, Download, Loader2, Upload} from 'lucide-react';
-import {useRef, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import Sheet from '../../components/Sheet';
 import {lastBackup, makeBackup, markBackedUp, partCounts, PARTS, readBackup, restoreBackup, type Backup, type PartId} from '../../lib/backup';
+import {watchTopics} from '../../lib/topics';
 import {download, timeAgo} from './data';
 
 const DAY = 86_400_000;
@@ -103,6 +104,8 @@ function Restore({file, onClose, onDone}: {file: Backup; onClose: () => void; on
   const [chosen, setChosen] = useState<Set<PartId>>(() => new Set(counts.topics ? ['topics'] : []));
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
+  // (Topics put back get their signatures right away: students' devices go by them.)
+  useEffect(watchTopics, []);
   const toggle = (id: PartId) =>
     setChosen((s) => {
       const n = new Set(s);

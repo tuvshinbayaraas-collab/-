@@ -7,7 +7,7 @@ import {forClass} from '../../lib/live';
 import {clock, dayLabel, useNow} from '../../lib/time';
 import {attemptTime, timeText, topicTimeKey, useAllTimeOn, type TimeOn} from '../../lib/timeOn';
 import {closePoll, createPoll, deleteIdea, deletePoll, entries, MAX_OPTIONS, pickers, picks, TOP, useIdeas, usePicks, usePolls, useVotes, type Poll, type Vote} from '../../lib/polls';
-import {problemNo, useAllProgress, useTopics, type Topic} from '../../lib/topics';
+import {problemNo, useAllProgress, useLiveTopics, type Topic} from '../../lib/topics';
 import type {Assignment} from '../../lib/classroom';
 import type {Result} from '../../lib/results';
 import {TESTS} from '../../tests';
@@ -97,7 +97,7 @@ function timeFor(a: Assignment, topics: Topic[] | null, mine: Record<string, Tim
 function Assignments({data, picked}: {data: AdminData; picked: string}) {
   const now = useNow(60_000);
   const assignments = useAssignments();
-  const topics = useTopics();
+  const topics = useLiveTopics();
   const progress = useAllProgress();
   const classes = useClasses() ?? [];
   const [kind, setKind] = useState<'topic' | 'test'>('topic');

@@ -5,6 +5,7 @@ import {useSyncExternalStore} from 'react';
 import {db} from './firebase';
 import {outOfClass} from './lead';
 import {sharedLive} from './live';
+import {changed} from './students';
 
 export interface ClassInfo {
   id: string;
@@ -34,7 +35,7 @@ export async function createClass(name: string, members: string[]) {
   const n = cleanName(name);
   if (!n) throw new Error('Ангийн нэрээ оруулна уу.');
   const id = push(ref(db, 'classes')).key!;
-  await update(ref(db), {[`classes/${id}`]: {name: n, createdAt: serverTimestamp()}, ...Object.fromEntries(members.map((uid) => [`users/${uid}/class`, id]))});
+  await update(ref(db), {...changed(members, 'u'), [`classes/${id}`]: {name: n, createdAt: serverTimestamp()}, ...Object.fromEntries(members.map((uid) => [`users/${uid}/class`, id]))});
   return id;
 }
 
@@ -57,6 +58,7 @@ export async function deleteClass(id: string, members: string[]) {
     [`classRoster/${id}`]: null,
     [`classDays/${id}`]: null,
     [`helpQueue/${id}`]: null,
+    ...changed(members, 'u'),
     ...Object.fromEntries(members.map((uid) => [`users/${uid}/class`, null])),
   });
 }
@@ -65,7 +67,7 @@ export async function deleteClass(id: string, members: string[]) {
 export async function moveToClass(uid: string, id: string | null) {
   const now = (await get(ref(db, `users/${uid}/class`))).val() ?? null;
   if (now === id) return;
-  return update(ref(db), {...(await outOfClass(uid, now)), [`users/${uid}/class`]: id});
+  return update(ref(db), {...(await outOfClass(uid, now)), ...changed([uid], 'u'), [`users/${uid}/class`]: id});
 }
 
 // The class the teacher has picked on this device ('' = all classes).

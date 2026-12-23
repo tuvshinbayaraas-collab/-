@@ -39,6 +39,7 @@ import {useSession} from '../lib/session';
 import {useNow} from '../lib/time';
 import {LETTER_CODES, LETTER_LABELS, lettersOf, normalize, problemNo, useTopics, type Letter} from '../lib/topics';
 import Loading from '../components/Loading';
+import {useAllUsers} from '../lib/students';
 
 /** /live: the teacher runs the quiz (on the board), a student plays it on their phone. */
 export default function Live() {
@@ -311,7 +312,7 @@ function Board({quiz}: {quiz: LiveQuiz}) {
   const teamRanks = teamRanking(players, scores, quiz.teams);
   const close = () => confirm('Тэмцээнийг хаах уу? Оноо, хариултууд устна.') && void run(closeLive);
   // Teams: whoever joins is put in one here (their class's, or the smallest), once.
-  const users = useLive(quiz.teamBy === 'class' ? 'users' : null, (v) => (v ?? {}) as Record<string, {class?: string}>);
+  const users = useAllUsers(quiz.teamBy === 'class');
   const placing = useRef(new Set<string>());
   useEffect(() => {
     if (!quiz.teams || (quiz.teamBy === 'class' && !users)) return;

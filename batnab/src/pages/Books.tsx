@@ -60,6 +60,7 @@ import {Link, navigate, useLocation} from '../lib/router';
 import {useSession} from '../lib/session';
 import {useTheme} from '../lib/theme';
 import type {FoliateView, RelocateDetail, SearchHit, TocItem} from '../vendor/foliate-js/view';
+import {useAllUsers} from '../lib/students';
 
 /**
  * /books «Ном»: the teacher's books for the class (lib/books). The teacher adds them and sees who has read how far;
@@ -581,7 +582,7 @@ function StarButton({title, count, mine, onToggle}: {title: string; count: numbe
 
 /** The teacher's sheet for a book: their word on it for the class, who has read how far (and who hasn't begun), delete. */
 function ManageSheet({b, reads, onClose, onError}: {b: SharedBook; reads: Reads; onClose: () => void; onError: (e: string) => void}) {
-  const users = useLive('users', (v) => (v ?? {}) as Record<string, {name?: string; username?: string; disabled?: boolean}>);
+  const users = useAllUsers();
   const admins = useLive('admins', (v) => (v ?? {}) as Record<string, boolean>);
   const [title, setTitle] = useState(b.title);
   const [about, setAbout] = useState(b.about ?? '');

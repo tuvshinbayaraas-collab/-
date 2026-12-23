@@ -17,6 +17,7 @@ import {useSession, type Profile} from '../lib/session';
 import {topicTimeKey, useTimeOn} from '../lib/timeOn';
 import {forClassOf, problemNo, readKey, useAllMarks, useAllProgress, useMarks, useProgress, useRounds, useTopics, verdict, type Problem, type Topic} from '../lib/topics';
 import Loading from '../components/Loading';
+import {useAllUsers} from '../lib/students';
 
 // Бодоо comes after the page is on screen (its code and what it reads are not needed to read or solve a problem).
 const TopicBuddy = lazy(() => import('../components/FloatBuddy').then((m) => ({default: m.TopicBuddy})));
@@ -444,7 +445,7 @@ function TopicMap(props: {
  * most wrong first (then the larger share wrong, then in order). Null while loading, or when not asked for.
  */
 function useMisses(t: Topic | undefined, on: boolean) {
-  const users = useLive(on ? 'users' : null, (v) => (v ?? {}) as Record<string, Profile | null>);
+  const users = useAllUsers(on);
   const admins = useLive(on ? 'admins' : null, (v) => (v ?? {}) as Record<string, unknown>);
   const keys = useLive(on && t ? `topicKeys/${t.id}` : null, (v) => (v ?? {}) as Record<string, string>);
   const progress = useAllProgress(on);

@@ -26,6 +26,7 @@ import {useSession} from './session';
 import {useSettings} from './settings';
 import {clock, dayLabel, serverNow, useNow} from './time';
 import {problemNo, useAllMarks, useAllProgress, useAllTopicKeys, useMarks, useProgress, useTopics, verdict} from './topics';
+import {useAllUsers} from './students';
 
 export type NoteKind = 'task' | 'due' | 'news' | 'exam' | 'mark' | 'reply' | 'medal' | 'live' | 'question' | 'check' | 'unlock' | 'duel';
 
@@ -193,7 +194,7 @@ function useTeacherNotes(on: boolean): Note[] | null {
   const progress = useAllProgress(on);
   const marks = useAllMarks(on);
   const keys = useAllTopicKeys(on);
-  const users = useLive(on ? 'users' : null, (v) => (v ?? {}) as Record<string, {name?: string; disabled?: boolean}>);
+  const users = useAllUsers(on);
   const reports = useAllReports(on);
   if (!on) return [];
   if (!questions || !topics || !progress || !marks || !keys || !users) return null;

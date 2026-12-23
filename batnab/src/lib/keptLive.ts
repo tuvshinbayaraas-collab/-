@@ -32,6 +32,7 @@ export function keptLive<T>(path: string, sigs: string, parse: (v: unknown) => T
   let value: T | null = null;
   let turn = 0;
   let whole = false;
+  let came = false;
   let stops: (() => void)[] = [];
   const listeners = new Set<() => void>();
   const say = (v: T | null) => {
@@ -41,7 +42,8 @@ export function keptLive<T>(path: string, sigs: string, parse: (v: unknown) => T
   const all = () => {
     if (whole) return;
     whole = true;
-    stops.push(onValue(ref(db, path), (s) => say(parse(s.val())), () => say(refused)));
+    const arrived = (v: T) => ((came = true), say(v));
+    stops.push(onValue(ref(db, path), (s) => arrived(parse(s.val())), () => arrived(refused)));
   };
   const take = async (now: Record<string, string> | null) => {
     // (Once the whole is being read, it stays so for the visit: it is there already, and live.)
@@ -70,6 +72,7 @@ export function keptLive<T>(path: string, sigs: string, parse: (v: unknown) => T
     stops.forEach((f) => f());
     turn++;
     whole = false;
+    came = false;
     stops = [onValue(ref(db, sigs), (s) => void take(s.val()).catch(all), () => say(refused))];
   };
   let on = false;
@@ -85,7 +88,11 @@ export function keptLive<T>(path: string, sigs: string, parse: (v: unknown) => T
     listeners.add(l);
     return () => listeners.delete(l);
   };
-  return {subscribe, get: () => value};
+  /** The whole of it read live from now on (a page that edits it), whatever is kept here. */
+  const readWhole = () => {
+    if (on) all();
+  };
+  return {subscribe, get: () => value, readWhole, getWhole: () => (came ? value : null)};
 }
 
 /** The teacher's page: the signatures kept as the records are, from now until it is stopped. */

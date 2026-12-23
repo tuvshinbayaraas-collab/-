@@ -2,7 +2,7 @@ import {ArrowDown, ArrowUp, BookOpen, ChevronRight, ClipboardCheck, Plus, Zap} f
 import {useState} from 'react';
 import {useClasses} from '../../lib/classes';
 import {Link, navigate} from '../../lib/router';
-import {createTopic, setTopicOrder, useAllMarks, useAllProgress, useTopics} from '../../lib/topics';
+import {createTopic, setTopicOrder, useAllMarks, useAllProgress, useLiveTopics} from '../../lib/topics';
 import type {AdminData} from './data';
 import {waitingIn} from './TopicCheck';
 import {useAllTopicKeys} from './WeakTopics';
@@ -10,7 +10,7 @@ import Loading from '../../components/Loading';
 
 /** The teacher's topics: each with its lesson and problems; drafts stay hidden from students. */
 export default function TopicsTab({data}: {data: AdminData}) {
-  const topics = useTopics();
+  const topics = useLiveTopics();
   const classes = useClasses() ?? [];
   const progress = useAllProgress();
   const marks = useAllMarks();
