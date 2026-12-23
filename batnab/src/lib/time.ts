@@ -32,10 +32,11 @@ export const clock = (ts: number) => {
   return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
-/** "10.16 (Ба)" in the device's time. */
+/** "10.16 (Ба)" in the device's time; the year too when the day is so far off that it would be taken for another year's. */
 export const dayLabel = (ts: number) => {
   const d = new Date(ts);
-  return `${pad(d.getMonth() + 1)}.${pad(d.getDate())} (${WEEKDAYS[d.getDay()]})`;
+  const year = Math.abs(ts - Date.now()) > 150 * 86_400_000 ? `${d.getFullYear()}.` : '';
+  return `${year}${pad(d.getMonth() + 1)}.${pad(d.getDate())} (${WEEKDAYS[d.getDay()]})`;
 };
 
 /** "2 өдөр 3 цаг", "1 цаг 5 мин", "12 мин", "40 сек". */

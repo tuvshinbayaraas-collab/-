@@ -161,7 +161,7 @@ function Group({qs, names, data}: {qs: Question[]; names: Map<string, string>; d
     <li className={`rounded-2xl bg-neutral-900 p-4 ${open.length ? 'ring-1 ring-sky-400/40' : ''}`}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
         <Users size={16} className="shrink-0 text-sky-300" />
-        <Link href={where} className="-my-1 min-w-0 truncate py-1 font-semibold text-blue-300 hover:underline">
+        <Link href={where} className="hit min-w-0 font-semibold text-blue-300 [overflow-wrap:anywhere] hover:underline">
           {first.ctx.label}
         </Link>
         <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-xs text-sky-200">
@@ -266,7 +266,7 @@ function Item({q, name, data}: {q: Question; name: string; data: AdminData}) {
           {name}
         </Link>
         <span className="text-neutral-600">·</span>
-        <Link href={where} className="-my-1 min-w-0 truncate py-1 text-blue-300 hover:underline">
+        <Link href={where} className="hit min-w-0 text-blue-300 [overflow-wrap:anywhere] hover:underline">
           {q.ctx.label}
         </Link>
         <span className="ml-auto text-xs text-neutral-500">{formatDate(q.at)}</span>

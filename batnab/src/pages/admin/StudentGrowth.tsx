@@ -40,7 +40,7 @@ export default function StudentGrowth({uid, data}: {uid: string; data: AdminData
                 const pct = pctOf(s.right, s.judged);
                 return (
                   <li key={s.topic.id} className="flex items-center gap-3">
-                    <span className="min-w-0 flex-1 truncate">{s.topic.title}</span>
+                    <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{s.topic.title}</span>
                     <span className="text-xs text-neutral-500">
                       {s.answered}/{s.topic.problems.length} бодсон
                     </span>

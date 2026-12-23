@@ -211,6 +211,67 @@ const smallTaps = (page, scope = 'body') =>
     return [...out];
   }, scope);
 
+/** Text squeezed into a column a few letters wide: more lines than it has words. */
+const squeezed = (page) =>
+  page.evaluate(() => {
+    const bad = [];
+    const walk = document.createTreeWalker(document.querySelector('main') ?? document.body, NodeFilter.SHOW_TEXT);
+    for (let n; (n = walk.nextNode()); ) {
+      const t = n.data.trim();
+      if (t.length < 5 || n.parentElement.closest('.katex, svg, option, [hidden], pre')) continue;
+      const r = document.createRange();
+      r.selectNodeContents(n);
+      const lines = new Set([...r.getClientRects()].filter((x) => x.width && x.height).map((x) => Math.round(x.top))).size;
+      if (lines > t.split(/[\s-]+/).length + 2) bad.push(`${lines} lines «${t.slice(0, 30)}»`);
+    }
+    return bad;
+  });
+
+// The teacher's pages on a phone: every button, list and field at least 44px, no text squeezed into a narrow column, and a
+// button that can't work yet says in one line what is missing (none is dead); a student's page has the way to their sheet.
+async function teacherPhoneFlow(b, o) {
+  const p = await login(b, 'chkt', devices['Pixel 7'], 'dark');
+  const [small, tight] = [[], []];
+  for (const u of [...TABS.map((t) => `/admin?tab=${t}`), `/admin/student/${o.A.localId}`, '/admin/topic/CHK', '/admin/report', '/live']) {
+    await p.goto(B + u);
+    await p.locator('main h1').first().waitFor({timeout: 15000});
+    await until(() => p.locator('main .animate-spin').count(), (n) => !n, 8000);
+    await sleep(700);
+    const at = u.replace(o.A.localId, 'A');
+    // (A tick box counts with its label, which is the 44px.)
+    for (const x of (await smallTaps(p, 'main')).filter((x) => !/^(1[36]x1[36]|1x1|2[04]x2[04]) «»/.test(x))) small.push(`${at}: ${x}`);
+    for (const w of [412, 360]) {
+      await p.setViewportSize({width: w, height: 839});
+      await sleep(120);
+      for (const x of await squeezed(p)) tight.push(`${at} ${w}px: ${x}`);
+    }
+    await p.setViewportSize({width: 412, height: 839});
+  }
+  check('flow: teacher on a phone: no tap under 44px on any of the pages', !small.length, small.slice(0, 12).join('; '));
+  check('flow: teacher on a phone: no text squeezed into a narrow column', !tight.length, tight.slice(0, 12).join('; '));
+  const said = [];
+  for (const [u, button, line] of [
+    ['/admin?tab=tasks', 'Зарлах', 'Зарлалаа бичээрэй.'],
+    ['/admin?tab=tasks', 'Асуулга илгээх', 'Асуултаа бичээрэй.'],
+    ['/admin?tab=code', 'Нэмэх', 'Бодлогын нэрийг бичээрэй.'],
+    ['/live', 'Тэмцээн нээх', 'Сэдвээ сонгоорой.'],
+  ]) {
+    await p.goto(B + u);
+    const btn = p.locator('main').getByRole('button', {name: button, exact: true});
+    await btn.waitFor({timeout: 15000});
+    await btn.click({force: true});
+    const ok = await p.locator('main [role=status]', {hasText: line}).waitFor({timeout: 3000}).then(() => true, () => false);
+    if (!ok) said.push(`${u} «${button}»`);
+  }
+  check('flow: teacher on a phone: a button that can\'t work yet says what is missing', !said.length, said.join('; '));
+  await p.goto(`${B}/admin/student/${o.A.localId}`);
+  await p.locator('[data-for-parents]').click({timeout: 15000});
+  const sheet = await p.locator(`[data-parent-sheet="${o.A.localId}"]`).waitFor({timeout: 15000}).then(() => true, () => false);
+  check('flow: teacher on a phone: from a student\'s page to their sheet for the parents', sheet, p.url());
+  check('flow: teacher on a phone: no page errors', !p.errs.length, p.errs.join(' | '));
+  await p.context().close();
+}
+
 async function sweep(page, url, label, {text200 = false, taps = false} = {}) {
   page.errs.length = 0;
   await page.goto(B + url);
@@ -232,6 +293,8 @@ async function sweep(page, url, label, {text200 = false, taps = false} = {}) {
   const bad = ax.filter((v) => v.impact === 'serious' || v.impact === 'critical');
   check(`${label}: axe`, !bad.length, bad.map((v) => `${v.id}(${v.impact}) ${v.where}`).join(' ## '));
   for (const v of ax.filter((v) => !bad.includes(v))) note(`${label}: axe ${v.impact}: ${v.id} ${v.where}`);
+  const tight = await squeezed(page);
+  check(`${label}: no text squeezed into a narrow column`, !tight.length, tight.slice(0, 5).join('; '));
   if (taps) {
     const t = await smallTaps(page);
     if (t.length) note(`${label}: under 44px (${t.length}): ${t.slice(0, 5).join(', ')}`);
@@ -308,7 +371,7 @@ const STUDENT = (o) => [
   '/credits',
 ];
 const TABS = ['overview', 'exams', 'students', 'topics', 'bank', 'video', 'lessons', 'code', 'tasks', 'questions', 'keys', 'agent', 'settings'];
-const TEACHER = (o) => [...TABS.map((t) => `/admin?tab=${t}`), `/admin/student/${o.A.localId}`, '/admin/topic/CHK', '/admin/report', '/admin/report?view=tasks', '/admin/report?task=chkA', '/topics', '/topics/CHK', '/profile', '/people', '/settings', '/eej'];
+const TEACHER = (o) => [...TABS.map((t) => `/admin?tab=${t}`), `/admin/student/${o.A.localId}`, '/admin/topic/CHK', '/admin/report', '/admin/report?view=tasks', '/admin/report?task=chkA', '/admin/report?view=parents', '/admin/report?view=parents&s=all', '/topics', '/topics/CHK', '/profile', '/people', '/settings', '/eej'];
 
 async function rules(o) {
   const a = o.A.idToken;
@@ -2543,7 +2606,7 @@ async function gamesFlow(b, o) {
     const early = frame === null ? '' : await mainOf(late);
     const pulses = frame === null ? 0 : await late.locator('main .animate-pulse').count();
     const tilesEarly = await late.locator('[data-game-tile]').count();
-    check('flow: games: boards late: the heading shows at once, the games and the daily card with pulses, and no wrong sentence or «…» is ever shown', frame !== null && held.size > 0 && tilesEarly === 5 && pulses >= 6 && !wrong.test(early) && !/…/.test(early) && !(await late.evaluate(() => window.__wrong)), `${frame}ms; asked ${held.size}; ${tilesEarly} games; ${pulses} pulses; wrong: ${await late.evaluate(() => window.__wrong)}; ${early.slice(0, 300)}`);
+    check('flow: games: boards late: the heading shows at once, the games and the daily card with pulses, and no wrong sentence or «…» is ever shown', frame !== null && held.size > 0 && tilesEarly === 6 && pulses >= 6 && !wrong.test(early) && !/…/.test(early) && !(await late.evaluate(() => window.__wrong)), `${frame}ms; asked ${held.size}; ${tilesEarly} games; ${pulses} pulses; wrong: ${await late.evaluate(() => window.__wrong)}; ${early.slice(0, 300)}`);
     const there = await until(() => mainOf(late), arrived, 20000);
     await sleep(500);
     check('flow: games: boards late: then the right text comes (best, leader, class, place, streak, tally), and nothing wrong was shown on the way', arrived(there) && /340/.test(await textOf(late.locator('[data-game-tile=sprint]'))) && !(await late.evaluate(() => window.__wrong)), `${there.slice(0, 300)}; wrong: ${await late.evaluate(() => window.__wrong)}`);
@@ -4290,6 +4353,15 @@ async function introFlow(b, o) {
     await sleep(200);
     check(`flow: /eej on a big screen ${w}×${h}: five parts, each fits, Esc closes it`, new Set(seen).size === 5 && !over.length && back && !(await stage.count()) && (await t.evaluate(() => document.documentElement.style.fontSize)) === was, JSON.stringify({seen, over, back}));
   }
+  // The light background for a bright room: for the show only.
+  const look = () => t.evaluate(() => [document.documentElement.dataset.theme, localStorage.getItem('batnab.theme')].join());
+  const before = await look();
+  await t.locator('main button', {hasText: 'Дэлгэцэд үзүүлэх'}).click();
+  await t.locator('[data-stage-look]').click();
+  const during = await look();
+  await t.keyboard.press('Escape');
+  await sleep(200);
+  check('flow: /eej on a big screen: the background turned light (or dark) for the show, as it was after', during.split(',')[0] !== before.split(',')[0] && (await look()) === before, `${before} ${during} ${await look()}`);
   errs.push(...t.errs);
   await t.context().close();
   check('flow: /eej: no page errors', !errs.length, errs.join(' | '));
@@ -4420,6 +4492,105 @@ async function tasksFlow(b, o) {
     for (const id of Object.keys(more)) await owner('DELETE', `classWork/CA/${id}`);
   }
   check('flow: tasks: no page errors', !errs.length, errs.join(' | '));
+}
+
+// The teacher's report at a parents' meeting: the homework (a day far off with its year, the ones due nearest first, one begun and
+// not finished in time said to be so, the problems done counted) and «Эцэг эхэд»: one student on a sheet and nobody else's name
+// or marks on it, the class's mean only when three or more took the week's tests, everyone's a page each on paper.
+async function parentsFlow(b, o) {
+  const [now, WEEK, uid] = [Date.now(), 7 * DAY, o.A.localId];
+  const week = now - ((now - 144_000_000) % WEEK);
+  const far = now + 200 * DAY;
+  const more = {
+    chkF: {kind: 'topic', ref: 'CHK', due: far, createdAt: now - DAY, classes: {CA: true}},
+    chkG: {kind: 'topic', ref: 'CHK', due: now - 2 * DAY, createdAt: now - 9 * DAY, classes: {CA: true}},
+  };
+  const mates = {chkP1: 'Ариун Шалгах', chkP2: 'Билгүүн Шалгах', chkP3: 'Цэцэг Шалгах'};
+  const was = {history: await owner('GET', `history/${uid}`), progress: await owner('GET', `topicProgress/${uid}/CHK`), chkA: await owner('GET', 'assignments/chkA')};
+  await owner('DELETE', 'assignments/chkA');
+  await owner('PATCH', 'assignments', more);
+  await owner('PUT', `history/${uid}`, {[week - WEEK]: {'1A': {score: 24, total: 30, n: 1}}, [week - 2 * WEEK]: {'1A': {score: 15, total: 30, n: 1}}});
+  await owner('PUT', `topicProgress/${uid}/CHK`, {c3: {a: 'B', at: now - 5 * DAY}});
+  for (const [id, name] of Object.entries(mates)) {
+    await owner('PUT', `users/${id}`, {username: id.toLowerCase(), name, class: 'CA'});
+    await owner('PUT', `history/${id}`, {[week - WEEK]: {'1A': {score: 12, total: 30, n: 1}}});
+  }
+  const pages = [];
+  try {
+    const name = await owner('GET', `users/${uid}/name`);
+    const t = await login(b, 'chkt', {viewport: {width: 1280, height: 900}}, 'dark');
+    pages.push(t);
+    await t.goto(`${B}/admin/report?view=tasks`);
+    const grid = t.locator('[data-task-report]');
+    await until(() => textOf(grid), (v) => /Билгүүн Шалгах/.test(v), 20000);
+    const heads = await grid.locator('thead th').allInnerTexts();
+    const row = await grid.locator('tbody tr', {has: t.getByRole('rowheader', {name, exact: true})}).locator('td').allInnerTexts();
+    const flat = row.map((x) => x.replace(/\s+/g, ' ').trim());
+    const year = String(new Date(far).getFullYear());
+    check(
+      'flow: parents: homework: nearest day first, a far one with its year, begun but not finished in time says «дутуу», the problems counted',
+      /дууссан/.test(heads[3]) && heads[4].includes(`${year}.`) && /хүртэл/.test(heads[4]) && !heads[3].includes(`${year}.`) && flat.join('|') === '0/2|2/6|1/3 дутуу|1/3' && /2 даалгавар \(хугацаа нь дууссан: 1\)/.test(await textOf(grid.locator('header'))),
+      JSON.stringify({heads, flat}),
+    );
+    // «Нэр нуух»: before a room of parents. No name in any of the class's tables, after a reload either; the sheets keep theirs.
+    const everyone = [name, ...Object.values(mates)];
+    await t.locator('[data-nameless]').click();
+    const bare = [await textOf(grid)];
+    await t.reload();
+    await until(() => textOf(grid), (v) => /Сурагч 01/.test(v), 20000);
+    bare.push(await textOf(t.locator('main')));
+    await t.locator('main nav[aria-label="Тайлан"] a', {hasText: 'Ерөнхий'}).click();
+    bare.push(await until(() => textOf(t.locator('main')), (v) => /Ахиц/.test(v) && /Сурагч 01/.test(v), 15000));
+    check('flow: parents: «Нэр нуух»: no name in the class\'s tables, after a reload either', bare.every((v) => /Сурагч 01/.test(v) && !everyone.some((n) => v.includes(n))), bare.map((v) => v.slice(0, 120)).join(' || '));
+    await t.locator('main nav[aria-label="Тайлан"] a', {hasText: 'Эцэг эхэд'}).click();
+    const pick = t.locator('[data-parent-sheets] select');
+    await pick.waitFor({timeout: 15000});
+    await pick.selectOption({label: name});
+    const sheet = t.locator('[data-parent-sheet]');
+    const text = await until(() => textOf(sheet), (v) => v.includes(name), 8000);
+    const page = await textOf(t.locator('[data-parent-sheets] article'));
+    const others = Object.values(mates).filter((n) => page.includes(n));
+    check('flow: parents: a student\'s own sheet: one on the page, no one else on it', (await sheet.count()) === 1 && !others.length && t.url().endsWith(`&s=${uid}`), JSON.stringify({others, url: t.url()}));
+    check(
+      'flow: parents: the sheet: homework, the weeks of tests with the class\'s mean, the days',
+      /0\/2 дуусгасан, 2\/6 бодлого бодсон/.test(text) && /Дутуу , ?1\/3 бодсон/.test(text.replace('Дутуу,', 'Дутуу ,')) && /50%.*80%/.test(text) && /Сүүлийнх нь 80%, ангийн дундаж 50%/.test(text) && /Хичээллэсэн өдөр 1 /.test(text),
+      text,
+    );
+    const titled = await t.title();
+    await t.locator('[data-parent-sheets] a[aria-label^="Дараах"]').click();
+    const next = await until(() => sheet.first().getAttribute('data-parent-sheet'), (v) => v !== uid, 4000);
+    const lone = await textOf(sheet);
+    await t.goBack();
+    const back = await until(() => sheet.first().getAttribute('data-parent-sheet').catch(() => ''), (v) => v === uid, 6000);
+    check('flow: parents: on to the next student and back; the student\'s name for the saved PDF', next !== uid && back === uid && titled === `${name} 11_1`, JSON.stringify({next, back, titled, lone: lone.slice(0, 80)}));
+    await pick.selectOption('all');
+    await until(() => sheet.count(), (v) => v > 3, 5000);
+    const n = await sheet.count();
+    await t.emulateMedia({media: 'print'});
+    const paper = await t.evaluate(() => ({
+      ink: [...document.querySelectorAll('[data-parent-sheet] h3, [data-parent-sheet] dd')].every((e) => /^(rgb\(0, 0, 0\)|oklch\(0\.|lab\()|oklab/.test(getComputedStyle(e).color)),
+      breaks: [...document.querySelectorAll('[data-parent-sheet]')].slice(0, -1).every((e) => getComputedStyle(e).breakAfter === 'page'),
+      bar: [...document.querySelectorAll('[data-parent-sheets] select, main nav')].every((e) => !e.getClientRects().length),
+    }));
+    const pdf = String(await t.pdf({preferCSSPageSize: true}).then((x) => x.toString('latin1')));
+    const sheets = (pdf.match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+    await t.emulateMedia({media: 'screen'});
+    check('flow: parents: everyone\'s: a page each on paper, without the menus', n > 3 && sheets === n && paper.breaks && paper.bar, JSON.stringify({n, sheets, paper}));
+    const m = await login(b, 'chkt', devices['Pixel 7'], 'light');
+    pages.push(m);
+    await m.goto(`${B}/admin/report?view=parents&s=${uid}`);
+    await m.locator('[data-parent-sheet]').waitFor({timeout: 15000});
+    const small = await smallTaps(m, '[data-parent-sheets]');
+    check('flow: parents: on a phone: no tap under 44px; no page errors', !small.length && !t.errs.length && !m.errs.length, JSON.stringify({small, errs: [...t.errs, ...m.errs]}));
+  } finally {
+    for (const p of pages) await p.context().close().catch(() => {});
+    for (const id of Object.keys(more)) await owner('DELETE', `assignments/${id}`);
+    await owner('PUT', 'assignments/chkA', was.chkA);
+    await owner('PUT', `history/${uid}`, was.history);
+    await owner('PUT', `topicProgress/${uid}/CHK`, was.progress);
+    for (const id of Object.keys(mates)) for (const x of ['users', 'history', 'people', 'pub', 'classRoster/CA']) await owner('DELETE', `${x}/${id}`);
+    for (const id of Object.keys(more)) await owner('DELETE', `classWork/CA/${id}`);
+  }
 }
 
 // «Миний асуултууд» (/questions) on a phone: the heading at once with the database 5s late and no empty sentence yet; each
@@ -4771,6 +4942,8 @@ async function main() {
       await booksFlow(b, o);
       await introFlow(b, o);
       await tasksFlow(b, o);
+      await parentsFlow(b, o);
+      await teacherPhoneFlow(b, o);
       await keptFlow(b, o);
       await studentsFlow(b, o);
       await learnFlow(b, o);
@@ -4794,4 +4967,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {flows, smallTaps, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, playFlow, englishFlow, narrowFlow, profileFlow, profileEditFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up, mathFlow};
+module.exports = {flows, smallTaps, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, playFlow, englishFlow, parentsFlow, teacherPhoneFlow, narrowFlow, profileFlow, profileEditFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up, mathFlow};

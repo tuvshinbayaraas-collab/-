@@ -162,7 +162,7 @@ function Group({tid, p, entries, onMark}: {tid: string; p: Problem; entries: Ent
         <span className={`min-w-0 max-w-full px-1 font-semibold [overflow-wrap:anywhere] ${p.kind === 'choice' ? 'text-lg' : 'whitespace-pre-wrap text-sm'}`}>{shown}</span>
         <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-w-0 items-center gap-1 text-xs text-neutral-400 hover:text-neutral-200">
           <ChevronDown size={14} className={`shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
-          <span className="truncate">
+          <span className="text-left [overflow-wrap:anywhere]">
             {entries.length} сурагч: {entries.map((e) => e.s.profile.name).join(', ')}
           </span>
         </button>
@@ -192,7 +192,7 @@ function Person({tid, p, e, onMark}: {tid: string; p: Problem; e: Entry; onMark:
   return (
     <li className="px-2.5 py-2">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="min-w-0 flex-1 truncate text-sm">{e.s.profile.name}</span>
+        <span className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">{e.s.profile.name}</span>
         {p.kind === 'answer' && <span className="max-w-full whitespace-pre-wrap text-xs text-neutral-400 [overflow-wrap:anywhere]">{e.a}</span>}
         <span className="flex shrink-0 gap-1">
           <Verdict small on={e.v === true} ok onClick={() => onMark(e.mark?.ok === true ? null : true, note)} label="Зөв" />

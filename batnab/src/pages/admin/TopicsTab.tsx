@@ -36,7 +36,7 @@ export default function TopicsTab({data}: {data: AdminData}) {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-64">
           <h2 className="font-semibold">Сэдвүүд ({topics.length})</h2>
           <p className="text-sm text-neutral-400">Сэдэв бүрт хичээл, бодлогоо оруулна. Сурагчид цэсний Сэдвүүд хэсгээс үзнэ.</p>
         </div>

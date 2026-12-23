@@ -99,7 +99,7 @@ export default function Admin({student, topic, report}: {student?: string; topic
   if (!session.admin) return <CenterNote title="Энэ хуудсыг зөвхөн багш харна" />;
 
   return (
-    <div className="mx-auto max-w-5xl py-4">
+    <div className="mx-auto max-w-5xl py-4 print:py-0" data-teacher>
       <div className="flex flex-wrap items-center gap-3 print:hidden">
         <h1 className="flex-auto text-xl font-bold sm:text-2xl">Багшийн самбар</h1>
         {!report && (
@@ -109,7 +109,7 @@ export default function Admin({student, topic, report}: {student?: string; topic
         )}
       </div>
       <div className="print:hidden">{all && <ClassBar data={all} picked={picked} />}</div>
-      <nav ref={nav} className="relative -mx-4 mt-3 flex overflow-x-auto border-b border-neutral-800 px-4 [scrollbar-width:none] sm:mx-0 sm:gap-1 sm:px-0 print:hidden">
+      <nav ref={nav} className="relative -mx-4 mt-3 flex overflow-x-auto border-b border-neutral-800 px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:gap-x-1 sm:px-0 print:hidden">
         {TABS.map((t) => {
           const active = !report && (student ? 'students' : topic ? 'topics' : tab) === t.id;
           return (
@@ -133,7 +133,7 @@ export default function Admin({student, topic, report}: {student?: string; topic
         })}
       </nav>
       {error && <p className="mt-4 rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-300">Өгөгдөл уншихад алдаа гарлаа: {error}</p>}
-      <div className="mt-5">
+      <div className="mt-5 print:mt-0">
         <Suspense fallback={<Loading small />}>
           {!data || !all ? (
             <Loading small />

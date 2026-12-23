@@ -1,3 +1,4 @@
+import ReadyButton from '../../components/ReadyButton';
 import {Download, RefreshCw} from 'lucide-react';
 import {nextReset, untilReset, weekStart} from '../../lib/week';
 import {download, resultsCsv, type AdminData} from './data';
@@ -21,13 +22,13 @@ export default function WeekBanner({data}: {data: AdminData}) {
         </span>{' '}
         <span className="text-neutral-400">Дүн Баасан гарагийн 24:00-д цэвэрлэгдэнэ. {untilReset()} үлдлээ.</span>
       </p>
-      <button
+      <ReadyButton
         onClick={() => download(`batnab-dun-${ymd(start)}.csv`, resultsCsv(data))}
-        disabled={!data.results.length}
-        className="flex items-center gap-2 rounded-full bg-neutral-800 px-3.5 py-1.5 text-sm font-medium hover:bg-neutral-700 disabled:opacity-50"
+        missing={!data.results.length && 'Энэ долоо хоногт тест өгсөн сурагч алга. Дүн ороод ирэхээр татаж болно.'}
+        className="flex items-center gap-2 rounded-full bg-neutral-800 px-3.5 py-1.5 text-sm font-medium hover:bg-neutral-700"
       >
         <Download size={15} /> Дүнг хадгалж авах
-      </button>
+      </ReadyButton>
     </div>
   );
 }

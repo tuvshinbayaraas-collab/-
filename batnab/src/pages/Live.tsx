@@ -1,5 +1,6 @@
 import {Check, Crown, Play, Timer, Trophy, Users, X, Zap} from 'lucide-react';
 import {useEffect, useRef, useState, type FormEvent} from 'react';
+import ReadyButton from '../components/ReadyButton';
 import {loadKatex} from '../components/katexLoad';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import MathText from '../components/MathText';
@@ -128,7 +129,7 @@ function Setup() {
     }
   };
   return (
-    <div className="mx-auto max-w-2xl space-y-5 py-4">
+    <div className="mx-auto max-w-2xl space-y-5 py-4" data-teacher>
       <header className="flex items-center gap-3">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-pink-500/15 text-pink-300">
           <Zap size={24} />
@@ -260,9 +261,9 @@ function Setup() {
             {teamMode !== 'none' && <p className="mt-1 text-xs text-neutral-500">{teamMode === 'class' ? 'Анги бүр нэг баг.' : 'Нэгдэх дарааллаар тэнцүү хуваана.'} Багийн оноо гишүүдийнхээ дундаж оноо байна. Тиймээс цөөн хүнтэй баг хохирохгүй.</p>}
           </div>
           {error && <p className="text-sm text-red-400">{error}</p>}
-          <button onClick={start} disabled={!t || !pids.length || busy} className="flex items-center gap-2 rounded-full bg-pink-500 px-6 py-2.5 font-semibold text-black hover:bg-pink-400 disabled:opacity-50">
+          <ReadyButton onClick={() => void start()} busy={busy} missing={t ? !pids.length && 'Ядаж нэг бодлого сонгоорой.' : 'Сэдвээ сонгоорой.'} className="flex items-center gap-2 rounded-full bg-pink-500 px-6 py-2.5 font-semibold text-black hover:bg-pink-400 disabled:opacity-50">
             <Zap size={18} /> Тэмцээн нээх
-          </button>
+          </ReadyButton>
           <p className="text-xs text-neutral-500">Нээхэд сурагчдын нүүр хуудсанд тэмцээн гарч, тэд нэгдэнэ. Бүгд нэгдсэний дараа «Эхлэх» дарна.</p>
         </section>
       )}

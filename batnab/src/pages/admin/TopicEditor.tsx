@@ -309,7 +309,7 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
             </button>
           ))}
         </div>
-        <button onClick={() => leave(`/topics/${draft.id}`)} className={`${small} ml-auto`}>
+        <button onClick={() => leave(`/topics/${draft.id}`)} className={`${small} sm:ml-auto`}>
           <Eye size={15} /> Сурагчаар харах
         </button>
         {draft.problems.length > 0 && (
@@ -1163,7 +1163,7 @@ function Results({topic, answers, data, focus, onOpen, onMissed, go}: {topic: To
           <ul className="divide-y divide-neutral-800 rounded-2xl bg-neutral-900">
             {rows.map((r) => (
               <li key={r.s.uid} className="flex items-center gap-3 px-4 py-2.5">
-                <Link href={`/admin/student/${r.s.uid}`} className="min-w-0 flex-1 truncate hover:underline">
+                <Link href={`/admin/student/${r.s.uid}`} className="hit min-w-0 flex-1 [overflow-wrap:anywhere] hover:underline">
                   {r.s.profile.name}
                 </Link>
                 {r.waiting > 0 && <span className="rounded-full bg-violet-500/15 px-2 py-0.5 text-xs text-violet-200">{r.waiting} шалгах</span>}

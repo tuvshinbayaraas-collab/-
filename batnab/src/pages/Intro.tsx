@@ -1,11 +1,12 @@
 // /eej: what the site is, for parents. Reached only by its address (or the QR code on it): nothing on the site links here, so
 // it is in no student's way. Written so that a parents' meeting can go through it: «Дэлгэцэд үзүүлэх» on a computer shows it a part at a time, large, turned with the
 // arrows or a clicker. The little pictures in it are made-up examples drawn as the site draws the real ones.
-import {ArrowLeft, ArrowRight, Check, Flame, FlaskConical, Presentation, X} from 'lucide-react';
+import {ArrowLeft, ArrowRight, Check, Flame, FlaskConical, Moon, Presentation, Sun, X} from 'lucide-react';
 import {useEffect, useRef, useState, type ReactNode} from 'react';
 import {LogoMark} from '../components/Logo';
 import {Link} from '../lib/router';
 import {useSettings} from '../lib/settings';
+import {applyTheme, lightSupported, useTheme} from '../lib/theme';
 import {testInfo} from '../tests';
 
 const PAGE = 'batnab.web.app/eej';
@@ -66,7 +67,7 @@ export default function Intro() {
             <Doings
               title="Багш нь"
               rows={[
-                ['Дүнг нь харна', 'Хэн аль бодлогод алдсан, анги аль сэдэвт сул байгааг мэднэ.'],
+                ['Дүнг нь харна', 'Хэн аль бодлогод алдсан, анги аль сэдэвт сул байгааг мэднэ. Хүүхдийн тань дүнг танд хэвлэж өгч болно.'],
                 ['Даалгавар өгнө', 'Хэн хийсэн, хэн хийгээгүй нь харагдана.'],
                 ['Бодолтыг нь шалгана', 'Дэвтрийн зургийг нь үзээд зөв эсэхийг хэлж, тайлбар бичнэ.'],
                 ['Шалгалт авна', 'Шалгалтын үеэр өөр апп руу гарвал багшид харагдана.'],
@@ -75,7 +76,7 @@ export default function Intro() {
           </div>
           <p className="mt-8 max-w-[46rem] text-lg text-neutral-300">
             Математикаас гадна англи хэлний үг, эссэ, C++ програмчлалын бодлого, монгол, англи ном бий.
-            {settings?.games !== false && ' Тоглоомууд нь хурдан тооцоолох, график таних дасгал.'}
+            {settings?.games !== false && ' Тоглоомууд нь хурдан тооцоолох, график таних, өнцөг олох дасгал.'}
           </p>
         </>
       ),
@@ -170,6 +171,9 @@ function Stage({parts, at, onAt}: {parts: {name: string; body: ReactNode}[]; at:
   go.current = (d) => onAt(Math.max(0, Math.min(last, at + d)));
   const close = useRef(() => {});
   close.current = () => onAt(null);
+  // A projector in a bright room reads better in the light look: for the show only, the device's own look comes back after.
+  const {light} = useTheme();
+  useEffect(() => () => applyTheme(), []);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -214,6 +218,11 @@ function Stage({parts, at, onAt}: {parts: {name: string; body: ReactNode}[]; at:
         </section>
       </div>
       <div className="fixed bottom-3 right-4 flex items-center gap-1">
+        {lightSupported && (
+          <button type="button" onClick={() => applyTheme(light ? 'dark' : 'light')} aria-label={light ? 'Бараан дэвсгэр' : 'Цайвар дэвсгэр'} title={light ? 'Бараан дэвсгэр' : 'Цайвар дэвсгэр'} className={round} data-stage-look>
+            {light ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
+          </button>
+        )}
         <button type="button" onClick={() => go.current(-1)} aria-disabled={at === 0} aria-label="Өмнөх" className={round}>
           <ArrowLeft className="h-6 w-6" />
         </button>

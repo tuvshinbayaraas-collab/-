@@ -55,11 +55,11 @@ export function StudentName({student, sub}: {student: Student; sub?: ReactNode})
     <span className="flex min-w-0 items-center gap-3">
       <Avatar name={shownName(p)} photo={p.photo} frame={p.frame} size={32} />
       <span className="min-w-0">
-        <span className="block truncate font-medium">
+        <span className="block font-medium [overflow-wrap:anywhere]">
           {p.name}
           {p.nickname && <span className="font-normal text-neutral-400"> ({p.nickname})</span>}
         </span>
-        <span className="block truncate text-xs text-neutral-500">{sub ?? `@${p.username}`}</span>
+        <span className="block text-xs text-neutral-500 [overflow-wrap:anywhere]">{sub ?? `@${p.username}`}</span>
       </span>
     </span>
   );
@@ -289,7 +289,7 @@ function ClassTable({data}: {data: AdminData}) {
             {rows.map(({s, cells, avg}) => (
               <tr key={s.uid}>
                 <th className="sticky left-0 z-10 max-w-28 bg-neutral-900 p-0 text-left font-normal sm:max-w-64">
-                  <Link href={`/admin/student/${s.uid}`} className="block truncate px-2 py-1.5 hover:underline" title={s.profile.name}>
+                  <Link href={`/admin/student/${s.uid}`} className="block px-2 py-1.5 [overflow-wrap:anywhere] hover:underline">
                     <span className="sm:hidden">{shortName(s.profile.name)}</span>
                     <span className="hidden sm:inline">{s.profile.name}</span>
                   </Link>
@@ -436,7 +436,7 @@ function Summary({report, rate, href}: {report: TestReport; rate: (q: QuestionSt
         {missing.length > 0 && (
           <Link href={href(info.id, 'students', '&show=missing')} className="flex items-center gap-3 rounded-xl bg-neutral-900 px-4 py-3 text-sm hover:bg-neutral-800/70">
             <UserX size={18} className="shrink-0 text-neutral-400" />
-            <span className="min-w-0 flex-1 truncate">
+            <span className="min-w-0 flex-1">
               <span className="font-medium">Өгөөгүй {missing.length} сурагч: </span>
               <span className="text-neutral-400">{missing.map((s) => s.profile.name).join(', ')}</span>
             </span>
