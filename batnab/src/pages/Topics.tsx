@@ -6,7 +6,7 @@ import Track from '../components/Track';
 import {useClasses} from '../lib/classes';
 import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
-import {forClassOf, useProgress, useTopics} from '../lib/topics';
+import {forClassOf, useProgress, useTopicsSeen} from '../lib/topics';
 import Loading from '../components/Loading';
 
 /**
@@ -17,7 +17,7 @@ import Loading from '../components/Loading';
  */
 export default function Topics() {
   const session = useSession();
-  const topics = useTopics();
+  const topics = useTopicsSeen();
   const progress = useProgress(session.user && !session.admin ? session.user.uid : undefined);
   const classes = useClasses();
   const [more, setMore] = useState(false);

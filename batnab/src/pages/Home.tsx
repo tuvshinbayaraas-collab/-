@@ -16,7 +16,7 @@ import {Link} from '../lib/router';
 import {isStudent, likely, shownName, useSession} from '../lib/session';
 import {useSettings} from '../lib/settings';
 import {clock, dayLabel, span, useNow} from '../lib/time';
-import {forClassOf, useProgress, useTopics, type Topic} from '../lib/topics';
+import {forClassOf, useProgress, useTopicsSeen, type Topic} from '../lib/topics';
 import {skillStats, toReview} from '../lib/skills';
 import {weekStart} from '../lib/week';
 import {useWide} from '../lib/wide';
@@ -349,7 +349,7 @@ function MathMarks({className = ''}: {className?: string}) {
 
 /** Up to three of the student's class's topics (the ones under way first, then the newest), with how far they've got. */
 function TopicsSection({classId, uid}: {classId?: string; uid: string}) {
-  const topics = useTopics();
+  const topics = useTopicsSeen();
   const progress = useProgress(uid);
   const all = (topics ?? []).filter((t) => forClassOf(t, classId));
   if (!all.length) return null;
@@ -387,9 +387,12 @@ function TopicsSection({classId, uid}: {classId?: string; uid: string}) {
                 <p className="font-semibold leading-snug break-words">{t.title}</p>
                 {done > 0 && done < total && <Track value={done} total={total} className="mt-1" />}
               </div>
-              <span className="type-sub shrink-0 tabular-nums">
-                {done}/{total}
-              </span>
+              {/* (No count until the answers have come: the kept topics are shown before them, and 0 would be wrong.) */}
+              {progress && (
+                <span className="type-sub shrink-0 tabular-nums">
+                  {done}/{total}
+                </span>
+              )}
             </Link>
           );
         })}

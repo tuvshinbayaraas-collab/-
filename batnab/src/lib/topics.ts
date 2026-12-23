@@ -126,6 +126,13 @@ export function useTopics(): Topic[] | null {
   return useSyncExternalStore(from.subscribe, from.get);
 }
 
+/** As useTopics, but the copy kept on the device is there before the database answers: for showing only, never write from it. */
+export function useTopicsSeen(): Topic[] | null {
+  const s = useSession();
+  const from = !s.ready ? waiting : s.user ? kept : live;
+  return useSyncExternalStore(from.subscribe, s.ready && s.user ? kept.getSeen : from.get);
+}
+
 // The teacher's page keeps the topics' signatures right (lib/keptLive), so everyone's devices know what has changed. For
 // that it reads every topic whole: where topics are edited, and once a day wherever it is (what was changed outside the site).
 let keeping: (() => void) | null = null;
