@@ -4331,6 +4331,124 @@ async function insights() {
   }
 }
 
+// KaTeX (components/katexLoad) is downloaded only for a text with $math$: not on pages without any; a problem reads as
+// plain text and placeholders while it is on its way, and as its source if it never comes (no reload, answers kept), and
+// is typeset once it can be; a math game doesn't start, and takes no daily try or second tap, before it is here.
+async function mathFlow(b, o) {
+  const C = o.C.localId;
+  const KATEX = '**/*katexFull*';
+  const day = Math.floor((Date.now() + 8 * 3600_000) / DAY);
+  const pages = [];
+  const tries = await owner('GET', `gameTries/${C}`);
+  const stats = await owner('GET', `stats/${C}`);
+  const page = async (user) => {
+    const p = await login(b, user, {...devices['Pixel 7'], serviceWorkers: 'block'}, 'dark');
+    pages.push(p);
+    return p;
+  };
+  // Holds KaTeX back until `release` (or refuses it).
+  const block = async (p, how) => {
+    const held = [];
+    await p.route(KATEX, (r) => (how === 'abort' ? r.abort() : held.push(r)));
+    return {
+      held,
+      release: async () => {
+        await p.unroute(KATEX);
+        for (const r of held.splice(0)) await r.continue().catch(() => {});
+      },
+    };
+  };
+  const formulas = (p) => p.locator('main .katex').count();
+  const main = (p) => textOf(p.locator('main'));
+  const SOURCE = /\$|\\(d?frac|cdot|log|sqrt)/;
+  try {
+    const c = await page('chk2');
+    const asked = [];
+    c.on('request', (r) => /katex/i.test(r.url()) && asked.push(r.url().replace(B, '')));
+    for (const url of ['/games', '/mistakes', '/profile', '/results']) {
+      await c.goto(B + url);
+      await c.locator('main h1').first().waitFor();
+      await sleep(2000);
+    }
+    check('flow: math: pages without formulas don\'t download KaTeX', !asked.length, asked.join(' '));
+
+    const a = await page('chk1');
+    let k = await block(a, 'hold');
+    await a.goto(`${B}/topics/CHK`);
+    const holder = a.locator('main [aria-label="Томьёо ачаалж байна"]');
+    await holder.first().waitFor({timeout: 8000});
+    const waiting = await main(a);
+    const n = await holder.count();
+    const none = await formulas(a);
+    await k.release();
+    await a.locator('main .katex').first().waitFor({timeout: 8000}).catch(() => {});
+    const fonts = await until(() => a.evaluate(() => [...document.fonts].filter((f) => /^KaTeX/.test(f.family) && f.status === 'loaded').length), (v) => v > 0, 5000);
+    check('flow: math: KaTeX on its way: plain text and placeholders, no source; then the formulas, in KaTeX\'s fonts', /Нэгдүгээр/.test(waiting) && !SOURCE.test(waiting) && n > 0 && none === 0 && (await formulas(a)) > 0 && (await holder.count()) === 0 && fonts > 0, JSON.stringify({n, none, fonts, waiting: waiting.slice(0, 200)}));
+
+    k = await block(a, 'abort');
+    await a.goto(`${B}/test/1A`);
+    await a.locator('#q29').waitFor({state: 'attached', timeout: 20000});
+    await a.evaluate(() => (window.__same = true));
+    await sleep(1500);
+    const source = await main(a);
+    await a.locator('#q0 button', {has: a.locator('span', {hasText: /^А$/})}).first().click();
+    const stored = () => a.evaluate((x) => JSON.parse(localStorage.getItem(x) ?? 'null'), `batnab.attempt.${o.A.localId}.1A`);
+    const kept = (await until(stored, (x) => x?.answers.some((v) => v !== null), 3000))?.answers.filter((v) => v !== null).length;
+    await sleep(1500);
+    const same = await a.evaluate(() => window.__same === true);
+    check('flow: math: KaTeX fails on a test: the formulas\' source is readable, no reload, the answer kept', SOURCE.test(source) && (await formulas(a)) === 0 && kept === 1 && same, JSON.stringify({kept, same, source: source.slice(0, 200)}));
+    await k.release();
+    await a.evaluate(() => window.dispatchEvent(new Event('online')));
+    await a.locator('main .katex').first().waitFor({timeout: 8000}).catch(() => {});
+    check('flow: math: back online: the same page draws the formulas, the answer still there', (await formulas(a)) > 0 && (await a.evaluate(() => window.__same === true)) && (await stored()).answers.filter((v) => v !== null).length === 1, String(await formulas(a)));
+
+    // The day's challenge made a math game (whatever today's is).
+    const g = await page('chk2');
+    const sent = [];
+    await watchSocket(g, sent);
+    await g.route('**/src/lib/games.ts*', async (r) => {
+      const res = await r.fetch();
+      await r.fulfill({response: res, body: (await res.text()).replace(/const DAILY = \[[^\]]*\]/, 'const DAILY = ["tf"]')});
+    });
+    const writes = () => sent.filter((x) => x.a !== 'q' && /gameTries/.test(`${x.p} ${x.keys}`)).length;
+    const go = g.locator('main button', {hasText: /^\s*Эхлэх$/});
+    await owner('DELETE', `gameTries/${C}`);
+    k = await block(g, 'abort');
+    await g.goto(`${B}/games/daily`);
+    await go.click({timeout: 15000});
+    const said = await until(() => main(g), (v) => /Эхлүүлж чадсангүй/.test(v), 8000);
+    await sleep(1000);
+    check('flow: math: KaTeX fails: a math game says it can\'t start, no daily try taken', /Эхлүүлж чадсангүй/.test(said) && writes() === 0 && (await owner('GET', `gameTries/${C}/${day}`)) === null, JSON.stringify({writes: writes(), said: said.slice(0, 200)}));
+    await k.release();
+
+    k = await block(g, 'hold');
+    await g.goto(`${B}/games/daily`);
+    await go.click({timeout: 15000});
+    await sleep(500);
+    const again = await go.count();
+    await g.locator('header a[href="/"]').first().click();
+    await sleep(500);
+    await k.release();
+    await sleep(2500);
+    check('flow: math: left while KaTeX was on its way: no daily try taken', again === 0 && writes() === 0 && (await owner('GET', `gameTries/${C}/${day}`)) === null, JSON.stringify({again, writes: writes()}));
+
+    k = await block(g, 'hold');
+    await g.goto(`${B}/games/daily`);
+    await go.dblclick({timeout: 15000});
+    await sleep(500);
+    const before = writes();
+    await k.release();
+    await until(() => owner('GET', `gameTries/${C}/${day}`), (v) => !!v, 8000);
+    await sleep(1500);
+    check('flow: math: a double tap while waiting starts once, one daily try, after KaTeX is here', before === 0 && writes() === 1, JSON.stringify({before, writes: writes()}));
+    const errs = pages.flatMap((p) => p.errs).filter((e) => !/dynamically imported module|katex/i.test(e));
+    check('flow: math: no page errors', !errs.length, errs.join(' | '));
+  } finally {
+    for (const p of pages) await p.context().close().catch(() => {});
+    for (const [x, v] of [[`gameTries/${C}`, tries], [`stats/${C}`, stats]]) await (v === null ? owner('DELETE', x) : owner('PUT', x, v));
+  }
+}
+
 async function main() {
   const t0 = Date.now();
   const run = (name, cmd) => {
@@ -4392,6 +4510,7 @@ async function main() {
       await learnFlow(b, o);
       await gameFlow(b, o);
       await keysFlow(b);
+      await mathFlow(b, o);
       await testFlow(b, o);
     }
   } finally {
@@ -4409,4 +4528,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {flows, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, narrowFlow, profileFlow, profileEditFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};
+module.exports = {flows, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, narrowFlow, profileFlow, profileEditFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up, mathFlow};

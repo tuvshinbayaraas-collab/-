@@ -17,6 +17,7 @@ import Buddy, {Bubble, PokeBuddy} from '../components/Buddy';
 import LessonGraph, {spoken} from '../components/LessonGraph';
 import Loading from '../components/Loading';
 import MathText from '../components/MathText';
+import {useKatex} from '../components/katexLoad';
 import {celebrate} from '../components/Perfect';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import {Rich} from '../components/TopicParts';
@@ -527,6 +528,7 @@ const Words = ({t}: {t: Talk}) =>
 function Said({children}: {children: ReactNode}) {
   const box = useRef<HTMLDivElement>(null);
   const [over, setOver] = useState(false);
+  useKatex(); // measured again when the formulas arrive
   useLayoutEffect(() => {
     const e = box.current;
     if (e) setOver(e.scrollHeight > e.clientHeight + 1);

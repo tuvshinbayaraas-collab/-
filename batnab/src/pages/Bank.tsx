@@ -1,5 +1,6 @@
 import {ChevronDown, ChevronLeft, ChevronRight, Flame, Target, TrendingUp} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
+import {loadKatex} from '../components/katexLoad';
 import {InactiveNote, LockedNote} from '../components/Notices';
 import SolveCard from '../components/SolveCard';
 import PageHeader from '../components/PageHeader';
@@ -12,6 +13,9 @@ import {useSession} from '../lib/session';
 import {doneToday, practised, useStats} from '../lib/stats';
 import {problemNos, verdict} from '../lib/topics';
 import {BankPath, FolderButton} from './admin/BankParts';
+
+// Problems are sure to be shown here: KaTeX starts downloading with the page.
+void loadKatex();
 
 /** Problems shown at once (a big folder is shown in parts, its pictures loaded as they come). */
 const PART = 20;

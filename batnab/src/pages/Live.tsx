@@ -1,5 +1,6 @@
 import {Check, Crown, Play, Timer, Trophy, Users, X, Zap} from 'lucide-react';
 import {useEffect, useRef, useState, type FormEvent} from 'react';
+import {loadKatex} from '../components/katexLoad';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import MathText from '../components/MathText';
 import {Rich} from '../components/TopicParts';
@@ -40,6 +41,9 @@ import {useNow} from '../lib/time';
 import {LETTER_CODES, LETTER_LABELS, lettersOf, normalize, problemNo, useTopics, type Letter} from '../lib/topics';
 import Loading from '../components/Loading';
 import {useAllUsers} from '../lib/students';
+
+// Problems are sure to be shown here: KaTeX starts downloading with the page.
+void loadKatex();
 
 /** /live: the teacher runs the quiz (on the board), a student plays it on their phone. */
 export default function Live() {

@@ -1,5 +1,6 @@
 import {Flame} from 'lucide-react';
 import {useEffect, useMemo, useRef, useState} from 'react';
+import {loadKatex} from '../components/katexLoad';
 import {ClassGoalNote} from '../components/ClassGoal';
 import PageHeader from '../components/PageHeader';
 import Track from '../components/Track';
@@ -14,6 +15,9 @@ import {isStudent, useSession} from '../lib/session';
 import {dayKey, doneToday, liveStreak, practised, useStats} from '../lib/stats';
 import {forClassOf, problemNo, useProgress, useTopics, verdict} from '../lib/topics';
 import Loading from '../components/Loading';
+
+// Problems are sure to be shown here: KaTeX starts downloading with the page.
+void loadKatex();
 
 const SIZE = 5;
 type Saved = {items: string[]; done: string[]};
