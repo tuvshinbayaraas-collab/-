@@ -3,7 +3,7 @@ import {Fragment, lazy, Suspense, useState, type ReactNode} from 'react';
 import {useOffline} from '../lib/connection';
 import {Link, useLocation} from '../lib/router';
 import {logOut, shownName, useSession} from '../lib/session';
-import {isAt, PROMO, promoHere, useSections, type Place} from '../lib/sections';
+import {isAt, OTHER, PROMO, promoHere, useSections, type Place} from '../lib/sections';
 import {useWide} from '../lib/wide';
 import {lightSupported, useTheme} from '../lib/theme';
 import Avatar from './Avatar';
@@ -14,6 +14,7 @@ import Logo from './Logo';
 
 // The bell and its list come in their own file, after the page (it reads a fair bit to know what's new).
 const Bell = lazy(() => import('./Bell'));
+const TaskCount = lazy(() => import('./TaskCount'));
 
 const navItem = 'whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium transition-colors';
 const look = (on: boolean) => `${navItem} ${on ? 'bg-blue-500/15 text-blue-200' : 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100'}`;
@@ -63,6 +64,11 @@ function NavBar({entries, path, here}: {entries: NavEntry[]; path: string; here:
         ) : (
           <Link key={e.href} href={e.href} aria-current={here(e.href) ? 'page' : undefined} className={look(here(e.href))}>
             {e.label}
+            {e.href === '/tasks' && (
+              <Suspense fallback={null}>
+                <TaskCount className="ml-1.5 inline-block" />
+              </Suspense>
+            )}
           </Link>
         ),
       )}
@@ -121,7 +127,10 @@ export default function Header() {
         {href: '/admin/report', label: 'Тайлан'},
       ]
     : active
-      ? [...sections.map((sec) => (sec.places.length === 1 ? {href: sec.places[0].href, label: sec.label} : {label: sec.label, places: sec.places})), ...(promoHere(user?.uid) ? [{href: PROMO.href, label: PROMO.label}] : [])]
+      ? [
+          ...sections.filter((sec) => !OTHER.includes(sec.id)).map((sec) => (sec.places.length === 1 ? {href: sec.places[0].href, label: sec.label} : {label: sec.label, places: sec.places})),
+          {label: 'Бусад', places: [...OTHER.flatMap(of), ...(promoHere(user?.uid) ? [PROMO] : [])]},
+        ]
       : [];
   const here = (href: string) =>
     href === '/' ? path === '/' : path === href || (href !== '/admin' && path.startsWith(href + '/')) || (href === '/admin' && path.startsWith('/admin') && !path.startsWith('/admin/report'));
@@ -263,13 +272,13 @@ export default function Header() {
         ) : (
           ready && (
             <div className="flex items-center gap-1">
-              <button onClick={openGuide} aria-label="Заавар" title="Заавар" className="rounded-full p-2 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
+              <button onClick={openGuide} aria-label="Заавар" title="Заавар" className="hit rounded-full p-2 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
                 <CircleHelp size={20} />
               </button>
               {path !== '/login' && (
                 <Link href="/login" aria-label="Нэвтрэх" className="hit flex items-center gap-2 rounded-full border border-neutral-700 px-3 py-1.5 text-sm font-medium text-blue-400 hover:bg-blue-500/10">
                   <LogIn size={18} />
-                  <span className="@max-[10rem]:hidden">Нэвтрэх</span>
+                  <span className="@max-[17rem]:hidden">Нэвтрэх</span>
                 </Link>
               )}
             </div>

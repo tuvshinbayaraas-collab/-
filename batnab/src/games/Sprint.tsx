@@ -14,35 +14,35 @@ export default function Sprint({play}: {play: Play}) {
   const daily = !!play.rngAt;
   const [i, setI] = useState(0);
   const [lad, setLad] = useState(() => ladder(play.start));
-  const [sum, setSum] = useState<Sum>(() => nextSum(daily ? levelAfter(0) : play.start, undefined, play.rngAt?.(0)));
+  const [sum, setSum] = useState<Sum>(() => (play.queue?.[0] as Sum | undefined) ?? nextSum(daily ? levelAfter(0) : play.start, undefined, play.rngAt?.(0)));
   const [typed, setTyped] = useState('');
   const [shown, setShown] = useState<{answer: number; good: boolean} | null>(null);
   const busy = useRef(false);
+  // OK pressed with nothing written: it says so.
+  const [ask, setAsk] = useState(false);
 
   const send = (value: string) => {
-    if (busy.current || value === '' || value === '-') return;
+    if (busy.current) return;
+    if (value === '' || value === '-') return setAsk(true);
     const good = Number(value) === sum.answer;
     busy.current = true;
     setShown({answer: sum.answer, good});
     if (good) play.add(sum.level);
     else {
       play.penalty(3);
-      play.miss({q: sum.text, your: value.replace('-', '−'), right: String(sum.answer).replace('-', '−'), why: sum.why});
+      play.miss({q: sum.text, your: value.replace('-', '−'), right: String(sum.answer).replace('-', '−'), why: sum.why, item: sum});
     }
     const next = climb(lad, good);
     play.reached(next.top);
     const n = i + 1;
-    setTimeout(
-      () => {
-        setI(n);
-        setLad(next);
-        setSum((s) => nextSum(daily ? levelAfter(n) : next.level, s.text, play.rngAt?.(n)));
-        setTyped('');
-        setShown(null);
-        busy.current = false;
-      },
-      good ? 250 : 900,
-    );
+    play.then(good, good ? 250 : 900, () => {
+      setI(n);
+      setLad(next);
+      setSum((s) => (play.queue?.[n] as Sum | undefined) ?? nextSum(daily ? levelAfter(n) : next.level, s.text, play.rngAt?.(n)));
+      setTyped('');
+      setShown(null);
+      busy.current = false;
+    });
   };
   // The right answer needs no OK.
   useEffect(() => {
@@ -51,6 +51,7 @@ export default function Sprint({play}: {play: Play}) {
   }, [typed]);
   const key = (k: string) => {
     if (busy.current) return;
+    setAsk(false);
     if (k === '⌫') return setTyped((t) => t.slice(0, -1));
     if (k === '−') return setTyped((t) => (t.startsWith('-') ? t.slice(1) : `-${t}`));
     setTyped((t) => (t.replace('-', '').length >= 6 ? t : t + k));
@@ -64,6 +65,8 @@ export default function Sprint({play}: {play: Play}) {
   keyRef.current = key;
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
+      // (A slip being read in practice: Enter is its own button's.)
+      if (busy.current) return;
       if (/^\d$/.test(e.key)) keyRef.current(e.key);
       else if (e.key === '-' || e.key === '−') keyRef.current('−');
       else if (e.key === 'Backspace') keyRef.current('⌫');
@@ -94,7 +97,7 @@ export default function Sprint({play}: {play: Play}) {
               <span className="line-through opacity-60">{typed.replace('-', '−')}</span> <span className="text-green-300">{String(shown.answer).replace('-', '−')}</span>
             </>
           ) : (
-            typed.replace('-', '−') || <span className="text-neutral-600">?</span>
+            typed.replace('-', '−') || <span className={ask ? 'text-xl text-amber-300' : 'text-neutral-600'}>{ask ? 'Хариугаа бичнэ үү' : '?'}</span>
           )}
         </Fit>
       </div>
@@ -114,8 +117,7 @@ export default function Sprint({play}: {play: Play}) {
       <button
         type="button"
         onClick={() => send(typed)}
-        disabled={typed === '' || typed === '-'}
-        className="press h-14 w-full rounded-xl bg-blue-500 text-lg font-bold text-black hover:bg-blue-400 disabled:opacity-50"
+        className={`press h-14 w-full rounded-xl text-lg font-bold ${typed === '' || typed === '-' ? 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700' : 'bg-blue-500 text-black hover:bg-blue-400'}`}
       >
         OK
       </button>

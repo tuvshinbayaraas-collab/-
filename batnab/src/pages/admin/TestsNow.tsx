@@ -70,7 +70,7 @@ export default function TestsNow({data}: {data: AdminData}) {
               const away = x.away + (x.out ? Math.max(0, now - x.out) : 0);
               return (
                 <li key={x.uid} className={`flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 ${x.out ? 'bg-red-500/10' : ''}`}>
-                  <Link href={`/admin/student/${x.uid}`} className="min-w-0 basis-full hover:opacity-80 sm:flex-1 sm:basis-auto">
+                  <Link href={`/admin/student/${x.uid}`} className="flex min-w-0 basis-full items-center hover:opacity-80 sm:flex-1 sm:basis-auto">
                     <StudentName student={byUid.get(x.uid)!} sub={`${testInfo(x.test)!.title} • ${x.n}/${x.total} хариулсан • ${formatDuration(took(x))}`} />
                   </Link>
                   {x.out > 0 && (
@@ -97,7 +97,7 @@ export default function TestsNow({data}: {data: AdminData}) {
               <ul className="mt-1.5 space-y-1 text-sm">
                 {stopped.map((x) => (
                   <li key={x.uid} className="flex flex-wrap items-center gap-x-2">
-                    <Link href={`/admin/student/${x.uid}`} className="font-medium hover:underline">
+                    <Link href={`/admin/student/${x.uid}`} className="hit font-medium hover:underline">
                       {byUid.get(x.uid)!.profile.name}
                     </Link>
                     <span className="text-xs text-neutral-500">

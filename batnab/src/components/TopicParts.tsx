@@ -1,4 +1,4 @@
-import {Camera, Check, Hourglass, ImageOff, Lightbulb, MessageSquare, RotateCcw, X} from 'lucide-react';
+import {ArrowDown, Camera, Check, Hourglass, ImageOff, Lightbulb, MessageSquare, RotateCcw, X} from 'lucide-react';
 import {useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
 import AskButton from './Ask';
 import ChoiceGrid, {ChoiceText} from './ChoiceGrid';
@@ -174,7 +174,7 @@ function PickPhoto({file, onFile, disabled, label = 'Бодолтын зураг
           type="button"
           onClick={() => input.current?.click()}
           disabled={disabled}
-          className="flex items-center gap-1.5 rounded-full bg-neutral-800 px-3.5 py-1.5 text-sm font-medium hover:bg-neutral-700 disabled:opacity-50"
+          className="hit flex items-center gap-1.5 rounded-full bg-neutral-800 px-3.5 py-1.5 text-sm font-medium hover:bg-neutral-700 disabled:opacity-50"
         >
           <Camera size={15} /> {label}
         </button>
@@ -232,10 +232,12 @@ export function ProblemView(props: {
   /** The page says once what happens to the first answer, so the problem doesn't repeat it («Эхний хариулт багшид
    * харагдана.»; the line about a photo and the teacher's checking stays). */
   quiet?: boolean;
+  /** Goes to the next problem still to do: offered once this one is answered here (not on one answered before). */
+  onNext?: () => void;
   /** The page's own small controls (the notebook's), in the row with «Багшаас асуух». */
   tools?: ReactNode;
 }) {
-  const {tid, p, num, teacher, onOutcome, onTry, review, ask, heading, mark, stepped, round, note, quiet, tools} = props;
+  const {tid, p, num, teacher, onOutcome, onTry, review, ask, heading, mark, stepped, round, note, quiet, tools, onNext} = props;
   const again2 = !!round && round > 1;
   const [help, setHelp] = useState(0);
   const first = review ? undefined : props.first;
@@ -247,6 +249,8 @@ export function ProblemView(props: {
   // are only practice, so one of those right never shows as if the problem had been solved right.
   const [rec, setRec] = useState<Outcome | null>(null);
   const [retried, setRetried] = useState(false);
+  // Answered on this visit: the way to the next problem stands under it.
+  const [justDone, setJustDone] = useState(false);
   const [busy, setBusy] = useState(false);
   const connected = useDbConnected();
   const [error, setError] = useState('');
@@ -312,11 +316,12 @@ export function ProblemView(props: {
         const o = {a: value, key};
         setOutcome(o);
         setRec(o);
+        setJustDone(true);
         onOutcome?.(o);
         onTry?.({ok: key === null ? null : verdict(value, key, null) === true, practice: false});
       }
     } catch (err) {
-      setError(/permission/i.test((err as Error).message) ? 'Хариултыг илгээж чадсангүй. Сэдэв хаагдсан эсэхийг багшаасаа асууна уу.' : (err as Error).message);
+      setError(/permission/i.test((err as Error).message) ? 'Хариултыг илгээж чадсангүй. Сэдэв хаагдсан эсэхийг багшаасаа асууна уу.' : /[а-яөү]/i.test((err as Error).message) ? (err as Error).message : 'Хариулт илгээгдсэнгүй. Интернэтээ шалгаад дахин дарна уу.');
     } finally {
       setBusy(false);
     }
@@ -537,10 +542,19 @@ export function ProblemView(props: {
               {solution}
             </details>
           )}
-          {outcome.key !== null && !review && (
-            <button type="button" onClick={again} className="hit flex items-center gap-1.5 rounded-full bg-neutral-800 px-4 py-1.5 text-sm font-medium hover:bg-neutral-700">
-              <RotateCcw size={15} /> Дахин бодох
-            </button>
+          {((outcome.key !== null && !review) || (justDone && onNext)) && (
+            <div className="flex flex-wrap gap-2.5">
+              {justDone && onNext && (
+                <button type="button" onClick={onNext} className="btn btn-main press" data-next>
+                  Дараагийн бодлого <ArrowDown size={17} />
+                </button>
+              )}
+              {outcome.key !== null && !review && (
+                <button type="button" onClick={again} className="btn btn-quiet press">
+                  <RotateCcw size={16} /> Дахин бодох
+                </button>
+              )}
+            </div>
           )}
         </div>
       )}

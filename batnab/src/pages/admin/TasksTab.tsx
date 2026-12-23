@@ -1,9 +1,12 @@
-import {CheckCircle2, ChevronDown, ClipboardList, Lock, LockOpen, Megaphone, Plus, School, Send, Timer, Trash2, TriangleAlert, Vote as VoteIcon, X} from 'lucide-react';
+import ReadyButton from '../../components/ReadyButton';
+import {CheckCircle2, ChevronDown, ClipboardList, Lock, LockOpen, Megaphone, Plus, School, Send, Table2, Timer, Trash2, TriangleAlert, Vote as VoteIcon, X} from 'lucide-react';
 import {useState, type FormEvent} from 'react';
-import {assignmentState, assignmentTitle, dueLeft} from '../../components/Today';
+import {assignmentState, assignmentTitle, beforeReset, dueLeft} from '../../lib/tasks';
 import {createAssignment, deleteAnnouncement, deleteAssignment, openTopicTo, postAnnouncement, topicGap, useAnnouncements, useAssignments} from '../../lib/classroom';
 import {useClasses} from '../../lib/classes';
-import {forClass} from '../../lib/live';
+import type {History} from '../../lib/history';
+import {forClass, useLive} from '../../lib/live';
+import {Link} from '../../lib/router';
 import {clock, dayLabel, useNow} from '../../lib/time';
 import {attemptTime, timeText, topicTimeKey, useAllTimeOn, type TimeOn} from '../../lib/timeOn';
 import {closePoll, createPoll, deleteIdea, deletePoll, entries, MAX_OPTIONS, pickers, picks, TOP, useIdeas, usePicks, usePolls, useVotes, type Poll, type Vote} from '../../lib/polls';
@@ -135,13 +138,22 @@ function Assignments({data, picked}: {data: AdminData; picked: string}) {
       setBusy(false);
     }
   };
+  // Who did a test given before the weekly reset (its results are gone by now): as the report counts it.
+  const history = useLive(assignments?.some((a) => beforeReset(a)) ? 'history' : null, (v) => (v ?? {}) as Record<string, History>);
   const shown = (assignments ?? []).filter((a) => !picked || forClass(a.classes, picked)).sort((a, b) => Number(a.due < now) - Number(b.due < now) || a.due - b.due);
 
   return (
     <section className="space-y-3">
-      <h2 className="flex items-center gap-2 font-semibold">
-        <ClipboardList size={18} className="text-blue-300" /> Даалгавар
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <h2 className="flex items-center gap-2 font-semibold">
+          <ClipboardList size={18} className="text-blue-300" /> Даалгавар
+        </h2>
+        {shown.length > 0 && (
+          <Link href="/admin/report?view=tasks" className="hit inline-flex items-center gap-1.5 text-sm text-blue-300">
+            <Table2 size={16} /> Хэн хийснийг хүснэгтээр
+          </Link>
+        )}
+      </div>
       <form onSubmit={submit} className="space-y-3 rounded-2xl bg-neutral-900 p-4 sm:p-5">
         <div className="flex rounded-full bg-neutral-800 p-1 text-sm" role="radiogroup" aria-label="Юу даалгах вэ">
           {(
@@ -178,9 +190,9 @@ function Assignments({data, picked}: {data: AdminData; picked: string}) {
         <Targets value={to} onChange={setTo} />
         {error && <p className="text-sm text-red-400">{error}</p>}
         {note && <p className="text-sm text-green-300">{note}</p>}
-        <button disabled={busy || !chosen || !due} className={primary}>
+        <ReadyButton submit busy={busy} missing={!chosen ? 'Нээлттэй сэдэв алга. Эхлээд «Сэдэв» хэсэгт нэгийг нээгээрэй.' : !due && 'Хугацаагаа оруулаарай.'} className={primary}>
           <ClipboardList size={16} /> {busy ? 'Өгч байна…' : 'Даалгавар өгөх'}
-        </button>
+        </ReadyButton>
       </form>
 
       {!shown.length ? (
@@ -189,20 +201,24 @@ function Assignments({data, picked}: {data: AdminData; picked: string}) {
         <ul className="divide-y divide-neutral-800 rounded-2xl bg-neutral-900">
           {shown.map((a) => {
             const who = data.students.filter((s) => !s.profile.disabled && forClass(a.classes, s.profile.class));
-            const rows = who.map((s) => ({s, st: assignmentState(a, topics, progress?.[s.uid], data.results.filter((r) => r.uid === s.uid))}));
+            const rows = who.map((s) => {
+              return {s, st: assignmentState(a, topics, progress?.[s.uid], data.results.filter((r) => r.uid === s.uid), history?.[s.uid])};
+            });
             const done = rows.filter((r) => r.st.done);
+            const begun = rows.filter((r) => !r.st.done && r.st.count > 0).length;
             const over = a.due < now;
             const names = Object.keys(a.classes ?? {}).map((id) => classes.find((c) => c.id === id)?.name).filter(Boolean);
             return (
               <li key={a.id} className="px-4 py-3">
                 <div className="flex items-center gap-3">
-                  <button onClick={() => setOpen(open === a.id ? null : a.id)} className="min-w-0 flex-1 text-left">
-                    <span className="block truncate font-medium">
-                      {a.kind === 'test' ? 'Тест: ' : 'Сэдэв: '}
+                  <button type="button" onClick={() => setOpen(open === a.id ? null : a.id)} aria-expanded={open === a.id} className="min-w-0 flex-1 text-left">
+                    <span className="block font-medium [overflow-wrap:anywhere]">
+                      {a.kind === 'topic' && 'Сэдэв: '}
                       {assignmentTitle(a, topics)}
                     </span>
                     <span className={`block text-xs ${over ? 'text-neutral-500' : 'text-neutral-400'}`}>
                       {dayLabel(a.due)} {clock(a.due)} хүртэл · {over ? 'дууссан' : dueLeft(a.due, now)} · {names.length ? names.join(', ') : 'Бүх анги'}
+                      {begun > 0 && ` · ${begun} ${over ? 'дутуу' : 'эхэлсэн'}`}
                     </span>
                   </button>
                   <span className="w-16 shrink-0 text-right">
@@ -211,7 +227,7 @@ function Assignments({data, picked}: {data: AdminData; picked: string}) {
                     </span>
                     <span className="block text-[11px] text-neutral-500">хийсэн</span>
                   </span>
-                  <button onClick={() => confirm('Энэ даалгаврыг устгах уу?') && deleteAssignment(a.id).catch((e) => alert(e.message))} aria-label="Устгах" className="rounded-lg p-1.5 text-neutral-500 hover:bg-neutral-800 hover:text-red-400">
+                  <button onClick={() => confirm('Энэ даалгаврыг устгах уу?') && deleteAssignment(a.id).catch((e) => alert(e.message))} aria-label={`Устгах: ${assignmentTitle(a, topics)}`} className="hit rounded-lg p-1.5 text-neutral-500 hover:bg-neutral-800 hover:text-red-400">
                     <Trash2 size={15} />
                   </button>
                 </div>
@@ -236,11 +252,15 @@ function Assignments({data, picked}: {data: AdminData; picked: string}) {
                     </p>
                   );
                 })()}
-                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-neutral-800">
-                  <div className="h-full rounded-full bg-[#3987e5]" style={{width: `${rows.length ? (done.length / rows.length) * 100 : 0}%`}} />
+                {/* Done, then begun (paler), of everyone it is for. */}
+                <div aria-hidden className="mt-2 flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-neutral-800">
+                  {[done.length, begun].map((n, i) => n > 0 && <span key={i} className={`bg-[#3987e5] ${i ? 'opacity-45' : ''}`} style={{width: `${(n / rows.length) * 100}%`}} />)}
                 </div>
                 {open === a.id && (
                   <div className="mt-3">
+                    <Link href={`/admin/report?task=${a.id}`} className="hit mb-2 inline-flex items-center gap-1.5 text-sm text-blue-300">
+                      <Table2 size={16} /> Дүнтэй нь харах, хэвлэх
+                    </Link>
                     <p className="flex items-center gap-1.5 text-xs text-neutral-500">
                       <Timer size={13} /> Зарцуулсан хугацаа. Нэр дээр дарж бодлого бүрийнхийг харна. Зөвхөн танд харагдана.
                     </p>
@@ -255,7 +275,7 @@ function Assignments({data, picked}: {data: AdminData; picked: string}) {
                             <li key={s.uid} className="py-1.5">
                               <button type="button" onClick={() => setTimeOpen(timeOpen === k ? null : k)} disabled={!time} aria-expanded={timeOpen === k} className="flex w-full items-center gap-2 text-left">
                                 {st.done ? <CheckCircle2 size={14} className="shrink-0 text-green-400" /> : <span className={`h-3.5 w-3.5 shrink-0 rounded-full border-2 ${over ? 'border-red-400' : 'border-neutral-600'}`} />}
-                                <span className={`min-w-0 truncate ${st.done ? 'text-neutral-400' : ''}`}>{s.profile.name}</span>
+                                <span className={`min-w-0 [overflow-wrap:anywhere] ${st.done ? 'text-neutral-400' : ''}`}>{s.profile.name}</span>
                                 {st.late && <span className="shrink-0 text-xs text-amber-300">хоцорсон</span>}
                                 {!st.done && a.kind === 'topic' && st.total > 0 && st.count > 0 && (
                                   <span className="shrink-0 text-xs text-neutral-500">
@@ -328,9 +348,9 @@ function Announcements({picked}: {picked: string}) {
       <form onSubmit={submit} className="space-y-3 rounded-2xl bg-neutral-900 p-4 sm:p-5">
         <textarea value={text} maxLength={600} rows={3} onChange={(e) => setText(e.target.value)} placeholder="Жишээ: Маргааш 2-р цагт шалгалттай. Логарифмаа давтаарай!" className={`${field} resize-y`} aria-label="Зарлал" />
         <Targets value={to} onChange={setTo} />
-        <button disabled={busy || !text.trim()} className={primary}>
+        <ReadyButton submit busy={busy} missing={!text.trim() && 'Зарлалаа бичээрэй.'} className={primary}>
           <Send size={16} /> {busy ? 'Илгээж байна…' : 'Зарлах'}
-        </button>
+        </ReadyButton>
         <p className="text-xs text-neutral-500">Сурагчдын нүүр хуудсанд 3 долоо хоног харагдана. Сурагч хааж болно.</p>
       </form>
       {shown.length > 0 && (
@@ -432,9 +452,14 @@ function Polls({data, picked}: {data: AdminData; picked: string}) {
           </label>
         </div>
         <Targets value={to} onChange={setTo} />
-        <button disabled={busy || !ready} className="flex items-center gap-2 rounded-full bg-violet-500 px-5 py-2 text-sm font-semibold text-black hover:bg-violet-400 disabled:opacity-50">
+        <ReadyButton
+          submit
+          busy={busy}
+          missing={!ready && (q.trim() ? 'Хоёроос доошгүй сонголт бичих эсвэл «санаагаа бичиж болно»-г асаана.' : 'Асуултаа бичээрэй.')}
+          className="flex items-center gap-2 rounded-full bg-violet-500 px-5 py-2 text-sm font-semibold text-black hover:bg-violet-400 disabled:opacity-50"
+        >
           <VoteIcon size={16} /> {busy ? 'Илгээж байна…' : 'Асуулга илгээх'}
-        </button>
+        </ReadyButton>
         <p className="text-xs text-neutral-500">
           Хаах хүртэл сурагчдын нүүр хуудсанд гарна. Хоёроос доошгүй сонголт бичих эсвэл «санаагаа бичиж болно»-г асаана. Хариуг зөвхөн та харна.
           {ideas && ' Сурагч бүр 3 хүртэл санаа нэмж, дуртай сонголтдоо санал өгнө. Саналын тоог бүгд харна, хэн юу сонгосныг зөвхөн та харна. Сонголтгүй ч болно.'}

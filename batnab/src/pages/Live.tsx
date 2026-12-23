@@ -1,5 +1,6 @@
 import {Check, Crown, Play, Timer, Trophy, Users, X, Zap} from 'lucide-react';
 import {useEffect, useRef, useState, type FormEvent} from 'react';
+import ReadyButton from '../components/ReadyButton';
 import {loadKatex} from '../components/katexLoad';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import MathText from '../components/MathText';
@@ -128,7 +129,7 @@ function Setup() {
     }
   };
   return (
-    <div className="mx-auto max-w-2xl space-y-5 py-4">
+    <div className="mx-auto max-w-2xl space-y-5 py-4" data-teacher>
       <header className="flex items-center gap-3">
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-pink-500/15 text-pink-300">
           <Zap size={24} />
@@ -197,7 +198,7 @@ function Setup() {
             </div>
           )}
           <label className="block">
-            <span className="text-sm font-medium">Бодлого бүрт хугацаа</span>
+            <span className="block text-sm font-medium">Бодлого бүрт хугацаа</span>
             <select value={dur} onChange={(e) => setDur(Number(e.target.value))} className="mt-1 w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 outline-none focus:border-blue-500 sm:w-48">
               {DURS.map((d) => (
                 <option key={d} value={d}>
@@ -260,9 +261,9 @@ function Setup() {
             {teamMode !== 'none' && <p className="mt-1 text-xs text-neutral-500">{teamMode === 'class' ? 'Анги бүр нэг баг.' : 'Нэгдэх дарааллаар тэнцүү хуваана.'} Багийн оноо гишүүдийнхээ дундаж оноо байна. Тиймээс цөөн хүнтэй баг хохирохгүй.</p>}
           </div>
           {error && <p className="text-sm text-red-400">{error}</p>}
-          <button onClick={start} disabled={!t || !pids.length || busy} className="flex items-center gap-2 rounded-full bg-pink-500 px-6 py-2.5 font-semibold text-black hover:bg-pink-400 disabled:opacity-50">
+          <ReadyButton onClick={() => void start()} busy={busy} missing={t ? !pids.length && 'Ядаж нэг бодлого сонгоорой.' : 'Сэдвээ сонгоорой.'} className="flex items-center gap-2 rounded-full bg-pink-500 px-6 py-2.5 font-semibold text-black hover:bg-pink-400 disabled:opacity-50">
             <Zap size={18} /> Тэмцээн нээх
-          </button>
+          </ReadyButton>
           <p className="text-xs text-neutral-500">Нээхэд сурагчдын нүүр хуудсанд тэмцээн гарч, тэд нэгдэнэ. Бүгд нэгдсэний дараа «Эхлэх» дарна.</p>
         </section>
       )}
@@ -454,7 +455,7 @@ function Board({quiz}: {quiz: LiveQuiz}) {
             {ranked.map((r, i) => (
               <li key={r.uid} className="flex items-center gap-3 px-4 py-2">
                 <span className="w-6 text-right font-semibold tabular-nums text-neutral-400">{r.place}.</span>
-                <span className="min-w-0 flex-1 truncate">{r.name}</span>
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{r.name}</span>
                 <span className="font-semibold tabular-nums">{r.score}</span>
               </li>
             ))}
@@ -542,7 +543,7 @@ function Top({ranked}: {ranked: ReturnType<typeof ranking>}) {
       {ranked.map((r) => (
         <li key={r.uid} className="flex items-center gap-3 rounded-xl bg-neutral-800/60 px-3 py-2">
           <span className="w-6 text-right font-bold tabular-nums">{r.place}</span>
-          <span className="min-w-0 flex-1 truncate font-medium">{r.name}</span>
+          <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{r.name}</span>
           {r.last > 0 && <span className="text-sm font-semibold text-green-300">+{r.last}</span>}
           <span className="w-16 text-right font-bold tabular-nums">{r.score}</span>
         </li>
@@ -558,7 +559,7 @@ function Podium({ranked}: {ranked: ReturnType<typeof ranking>}) {
     r ? (
       <div className="flex w-28 flex-col items-center sm:w-36">
         {r.place === 1 && <Crown size={32} className="mb-1 text-amber-300" />}
-        <p className="max-w-full truncate font-bold">{r.name}</p>
+        <p className="max-w-full text-center font-bold [overflow-wrap:anywhere]">{r.name}</p>
         <p className="text-sm tabular-nums text-neutral-400">{r.score}</p>
         <div className={`mt-2 flex w-full items-start justify-center rounded-t-xl pt-2 text-3xl font-extrabold text-black ${tone} ${h}`}>{r.place}</div>
       </div>
@@ -718,12 +719,13 @@ function Player({uid, name, classId}: {uid: string; name: string; classId?: stri
             <form
               onSubmit={(e: FormEvent) => {
                 e.preventDefault();
-                void answer(normalize(typed));
+                if (typed.trim()) void answer(normalize(typed));
+                else setError('Хариугаа бичнэ үү.');
               }}
               className="flex gap-2"
             >
-              <input value={typed} onChange={(e) => setTyped(e.target.value)} maxLength={40} autoFocus placeholder="Хариулт" aria-label="Хариулт" className="min-w-0 flex-1 rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-3 text-lg outline-none focus:border-blue-500" />
-              <button disabled={!typed.trim()} className="rounded-xl bg-pink-500 px-5 font-bold text-black disabled:opacity-50">
+              <input value={typed} onChange={(e) => (setTyped(e.target.value), setError(''))} maxLength={40} autoFocus placeholder="Хариулт" aria-label="Хариулт" className="min-w-0 flex-1 rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-3 text-lg outline-none focus:border-blue-500" />
+              <button className={`rounded-xl px-5 font-bold ${typed.trim() ? 'bg-pink-500 text-black' : 'bg-neutral-800 text-neutral-200'}`}>
                 Илгээх
               </button>
             </form>

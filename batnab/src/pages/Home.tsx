@@ -85,7 +85,7 @@ export default function Home() {
       <Link
         key={t.id}
         href={locked ? loginHref(`/test/${t.id}`) : done && !examOn ? `/review/${t.id}/${mine[0].id}` : `/test/${t.id}`}
-        className={`card group flex min-w-0 flex-col items-start gap-2 p-3 hover:bg-neutral-800 sm:flex-row sm:items-center sm:gap-4 sm:p-4 ${locked ? 'opacity-70' : ''}`}
+        className={`card group flex min-w-0 flex-col items-start gap-2 p-3 hover:bg-neutral-800 sm:flex-row sm:items-center sm:gap-4 sm:p-4`}
       >
         <div className="w-full min-w-0 flex-1">
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-lg font-semibold">

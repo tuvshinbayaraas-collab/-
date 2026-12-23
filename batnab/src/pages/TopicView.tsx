@@ -1,4 +1,4 @@
-import {ArrowLeft, BookOpen, ChevronDown, ListChecks, Pencil, RotateCcw} from 'lucide-react';
+import {ArrowDown, ArrowLeft, BookOpen, ChevronDown, ListChecks, Pencil, RotateCcw} from 'lucide-react';
 import {lazy, Suspense, useEffect, useRef, useState, type MouseEvent} from 'react';
 import {loadKatex} from '../components/katexLoad';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
@@ -10,11 +10,12 @@ import VideoEmbed from '../components/VideoEmbed';
 import {addMistakes, useMistakes} from '../lib/mistakes';
 import {focusOn} from '../lib/focus';
 import {Link, navigate, useLocation} from '../lib/router';
-import {useAllQuestions} from '../lib/classroom';
+import {useAllQuestions, useAssignments} from '../lib/classroom';
 import {askedOf, problemStats, StatBody, StatHead} from './admin/ProblemStats';
 import {useClasses, usePickedClass} from '../lib/classes';
-import {useLive} from '../lib/live';
+import {forClass, useLive} from '../lib/live';
 import {useSession, type Profile} from '../lib/session';
+import {dueLeft} from '../lib/tasks';
 import {topicTimeKey, useTimeOn} from '../lib/timeOn';
 import {forClassOf, problemNo, readKey, useAllMarks, useAllProgress, useMarks, useProgress, useRounds, useTopics, verdict, type Problem, type Topic} from '../lib/topics';
 import Loading from '../components/Loading';
@@ -48,7 +49,11 @@ export default function TopicView({id}: {id: string}) {
   const [next, setNext] = useState<number | null>(null);
   const [view, setView] = useState<number | null>(null);
   const mistakes = useMistakes(uid);
+  // Given as an assignment and not over yet: by when, beside the title (the bell reads the assignments on every page).
+  const assignments = useAssignments();
   const list = useRef<HTMLOListElement>(null);
+  const lesson = useRef<HTMLElement>(null);
+  const work = useRef<HTMLDivElement>(null);
   // Бодоо in a corner while a student solves (not the teacher): if it is open to them, unless turned off (everywhere, or
   // on topics).
   const prefs = usePrefs();
@@ -179,6 +184,13 @@ export default function TopicView({id}: {id: string}) {
   };
   const jump = (i: number) => (list.current?.children[i] as HTMLElement | undefined)?.scrollIntoView({behavior: 'smooth', block: 'start'});
   const map = !session.admin && total > 0;
+  const task = student ? assignments?.find((a) => a.kind === 'topic' && a.ref === t.id && a.due > Date.now() && forClass(a.classes, session.profile?.class)) : undefined;
+  // The next problem not answered this time, after the `i`-th one (then from the start): -1 when none is left.
+  const nextTodo = (i = -1) => {
+    const order = t.problems.map((_, k) => (k + i + 1) % total);
+    return order.find((k) => k !== i && !answersOf(current)[t.problems[k].id]) ?? -1;
+  };
+  const upNext = have && map ? nextTodo() : -1;
   // Бодоо's hello counts the problems left, so it waits for the answers too.
   const buddyOn = !!have && student && !!uid && buddyFor(session) && !prefs.buddyOff && !prefs.buddyTopicOff && total > 0;
   // Every problem answered this time: the card says the score and offers the time again (while the teacher still has
@@ -198,12 +210,18 @@ export default function TopicView({id}: {id: string}) {
             </h1>
             {have && !session.admin && total > 0 && (
               <span className="text-sm tabular-nums text-neutral-400">
-                {now.done}/{total}
-                <span className="sr-only"> бодсон</span>
+                {now.done}/{total} бодсон
               </span>
             )}
+            {have && task && !complete && <span className={`text-sm font-medium ${task.due - Date.now() < 86_400_000 ? 'text-amber-300' : 'text-neutral-300'}`}>Даалгавар: {dueLeft(task.due, Date.now()).toLowerCase()}</span>}
           </div>
           {t.intro && <p className="mt-1 text-sm text-neutral-400">{t.intro}</p>}
+          {/* The lesson stands above the problems: one tap past it, to the problem they are at. */}
+          {map && t.lesson.length > 0 && (
+            <button type="button" onClick={() => (upNext < 0 ? work.current?.scrollIntoView({behavior: 'smooth', block: 'start'}) : jump(upNext))} className="btn btn-quiet press mt-3" data-to-problems>
+              <ArrowDown size={17} /> {upNext >= 0 && now.done > 0 ? `Үргэлжлүүлэх: ${problemNo(t.problems, upNext)}-р бодлого` : 'Бодлого руу очих'}
+            </button>
+          )}
           {misses && (
             <p className="mt-3 rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-200">
               Алдаатай {misses.shown.length} бодлого, их алдсан нь эхэндээ · {misses.cls || 'Бүх анги'}, {misses.students} сурагч
@@ -217,7 +235,7 @@ export default function TopicView({id}: {id: string}) {
         </header>
 
         {t.lesson.length > 0 && !missed && (
-          <section className="mt-6 rounded-2xl bg-neutral-900 p-4 sm:p-6">
+          <section ref={lesson} className="mt-6 scroll-mt-20 rounded-2xl bg-neutral-900 p-4 sm:p-6">
             <h2 className="flex items-center gap-2 text-sm font-semibold text-violet-300">
               <BookOpen size={16} /> Хичээл
             </h2>
@@ -235,7 +253,7 @@ export default function TopicView({id}: {id: string}) {
           <TopicMap
             problems={t.problems}
             stateOf={(p) => stateOf(current, p)}
-            title={label(current)}
+            title={latest > 1 ? label(current) : ''}
             done={now.done}
             right={now.right}
             wait={now.wait}
@@ -250,7 +268,7 @@ export default function TopicView({id}: {id: string}) {
         </aside>
       )}
 
-      <div className="min-w-0 lg:col-start-1">
+      <div ref={work} className="min-w-0 scroll-mt-16 lg:col-start-1">
         {!have && (total > 0 || missed) && <Loading small what="Бодлогуудыг ачаалж байна…" />}
         {have && misses && !misses.shown.length && <p className="mt-6 rounded-2xl bg-neutral-900 p-6 text-center text-neutral-400">Одоогоор алдсан бодлого алга.</p>}
         {have && shown.length > 0 && (
@@ -263,6 +281,11 @@ export default function TopicView({id}: {id: string}) {
                 </h2>
                 {/* (How far, and the score: in the map.) Answers the teacher has yet to check, said here. */}
                 {!session.admin && now.wait > 0 && current === 1 && <span className="text-sm text-violet-300">{now.wait} нь багш шалгаж байна</span>}
+                {map && t.lesson.length > 0 && (
+                  <button type="button" onClick={() => lesson.current?.scrollIntoView({behavior: 'smooth', block: 'start'})} className="hit ml-auto text-sm font-medium text-blue-400 hover:underline">
+                    Хичээл рүү буцах
+                  </button>
+                )}
               </div>
               {/* What becomes of the answer, said once (not under every problem) until the first one is in. */}
               {!session.admin && now.done === 0 && <p className="mt-1 text-xs text-neutral-500">{current === 1 ? 'Эхний хариулт багшид харагдана.' : `${current} дахь удаагийн хариулт хадгалагдана.`}</p>}
@@ -293,6 +316,7 @@ export default function TopicView({id}: {id: string}) {
                   round={current > 1 ? current : undefined}
                   teacher={session.admin}
                   quiet
+                  onNext={map && nextTodo(i) >= 0 ? () => jump(nextTodo(i)) : undefined}
                   ask={`${t.title} · ${problemNo(t.problems, i)}-р бодлого`}
                   note={
                     miss && (
@@ -369,7 +393,7 @@ function TopicMap(props: {
     <div className="rounded-2xl bg-neutral-900 p-4">
       <button type="button" onClick={() => setShut(!shut)} aria-expanded={!shut} className="flex min-h-11 w-full items-center gap-2 text-left">
         <span className="min-w-0 flex-1">
-          <span className="block text-xs font-semibold text-neutral-300">Задаргаа · {title}</span>
+          <span className="block text-xs font-semibold text-neutral-300">Бодлогууд{title && ` · ${title}`}</span>
           <span className="mt-0.5 block font-semibold">
             {complete ? (
               <>

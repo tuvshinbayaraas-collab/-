@@ -55,11 +55,11 @@ export function StudentName({student, sub}: {student: Student; sub?: ReactNode})
     <span className="flex min-w-0 items-center gap-3">
       <Avatar name={shownName(p)} photo={p.photo} frame={p.frame} size={32} />
       <span className="min-w-0">
-        <span className="block truncate font-medium">
+        <span className="block font-medium [overflow-wrap:anywhere]">
           {p.name}
           {p.nickname && <span className="font-normal text-neutral-400"> ({p.nickname})</span>}
         </span>
-        <span className="block truncate text-xs text-neutral-500">{sub ?? `@${p.username}`}</span>
+        <span className="block text-xs text-neutral-500 [overflow-wrap:anywhere]">{sub ?? `@${p.username}`}</span>
       </span>
     </span>
   );
@@ -91,10 +91,10 @@ export default function Overview({data, test}: {data: AdminData; test?: string})
         <p className="font-semibold">Одоогоор сурагч бүртгэгдээгүй байна.</p>
         <p className="mt-1 text-sm text-neutral-400">Эхлээд сурагчдынхаа бүртгэлийг үүсгээд, тестүүдийн түлхүүрийг оруулна уу.</p>
         <div className="mt-4 flex flex-wrap justify-center gap-3">
-          <Link href="/admin?tab=students" className="rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400">
+          <Link href="/admin?tab=students" className="hit rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400">
             Сурагч нэмэх
           </Link>
-          <Link href="/admin?tab=keys" className="rounded-full border border-neutral-700 px-5 py-2 text-sm font-medium hover:bg-neutral-800">
+          <Link href="/admin?tab=keys" className="hit rounded-full border border-neutral-700 px-5 py-2 text-sm font-medium hover:bg-neutral-800">
             Түлхүүр оруулах
           </Link>
         </div>
@@ -289,7 +289,7 @@ function ClassTable({data}: {data: AdminData}) {
             {rows.map(({s, cells, avg}) => (
               <tr key={s.uid}>
                 <th className="sticky left-0 z-10 max-w-28 bg-neutral-900 p-0 text-left font-normal sm:max-w-64">
-                  <Link href={`/admin/student/${s.uid}`} className="block truncate px-2 py-1.5 hover:underline" title={s.profile.name}>
+                  <Link href={`/admin/student/${s.uid}`} className="block px-2 py-1.5 [overflow-wrap:anywhere] hover:underline">
                     <span className="sm:hidden">{shortName(s.profile.name)}</span>
                     <span className="hidden sm:inline">{s.profile.name}</span>
                   </Link>
@@ -325,6 +325,12 @@ function ClassTable({data}: {data: AdminData}) {
   );
 }
 
+/** A row of tabs that runs off a phone's side opens with the picked one in the middle of it. */
+const inView = (row: HTMLElement | null) => {
+  const on = row?.querySelector<HTMLElement>('[aria-current]');
+  if (row && on) row.scrollLeft = on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+};
+
 type View = 'summary' | 'questions' | 'students' | 'copies';
 const VIEWS: [View, string][] = [
   ['summary', 'Тойм'],
@@ -350,16 +356,16 @@ function TestDetail({report}: {report: TestReport}) {
     <div className="space-y-5">
       <div className="sticky top-14 z-20 -mx-4 space-y-2 border-b border-neutral-800 bg-page px-4 pb-2.5 pt-1.5 sm:-mx-6 sm:px-6">
         <div className="flex items-center gap-1.5">
-          <Link href="/admin?tab=overview" aria-label="Бүх тест" title="Бүх тест" className="shrink-0 rounded-full p-1.5 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
+          <Link href="/admin?tab=overview" aria-label="Бүх тест" title="Бүх тест" className="hit shrink-0 rounded-full p-1.5 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
             <ArrowLeft size={18} />
           </Link>
-          <div className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
+          <div ref={inView} className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
             {TESTS.map((t) => (
               <Link
                 key={t.id}
                 href={href(t.id)}
                 aria-current={t.id === info.id ? 'page' : undefined}
-                className={`shrink-0 rounded-full px-3 py-1 text-sm font-medium ${t.id === info.id ? 'bg-neutral-100 text-neutral-900' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
+                className={`flex shrink-0 items-center rounded-full px-3 py-1 text-sm font-medium ${t.id === info.id ? 'bg-neutral-100 text-neutral-900' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
               >
                 {t.title}
               </Link>
@@ -373,7 +379,7 @@ function TestDetail({report}: {report: TestReport}) {
               href={href(info.id, v)}
               role="tab"
               aria-selected={view === v}
-              className={`rounded-full py-1.5 text-center ${view === v ? 'bg-neutral-700 text-neutral-50' : 'text-neutral-400 hover:text-neutral-200'}`}
+              className={`flex flex-wrap items-center justify-center rounded-full py-1.5 text-center ${view === v ? 'bg-neutral-700 text-neutral-50' : 'text-neutral-400 hover:text-neutral-200'}`}
             >
               {label}
               {v === 'students' && <span className="ml-1 text-xs text-neutral-400">{rows.length}</span>}
@@ -436,7 +442,7 @@ function Summary({report, rate, href}: {report: TestReport; rate: (q: QuestionSt
         {missing.length > 0 && (
           <Link href={href(info.id, 'students', '&show=missing')} className="flex items-center gap-3 rounded-xl bg-neutral-900 px-4 py-3 text-sm hover:bg-neutral-800/70">
             <UserX size={18} className="shrink-0 text-neutral-400" />
-            <span className="min-w-0 flex-1 truncate">
+            <span className="min-w-0 flex-1">
               <span className="font-medium">Өгөөгүй {missing.length} сурагч: </span>
               <span className="text-neutral-400">{missing.map((s) => s.profile.name).join(', ')}</span>
             </span>
@@ -458,7 +464,7 @@ function Summary({report, rate, href}: {report: TestReport; rate: (q: QuestionSt
           <ul className="mt-3 space-y-1">
             {hardest.map((q) => (
               <li key={q.i}>
-                <Link href={href(info.id, 'questions', `&q=${q.i + 1}`)} className="-mx-2 grid grid-cols-[2.25rem_minmax(0,1fr)_3rem] items-center gap-x-3 rounded-lg px-2 py-1.5 text-sm hover:bg-neutral-800/60">
+                <Link href={href(info.id, 'questions', `&q=${q.i + 1}`)} className="-mx-2 grid max-sm:min-h-11 grid-cols-[2.25rem_minmax(0,1fr)_3rem] items-center gap-x-3 rounded-lg px-2 py-1.5 text-sm hover:bg-neutral-800/60">
                   <span className="font-semibold tabular-nums">{q.i + 1}.</span>
                   <span>
                     <Meter value={rate(q)} />
@@ -478,7 +484,7 @@ function Summary({report, rate, href}: {report: TestReport; rate: (q: QuestionSt
         <section className="rounded-2xl bg-neutral-900 p-4 sm:p-5">
           <div className="flex items-baseline justify-between gap-2">
             <h3 className="font-semibold">Бодлого бүрээр</h3>
-            <Link href={href(info.id, 'questions')} className="text-sm text-blue-400 hover:underline">
+            <Link href={href(info.id, 'questions')} className="hit text-sm text-blue-400 hover:underline">
               Дэлгэрэнгүй
             </Link>
           </div>
@@ -649,7 +655,7 @@ function Students({report, initial}: {report: TestReport; initial: 'taken' | 'mi
           <ul className="divide-y divide-neutral-800 rounded-2xl bg-neutral-900">
             {list.map((r) => (
               <li key={r.student.uid} className="flex items-center gap-3 px-4 py-2.5">
-                <Link href={`/admin/student/${r.student.uid}`} className="min-w-0 flex-1 hover:opacity-80">
+                <Link href={`/admin/student/${r.student.uid}`} className="flex min-w-0 flex-1 items-center hover:opacity-80">
                   <StudentName
                     student={r.student}
                     sub={[
@@ -662,7 +668,7 @@ function Students({report, initial}: {report: TestReport; initial: 'taken' | 'mi
                       .join(' • ')}
                   />
                 </Link>
-                <Link href={`/review/${info.id}/${r.attempts[0].id}?u=${r.student.uid}`} className="shrink-0 rounded-lg px-2 py-1 text-right hover:bg-neutral-800">
+                <Link href={`/review/${info.id}/${r.attempts[0].id}?u=${r.student.uid}`} className="hit shrink-0 rounded-lg px-2 py-1 text-right hover:bg-neutral-800">
                   <span className="block text-lg font-semibold tabular-nums">{r.first ? `${r.first.score}/${r.first.total}` : '—'}</span>
                   <span className="block text-xs text-neutral-500">{r.first ? `${percent(r.first)}%` : 'түлхүүргүй'}</span>
                 </Link>

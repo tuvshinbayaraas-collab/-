@@ -144,7 +144,7 @@ function ScheduleForm({data, now}: {data: AdminData; now: number}) {
       <p className="mt-2 text-sm text-neutral-400">{valid ? `Үргэлжлэх хугацаа: ${span(end - start)}` : 'Дуусах цаг эхлэх цагаас хойно байх ёстой.'}</p>
       {keyed < testInfo(test)!.count && (
         <p className="mt-2 flex items-center gap-2 text-sm text-amber-300">
-          <KeyRound size={15} /> {testInfo(test)!.title}-ийн түлхүүр {keyed ? `дутуу (${keyed}/${testInfo(test)!.count})` : 'оруулаагүй'} байна. Шалгалт дуусахаас өмнө оруулбал дүн гарна.
+          <KeyRound size={15} className="shrink-0" /> <span>{testInfo(test)!.title}-ийн түлхүүр {keyed ? `дутуу (${keyed}/${testInfo(test)!.count})` : 'оруулаагүй'} байна. Шалгалт дуусахаас өмнө оруулбал дүн гарна.</span>
         </p>
       )}
       {error && <p className="mt-2 text-sm text-red-400">{error}</p>}
@@ -240,7 +240,7 @@ function ExamDetail({data, test, exam, now}: {data: AdminData; test: string; exa
 
       {!key && (
         <Link href={`/admin?tab=keys&test=${test}`} className="flex items-center gap-3 rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-amber-200 hover:bg-amber-500/15">
-          <KeyRound size={18} /> <span className="flex-1">Түлхүүр оруулаагүй тул оноо гарахгүй. Түлхүүр оруулах</span> <ChevronRight size={16} />
+          <KeyRound size={18} className="shrink-0" /> <span className="flex-1">Түлхүүр оруулаагүй тул оноо гарахгүй. Түлхүүр оруулах</span> <ChevronRight size={16} />
         </Link>
       )}
 
@@ -296,7 +296,7 @@ function ExamDetail({data, test, exam, now}: {data: AdminData; test: string; exa
                       </button>
                     )}
                     {a ? (
-                      <Link href={`/review/${test}/exam?u=${uid}`} className="w-16 shrink-0 rounded-lg px-1 py-1 text-right hover:bg-neutral-800">
+                      <Link href={`/review/${test}/exam?u=${uid}`} className="hit w-16 shrink-0 rounded-lg px-1 py-1 text-right hover:bg-neutral-800">
                         <span className="block font-semibold tabular-nums">{grd ? `${grd.score}/${grd.total}` : '—'}</span>
                         <span className="block text-xs text-neutral-500">{grd ? `${percent(grd)}%` : 'харах'}</span>
                       </Link>

@@ -153,7 +153,7 @@ function Abouts({data}: {data: AdminData}) {
             {list.map((s) => (
               <li key={s.uid} className="flex items-start gap-3 px-4 py-2.5 text-sm">
                 <span className="min-w-0 flex-1">
-                  <Link href={`/admin/student/${s.uid}`} className="font-medium hover:underline">
+                  <Link href={`/admin/student/${s.uid}`} className="hit font-medium hover:underline">
                     {s.profile.name}
                   </Link>
                   <span className="mt-0.5 block break-words text-neutral-300">{s.profile.about}</span>

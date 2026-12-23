@@ -314,7 +314,7 @@ function Say({text, size = 18, className = ''}: {text: string; size?: number; cl
         speak(text);
       }}
       aria-label={`«${text}» сонсох`}
-      className={`shrink-0 rounded-full p-1.5 text-sky-300 hover:bg-sky-500/15 ${className}`}
+      className={`hit shrink-0 rounded-full p-1.5 text-sky-300 hover:bg-sky-500/15 ${className}`}
     >
       <Volume2 size={size} />
     </button>
@@ -380,7 +380,7 @@ function Home({uid, admin, name, mine, cls, learn, days, aims, asked}: {uid: str
             key={id}
             href={`/english?tab=${id}`}
             aria-current={tab === id ? 'page' : undefined}
-            className={`flex min-w-0 flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-1.5 py-2 text-[13px] font-medium sm:flex-1 sm:px-3 sm:text-sm ${tab === id ? 'bg-neutral-700 text-neutral-50' : 'text-neutral-400 hover:text-neutral-200'}`}
+            className={`flex min-h-11 min-w-0 flex-auto items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-1.5 py-2 text-[13px] font-medium sm:flex-1 sm:px-3 sm:text-sm ${tab === id ? 'bg-neutral-700 text-neutral-50' : 'text-neutral-400 hover:text-neutral-200'}`}
             data-english-tab-link={id}
           >
             <span className="hidden sm:inline">{icon}</span> <span className="truncate">{label}</span>
@@ -806,11 +806,11 @@ function Board({uid, admin, mine, days}: {uid: string; admin: boolean; mine: Wor
     <li key={e.uid} className={`flex items-center gap-3 px-4 py-2.5 ${e.uid === uid ? 'bg-sky-500/10' : ''}`} data-board-row={e.uid}>
       <span className={`w-7 shrink-0 text-center font-bold tabular-nums ${i === 0 ? 'text-amber-300' : i < 3 ? 'text-neutral-200' : 'text-neutral-500'}`}>{i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate">
+        <span className="block [overflow-wrap:anywhere]">
           {e.name}
           {e.uid === uid && <span className="ml-1.5 rounded-full bg-sky-500/20 px-1.5 py-px text-[10px] font-semibold text-sky-200">Та</span>}
         </span>
-        <span className="block truncate text-xs text-neutral-500">
+        <span className="block text-xs text-neutral-500">
           {view === 'all' && e.cls && className(e.cls) ? `${className(e.cls)} · ` : ''}нийт {e.w} үг сурсан
         </span>
       </span>
@@ -850,7 +850,7 @@ function Board({uid, admin, mine, days}: {uid: string; admin: boolean; mine: Wor
           </span>
         </div>
         <details className="mt-2 text-sm" data-board-rules>
-          <summary className="cursor-pointer text-sky-300 hover:text-sky-200">Дүрэм</summary>
+          <summary className="min-h-11 cursor-pointer py-3 text-sky-300 hover:text-sky-200">Дүрэм</summary>
           <ul className="mt-2 space-y-1 text-neutral-400">
             <li>• Энэ улиралд «Сурсан» болсон үг бүр 1 оноо.</li>
             <li>• 3 сарын эцэст эхний гурав медаль авна.</li>
@@ -863,7 +863,7 @@ function Board({uid, admin, mine, days}: {uid: string; admin: boolean; mine: Wor
         (!own ? (
           <section className="rounded-2xl border border-dashed border-sky-500/40 p-4 text-center" data-board-join>
             <p className="font-semibold">Тэмцээнд орохын тулд өөрийн тэмдэглэлд үг нэмээрэй</p>
-            <Link href="/english?tab=notes" className="mt-3 inline-flex items-center gap-2 rounded-full bg-sky-500 px-4 py-2 text-sm font-semibold text-black hover:bg-sky-400">
+            <Link href="/english?tab=notes" className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full bg-sky-500 px-4 py-2 text-sm font-semibold text-black hover:bg-sky-400">
               <Plus size={16} /> Тэмдэглэл рүү
             </Link>
           </section>
@@ -915,7 +915,7 @@ function Board({uid, admin, mine, days}: {uid: string; admin: boolean; mine: Wor
                   ['class', 'Миний анги'],
                 ] as const
               ).map(([v, label]) => (
-                <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)} className={`rounded-full px-3 py-1 ${view === v ? 'bg-neutral-100 text-neutral-900' : 'text-neutral-400'}`}>
+                <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)} className={`min-h-11 rounded-full px-3 py-1 ${view === v ? 'bg-neutral-100 text-neutral-900' : 'text-neutral-400'}`}>
                   {label}
                 </button>
               ))}
@@ -956,7 +956,7 @@ function Board({uid, admin, mine, days}: {uid: string; admin: boolean; mine: Wor
           <ul className="mt-2 divide-y divide-neutral-800">
             {tree.out.map((who) => (
               <li key={who} className="flex items-center gap-3 py-2">
-                <span className="min-w-0 flex-1 truncate text-sm">{names?.[who]?.name ?? 'Сурагч'}</span>
+                <span className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">{names?.[who]?.name ?? 'Сурагч'}</span>
                 <button type="button" disabled={busy === who} onClick={() => act(who, () => letBack(who, season))} className="shrink-0 rounded-full border border-neutral-700 px-3 py-1 text-xs text-neutral-300 hover:border-neutral-500" data-board-back={who}>
                   Буцаах
                 </button>
@@ -975,7 +975,7 @@ function Board({uid, admin, mine, days}: {uid: string; admin: boolean; mine: Wor
             {before.slice(0, 3).map((e, i) => (
               <li key={e.uid} className="flex min-w-0 flex-col items-center text-center">
                 <WordMedalArt place={(i + 1) as 1 | 2 | 3} season={last} size={44} />
-                <span className="mt-1 w-full truncate text-sm">{e.name}</span>
+                <span className="mt-1 w-full text-sm [overflow-wrap:anywhere]">{e.name}</span>
                 <span className="text-xs text-neutral-400">{e.s} үг</span>
               </li>
             ))}
@@ -1044,7 +1044,8 @@ function SetList({title, sets, learn, day, admin, add, empty}: {title: string; s
   const [err, setErr] = useState('');
   const make = async (e: FormEvent) => {
     e.preventDefault();
-    if (!add || !name.trim() || busy) return;
+    if (!add || busy) return;
+    if (!name.trim()) return setErr(admin ? 'Жагсаалтын нэрийг нь бич.' : 'Тэмдэглэлийн нэрийг нь бич.');
     setBusy(true);
     setErr('');
     try {
@@ -1070,7 +1071,7 @@ function SetList({title, sets, learn, day, admin, add, empty}: {title: string; s
                 <Link href={setHref(s.id)} className="flex items-center gap-3 rounded-2xl bg-neutral-900 p-4 hover:bg-neutral-800" data-set={s.id}>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2">
-                      <span className="truncate font-semibold">{s.title}</span>
+                      <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{s.title}</span>
                       {admin && !s.published && <span className="shrink-0 rounded-full bg-neutral-800 px-2 py-0.5 text-[11px] text-neutral-400">Нийтлээгүй</span>}
                     </span>
                     <span className="mt-0.5 block text-sm text-neutral-400">
@@ -1097,7 +1098,7 @@ function SetList({title, sets, learn, day, admin, add, empty}: {title: string; s
           <form onSubmit={make} className="flex gap-2">
             <input
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => (setName(e.target.value), setErr(''))}
               maxLength={MAX_TITLE}
               placeholder={admin ? 'Шинэ жагсаалтын нэр' : 'Шинэ тэмдэглэлийн нэр'}
               aria-label={admin ? 'Шинэ жагсаалтын нэр' : 'Шинэ тэмдэглэлийн нэр'}
@@ -1105,7 +1106,7 @@ function SetList({title, sets, learn, day, admin, add, empty}: {title: string; s
               className="min-w-0 flex-1 rounded-xl bg-neutral-900 px-3 py-2 outline-none ring-1 ring-neutral-800 focus:ring-sky-500"
               data-new-set
             />
-            <button type="submit" disabled={!name.trim() || busy} className="flex shrink-0 items-center gap-1.5 rounded-xl bg-sky-500 px-4 py-2 text-sm font-semibold text-black hover:bg-sky-400 disabled:opacity-40">
+            <button type="submit" disabled={busy} className={`flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold ${name.trim() ? 'bg-sky-500 text-black hover:bg-sky-400' : 'bg-neutral-800 text-neutral-200 hover:bg-neutral-700'}`}>
               <Plus size={16} /> Үүсгэх
             </button>
           </form>
@@ -1235,7 +1236,7 @@ function SetView({uid, admin, set: s, sets, learn}: {uid: string; admin: boolean
       {edit &&
         (adding || empty ? (
           <section className="space-y-2 rounded-2xl bg-neutral-900 p-4" aria-label="Үг нэмэх">
-            <AddWord words={list} onAdd={(w) => act(() => addWords(owner, s.id, [w]))} focus={adding && !empty} />
+            <AddWord words={list} onAdd={(w) => (setAdding(true), act(() => addWords(owner, s.id, [w])))} focus={adding && !empty} />
             <button type="button" onClick={() => setBulk(true)} className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm text-sky-300 hover:bg-sky-500/10" data-bulk-open>
               <ListPlus size={16} /> Олноор нэмэх
             </button>
@@ -1458,7 +1459,7 @@ function AddWord({words, onAdd, focus}: {words: Word[]; onAdd: (w: {en: string; 
   }, []);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!en.trim() || !mn.trim()) return;
+    if (!en.trim() || !mn.trim()) return setNote(!en.trim() ? 'Англи үгээ бичнэ үү.' : 'Монгол утгыг нь бичнэ үү.');
     if (!/[A-Za-z]/.test(en)) return setNote('Англи үгийг латин үсгээр бичнэ.');
     if (words.some((w) => norm(w.en) === norm(en))) return setNote(`«${tidy(en)}» энэ тэмдэглэлд аль хэдийн байна.`);
     if (words.length >= MAX_WORDS) return setNote(`Нэг тэмдэглэлд ${MAX_WORDS} хүртэл үг. Шинэ тэмдэглэл үүсгээрэй.`);
@@ -1484,7 +1485,7 @@ function AddWord({words, onAdd, focus}: {words: Word[]; onAdd: (w: {en: string; 
       <TranslateHelp en={en} mn={mn} setEn={setEn} setMn={setMn} />
       {withEx && <input value={ex} onChange={(e) => setEx(e.target.value)} maxLength={MAX_EX} placeholder="Жишээ өгүүлбэр (I eat an apple.)" aria-label="Жишээ өгүүлбэр" lang="en" className={field} data-ex />}
       <div className="flex flex-wrap items-center gap-2">
-        <button type="submit" disabled={!en.trim() || !mn.trim()} className="flex items-center gap-1.5 rounded-xl bg-sky-500 px-4 py-2 text-sm font-semibold text-black hover:bg-sky-400 disabled:opacity-40" data-add>
+        <button type="submit" className={`flex min-h-11 items-center gap-1.5 rounded-xl px-4 py-2 text-sm font-semibold ${en.trim() && mn.trim() ? 'bg-sky-500 text-black hover:bg-sky-400' : 'bg-neutral-800 text-neutral-200 hover:bg-neutral-700'}`} data-add>
           <Plus size={16} /> Нэмэх
         </button>
         {!withEx && (
@@ -1493,7 +1494,7 @@ function AddWord({words, onAdd, focus}: {words: Word[]; onAdd: (w: {en: string; 
           </button>
         )}
       </div>
-      {note && <p className="text-sm text-amber-300">{note}</p>}
+      {note && <p role="status" className="text-sm text-amber-300">{note}</p>}
     </form>
   );
 }
@@ -1750,7 +1751,7 @@ function QuizSetup({sets, picked, onClose}: {sets: WordSet[]; picked: string[]; 
               <li key={s.id}>
                 <label className="flex cursor-pointer items-center gap-2 rounded-xl px-2 py-1.5 hover:bg-neutral-800">
                   <input type="checkbox" checked={chosen.includes(s.id)} onChange={() => toggle(s.id)} className="h-4 w-4 accent-sky-500" />
-                  <span className="min-w-0 flex-1 truncate">{s.title}</span>
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{s.title}</span>
                   <span className="shrink-0 text-sm text-neutral-500">{s.n} үг</span>
                 </label>
               </li>
@@ -1771,7 +1772,7 @@ function QuizSetup({sets, picked, onClose}: {sets: WordSet[]; picked: string[]; 
 function PlayBar({back, at, of, children}: {back: string; at: number; of: number; children?: ReactNode}) {
   return (
     <div className="mb-4 flex items-center gap-3">
-      <Link href={back} aria-label="Гарах" className="rounded-full p-2 text-neutral-400 hover:bg-neutral-800">
+      <Link href={back} aria-label="Гарах" className="hit rounded-full p-2 text-neutral-400 hover:bg-neutral-800">
         <X size={20} />
       </Link>
       <div className="h-2 flex-1 overflow-hidden rounded-full bg-neutral-800" role="progressbar" aria-label="Явц" aria-valuemin={0} aria-valuemax={of} aria-valuenow={at}>
@@ -1808,6 +1809,7 @@ function Quiz({uid, everyWord, learn, mode, back, next, today: isToday}: {uid: s
   const [i, setI] = useState(0);
   const [picked, setPicked] = useState<string | null>(null);
   const [typed, setTyped] = useState('');
+  const [empty, setEmpty] = useState(false);
   const [result, setResult] = useState<'right' | 'near' | 'wrong' | null>(null);
   // `order`: the mixed-up words put in so far (their places in `q.words`). A typed miss: the word typed again.
   const [placed, setPlaced] = useState<number[]>([]);
@@ -1839,6 +1841,7 @@ function Quiz({uid, everyWord, learn, mode, back, next, today: isToday}: {uid: s
     setI((x) => x + 1);
     setPicked(null);
     setTyped('');
+    setEmpty(false);
     setPlaced([]);
     setAgain('');
     setResult(null);
@@ -2009,16 +2012,17 @@ function Quiz({uid, everyWord, learn, mode, back, next, today: isToday}: {uid: s
 
       {typing ? (
         <form
-          className="mt-4 flex gap-2"
+          className="mt-4 flex flex-wrap gap-2"
           onSubmit={(e) => {
             e.preventDefault();
             if (result === 'right') go();
             else if (!result && typed.trim()) answer(checkTyped(typed, w.en));
+            else if (!result) setEmpty(true);
           }}
         >
           <input
             value={typed}
-            onChange={(e) => setTyped(e.target.value)}
+            onChange={(e) => (setTyped(e.target.value), setEmpty(false))}
             readOnly={!!result}
             autoFocus
             lang="en"
@@ -2031,9 +2035,14 @@ function Quiz({uid, everyWord, learn, mode, back, next, today: isToday}: {uid: s
             data-typed
           />
           {!result && (
-            <button type="submit" disabled={!typed.trim()} className="rounded-2xl bg-sky-500 px-4 font-semibold text-black hover:bg-sky-400 disabled:opacity-40" data-check>
+            <button type="submit" className={`rounded-2xl px-4 font-semibold ${typed.trim() ? 'bg-sky-500 text-black hover:bg-sky-400' : 'bg-neutral-800 text-neutral-200 hover:bg-neutral-700'}`} data-check>
               Шалгах
             </button>
+          )}
+          {empty && (
+            <p role="status" className="w-full text-sm text-amber-300">
+              Хариугаа бичнэ үү.
+            </p>
           )}
         </form>
       ) : q.kind === 'order' && q.words ? (
@@ -2112,7 +2121,15 @@ function Quiz({uid, everyWord, learn, mode, back, next, today: isToday}: {uid: s
             </form>
           )}
           {result !== 'right' && (
-            <button ref={nextBtn} type="button" onClick={go} disabled={!canGo} className="mt-3 w-full rounded-full bg-sky-500 py-2.5 font-semibold text-black hover:bg-sky-400 disabled:opacity-40" data-next>
+            <button
+              ref={nextBtn}
+              type="button"
+              // (The word has to be typed right first: the line over the box says so, and the press goes there.)
+              onClick={() => (canGo ? go() : againBox.current?.focus())}
+              aria-disabled={!canGo || undefined}
+              className={`mt-3 min-h-11 w-full rounded-full py-2.5 font-semibold ${canGo ? 'bg-sky-500 text-black hover:bg-sky-400' : 'bg-neutral-800 text-neutral-200'}`}
+              data-next
+            >
               Дараах
             </button>
           )}

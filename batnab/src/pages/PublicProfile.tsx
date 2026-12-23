@@ -87,7 +87,7 @@ export default function PublicProfile({uid, self}: {uid: string; self?: Self}) {
     return (
       <CenterNote title="Профайл олдсонгүй">
         <p className="text-sm text-neutral-400">Энэ сурагч профайлаа нуусан эсвэл одоогоор байхгүй байна.</p>
-        <Link href="/people" className="mt-3 inline-block text-blue-400 hover:underline">
+        <Link href="/people" className="hit mt-3 inline-block text-blue-400 hover:underline">
           Сурагчид
         </Link>
       </CenterNote>

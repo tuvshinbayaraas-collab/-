@@ -98,7 +98,7 @@ export default function People() {
               role="tab"
               aria-selected={shown === id}
               onClick={() => setScope(id)}
-              className={`rounded-full py-1.5 ${shown === id ? 'bg-neutral-100 text-neutral-900' : 'text-neutral-400 hover:text-neutral-200'}`}
+              className={`min-h-11 rounded-full py-1.5 ${shown === id ? 'bg-neutral-100 text-neutral-900' : 'text-neutral-400 hover:text-neutral-200'}`}
             >
               {label}
             </button>
@@ -162,12 +162,12 @@ function PersonRow({p, real, me, className}: {p: Person; real?: string; me: bool
         <Avatar name={(real ?? p.name).replace(/^@/, '')} photo={pics[p.uid]?.photo} frame={pics[p.uid]?.frame ?? p.frame} size={44} />
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-1.5">
-            <span className="truncate font-semibold">
+            <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">
               <LooksName name={main} accent={p.accent} mood={p.mood} />
             </span>
             {me && <span className="shrink-0 rounded-full bg-blue-500/20 px-1.5 py-px text-[10px] font-semibold leading-4 text-blue-200">Та</span>}
           </span>
-          <span className="block truncate text-sm text-neutral-400">
+          <span className="block text-sm text-neutral-400 [overflow-wrap:anywhere]">
             {handle(p.name)}
             {className && ` · ${className}`}
           </span>

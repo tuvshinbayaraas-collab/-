@@ -1,9 +1,9 @@
 // The site's places in sections, so a student finds what they need at once: the menus show the sections (Математик,
-// Англи хэл, C++, Ном, Тоглоом, Анги) and a section's own places inside it, and a page of a section with several places
+// Англи хэл, Даалгавар, Ном, C++, Тоглоом, Анги) and a section's own places inside it, and a page of a section with several places
 // shows them along its top (components/SectionBar). One list for the top bar, the phone's menu and the section bars.
 import {useLearnIndex} from './learn';
 import {useSettings} from './settings';
-import {BookMarked, BookOpen, BookOpenCheck, Code2, Flame, Footprints, Gamepad2, Home, Languages, Library, ListChecks, MessageCircleQuestion, NotebookPen, PlayCircle, Popcorn, Trophy, Users, Zap, type LucideIcon} from 'lucide-react';
+import {BookMarked, BookOpen, BookOpenCheck, ClipboardList, Code2, Flame, Footprints, Gamepad2, Home, Languages, Library, ListChecks, MessageCircleQuestion, NotebookPen, PlayCircle, Popcorn, Trophy, Users, Zap, type LucideIcon} from 'lucide-react';
 
 export interface Place {
   href: string;
@@ -47,8 +47,9 @@ export function sectionsFor(on: Turned): Section[] {
       ],
     },
     {id: 'english', label: 'Англи хэл', icon: Languages, places: [{href: '/english', label: 'Англи хэл', icon: Languages}]},
-    {id: 'code', label: 'C++', icon: Code2, places: [{href: '/code', label: 'C++ програмчлал', short: 'C++', icon: Code2}]},
+    {id: 'tasks', label: 'Даалгавар', icon: ClipboardList, places: [{href: '/tasks', label: 'Даалгавар', icon: ClipboardList}]},
     {id: 'books', label: 'Ном', icon: BookMarked, places: [{href: '/books', label: 'Ном', icon: BookMarked}]},
+    {id: 'code', label: 'C++', icon: Code2, places: [{href: '/code', label: 'C++ програмчлал', short: 'C++', icon: Code2}]},
     ...(on.games ? [{id: 'games', label: 'Тоглоом', icon: Gamepad2, places: [{href: '/games', label: 'Тоглоом', icon: Gamepad2}]}] : []),
     {
       id: 'class',
@@ -85,6 +86,9 @@ export function promoHere(uid: string | undefined) {
     return false;
   }
 }
+
+/** The places gathered under «Бусад», on a phone and on a computer alike (a phone's has the class's and one's own too). */
+export const OTHER = ['books', 'code', 'games'];
 
 /** Whether `path` is the place `href` (or a page under it: a topic under /topics, a game under /games). */
 export const isAt = (path: string, href: string) => (href === '/' ? path === '/' : path === href || path.startsWith(href + '/'));

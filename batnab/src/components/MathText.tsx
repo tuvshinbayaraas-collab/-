@@ -9,6 +9,12 @@ const TALL = /\\(d?frac|lim|sum|int|iint|prod|binom|begin\{(cases|[pbvBV]?matrix
 /** A comma between digits is the decimal mark ("3,1"): no space after it, as KaTeX puts after a list's comma ("3, 1"). */
 const decimals = (tex: string) => tex.replace(/(\d),(?=\d)/g, '$1{,}');
 
+/**
+ * Bad math is shown as it is written. A student's text comes here too: no size in it (a \rule, a \hspace) over 20em,
+ * which would push everything else off the page of whoever reads it.
+ */
+const SAFE = {throwOnError: false, maxSize: 20, maxExpand: 300};
+
 const isMath = (part: string) => part.length > 1 && part.startsWith('$') && part.endsWith('$');
 
 /** A quiet box about as big as the formula, while KaTeX is on its way. */
@@ -47,7 +53,7 @@ export default function MathText({text, className, display}: {text: string; clas
       const full = display === true || (display === 'tall' && TALL.test(tex));
       // Without KaTeX: a placeholder, or (it didn't come) the formula as written, so the problem can still be read.
       const math = katex
-        ? katex.renderToString((full ? '\\displaystyle ' : '') + tex, {throwOnError: false})
+        ? katex.renderToString((full ? '\\displaystyle ' : '') + tex, SAFE)
         : failed
           ? plain(part.slice(1, -1))
           : placeholder(tex, full && TALL.test(tex));

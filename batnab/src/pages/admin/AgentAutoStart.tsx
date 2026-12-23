@@ -1,3 +1,4 @@
+import ReadyButton from '../../components/ReadyButton';
 import {ChevronDown, Zap} from 'lucide-react';
 import {useId, useState} from 'react';
 import {NEW_KEY, REPO, removeDispatchKey, saveDispatchKey, useAgentDispatch} from '../../lib/agents';
@@ -45,9 +46,9 @@ export default function AgentAutoStart() {
           placeholder="github_pat_…"
           className="min-w-0 flex-1 rounded-xl bg-neutral-800 px-3 py-2 font-mono text-sm text-neutral-100 placeholder:text-neutral-500"
         />
-        <button type="button" disabled={busy || !key.trim()} onClick={() => void save()} className="rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50">
+        <ReadyButton busy={busy} missing={!key.trim() && 'Түлхүүрээ оруулаарай.'} onClick={() => void save()} className="rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50">
           {busy ? 'Шалгаж байна…' : 'Хадгалаад шалгах'}
-        </button>
+        </ReadyButton>
       </div>
     </div>
   );

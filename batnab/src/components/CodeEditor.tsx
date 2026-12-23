@@ -309,7 +309,7 @@ export default function CodeEditor({
               type="button"
               onClick={() => insert(s === '⇥' ? INDENT : s)}
               aria-label={s === '⇥' ? 'Догол мөр (4 зай)' : s}
-              className="h-9 min-w-9 shrink-0 rounded-lg bg-neutral-800 px-2 font-mono text-base text-neutral-100 active:bg-neutral-600"
+              className="h-11 min-w-11 shrink-0 rounded-lg bg-neutral-800 px-2 font-mono text-base text-neutral-100 active:bg-neutral-600"
             >
               {s}
             </button>

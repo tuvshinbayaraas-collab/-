@@ -19,6 +19,17 @@ const IDLE_MS = 5 * 60 * 1000;
 const keepOn = () => /^\/(test|live)(\/|$)/.test(location.pathname);
 let idle = 0;
 let letGo = false;
+let resting = false;
+
+/** For a page that has all it needs (/eej, opened by a whole room of parents at once): its connection goes to someone who is working. */
+export function rest() {
+  resting = true;
+  goOffline(db);
+  return () => {
+    resting = false;
+    goOnline(db);
+  };
+}
 if (typeof document !== 'undefined')
   document.addEventListener('visibilitychange', () => {
     clearTimeout(idle);
@@ -32,7 +43,7 @@ if (typeof document !== 'undefined')
       }, wait);
     } else if (letGo) {
       letGo = false;
-      goOnline(db);
+      if (!resting) goOnline(db);
     }
   });
 
@@ -42,7 +53,7 @@ export const useDbConnected = () =>
       listeners.add(l);
       return () => listeners.delete(l);
     },
-    () => connected,
+    () => connected || resting,
   );
 
 /** True once the database has been out of reach for `ms` (a short drop isn't worth a message). */
