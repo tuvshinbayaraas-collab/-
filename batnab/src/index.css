@@ -151,6 +151,12 @@
     transform: translateY(5px);
   }
 }
+/* A line drawn downwards (the introduction's days). */
+@keyframes grow-down {
+  from {
+    transform: scaleY(0);
+  }
+}
 /* «+3» or «−5 с» by the score: comes up, stays a moment, fades. */
 @keyframes float-up {
   0% {
@@ -473,6 +479,17 @@
   @page {
     size: A4;
     margin: 14mm;
+  }
+  /* (A report with many columns: the paper lies on its side.) */
+  @page wide {
+    size: A4 landscape;
+    margin: 12mm;
+  }
+  .print-wide {
+    page: wide;
+  }
+  :root {
+    color-scheme: light !important; /* (or the paper's margins are black in the dark look) */
   }
   html,
   body {

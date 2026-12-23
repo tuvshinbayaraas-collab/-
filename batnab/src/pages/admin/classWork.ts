@@ -1,6 +1,6 @@
 import {get, ref, update} from 'firebase/database';
 import {useEffect} from 'react';
-import {assignmentState} from '../../components/Today';
+import {assignmentState, beforeReset} from '../../lib/tasks';
 import {useAssignments, type Assignment} from '../../lib/classroom';
 import {db} from '../../lib/firebase';
 import type {Work} from '../../lib/lead';
@@ -44,6 +44,8 @@ export function workFixes(
       );
       const want: Work | null = st.done ? 'done' : st.count > 0 ? 'started' : null;
       const is = have[cls]?.[a.id]?.[s.uid];
+      // A test done before the weekly reset isn't among the results any more: the «done» kept stays.
+      if (!want && is === 'done' && beforeReset(a, now)) continue;
       if ((is === 'started' || is === 'done' ? is : null) !== want) ops[`classWork/${cls}/${a.id}/${s.uid}`] = want;
     }
     // Left from one no longer in that class, or switched off.

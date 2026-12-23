@@ -4,7 +4,7 @@ import AskedProblem, {problemHref} from '../components/AskedProblem';
 import Loading from '../components/Loading';
 import {LockedNote} from '../components/Notices';
 import {ReasonPicker, reportText} from '../components/ReportMistake';
-import {assignmentFor, assignmentTitle} from '../components/Today';
+import {assignmentFor, assignmentTitle} from '../lib/tasks';
 import {useAssignments, type Assignment} from '../lib/classroom';
 import {useClasses} from '../lib/classes';
 import {
@@ -375,7 +375,7 @@ function TaskHead({a, topics, now}: {a: Assignment; topics: Topic[]; now: number
   return (
     <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:gap-2">
       <span className="min-w-0 flex-1 font-medium break-words">
-        <span className="text-neutral-400">{a.kind === 'test' ? 'Тест: ' : 'Сэдэв: '}</span>
+        {a.kind === 'topic' && <span className="text-neutral-400">Сэдэв: </span>}
         {assignmentTitle(a, topics)}
       </span>
       <span className={`shrink-0 text-xs ${left < 0 ? 'text-red-300' : left < DAY ? 'text-amber-300' : 'text-neutral-400'}`}>

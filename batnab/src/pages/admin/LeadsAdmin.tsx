@@ -11,7 +11,7 @@ import {Link} from '../../lib/router';
 import {saveSetting, useSettings, type Settings} from '../../lib/settings';
 import {clock, dayLabel, useNow} from '../../lib/time';
 import {useTopics} from '../../lib/topics';
-import {assignmentTitle} from '../../components/Today';
+import {assignmentTitle} from '../../lib/tasks';
 import type {AdminData} from './data';
 
 const btn = 'flex items-center gap-1 rounded-full px-3 py-1.5 text-sm';

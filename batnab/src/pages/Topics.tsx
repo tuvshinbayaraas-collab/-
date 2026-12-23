@@ -84,7 +84,7 @@ export default function Topics() {
                         {t.intro && <p className="type-sub mt-1 [overflow-wrap:anywhere]">{t.intro}</p>}
                         <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-neutral-400">
                           {t.lesson.length > 0 && <span>Хичээл{pics > 0 && ` · ${pics} зураг`}</span>}
-                          <span>{total} бодлого</span>
+                          {(session.admin || !answers || done > 0) && <span>{total} бодлого</span>}
                           {pics === 0 && t.problems.some((p) => p.img) && <span>зурагтай</span>}
                           {videos > 0 && <span>{videos} видео</span>}
                         </p>
@@ -95,9 +95,8 @@ export default function Topics() {
                     <span className="type-sub shrink-0 tabular-nums">{total} бодлого</span>
                   ) : total > 0 ? (
                     known ? (
-                      <span className="type-sub shrink-0 tabular-nums">
-                        {done}/{total}
-                      </span>
+                      // (Not begun: how many there are, which «0/8» doesn't say.)
+                      <span className="type-sub shrink-0 tabular-nums">{done ? `${done}/${total}` : `${total} бодлого`}</span>
                     ) : (
                       <span className="h-4 w-8 shrink-0 animate-pulse rounded bg-neutral-800" aria-hidden />
                     )

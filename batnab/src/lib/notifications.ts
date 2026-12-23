@@ -6,7 +6,7 @@
 // note's time — it comes back only if it changes, as a newer check of the same answer); both follow the account.
 import {ref, serverTimestamp, update} from 'firebase/database';
 import {useEffect, useState} from 'react';
-import {assignmentFor, assignmentState, assignmentTitle} from '../components/Today';
+import {assignmentFor, assignmentState, assignmentTitle, useTaskHistory} from './tasks';
 import {testInfo} from '../tests';
 import {useAllQuestions, useAnnouncements, useAssignments, useMyQuestions} from './classroom';
 import {useExams} from './exams';
@@ -87,6 +87,7 @@ function useStudentNotes(uid: string | undefined, classId: string | undefined, o
   // The leader's reminders to this student alone (an assignment not started).
   const nudges = useMyNudges(classId, uid, on);
   const assignments = useAssignments();
+  const history = useTaskHistory(on ? uid : undefined, assignments);
   const announcements = useAnnouncements();
   const polls = usePolls(on);
   const exams = useExams();
@@ -103,7 +104,7 @@ function useStudentNotes(uid: string | undefined, classId: string | undefined, o
   const duels = useDuels(duelIds ? duelIds.filter((x) => x.at > now - 2 * DAY).slice(0, 20).map((x) => x.id) : null);
   const roster = useRoster(classId, on && !!duels?.length);
   if (!on || !uid) return [];
-  if (!assignments || !announcements || !exams || !results || !topics || !progress || !marks || !questions) return null;
+  if (!assignments || !announcements || !exams || !results || !topics || !progress || !marks || !questions || !history) return null;
   const notes: Note[] = [];
   // Not one whose topic is gone or closed to them (it can't be opened; its title would read «Устгагдсан сэдэв»).
   for (const a of assignments.filter((x) => assignmentFor(x, topics, classId))) {
@@ -111,19 +112,19 @@ function useStudentNotes(uid: string | undefined, classId: string | undefined, o
     const href = a.kind === 'topic' ? `/topics/${a.ref}` : `/test/${a.ref}`;
     const due = `${dayLabel(a.due)} ${clock(a.due)} хүртэл`;
     notes.push({id: `a:${a.id}`, kind: 'task', at: a.createdAt, text: `Шинэ даалгавар: ${title} · ${due}`, href});
-    const state = assignmentState(a, topics, progress, results ?? []);
+    const state = assignmentState(a, topics, progress, results ?? [], history);
     if (!state.done && now >= a.due - DAY && now < a.due) notes.push({id: `d:${a.id}`, kind: 'due', at: a.due - DAY, text: `Маргаашаас өмнө дуусгах: ${title} · ${due}`, href});
   }
   for (const n of announcements.filter((x) => forClass(x.classes, classId))) notes.push({id: `n:${n.id}`, kind: 'news', at: n.at, text: `Багшийн мэдээ: ${n.text}`, href: '/'});
   // The leader's «Сануулга»: only to those not done yet (their own page knows it), while it is still to do.
   for (const a of assignments.filter((x) => assignmentFor(x, topics, classId))) {
     const r = reminders?.[a.id];
-    if (!r || r.by === uid || now > a.due || assignmentState(a, topics, progress, results ?? []).done) continue;
+    if (!r || r.by === uid || now > a.due || assignmentState(a, topics, progress, results ?? [], history).done) continue;
     notes.push({id: `cr:${a.id}:${r.at}`, kind: 'due', at: r.at, text: `Ангийн дарга сануулж байна: ${assignmentTitle(a, topics)} · ${dayLabel(a.due)} ${clock(a.due)} хүртэл`, href: a.kind === 'topic' ? `/topics/${a.ref}` : `/test/${a.ref}`});
   }
   for (const a of assignments.filter((x) => assignmentFor(x, topics, classId))) {
     const n = nudges?.[a.id];
-    if (!n || now > a.due || assignmentState(a, topics, progress, results ?? []).done) continue;
+    if (!n || now > a.due || assignmentState(a, topics, progress, results ?? [], history).done) continue;
     notes.push({id: `nu:${a.id}:${n.at}`, kind: 'due', at: n.at, text: `Ангийн дарга ${n.name} танд сануулж байна: ${assignmentTitle(a, topics)} · ${dayLabel(a.due)} ${clock(a.due)} хүртэл`, href: a.kind === 'topic' ? `/topics/${a.ref}` : `/test/${a.ref}`});
   }
   for (const n of classNotes ?? []) if (n.by !== uid && n.at > now - NOTE_DAYS * DAY) notes.push({id: `cn:${n.nid}:${n.at}`, kind: 'news', at: n.at, text: `Ангийн дарга ${n.name}: ${n.text}`, href: '/'});
