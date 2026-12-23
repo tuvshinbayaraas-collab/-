@@ -185,7 +185,7 @@ export function AgentSplits({target, onOpen}: {target: {topic: string} | {folder
       <li className="px-1 text-xs text-neutral-500">
         {tasks.some(byHand) && 'Agent өөрөө эхлээгүй байна. «Одоо эхлүүлэх» нь GitHub-ийг нээнэ: тэнд «Run workflow», дараа нь ногоон «Run workflow» дарна. '}
         Agent-ийн ажлыг{' '}
-        <Link href="/admin?tab=agent" className="text-blue-400 underline">
+        <Link href="/admin?tab=agent" className="hit text-blue-400 underline">
           «Agent» хэсгээс
         </Link>{' '}
         харна.

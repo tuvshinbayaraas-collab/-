@@ -198,7 +198,7 @@ function Setup() {
             </div>
           )}
           <label className="block">
-            <span className="text-sm font-medium">Бодлого бүрт хугацаа</span>
+            <span className="block text-sm font-medium">Бодлого бүрт хугацаа</span>
             <select value={dur} onChange={(e) => setDur(Number(e.target.value))} className="mt-1 w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 outline-none focus:border-blue-500 sm:w-48">
               {DURS.map((d) => (
                 <option key={d} value={d}>

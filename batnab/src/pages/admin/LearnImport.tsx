@@ -77,7 +77,7 @@ export default function LearnImport({info, keyString}: {info: TestInfo; keyStrin
             <span className="flex items-center gap-1 text-green-300">
               <Check size={16} /> {have.n} бодлогын бодолт оруулсан{have.at ? ` · ${day(have.at)}` : ''}
             </span>
-            <Link href={`/learn/${info.id}`} className="rounded-full px-3 py-1 font-medium text-blue-400 hover:bg-blue-500/10">
+            <Link href={`/learn/${info.id}`} className="hit rounded-full px-3 py-1 font-medium text-blue-400 hover:bg-blue-500/10">
               Харах
             </Link>
             <button onClick={remove} disabled={busy} className="flex items-center gap-1 rounded-full px-3 py-1 font-medium text-red-300 hover:bg-red-500/10 disabled:opacity-50">

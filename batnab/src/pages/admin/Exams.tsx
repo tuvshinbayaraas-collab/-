@@ -296,7 +296,7 @@ function ExamDetail({data, test, exam, now}: {data: AdminData; test: string; exa
                       </button>
                     )}
                     {a ? (
-                      <Link href={`/review/${test}/exam?u=${uid}`} className="w-16 shrink-0 rounded-lg px-1 py-1 text-right hover:bg-neutral-800">
+                      <Link href={`/review/${test}/exam?u=${uid}`} className="hit w-16 shrink-0 rounded-lg px-1 py-1 text-right hover:bg-neutral-800">
                         <span className="block font-semibold tabular-nums">{grd ? `${grd.score}/${grd.total}` : '—'}</span>
                         <span className="block text-xs text-neutral-500">{grd ? `${percent(grd)}%` : 'харах'}</span>
                       </Link>

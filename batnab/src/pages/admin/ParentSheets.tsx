@@ -206,13 +206,13 @@ function SheetCard({s}: {s: Sheet}) {
           <ul className="divide-y divide-neutral-800 text-sm print:divide-neutral-300">
             {tasks.map((t) => (
               <li key={t.id} className="flex break-inside-avoid flex-wrap items-center gap-x-4 gap-y-1 py-2 print:py-1.5">
-                <span className="min-w-48 flex-1">
+                <span className="min-w-0 flex-1 basis-48">
                   <span className="block font-medium [overflow-wrap:anywhere]">{t.title}</span>
                   <span className={`block text-xs ${soft}`}>
                     {dayLabel(t.due)} {t.over ? 'дууссан' : 'хүртэл'}
                   </span>
                 </span>
-                <span className="w-44 shrink-0">
+                <span className="w-44 max-w-full shrink-0">
                   <span className={t.row.state === 'not' || t.row.state === 'short' ? 'text-red-300 print:text-red-800' : t.row.state === 'late' ? 'text-amber-300 print:text-amber-800' : isDone(t.row) ? 'text-green-300 print:text-green-800' : ''}>
                     {WORDS[t.row.state]}
                   </span>

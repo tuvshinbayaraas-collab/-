@@ -67,7 +67,7 @@ export default function TopicEditor({id, data}: {id: string; data: AdminData}) {
     return (
       <p className="py-10 text-center text-neutral-400">
         Сэдэв олдсонгүй.{' '}
-        <Link href="/admin?tab=topics" className="text-blue-400 hover:underline">
+        <Link href="/admin?tab=topics" className="hit text-blue-400 hover:underline">
           Сэдвүүд
         </Link>
       </p>

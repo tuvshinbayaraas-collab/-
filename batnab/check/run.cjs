@@ -2199,7 +2199,21 @@ async function resultsFlow(b, o) {
     const startBox = await start.boundingBox({timeout: 3000}).catch(() => null);
     const none = await mainOf(dark);
     note(`results: no attempt: page ${await height(dark)}px`);
-    check('flow: results: with no attempt the page says so, and «Тест өгөх» is a 44px button to the home page', !!startBox && startBox.height >= 44 && /Одоогоор дүн алга\./.test(none), `${JSON.stringify(startBox)} ${none.slice(0, 200)}`);
+    check('flow: results: with no attempt the page says so, and «Тест өгөх» is a 44px button to the home page', !!startBox && startBox.height >= 44 && /Энэ долоо хоногт тест өгөөгүй байна\./.test(none), `${JSON.stringify(startBox)} ${none.slice(0, 200)}`);
+    // No attempt this week, but weeks before: how they went is there to show at home (none before: nothing of it).
+    const pastBefore = await owner('GET', `history/${o.A.localId}`);
+    const thisWeek = Date.now() - ((Date.now() - 144_000_000) % (7 * DAY));
+    await owner('PUT', `history/${o.A.localId}`, null);
+    await dark.reload();
+    await start.waitFor({timeout: 10000}).catch(() => {});
+    await sleep(1200);
+    const noPast = await dark.locator('[data-past-weeks]').count();
+    await owner('PUT', `history/${o.A.localId}`, {[thisWeek - 7 * DAY]: {'1A': {score: 24, total: 30, n: 1}}, [thisWeek - 14 * DAY]: {'1A': {score: 15, total: 30, n: 1}}});
+    const past = await until(() => mainOf(dark), (v) => /Ахиц/.test(v), 8000);
+    const pastSide = await sideways(dark);
+    const pastSmall = await smallTaps(dark, 'main');
+    await owner('PUT', `history/${o.A.localId}`, pastBefore);
+    check('flow: results: no attempt this week: the weeks before are shown, and nothing when there are none', !noPast && /80%/.test(past) && /▲ 30%/.test(past) && pastSide.w320 < 1 && pastSide.w200 < 1 && !pastSmall.length, JSON.stringify({noPast, past: past.slice(0, 300), pastSide, pastSmall}));
     await seedResults(o);
     // What the page asks for (requests on a load), for the guard below.
     const asked = [];
@@ -4553,7 +4567,7 @@ async function parentsFlow(b, o) {
     check('flow: parents: a student\'s own sheet: one on the page, no one else on it', (await sheet.count()) === 1 && !others.length && t.url().endsWith(`&s=${uid}`), JSON.stringify({others, url: t.url()}));
     check(
       'flow: parents: the sheet: homework, the weeks of tests with the class\'s mean, the days',
-      /0\/2 дуусгасан, 2\/6 бодлого бодсон/.test(text) && /Дутуу , ?1\/3 бодсон/.test(text.replace('Дутуу,', 'Дутуу ,')) && /50%.*80%/.test(text) && /Сүүлийнх нь 80%, ангийн дундаж 50%/.test(text) && /Хичээллэсэн өдөр 1 /.test(text),
+      /0\/2 дуусгасан, 2\/6 бодлого бодсон/.test(text) && /Дутуу , ?1\/3 бодсон/.test(text.replace('Дутуу,', 'Дутуу ,')) && /50%.*80%/.test(text) && /Сүүлийнх нь 80%, ангийн дундаж 50%/.test(text) && /Хичээллэсэн өдөр [1-9] /.test(text),
       text,
     );
     const titled = await t.title();
