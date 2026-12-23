@@ -21,8 +21,8 @@ import {pctOf, topicScores, useAllTopicKeys} from './WeakTopics';
 
 const DAY = 86_400_000;
 /** How many days back «Идэвх» looks, and how many weeks of tests are shown. */
-const DAYS = 28;
-const WEEKS = 6;
+export const DAYS = 28;
+export const WEEKS = 6;
 /** A topic says how it goes once this many of its problems are judged. */
 const ENOUGH = 5;
 
@@ -47,7 +47,7 @@ interface Sheet {
 }
 
 /** Everyone's sheet, worked out from what the report reads anyway. */
-function useSheets(data: AdminData): Sheet[] | null {
+export function useSheets(data: AdminData): Sheet[] | null {
   const now = useNow(60_000);
   const classes = useClasses();
   const topics = useTopics();
@@ -201,7 +201,7 @@ export default function ParentSheets({data, everyone}: {data: AdminData; everyon
 }
 
 /** «12.24», without the weekday. */
-const day = (at: number) => dayLabel(at).replace(/ \(.*/, '');
+export const day = (at: number) => dayLabel(at).replace(/ \(.*/, '');
 
 /** The sheet as a message, for a parent who couldn't come. */
 function messageOf({student, cls, tasks, right, judged, topics, weeks, tests, days}: Sheet) {

@@ -1,14 +1,14 @@
 // /eej: what the site is, for parents. Reached only by its address (or the QR code on it): nothing on the site links here, so
 // it is in no student's way. Written so that a parents' meeting can go through it: «Дэлгэцэд үзүүлэх» on a computer shows it a part at a time, large, turned with the
 // arrows or a clicker. The little pictures in it are made-up examples drawn as the site draws the real ones.
-import {ArrowLeft, ArrowRight, Check, Flame, FlaskConical, Moon, Presentation, Sun, X} from 'lucide-react';
-import {useEffect, useRef, useState, type ReactNode} from 'react';
+import {Check, Flame, FlaskConical, Presentation, X} from 'lucide-react';
+import {useEffect, useState, type ReactNode} from 'react';
 import {LogoMark} from '../components/Logo';
+import {Heading, Stage, type Part} from '../components/Stage';
 import {rest} from '../lib/connection';
 import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
 import {useSettings} from '../lib/settings';
-import {applyTheme, lightSupported, useTheme} from '../lib/theme';
 import {testInfo} from '../tests';
 
 const PAGE = 'batnab.web.app/eej';
@@ -24,9 +24,10 @@ export default function Intro() {
   const [at, setAt] = useState<number | null>(null);
   const showing = at !== null;
 
-  const parts: {name: string; body: ReactNode}[] = [
+  const parts: Part[] = [
     {
       name: 'Batnab',
+      bare: true,
       body: (
         <div className="grid grid-cols-[minmax(0,1fr)] items-center gap-8 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-14">
           <div>
@@ -154,7 +155,7 @@ export default function Intro() {
     },
   ];
 
-  if (showing) return <Stage parts={parts} at={at} onAt={setAt} />;
+  if (showing) return <Stage label="Танилцуулга" parts={parts} at={at} onAt={setAt} />;
   return (
     <div className="mx-auto max-w-6xl space-y-16 py-4 [overflow-wrap:anywhere] lg:space-y-24 lg:py-10" data-intro>
       {parts.map((p, i) => (
@@ -163,85 +164,6 @@ export default function Intro() {
           {p.body}
         </section>
       ))}
-    </div>
-  );
-}
-
-const Heading = ({children}: {children: ReactNode}) => <h2 className="mb-6 text-balance text-[min(1.5rem,8vw)] font-bold tracking-tight sm:text-3xl lg:mb-8 lg:text-4xl">{children}</h2>;
-
-/** The parts one at a time over the whole screen, everything as large as the screen lets it. */
-function Stage({parts, at, onAt}: {parts: {name: string; body: ReactNode}[]; at: number; onAt: (i: number | null) => void}) {
-  const box = useRef<HTMLDivElement>(null);
-  const last = parts.length - 1;
-  const go = useRef<(d: number) => void>(() => {});
-  go.current = (d) => onAt(Math.max(0, Math.min(last, at + d)));
-  const close = useRef(() => {});
-  close.current = () => onAt(null);
-  // A projector in a bright room reads better in the light look: for the show only, the device's own look comes back after.
-  const {light} = useTheme();
-  useEffect(() => () => applyTheme(), []);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    const was = root.style.fontSize;
-    // Laid out for 1240 × 700, then grown to the screen (every size is in rem).
-    const fit = () => (root.style.fontSize = `${Math.max(100, Math.min(260, Math.min(innerWidth / 1240, innerHeight / 700) * 100))}%`);
-    fit();
-    addEventListener('resize', fit);
-    void root.requestFullscreen?.()?.catch(() => {});
-    let full = false;
-    const changed = () => {
-      if (document.fullscreenElement) full = true;
-      else if (full) close.current();
-    };
-    document.addEventListener('fullscreenchange', changed);
-    // The arrows, the space bar, and a clicker (which sends Page Up and Page Down).
-    const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close.current();
-      else if (['ArrowRight', 'ArrowDown', 'PageDown'].includes(e.key) || (e.key === ' ' && !(e.target as HTMLElement).closest?.('button'))) go.current(1);
-      else if (['ArrowLeft', 'ArrowUp', 'PageUp'].includes(e.key)) go.current(-1);
-      else return;
-      e.preventDefault();
-    };
-    addEventListener('keydown', key);
-    box.current?.focus();
-    return () => {
-      removeEventListener('resize', fit);
-      removeEventListener('keydown', key);
-      document.removeEventListener('fullscreenchange', changed);
-      root.style.fontSize = was;
-      if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
-    };
-  }, []);
-
-  const round = 'flex h-11 w-11 items-center justify-center rounded-full text-neutral-300 hover:bg-neutral-800 hover:text-neutral-50 aria-disabled:opacity-30';
-  return (
-    <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Танилцуулга" className="fixed inset-0 z-[70] overflow-y-auto bg-page outline-none" data-stage>
-      <div className="mx-auto flex min-h-full max-w-6xl flex-col justify-center px-6 pb-16 pt-8">
-        <section key={at} className="animate-[fade-in_.35s_var(--ease-out)]">
-          {at > 0 && <Heading>{parts[at].name}</Heading>}
-          {parts[at].body}
-        </section>
-      </div>
-      <div className="fixed bottom-3 right-4 flex items-center gap-1">
-        {lightSupported && (
-          <button type="button" onClick={() => applyTheme(light ? 'dark' : 'light')} aria-label={light ? 'Бараан дэвсгэр' : 'Цайвар дэвсгэр'} title={light ? 'Бараан дэвсгэр' : 'Цайвар дэвсгэр'} className={round} data-stage-look>
-            {light ? <Moon className="h-5 w-5" /> : <Sun className="h-5 w-5" />}
-          </button>
-        )}
-        <button type="button" onClick={() => go.current(-1)} aria-disabled={at === 0} aria-label="Өмнөх" className={round}>
-          <ArrowLeft className="h-6 w-6" />
-        </button>
-        <span className="min-w-10 text-center text-sm tabular-nums text-neutral-400" aria-live="polite">
-          {at + 1} / {last + 1}
-        </span>
-        <button type="button" onClick={() => go.current(1)} aria-disabled={at === last} aria-label="Дараах" className={round}>
-          <ArrowRight className="h-6 w-6" />
-        </button>
-        <button type="button" onClick={() => close.current()} aria-label="Хаах" className={round}>
-          <X className="h-6 w-6" />
-        </button>
-      </div>
     </div>
   );
 }

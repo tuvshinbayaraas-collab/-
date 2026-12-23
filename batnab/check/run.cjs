@@ -379,7 +379,7 @@ const STUDENT = (o) => [
   '/credits',
 ];
 const TABS = ['overview', 'exams', 'students', 'topics', 'bank', 'video', 'lessons', 'code', 'tasks', 'questions', 'keys', 'agent', 'settings'];
-const TEACHER = (o) => [...TABS.map((t) => `/admin?tab=${t}`), `/admin/student/${o.A.localId}`, '/admin/topic/CHK', '/admin/report', '/admin/report?view=tasks', '/admin/report?task=chkA', '/admin/report?view=parents', '/admin/report?view=parents&s=all', '/topics', '/topics/CHK', '/profile', '/people', '/settings', '/eej'];
+const TEACHER = (o) => [...TABS.map((t) => `/admin?tab=${t}`), `/admin/student/${o.A.localId}`, '/admin/topic/CHK', '/admin/report', '/admin/report?view=tasks', '/admin/report?task=chkA', '/admin/report?view=parents', '/admin/report?view=screen', '/admin/report?view=parents&s=all', '/topics', '/topics/CHK', '/profile', '/people', '/settings', '/eej'];
 
 async function rules(o) {
   const a = o.A.idToken;
@@ -4639,6 +4639,36 @@ async function parentsFlow(b, o) {
     for (const id of Object.keys(lots)) await owner('DELETE', `assignments/${id}`);
     await t.setViewportSize({width: 1280, height: 900});
     check('flow: parents: the homework table on paper: every column on it, upright with few, on its side with many', cut.few.over <= 0 && !cut.few.side && cut.many.over <= 0 && cut.many.side, JSON.stringify(cut));
+    // «Том дэлгэцэд»: the class as a whole, nobody's name on it; its show a part at a time, each within the screen; one page of paper.
+    await t.goto(`${B}/admin/report?view=screen`);
+    const whole = t.locator('[data-class-screen]');
+    await whole.waitFor({timeout: 15000});
+    const wholeText = await textOf(whole);
+    const show = {};
+    for (const [w, h] of [[1366, 768], [1920, 1080], [1024, 768]]) {
+      await t.setViewportSize({width: w, height: h});
+      await t.locator('[data-show]').click();
+      const stage = t.locator('[data-stage]');
+      await stage.waitFor({timeout: 5000});
+      const seen = [];
+      for (let i = 0; i < 4; i++) {
+        await sleep(450);
+        seen.push(await stage.evaluate((e) => `${e.querySelector('h2').textContent}${e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1 ? ' over' : ''}`));
+        await t.keyboard.press('PageDown');
+      }
+      show[w] = seen.join(',');
+      await t.keyboard.press('Escape');
+      await whole.waitFor({timeout: 5000});
+    }
+    await t.setViewportSize({width: 1280, height: 900});
+    await t.emulateMedia({media: 'print'});
+    const sheetsOut = ((await t.pdf({preferCSSPageSize: true})).toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+    await t.emulateMedia({media: 'screen'});
+    check(
+      'flow: parents: the class on a big screen: no name on it, the mean of the week, each part fits, Esc closes, one page of paper',
+      ![name, ...Object.values(mates)].some((n) => wholeText.includes(n)) && /50% ?сүүлийн долоо хоногийн дундаж/.test(wholeText) && Object.values(show).every((v) => v === 'Даалгавар,Тест,Идэвх,Сэдвүүд') && sheetsOut === 1,
+      JSON.stringify({show, sheetsOut, wholeText: wholeText.slice(0, 600)}),
+    );
     // The meeting room's internet gone with the report open: each of its tabs, and the next student, still open.
     await t.goto(`${B}/admin/report?view=parents&s=${uid}`);
     await sheet.first().waitFor({timeout: 15000});
