@@ -6,7 +6,7 @@ import Track from '../components/Track';
 import {useClasses} from '../lib/classes';
 import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
-import {forClassOf, useProgress, useTopics} from '../lib/topics';
+import {forClassOf, useDone, useProgress, useTopicsSeen} from '../lib/topics';
 import Loading from '../components/Loading';
 
 /**
@@ -17,8 +17,10 @@ import Loading from '../components/Loading';
  */
 export default function Topics() {
   const session = useSession();
-  const topics = useTopics();
-  const progress = useProgress(session.user && !session.admin ? session.user.uid : undefined);
+  const topics = useTopicsSeen();
+  const uid = session.user && !session.admin ? session.user.uid : undefined;
+  const progress = useProgress(uid);
+  const counts = useDone(uid, topics, progress);
   const classes = useClasses();
   const [more, setMore] = useState(false);
   if (!session.ready) return <Loading />;
@@ -27,8 +29,6 @@ export default function Topics() {
 
   const shown = topics?.filter((t) => session.admin || forClassOf(t, session.profile?.class));
   const myClass = classes?.find((c) => c.id === session.profile?.class)?.name;
-  // The teacher has no answers to wait for (useProgress gives `{}`); a student's come after the topics.
-  const known = progress !== null;
   return (
     <div className="mx-auto max-w-3xl py-4 sm:py-6" data-topics>
       <PageHeader
@@ -58,9 +58,10 @@ export default function Topics() {
         <ul className="rows mt-3 grid grid-cols-1 sm:grid-cols-2 sm:gap-x-6" data-topics-list>
           {shown.map((t) => {
             // Every problem can be done (one without a right answer goes to the teacher to check).
-            const mine = progress?.[t.id] ?? {};
-            const done = t.problems.filter((p) => mine[p.id]).length;
             const total = t.problems.length;
+            const done = Math.min(counts?.[t.id] ?? 0, total);
+            // The teacher has no answers to wait for (useProgress gives `{}`); a student's come after the topics.
+            const known = progress !== null || done > 0;
             const pics = t.lesson.filter((b) => b.t === 'img').length;
             const videos = t.lesson.filter((b) => b.t === 'vid').length + t.problems.filter((p) => p.vid).length;
             const answers = !session.admin && known && total > 0;

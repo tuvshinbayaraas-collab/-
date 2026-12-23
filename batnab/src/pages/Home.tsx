@@ -16,7 +16,7 @@ import {Link} from '../lib/router';
 import {isStudent, likely, shownName, useSession} from '../lib/session';
 import {useSettings} from '../lib/settings';
 import {clock, dayLabel, span, useNow} from '../lib/time';
-import {forClassOf, useProgress, useTopics, type Topic} from '../lib/topics';
+import {forClassOf, useDone, useProgress, useTopicsSeen, type Topic} from '../lib/topics';
 import {skillStats, toReview} from '../lib/skills';
 import {weekStart} from '../lib/week';
 import {useWide} from '../lib/wide';
@@ -349,11 +349,13 @@ function MathMarks({className = ''}: {className?: string}) {
 
 /** Up to three of the student's class's topics (the ones under way first, then the newest), with how far they've got. */
 function TopicsSection({classId, uid}: {classId?: string; uid: string}) {
-  const topics = useTopics();
+  const topics = useTopicsSeen();
   const progress = useProgress(uid);
+  const counts = useDone(uid, topics, progress);
   const all = (topics ?? []).filter((t) => forClassOf(t, classId));
-  if (!all.length) return null;
-  const doneIn = (t: Topic) => t.problems.filter((p) => progress?.[t.id]?.[p.id]).length;
+  // (The first time on a device the order isn't known before the answers: nothing until then, rather than a list that moves.)
+  if (!all.length || !counts) return null;
+  const doneIn = (t: Topic) => Math.min(counts[t.id] ?? 0, t.problems.length);
   // Under way, then not started, then finished; the newest first in each.
   const rank = (t: Topic) => {
     const d = doneIn(t);
@@ -387,9 +389,14 @@ function TopicsSection({classId, uid}: {classId?: string; uid: string}) {
                 <p className="font-semibold leading-snug break-words">{t.title}</p>
                 {done > 0 && done < total && <Track value={done} total={total} className="mt-1" />}
               </div>
-              <span className="type-sub shrink-0 tabular-nums">
-                {done}/{total}
-              </span>
+              {/* (Before the answers have come 0 may be wrong: begun on another device.) */}
+              {progress || done > 0 ? (
+                <span className="type-sub shrink-0 tabular-nums">
+                  {done}/{total}
+                </span>
+              ) : (
+                <span className="h-4 w-8 shrink-0 animate-pulse rounded bg-neutral-800" aria-hidden />
+              )}
             </Link>
           );
         })}

@@ -30,6 +30,9 @@ export function keptLive<T>(path: string, sigs: string, parse: (v: unknown) => T
   const box = kv<{sig: string; at: number; v: unknown}>(path);
   let have: Awaited<ReturnType<typeof box.all>> | null = null;
   let value: T | null = null;
+  // What is kept here, shown until the database has answered (for showing only: it may be out of date).
+  let early: T | null = null;
+  let visit = 0;
   let turn = 0;
   let whole = false;
   let came = false;
@@ -73,7 +76,17 @@ export function keptLive<T>(path: string, sigs: string, parse: (v: unknown) => T
     turn++;
     whole = false;
     came = false;
+    early = null;
     stops = [onValue(ref(db, sigs), (s) => void take(s.val()).catch(all), () => say(refused))];
+    const mine = ++visit;
+    box.all().then(
+      (rows) => {
+        if (mine !== visit || value !== null || !rows.size) return;
+        early = parse(Object.fromEntries([...rows].map(([id, x]) => [id, x.v])));
+        listeners.forEach((l) => l());
+      },
+      () => {},
+    );
   };
   let on = false;
   const subscribe = (l: () => void) => {
@@ -81,6 +94,7 @@ export function keptLive<T>(path: string, sigs: string, parse: (v: unknown) => T
       on = true;
       listen();
       onSignInChange(() => {
+        early = null;
         say(null);
         listen();
       });
@@ -92,7 +106,7 @@ export function keptLive<T>(path: string, sigs: string, parse: (v: unknown) => T
   const readWhole = () => {
     if (on) all();
   };
-  return {subscribe, get: () => value, readWhole, getWhole: () => (came ? value : null)};
+  return {subscribe, get: () => value, getSeen: () => value ?? early, readWhole, getWhole: () => (came ? value : null)};
 }
 
 /** The teacher's page: the signatures kept as the records are, from now until it is stopped. */
