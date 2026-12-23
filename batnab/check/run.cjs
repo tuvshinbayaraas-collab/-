@@ -4375,7 +4375,7 @@ async function introFlow(b, o) {
   await t.locator('[data-intro] h1').waitFor();
   const was = await t.evaluate(() => document.documentElement.style.fontSize);
   const stage = t.locator('[data-stage]');
-  for (const [w, h] of [[1366, 768], [1920, 1080], [1024, 768]]) {
+  for (const [w, h] of [[1366, 768], [1366, 640], [1920, 1080], [1024, 768]]) {
     await t.setViewportSize({width: w, height: h});
     await t.locator('main button', {hasText: 'Дэлгэцэд үзүүлэх'}).click();
     const over = [];
@@ -4645,7 +4645,7 @@ async function parentsFlow(b, o) {
     await whole.waitFor({timeout: 15000});
     const wholeText = await textOf(whole);
     const show = {};
-    for (const [w, h] of [[1366, 768], [1920, 1080], [1024, 768]]) {
+    for (const [w, h] of [[1366, 768], [1366, 640], [1920, 1080], [1024, 768]]) {
       await t.setViewportSize({width: w, height: h});
       await t.locator('[data-show]').click();
       const stage = t.locator('[data-stage]');
@@ -4656,7 +4656,7 @@ async function parentsFlow(b, o) {
         seen.push(await stage.evaluate((e) => `${e.querySelector('h2').textContent}${e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth + 1 ? ' over' : ''}`));
         await t.keyboard.press('PageDown');
       }
-      show[w] = seen.join(',');
+      show[`${w} ${h}`] = seen.join(',');
       await t.keyboard.press('Escape');
       await whole.waitFor({timeout: 5000});
     }

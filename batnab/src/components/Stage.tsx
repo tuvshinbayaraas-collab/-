@@ -28,8 +28,8 @@ export function Stage({label, parts, at, onAt, foot}: {label: string; parts: Par
   useEffect(() => {
     const root = document.documentElement;
     const was = root.style.fontSize;
-    // Laid out for 1240 × 700, then grown to the screen (every size is in rem).
-    const fit = () => (root.style.fontSize = `${Math.max(100, Math.min(260, Math.min(innerWidth / 1240, innerHeight / 700) * 100))}%`);
+    // Laid out for 1240 × 700, then grown to the screen (every size is in rem); a little smaller on a low laptop window.
+    const fit = () => (root.style.fontSize = `${Math.max(innerWidth >= 1000 && innerHeight < 700 ? 85 : 100, Math.min(260, Math.min(innerWidth / 1240, innerHeight / 700) * 100))}%`);
     fit();
     addEventListener('resize', fit);
     void root.requestFullscreen?.()?.catch(() => {});
