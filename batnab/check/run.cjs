@@ -687,6 +687,12 @@ async function flows(b, o) {
   const missed = await teacher.context().newPage();
   await holdBack(missed, 'topicProgress');
   await missed.addInitScript(() => {
+    // (The answers the teacher's first page may have kept on this device by now would come at once: as on a new device.)
+    const open = indexedDB.open.bind(indexedDB);
+    IDBFactory.prototype.open = (name, v) => {
+      if (name === 'batnab-answers') throw new Error('nothing kept');
+      return open(name, v);
+    };
     new MutationObserver(() => {
       if (document.querySelector('[data-topic]')?.textContent?.includes('Хичээл')) window.__lesson = true;
     }).observe(document, {childList: true, subtree: true, characterData: true});
