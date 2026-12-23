@@ -99,7 +99,7 @@ export default function Admin({student, topic, report}: {student?: string; topic
   if (!session.admin) return <CenterNote title="Энэ хуудсыг зөвхөн багш харна" />;
 
   return (
-    <div className="mx-auto max-w-5xl py-4 print:py-0" data-teacher>
+    <div className="mx-auto max-w-5xl py-4 print:max-w-none print:py-0" data-teacher>
       <div className="flex flex-wrap items-center gap-3 print:hidden">
         <h1 className="flex-auto text-xl font-bold sm:text-2xl">Багшийн самбар</h1>
         {!report && (

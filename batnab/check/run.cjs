@@ -4624,6 +4624,21 @@ async function parentsFlow(b, o) {
       JSON.stringify({sent, same: shared === sent, wide, errs: ph.errs}),
     );
     await ph.context().close();
+    // On paper no column of the homework table is cut at the edge: few assignments upright, many on the side and smaller.
+    const lots = Object.fromEntries(Array.from({length: 12}, (_, i) => [`chkL${i}`, {kind: 'topic', ref: 'CHK', due: now + (i + 1) * DAY, createdAt: now - DAY, classes: {CA: true}}]));
+    const cut = {};
+    for (const [k, w] of [['few', 688], ['many', 1032]]) {
+      if (k === 'many') await owner('PATCH', 'assignments', lots);
+      await t.setViewportSize({width: w, height: 900});
+      await t.goto(`${B}/admin/report?view=tasks`);
+      await until(() => t.locator('main thead th').count(), (n) => (k === 'many' ? n > 12 : n > 2), 15000);
+      await t.emulateMedia({media: 'print'});
+      cut[k] = await t.evaluate(() => ({over: Math.round(document.querySelector('main table').getBoundingClientRect().right - innerWidth), side: [...document.querySelectorAll('main style')].some((e) => /landscape/.test(e.textContent)), cols: document.querySelectorAll('main thead th').length}));
+      await t.emulateMedia({media: 'screen'});
+    }
+    for (const id of Object.keys(lots)) await owner('DELETE', `assignments/${id}`);
+    await t.setViewportSize({width: 1280, height: 900});
+    check('flow: parents: the homework table on paper: every column on it, upright with few, on its side with many', cut.few.over <= 0 && !cut.few.side && cut.many.over <= 0 && cut.many.side, JSON.stringify(cut));
     // The meeting room's internet gone with the report open: each of its tabs, and the next student, still open.
     await t.goto(`${B}/admin/report?view=parents&s=${uid}`);
     await sheet.first().waitFor({timeout: 15000});
@@ -4670,6 +4685,7 @@ async function parentsFlow(b, o) {
     const small = await smallTaps(m, '[data-parent-sheets]');
     check('flow: parents: on a phone: no tap under 44px; no page errors', !small.length && !t.errs.length && !m.errs.length, JSON.stringify({small, errs: [...t.errs, ...m.errs]}));
   } finally {
+    for (let i = 0; i < 12; i++) await owner('DELETE', `assignments/chkL${i}`);
     for (const p of pages) await p.context().close().catch(() => {});
     for (const id of Object.keys(more)) await owner('DELETE', `assignments/${id}`);
     await owner('PUT', 'assignments/chkA', was.chkA);

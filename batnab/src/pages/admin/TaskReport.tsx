@@ -16,7 +16,7 @@ import {gradeOf, type AdminData, type Student} from './data';
 import {pctOf, topicScores} from './WeakTopics';
 
 const DAY = 86_400_000;
-export const cell = 'border border-neutral-700 px-2 py-1.5 print:border-neutral-400';
+export const cell = 'border border-neutral-700 px-2 py-1.5 print:border-neutral-400 print:py-0.5';
 const head = 'bg-neutral-900 text-left print:bg-neutral-100';
 
 type State = 'done' | 'late' | 'part' | 'short' | 'not' | 'wait';
@@ -116,6 +116,12 @@ function solved(rows: Row[]) {
 
 const of = (picked: string, name: string) => (picked ? `${name} ангийн` : 'Бүх ангийн');
 
+/**
+ * The paper's width upright and on its side, in px. A table wider than that (its names on one line, no word of a title broken) is
+ * printed smaller, or its last columns would be cut at the edge; one that would be too small to read upright, on the side.
+ */
+const [UPRIGHT, SIDEWAYS] = [688, 1032];
+
 /** Everyone's, all the assignments at once. */
 export function TasksReport({data, picked, name}: {data: AdminData; picked: string; name: string}) {
   const tasks = useTaskRows(data);
@@ -124,8 +130,12 @@ export function TasksReport({data, picked, name}: {data: AdminData; picked: stri
   const over = tasks.filter((t) => t.over).length;
   // (A test has no problems counted one by one here.)
   const counted = tasks.some((t) => t.rows.some((r) => r.total));
+  const longest = (words: string[]) => Math.max(0, ...words.map((w) => w.length));
+  const wide = longest(students.map((s) => s.profile.name)) * 7.6 + 190 + tasks.reduce((n, t) => n + Math.max(75, longest(t.title.split(/\s+/)) * 7.9 + 18), 0);
+  const side = UPRIGHT / wide < 0.72;
   return (
-    <section data-task-report className={`space-y-4 ${tasks.length > 5 ? 'print-wide' : ''}`}>
+    <section data-task-report className="space-y-4">
+      {wide > UPRIGHT && <style media="print">{`${side ? '@page {size: A4 landscape; margin: 12mm}' : ''} [data-task-report] {zoom: ${Math.floor(Math.min(1, (side ? SIDEWAYS : UPRIGHT) / wide) * 100) / 100}}`}</style>}
       <header>
         <h2 className="text-2xl font-bold">{of(picked, name)} даалгавар</h2>
         <p className="text-sm text-neutral-400 print:text-neutral-600">

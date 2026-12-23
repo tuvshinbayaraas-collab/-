@@ -113,6 +113,8 @@ function ClassReport({data, name}: {data: AdminData; name: string}) {
     const ps = data.results.filter((r) => r.uid === uid && r.test === test).flatMap((r) => (gradeOf(r, data.keys) ? [percent(gradeOf(r, data.keys)!)] : []));
     return ps.length ? Math.max(...ps) : null;
   };
+  // (Only the tests someone took this week: a column of dashes says nothing.)
+  const taken = TESTS.filter((t) => students.some((s) => best(s.uid, t.id) !== null));
   const trend = (uid: string) => {
     const weeks = Object.entries(history[uid] ?? {})
       .sort(([a], [b]) => Number(a) - Number(b))
@@ -132,7 +134,7 @@ function ClassReport({data, name}: {data: AdminData; name: string}) {
       <header>
         <h2 className="text-2xl font-bold">{name ? `${name} ангийн` : 'Бүх ангийн'} тайлан</h2>
         <p className="text-sm text-neutral-400 print:text-neutral-600">
-          {formatDate(Date.now())} · {students.length} сурагч · энэ долоо хоногийн тест, сэдэв
+          {formatDate(Date.now())} · {students.length} сурагч{!taken.length && ' · энэ долоо хоногт тест өгөөгүй'}
         </p>
       </header>
 
@@ -141,7 +143,7 @@ function ClassReport({data, name}: {data: AdminData; name: string}) {
           <thead className="bg-neutral-900 text-left print:bg-neutral-100">
             <tr>
               <th className={`${cell} sticky left-0 z-10 bg-neutral-900 print:static print:bg-neutral-100`}>Сурагч</th>
-              {TESTS.map((t) => (
+              {taken.map((t) => (
                 <th key={t.id} className={`${cell} text-center`}>
                   {t.title.replace('Тест ', '')}
                 </th>
@@ -165,12 +167,12 @@ function ClassReport({data, name}: {data: AdminData; name: string}) {
                   <th scope="row" className={`${cell} sticky left-0 z-10 max-w-40 bg-page text-left font-normal print:static print:max-w-none print:whitespace-nowrap print:bg-white`}>
                     {s.profile.name}
                   </th>
-                  {TESTS.map((t) => (
+                  {taken.map((t) => (
                     <td key={t.id} className={`${cell} text-center tabular-nums`}>
                       {fmt(best(s.uid, t.id))}
                     </td>
                   ))}
-                  <td className={`${cell} text-center tabular-nums`}>{mine[0] ? `${pctOf(mine[1], mine[0])}% (${mine[0]})` : '—'}</td>
+                  <td className={`${cell} whitespace-nowrap text-center tabular-nums`}>{mine[0] ? `${pctOf(mine[1], mine[0])}% (${mine[0]})` : '—'}</td>
                   <td className={`${cell} text-center tabular-nums`}>{given.length ? `${given.filter((r) => r.done).length}/${given.length}` : '—'}</td>
                   <td className={`${cell} whitespace-nowrap text-center tabular-nums`}>{tr.length ? tr.map((x) => Math.round(x)).join(' → ') : '—'}</td>
                   <td className={`${cell} text-center tabular-nums`}>{stats[s.uid]?.best ?? 0}</td>
@@ -192,7 +194,7 @@ function ClassReport({data, name}: {data: AdminData; name: string}) {
                   {/* Its problems one by one (the most missed first), to go over in class. */}
                   <Link href={`/admin/topic/${t.topic.id}?results`} className="flex items-center justify-between gap-3 py-1 hover:text-blue-300">
                     <span>{t.topic.title}</span>
-                    <span className="tabular-nums">
+                    <span className="tabular-nums print:shrink-0 print:whitespace-nowrap">
                       {pctOf(t.right, t.judged)}% · {t.started} бодсон
                       {asked(t.topic) ? ` · ${asked(t.topic)} асуусан` : ''}
                     </span>
@@ -203,7 +205,7 @@ function ClassReport({data, name}: {data: AdminData; name: string}) {
         </section>
       )}
       <p className="text-xs text-neutral-500 print:text-neutral-600">
-        Тест нь энэ долоо хоногийн шилдэг оролдлого. Даалгавар нь сүүлийн 30 хоногт өгснөөс хийсэн нь. Ахиц нь сүүлийн 4 долоо хоногийн дундаж хувь. 🔥 нь өдрийн дасгалын хамгийн урт цуваа.
+        {taken.length > 0 && 'Тест нь энэ долоо хоногийн шилдэг оролдлого. '}Даалгавар нь сүүлийн 30 хоногт өгснөөс хийсэн нь. Ахиц нь сүүлийн 4 долоо хоногийн дундаж хувь. 🔥 нь өдрийн дасгалын хамгийн урт цуваа.
       </p>
     </>
   );
