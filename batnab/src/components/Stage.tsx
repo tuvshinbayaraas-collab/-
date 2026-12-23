@@ -14,7 +14,7 @@ export interface Part {
 }
 
 /** The parts one at a time over the whole screen, everything as large as the screen lets it. `foot` stays in the corner. */
-export function Stage({label, parts, at, onAt, foot}: {label: string; parts: Part[]; at: number; onAt: (i: number | null) => void; foot?: string}) {
+export function Stage({label, parts, at, onAt, foot}: {label: string; parts: Part[]; at: number; onAt: (i: number | null) => void; foot?: ReactNode}) {
   const box = useRef<HTMLDivElement>(null);
   const last = parts.length - 1;
   const go = useRef<(d: number) => void>(() => {});
@@ -67,7 +67,7 @@ export function Stage({label, parts, at, onAt, foot}: {label: string; parts: Par
           {parts[at].body}
         </section>
       </div>
-      {foot && <p className="fixed bottom-5 left-6 max-w-[50%] text-sm text-neutral-400">{foot}</p>}
+      {foot && <p className="fixed bottom-5 left-6 flex max-w-[60%] flex-wrap items-center text-sm text-neutral-400">{foot}</p>}
       <div className="fixed bottom-3 right-4 flex items-center gap-1">
         {lightSupported && (
           <button type="button" onClick={() => applyTheme(light ? 'dark' : 'light')} aria-label={light ? 'Бараан дэвсгэр' : 'Цайвар дэвсгэр'} title={light ? 'Бараан дэвсгэр' : 'Цайвар дэвсгэр'} className={round} data-stage-look>

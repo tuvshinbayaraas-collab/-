@@ -3,6 +3,7 @@
 import {ArrowLeft, ArrowRight, Send} from 'lucide-react';
 import {Fragment, useEffect, useState, type ReactNode} from 'react';
 import Loading from '../../components/Loading';
+import NewYear, {GREETING, isNewYear} from '../../components/NewYear';
 import {useClasses} from '../../lib/classes';
 import {useAllStats} from '../../lib/english';
 import type {History} from '../../lib/history';
@@ -16,7 +17,7 @@ import {useAllMarks, useAllProgress, useTopics, type Progress} from '../../lib/t
 import {weekStart} from '../../lib/week';
 import {forClass} from './Classes';
 import {gradeOf, mean, useAllDays, useAllHistory, type AdminData, type Student} from './data';
-import {Bar, isDone, useTaskRows, WORDS, type Row} from './TaskReport';
+import {Bar, isDone, useTaskRows, type Row} from './TaskReport';
 import {pctOf, topicScores, useAllTopicKeys} from './WeakTopics';
 
 const DAY = 86_400_000;
@@ -203,25 +204,88 @@ export default function ParentSheets({data, everyone}: {data: AdminData; everyon
 /** «12.24», without the weekday. */
 export const day = (at: number) => dayLabel(at).replace(/ \(.*/, '');
 
+// What a parent reads is kind: what the child did comes first, and what isn't done «wasn't managed yet». Nothing untrue is said;
+// the plain words and every percent stay in the teacher's own tables.
+const GENTLE: Record<Row['state'], string> = {not: 'Орж амжаагүй', wait: 'Хараахан эхлээгүй', short: 'Дуусгаж амжаагүй', part: 'Эхэлсэн', late: 'Хожуу дуусгасан', done: 'Дуусгасан'};
+const NOT_YET = 'орж амжаагүй байна';
+
+/** The sheet's three numbers. A low share of right answers is told as how many were right. */
+function factsOf({tasks, right, judged, days}: Sheet) {
+  const done = tasks.filter((t) => isDone(t.row)).length;
+  const total = tasks.reduce((n, t) => n + t.row.total, 0);
+  const count = tasks.reduce((n, t) => n + t.row.count, 0);
+  const active = days.filter(Boolean).length;
+  const pct = pctOf(right, judged) ?? 0;
+  return {
+    done,
+    active,
+    solved: Math.max(judged, count),
+    facts: [
+      !tasks.length
+        ? {label: 'Даалгавар', value: '—', more: 'өгөөгүй байна'}
+        : done
+          ? {label: 'Даалгавар', value: `${done}/${tasks.length}`, more: total ? `дуусгасан, ${count}/${total} бодлого бодсон` : 'дуусгасан'}
+          : count
+            ? {label: 'Даалгавар', value: `${count}`, more: 'бодлого бодсон'}
+            : {label: 'Даалгавар', value: '—', more: NOT_YET},
+      judged < ENOUGH || !right
+        ? {label: 'Эхний удаадаа зөв', value: '—', more: judged ? `${judged} бодлого бодсон` : NOT_YET}
+        : pct >= 50
+          ? {label: 'Эхний удаадаа зөв', value: `${pct}%`, more: `${judged} бодлогоос ${right}`}
+          : {label: 'Эхний удаадаа зөв', value: `${right}`, more: `бодсон ${judged} бодлогоос`},
+      active ? {label: 'Хичээллэсэн өдөр', value: `${active}`, more: `сүүлийн ${DAYS} өдрөөс`} : {label: 'Хичээллэсэн өдөр', value: '—', more: NOT_YET},
+    ],
+  };
+}
+
+/** One or two sentences on what goes well, only what the numbers say; `none`: nothing has been done on the site yet. */
+function kindOf(s: Sheet): {text: string; none: boolean} {
+  const {done, active, solved} = factsOf(s);
+  const [before, last] = [s.weeks[s.weeks.length - 2], s.weeks[s.weeks.length - 1]];
+  if (!solved && !done && !active && !last && !s.words) return {text: `Хараахан ${NOT_YET}. ${isNewYear() ? 'Шинэ оноос хамт эхэлье.' : 'Хамт эхэлье.'}`, none: true};
+  const {good} = goodAndWeak(s.topics);
+  const said = [
+    s.tasks.length > 0 && done === s.tasks.length && 'Даалгавраа бүгдийг дуусгасан.',
+    before && last && last.pct - before.pct >= 5 ? `Тестийн дүн нь ахисан: өмнө нь ${Math.round(before.pct)}%, одоо ${Math.round(last.pct)}%.` : last && last.pct >= 80 && 'Тестээ сайн өгсөн.',
+    active >= 12 && 'Тогтмол хичээллэж байна.',
+    good.length > 0 && `«${good[0].title.replace(/\.$/, '')}» сэдвийг сайн ойлгосон.`,
+    solved > 0 && `${solved} бодлого бодсон байна.`,
+    s.words > 0 && `Англи хэлний ${s.words} үг сурсан.`,
+    'Эхлэл тавигдсан, цаашид үргэлжлүүлэхэд нь дэмжээрэй.',
+  ].filter((x) => typeof x === 'string');
+  return {text: said.slice(0, 2).join(' '), none: false};
+}
+
 /** The sheet as a message, for a parent who couldn't come. */
-function messageOf({student, cls, tasks, right, judged, topics, weeks, tests, days}: Sheet) {
+function messageOf(s: Sheet) {
+  const {student, cls, tasks, topics, weeks, tests} = s;
   const last = weeks[weeks.length - 1];
+  const {facts} = factsOf(s);
+  const {text, none} = kindOf(s);
   const {good, weak} = goodAndWeak(topics);
   return [
     `${student.profile.name}${cls ? `, ${cls} анги` : ''}. Математикийн дүн, ${formatDate(Date.now()).split(' ')[0]}`,
+    text,
     '',
-    tasks.length ? `Даалгавар: ${tasks.filter((t) => isDone(t.row)).length}/${tasks.length} дуусгасан` : 'Даалгавар: өгөөгүй байна',
-    ...tasks.map((t) => `• ${t.title} (${day(t.due)} ${t.over ? 'дууссан' : 'хүртэл'}): ${WORDS[t.row.state].toLowerCase()}${t.row.count > 0 && !isDone(t.row) ? `, ${t.row.count}/${t.row.total} бодсон` : ''}`),
-    '',
-    judged >= ENOUGH && `Эхний удаадаа зөв: ${pctOf(right, judged)}% (${judged} бодлогоос ${right})`,
-    last ? `Тестийн дундаж: ${Math.round(last.pct)}% (${day(last.at)})` : 'Тест: өгөөгүй байна',
-    tests.length > 0 && `Сүүлд өгсөн тест: ${tests.map((t) => `${t.title} ${t.score}/${t.total}`).join(', ')}`,
-    `Хичээллэсэн өдөр: сүүлийн ${DAYS} өдрөөс ${days.filter(Boolean).length}`,
-    good.length > 0 && `Сайн байгаа: ${good.map((t) => t.title).join(', ')}`,
-    weak.length > 0 && `Давтах хэрэгтэй: ${weak.map((t) => t.title).join(', ')}`,
+    ...(none
+      ? [tasks.length > 0 && 'Даалгавар:', ...tasks.map((t) => `• ${t.title} (${day(t.due)} ${t.over ? 'дууссан' : 'хүртэл'})`)]
+      : [
+          tasks.length ? `Даалгавар: ${facts[0].value === '—' ? '' : `${facts[0].value} `}${facts[0].more}` : 'Даалгавар: одоогоор алга',
+          ...tasks.map((t) => `• ${t.title} (${day(t.due)} ${t.over ? 'дууссан' : 'хүртэл'}): ${GENTLE[t.row.state].toLowerCase()}${t.row.count > 0 && !isDone(t.row) ? `, ${t.row.count}/${t.row.total} бодсон` : ''}`),
+          '',
+          facts[1].value !== '—' && `Эхний удаадаа зөв: ${facts[1].value} (${facts[1].more})`,
+          last ? `Тестийн дундаж: ${Math.round(last.pct)}% (${day(last.at)})` : 'Тест: өгч амжаагүй байна',
+          tests.length > 0 && `Сүүлд өгсөн тест: ${tests.map((t) => `${t.title} ${t.score}/${t.total}`).join(', ')}`,
+          facts[2].value !== '—' && `Хичээллэсэн өдөр: ${facts[2].value} (${facts[2].more})`,
+          good.length > 0 && `Сайн байгаа: ${good.map((t) => t.title).join(', ')}`,
+          weak.length > 0 && `Цаашид давтах: ${weak.map((t) => t.title).join(', ')}`,
+        ]),
+    isNewYear() && `\n${GREETING}.`,
   ]
     .filter((l) => l !== false)
-    .join('\n');
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 /** On a phone its own «share» sheet opens (Messenger, a text message); on a computer the text is copied. */
@@ -267,26 +331,32 @@ const soft = 'text-neutral-400 print:text-neutral-600';
 
 function SheetCard({s}: {s: Sheet}) {
   const {student, tasks, weeks, tests, days, topics} = s;
-  const done = tasks.filter((t) => isDone(t.row)).length;
-  const total = tasks.reduce((n, t) => n + t.row.total, 0);
-  const count = tasks.reduce((n, t) => n + t.row.count, 0);
-  const active = days.filter(Boolean).length;
+  const {active, facts} = factsOf(s);
+  const {text, none} = kindOf(s);
   const {good, weak} = goodAndWeak(topics);
   const last = weeks[weeks.length - 1];
   // One page of paper each: with many assignments everything is printed smaller, and the lines for notes go.
   const many = tasks.length > 5;
-  const fit = tasks.length > 12 ? 'print:[zoom:0.68]' : tasks.length > 9 ? 'print:[zoom:0.75]' : many ? 'print:[zoom:0.88]' : tasks.length > 2 ? 'print:[zoom:0.94]' : '';
+  const fit = tasks.length > 12 ? 'print:[zoom:0.65]' : tasks.length > 9 ? 'print:[zoom:0.72]' : many ? 'print:[zoom:0.84]' : tasks.length > 2 ? 'print:[zoom:0.9]' : 'print:[zoom:0.96]';
   return (
     <article data-parent-sheet={student.uid} className={`break-after-page rounded-2xl bg-neutral-900 p-4 last:break-after-auto sm:p-6 print:rounded-none print:bg-white print:p-0 ${fit}`}>
-      <header className="border-b border-neutral-700 pb-3 print:border-neutral-400">
-        <h3 className="text-2xl font-bold [overflow-wrap:anywhere]">{student.profile.name}</h3>
-        <p className={`text-sm ${soft}`}>{[s.cls && `${s.cls} анги`, 'математикийн дүн', formatDate(Date.now())].filter(Boolean).join(' · ')}</p>
+      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2 border-b border-neutral-700 pb-3 print:border-neutral-400">
+        <div className="min-w-0">
+          <h3 className="text-2xl font-bold [overflow-wrap:anywhere]">{student.profile.name}</h3>
+          <p className={`text-sm ${soft}`}>{[s.cls && `${s.cls} анги`, 'математикийн дүн', formatDate(Date.now())].filter(Boolean).join(' · ')}</p>
+        </div>
+        <NewYear className="text-sm sm:mt-1.5" />
       </header>
-      <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-3 print:grid-cols-3">
-        <Fact label="Даалгавар" value={tasks.length ? `${done}/${tasks.length}` : '—'} more={!tasks.length ? 'өгөөгүй байна' : total ? `дуусгасан, ${count}/${total} бодлого бодсон` : 'дуусгасан'} />
-        <Fact label="Эхний удаадаа зөв" value={s.judged >= ENOUGH ? `${pctOf(s.right, s.judged)}%` : '—'} more={!s.judged ? 'бодлого бодоогүй байна' : s.judged < ENOUGH ? `${s.judged} л бодлого бодсон` : `${s.judged} бодлогоос ${s.right}`} />
-        <Fact label="Хичээллэсэн өдөр" value={`${active}`} more={`сүүлийн ${DAYS} өдрөөс`} />
-      </dl>
+      <p className="mt-4 rounded-xl bg-blue-500/10 px-4 py-3 font-medium [overflow-wrap:anywhere] print:mt-3 print:bg-transparent print:p-0" data-kind>
+        {text}
+      </p>
+      {!none && (
+        <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-3 print:mt-3 print:grid-cols-3">
+          {facts.map((f) => (
+            <Fact key={f.label} {...f} />
+          ))}
+        </dl>
+      )}
       <Part title="Даалгавар">
         {tasks.length ? (
           <ul className="divide-y divide-neutral-800 text-sm print:divide-neutral-300">
@@ -298,19 +368,19 @@ function SheetCard({s}: {s: Sheet}) {
                     {dayLabel(t.due)} {t.over ? 'дууссан' : 'хүртэл'}
                   </span>
                 </span>
-                <span className="w-44 max-w-full shrink-0">
-                  <span className={t.row.state === 'not' || t.row.state === 'short' ? 'text-red-300 print:text-red-800' : t.row.state === 'late' ? 'text-amber-300 print:text-amber-800' : isDone(t.row) ? 'text-green-300 print:text-green-800' : ''}>
-                    {WORDS[t.row.state]}
+                {!none && (
+                  <span className="w-44 max-w-full shrink-0">
+                    <span className={isDone(t.row) ? 'text-green-300 print:text-green-800' : t.row.count > 0 ? '' : soft}>{GENTLE[t.row.state]}</span>
+                    {t.row.count > 0 && !isDone(t.row) && (
+                      <>
+                        <span className={soft}>
+                          , {t.row.count}/{t.row.total} бодсон
+                        </span>
+                        <Bar row={{...t.row, state: 'part'}} />
+                      </>
+                    )}
                   </span>
-                  {t.row.count > 0 && !isDone(t.row) && (
-                    <>
-                      <span className={soft}>
-                        , {t.row.count}/{t.row.total} бодсон
-                      </span>
-                      <Bar row={t.row} />
-                    </>
-                  )}
-                </span>
+                )}
               </li>
             ))}
           </ul>
@@ -318,58 +388,60 @@ function SheetCard({s}: {s: Sheet}) {
           <p className={`text-sm ${soft}`}>Одоогоор даалгавар алга.</p>
         )}
       </Part>
-      <div className="grid gap-x-10 sm:grid-cols-2 print:grid-cols-2">
-        <Part title="Тест">
-          {weeks.length ? (
-            <>
-              <ul className="flex items-end gap-3" aria-label="Долоо хоног бүрийн тестийн дундаж">
-                {weeks.map((w) => (
-                  <li key={w.at} className="w-12 text-center text-xs tabular-nums">
-                    <span className="font-semibold">{Math.round(w.pct)}%</span>
-                    <span aria-hidden className="mx-auto mt-1 flex h-16 w-6 items-end">
-                      <span className="block w-full rounded-t bg-[#3987e5] [print-color-adjust:exact]" style={{height: `${Math.max(3, w.pct)}%`}} />
-                    </span>
-                    <span className={`mt-1 block border-t border-neutral-700 pt-1 print:border-neutral-400 ${soft}`}>{day(w.at)}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className={`mt-2 text-sm ${soft}`}>
-                Долоо хоног бүрийн дундаж.{last.cls !== null && ` Сүүлийнх нь ${Math.round(last.pct)}%, ангийн дундаж ${Math.round(last.cls)}%.`}
-              </p>
-              {tests.length > 0 && (
-                <p className="mt-1 text-sm">
-                  Сүүлд өгсөн тест:{' '}
-                  {tests.map((t, i) => (
-                    <Fragment key={t.title}>
-                      <span className="whitespace-nowrap tabular-nums">
-                        {t.title} {t.score}/{t.total}
+      {!none && (
+        <div className="grid gap-x-10 sm:grid-cols-2 print:grid-cols-2">
+          <Part title="Тест">
+            {weeks.length ? (
+              <>
+                <ul className="flex items-end gap-3" aria-label="Долоо хоног бүрийн тестийн дундаж">
+                  {weeks.map((w) => (
+                    <li key={w.at} className="w-12 text-center text-xs tabular-nums">
+                      <span className="font-semibold">{Math.round(w.pct)}%</span>
+                      <span aria-hidden className="mx-auto mt-1 flex h-16 w-6 items-end">
+                        <span className="block w-full rounded-t bg-[#3987e5] [print-color-adjust:exact]" style={{height: `${Math.max(3, w.pct)}%`}} />
                       </span>
-                      {i < tests.length - 1 && ', '}
-                    </Fragment>
+                      <span className={`mt-1 block border-t border-neutral-700 pt-1 print:border-neutral-400 ${soft}`}>{day(w.at)}</span>
+                    </li>
                   ))}
+                </ul>
+                <p className={`mt-2 text-sm ${soft}`}>
+                  Долоо хоног бүрийн дундаж.{last.cls !== null && last.pct >= last.cls && ` Сүүлийнх нь ${Math.round(last.pct)}%, ангийн дундаж ${Math.round(last.cls)}%.`}
                 </p>
-              )}
-            </>
-          ) : (
-            <p className={`text-sm ${soft}`}>Тест өгөөгүй байна.</p>
-          )}
-        </Part>
-        <Part title={`Сүүлийн ${DAYS} өдөр`}>
-          <div className="flex max-w-md gap-[3px]" role="img" aria-label={`${DAYS} өдрөөс ${active}-д нь бодлого бодсон`}>
-            {days.map((n, i) => (
-              <span key={i} className={`h-5 min-w-0 flex-1 rounded-[3px] [print-color-adjust:exact] ${n ? 'bg-[#3987e5]' : 'bg-neutral-800 print:bg-neutral-200'}`} />
-            ))}
-          </div>
-          <p className={`mt-1.5 text-sm ${soft}`}>
-            Будсан нь бодлого бодсон өдөр, баруун захынх нь өнөөдөр.{s.undated && ' Өмнөх долоо хоногуудын тестийн өдөр ороогүй.'}{s.words > 0 && ` Англи хэлний ${s.words} үг сурсан.`}
-          </p>
-        </Part>
-      </div>
+                {tests.length > 0 && (
+                  <p className="mt-1 text-sm">
+                    Сүүлд өгсөн тест:{' '}
+                    {tests.map((t, i) => (
+                      <Fragment key={t.title}>
+                        <span className="whitespace-nowrap tabular-nums">
+                          {t.title} {t.score}/{t.total}
+                        </span>
+                        {i < tests.length - 1 && ', '}
+                      </Fragment>
+                    ))}
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className={`text-sm ${soft}`}>Тест өгч амжаагүй байна.</p>
+            )}
+          </Part>
+          <Part title={`Сүүлийн ${DAYS} өдөр`}>
+            <div className="flex max-w-md gap-[3px]" role="img" aria-label={`${DAYS} өдрөөс ${active}-д нь бодлого бодсон`}>
+              {days.map((n, i) => (
+                <span key={i} className={`h-5 min-w-0 flex-1 rounded-[3px] [print-color-adjust:exact] ${n ? 'bg-[#3987e5]' : 'bg-neutral-800 print:bg-neutral-200'}`} />
+              ))}
+            </div>
+            <p className={`mt-1.5 text-sm ${soft}`}>
+              Будсан нь бодлого бодсон өдөр, баруун захынх нь өнөөдөр.{s.undated && ' Өмнөх долоо хоногуудын тестийн өдөр ороогүй.'}{s.words > 0 && ` Англи хэлний ${s.words} үг сурсан.`}
+            </p>
+          </Part>
+        </div>
+      )}
       {(good.length > 0 || weak.length > 0) && (
         <Part title="Сэдвүүд">
           <div className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2 print:grid-cols-2">
             {good.length > 0 && <Topics title="Сайн байгаа" items={good} />}
-            {weak.length > 0 && <Topics title="Давтах хэрэгтэй" items={weak} />}
+            {weak.length > 0 && <Topics title="Цаашид давтах" items={weak} bare />}
           </div>
         </Part>
       )}
@@ -403,7 +475,7 @@ function Part({title, children}: {title: string; children: ReactNode}) {
   );
 }
 
-function Topics({title, items}: {title: string; items: {id: string; title: string; pct: number}[]}) {
+function Topics({title, items, bare}: {title: string; items: {id: string; title: string; pct: number}[]; bare?: boolean}) {
   return (
     <div>
       <p className={soft}>{title}</p>
@@ -411,7 +483,7 @@ function Topics({title, items}: {title: string; items: {id: string; title: strin
         {items.map((t) => (
           <li key={t.id} className="flex justify-between gap-3 py-0.5">
             <span className="[overflow-wrap:anywhere]">{t.title}</span>
-            <span className="tabular-nums">{t.pct}%</span>
+            {!bare && <span className="tabular-nums">{t.pct}%</span>}
           </li>
         ))}
       </ul>
