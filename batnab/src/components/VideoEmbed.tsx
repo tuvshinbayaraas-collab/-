@@ -1,5 +1,5 @@
 import {ExternalLink, Maximize, Play, RotateCcw, RotateCw, SkipBack, SkipForward, X} from 'lucide-react';
-import {useEffect, useRef, useState, type ReactNode} from 'react';
+import {useEffect, useRef, useState, type ReactNode, type RefObject} from 'react';
 
 /** What a video link plays as: YouTube, Google Drive, Vimeo, Facebook, bunny.net, a video file, or (anything else) a link to open. */
 export type VideoSource =
@@ -99,6 +99,7 @@ export default function VideoEmbed({
   onTime,
   poster,
   after,
+  stage,
 }: {
   link: string;
   title?: string;
@@ -117,6 +118,11 @@ export default function VideoEmbed({
   poster?: ReactNode;
   /** What goes over it once it has ended (a YouTube or bunny.net video or a file tells). */
   after?: ReactNode;
+  /**
+   * What goes on the whole screen, the video over all of it (else the video's own box): an element that stays while one
+   * video follows another, so the whole screen isn't left between them.
+   */
+  stage?: RefObject<HTMLElement | null>;
 }) {
   const [on, setOn] = useState(false);
   const s = videoSource(link);
@@ -144,7 +150,16 @@ export default function VideoEmbed({
   const told = useRef(false);
   const watched = useRef(onWatched);
   watched.current = onWatched;
-  const [full, setFull] = useState(false);
+  const [full, setFull] = useState(() => !!stage?.current && document.fullscreenElement === stage.current);
+  // On the whole screen with only a way out over it: seen a moment, then when the top edge is touched.
+  const [way, setWay] = useState(true);
+  const [touch, setTouch] = useState(0);
+  useEffect(() => {
+    if (!full) return;
+    setWay(true);
+    const t = setTimeout(() => setWay(false), 2500);
+    return () => clearTimeout(t);
+  }, [full, touch]);
   const youtube = s?.kind === 'youtube';
   const bunny = s?.kind === 'bunny';
   const file = useRef<HTMLVideoElement>(null);
@@ -269,20 +284,24 @@ export default function VideoEmbed({
   // On the whole screen: turned on its side on a phone that can (an Android one); back when left.
   useEffect(() => {
     const change = () => {
-      const now = !!box.current && document.fullscreenElement === box.current;
+      const whole = stage ? stage.current : box.current;
+      const now = !!whole && document.fullscreenElement === whole;
       setFull(now);
       if (!now) (screen.orientation as {unlock?: () => void} | undefined)?.unlock?.();
     };
     document.addEventListener('fullscreenchange', change);
     return () => document.removeEventListener('fullscreenchange', change);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const big = () =>
-    box.current
+    (stage ?? box).current
       ?.requestFullscreen?.()
       .then(() => (screen.orientation as {lock?: (o: string) => Promise<void>} | undefined)?.lock?.('landscape').catch(() => {}))
       .catch(() => {});
 
   const control = (youtube && ready) || s?.kind === 'file';
+  // Its own buttons do (all but a lesson's video, gone through by its parts): no bar of ours over the picture.
+  const bare = !!poster || !(youtube || s?.kind === 'file');
   const seek = (t: number) => {
     const to = Math.max(0, Math.round(t));
     if (s?.kind === 'file' && file.current) file.current.currentTime = to;
@@ -338,7 +357,7 @@ export default function VideoEmbed({
   const covered = youtube && ready && played && !away && (state === PAUSED || state === ENDED);
   return (
     <div className={className}>
-      <div ref={box} className={`relative aspect-video w-full overflow-hidden bg-black ${full ? '' : 'rounded-xl'}`} data-player={s.kind}>
+      <div ref={box} className={`w-full overflow-hidden bg-black ${full ? (stage ? 'fixed inset-0 z-50 h-full' : 'relative') : 'relative aspect-video rounded-xl'}`} data-player={s.kind}>
         {on ? (
           s.kind === 'file' ? (
             <video
@@ -384,7 +403,22 @@ export default function VideoEmbed({
             )}
           </button>
         )}
-        {full && (
+        {full && bare && (
+          <>
+            <div className="absolute inset-x-0 top-0 z-10 h-14" onPointerMove={() => setTouch((n) => n + 1)} onPointerDown={() => setTouch((n) => n + 1)} data-video-edge aria-hidden />
+            <button
+              type="button"
+              onClick={() => void document.exitFullscreen?.().catch(() => {})}
+              onFocus={() => setTouch((n) => n + 1)}
+              aria-label="Бүтэн дэлгэцээс гарах"
+              className={`absolute right-[max(0.75rem,env(safe-area-inset-right))] top-3 z-30 flex h-11 w-11 items-center justify-center rounded-full bg-black/55 text-white transition-opacity duration-300 ${way ? '' : 'pointer-events-none opacity-0'}`}
+              data-video-exit
+            >
+              <X size={20} aria-hidden />
+            </button>
+          </>
+        )}
+        {full && !bare && (
           <div className="absolute inset-x-0 top-0 z-10 flex items-center gap-1.5 bg-gradient-to-b from-black/90 via-black/70 to-transparent px-3 pb-6 pt-2" data-video-bar>
             {control && (
               <>

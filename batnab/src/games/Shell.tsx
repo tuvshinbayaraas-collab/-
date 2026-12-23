@@ -2,7 +2,7 @@ import {ArrowLeft, CalendarCheck, Crown, Flame, Loader2, Play as PlayIcon, Rotat
 import {useEffect, useRef, useState, type ReactNode} from 'react';
 import MathText from '../components/MathText';
 import RollUp, {Rolling} from '../components/RollUp';
-import GameIcon from '../components/GameIcon';
+import GamePicture from '../components/GamePicture';
 import {useClasses} from '../lib/classes';
 import {
   bestHere,
@@ -302,8 +302,8 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
           )}
         </section>
       ) : (
-        <section className={`mt-3 animate-[rise-in_.35s_var(--ease-out)] rounded-2xl bg-neutral-900 text-center ${duel ? 'p-4' : 'p-5'}`}>
-          <GameIcon game={game.id} size={duel ? 32 : 48} className="mx-auto text-blue-300" />
+        <section className={`mt-3 animate-[rise-in_.35s_var(--ease-out)] rounded-2xl bg-neutral-900 text-center ${duel ? 'p-[min(1rem,4vw)]' : 'p-[min(1.25rem,4vw)]'}`}>
+          <GamePicture game={game.id} className={`mx-auto ${duel ? 'h-16 w-16' : 'h-24 w-24'}`} />
           {daily && <p className="mt-2 text-xs font-semibold text-neutral-300">Өнөөдрийн сорил</p>}
           {duel && <p className="mt-2 text-xs font-semibold text-neutral-300">Тулаан</p>}
           <h1 className="mt-1 text-2xl font-bold">{game.title}</h1>

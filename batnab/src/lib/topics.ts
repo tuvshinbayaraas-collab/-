@@ -1,5 +1,7 @@
 // Topics ("Сэдэв"): a lesson (text with $math$, pictures, videos) and problems the teacher writes in the dashboard.
 //   topics/{tid}              title, intro, published, classes (none = every class), order, lesson[], problems[]
+//   topicSigs/{tid}           a signature of the topic (lib/keptLive): students' devices keep the topics and download only
+//                             the changed ones; the teacher's page writes it whenever the topics change
 //   topicImages/{tid}/{iid}   pictures as data URLs, loaded only when shown
 //   topicTrash/{tid}/{iid} = {img, at, pid?, field?}   a picture taken out of the topic (by an edit, the text import):
 //                             kept 30 days to be put back (where it was: problem pid's `img`/`solImg`, or the lesson)
@@ -16,12 +18,15 @@
 //                             the teacher hasn't checked it yet); the answer then carries `w: true` (its text may
 //                             be empty), so the teacher's page knows there is one without loading every photo.
 import {get, onValue, push, ref, serverTimestamp, set, update} from 'firebase/database';
-import {useEffect, useState} from 'react';
+import {useEffect, useState, useSyncExternalStore} from 'react';
 import {auth, db} from './firebase';
+import {keepSigs, keptLive} from './keptLive';
 import {sharedLive, useLive, useSignIns} from './live';
 import {sendKept} from './outbox';
+import {changed, useAnswers} from './students';
 import {loadImage} from './photo';
 import {kicked} from './pushKick';
+import {useSession} from './session';
 
 /** A part of the lesson: text, a picture, or a video (a YouTube, Google Drive… link). */
 export type Block = {t: 'text'; text: string} | {t: 'img'; img: string} | {t: 'vid'; url: string};
@@ -104,17 +109,70 @@ function parse(id: string, v: Partial<Topic> | null): Topic | null {
   };
 }
 
-const topics = sharedLive(
-  'topics',
-  (v) =>
-    Object.entries((v ?? {}) as Record<string, Partial<Topic>>)
-      .flatMap(([id, t]) => parse(id, t) ?? [])
-      .sort((a, b) => a.order - b.order),
-  [] as Topic[],
-);
+const parseAll = (v: unknown) =>
+  Object.entries((v ?? {}) as Record<string, Partial<Topic>>)
+    .flatMap(([id, t]) => parse(id, t) ?? [])
+    .sort((a, b) => a.order - b.order);
+// Kept on the device, which downloads only what has changed; read whole and live where the teacher edits them
+// (useLiveTopics), and by no one signed in.
+const live = sharedLive('topics', parseAll, [] as Topic[]);
+const kept = keptLive('topics', 'topicSigs', parseAll, [] as Topic[]);
+const waiting = {subscribe: () => () => {}, get: () => null};
 
 /** Every topic the reader may see (the teacher: all, drafts too), in the teacher's order; null while loading. */
-export const useTopics = topics.use;
+export function useTopics(): Topic[] | null {
+  const s = useSession();
+  const from = !s.ready ? waiting : s.user ? kept : live;
+  return useSyncExternalStore(from.subscribe, from.get);
+}
+
+// The teacher's page keeps the topics' signatures right (lib/keptLive), so everyone's devices know what has changed. For
+// that it reads every topic whole: where topics are edited, and once a day wherever it is (what was changed outside the site).
+let keeping: (() => void) | null = null;
+const CHECKED = 'batnab.topicsChecked';
+/** From now until the teacher signs out: every topic live, their signatures kept right. */
+export function watchTopics() {
+  if (!keeping) {
+    keeping = keepSigs('topics', 'topicSigs');
+    try {
+      localStorage.setItem(CHECKED, String(Date.now()));
+    } catch {
+      // (Storage off: looked at on every visit.)
+    }
+  }
+  kept.readWhole();
+}
+/** On every page of the teacher's: started when there are no signatures, or it is a day since this device last looked. */
+export function keepTopicSigs() {
+  let last = 0;
+  try {
+    last = Number(localStorage.getItem(CHECKED)) || 0;
+  } catch {
+    // (Storage off.)
+  }
+  if (!(Date.now() - last < 86_400_000)) watchTopics();
+  const stop = onValue(
+    ref(db, 'topicSigs'),
+    (s) => s.exists() || watchTopics(),
+    () => {},
+  );
+  return () => {
+    stop();
+    keeping?.();
+    keeping = null;
+  };
+}
+/** For the pages that edit topics: every topic as the database has it now, live; null until it has come. */
+export function useLiveTopics(): Topic[] | null {
+  const s = useSession();
+  const on = s.ready && !!s.user;
+  const from = on ? kept : waiting;
+  const v = useSyncExternalStore(from.subscribe, on ? kept.getWhole : waiting.get);
+  useEffect(() => {
+    if (on && s.admin) watchTopics();
+  }, [on, s.admin, s.user]);
+  return v;
+}
 
 /** Whether a student of `classId` sees the topic. */
 export const forClassOf = (t: Topic, classId: string | undefined) => t.published && (!t.classes || !Object.keys(t.classes).length || (!!classId && !!t.classes[classId]));
@@ -302,6 +360,7 @@ export const deleteTopic = (tid: string, uids: string[] = []) =>
     [`topicKeys/${tid}`]: null,
     [`topicImages/${tid}`]: null,
     [`topicTrash/${tid}`]: null,
+    ...changed(uids, 'p'),
     ...Object.fromEntries(uids.flatMap((uid) => [`topicProgress/${uid}/${tid}`, `topicMarks/${uid}/${tid}`, `topicWork/${uid}/${tid}`, `topicRounds/${uid}/${tid}`, `timeOn/${uid}/p${tid}`].map((k) => [k, null]))),
   });
 
@@ -335,7 +394,7 @@ export const untrash = (tid: string, x: Trashed) => update(ref(db), {[`topicImag
 export const setTopicOrder = (a: Topic, b: Topic) => update(ref(db), {[`topics/${a.id}/order`]: b.order, [`topics/${b.id}/order`]: a.order});
 
 export const resetProgress = (uid: string, tid: string) =>
-  update(ref(db), {[`topicProgress/${uid}/${tid}`]: null, [`topicMarks/${uid}/${tid}`]: null, [`topicWork/${uid}/${tid}`]: null, [`topicRounds/${uid}/${tid}`]: null, [`timeOn/${uid}/p${tid}`]: null});
+  update(ref(db), {...changed([uid], 'p'), [`topicProgress/${uid}/${tid}`]: null, [`topicMarks/${uid}/${tid}`]: null, [`topicWork/${uid}/${tid}`]: null, [`topicRounds/${uid}/${tid}`]: null, [`timeOn/${uid}/p${tid}`]: null});
 
 /** The teacher's copy of a topic's keys; null while loading. */
 export function useTopicKeys(tid: string) {
@@ -375,23 +434,8 @@ export function useProgress(uid: string | undefined) {
   return uid ? p : {};
 }
 
-/** Everyone's answers, for the teacher (`on` false: not read). */
-export function useAllProgress(on = true) {
-  const [p, setP] = useState<Record<string, Progress> | null>(null);
-  const signIns = useSignIns();
-  useEffect(
-    () =>
-      on
-        ? onValue(
-            ref(db, 'topicProgress'),
-            (s) => setP((s.val() ?? {}) as Record<string, Progress>),
-            () => setP({}),
-          )
-        : undefined,
-    [on, signIns],
-  );
-  return p;
-}
+/** Everyone's answers, for the teacher (`on` false: not read): kept on their device, live (lib/students). */
+export const useAllProgress = (on = true) => useAnswers(on) as Record<string, Progress> | null;
 
 // ---- the teacher's checking ----
 

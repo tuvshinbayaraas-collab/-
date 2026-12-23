@@ -1,0 +1,51 @@
+# Adds the class's free books on their days (batnab/books/list.json, batnab/scripts/books.mjs; batnab/README.md, «Ном»).
+# A change to the list is tried at once: every name in it looked up, then what is due added.
+name: Batnab books
+
+on:
+  schedule:
+    # 06:07 in Ulaanbaatar, every day: most days there is nothing due.
+    - cron: '7 22 * * *'
+  push:
+    branches: [claude/youtube-site-batnab-jfgjry]
+    paths: ['batnab/books/**', 'batnab/scripts/books.mjs', '.github/workflows/batnab-books.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: batnab-books
+  cancel-in-progress: false
+
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: batnab/package-lock.json
+
+      - working-directory: batnab
+        run: npm ci --no-audit --no-fund
+
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick librsvg2-bin zip fonts-dejavu-core > /dev/null
+
+      - name: Look up every book in the list
+        if: github.event_name == 'push'
+        run: node batnab/scripts/books.mjs --names
+
+      - name: Add what is due
+        if: ${{ !cancelled() }}
+        env:
+          KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_RGTBN_BB94F }}
+        run: |
+          if [ -z "$KEY" ]; then echo "::warning::No books added: the repository secret FIREBASE_SERVICE_ACCOUNT_RGTBN_BB94F is not set."; exit 0; fi
+          printf '%s' "$KEY" > "$RUNNER_TEMP/sa.json"
+          trap 'rm -f "$RUNNER_TEMP/sa.json"' EXIT
+          GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json" node batnab/scripts/books.mjs

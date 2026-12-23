@@ -1,10 +1,11 @@
 // Everything the teacher's dashboard shows, read live from the database (admins may read users, results and keys).
 import {get, onValue, ref, update} from 'firebase/database';
-import {useEffect, useState} from 'react';
+import {useEffect, useMemo, useState} from 'react';
 import {parseExamAnswer, type Exam, type ExamAnswer} from '../../lib/exams';
 import {awardEnglishMedals, seasonStart} from '../../lib/englishBoard';
 import {awardGameMedals, roundStart} from '../../lib/games';
 import {db} from '../../lib/firebase';
+import {sigOf} from '../../lib/keptLive';
 import {useSignIns} from '../../lib/live';
 import {choiceAt, grade, percent, type Grade} from '../../lib/keys';
 import {compare, finishedWeeks, medalData, parseWeek, publicName, pubOf, weekKey, weekMedals, type Entry} from '../../lib/leaderboard';
@@ -13,6 +14,7 @@ import {archiveOps, type History} from '../../lib/history';
 import {flatten, type Result} from '../../lib/results';
 import type {Profile} from '../../lib/session';
 import {useSettings} from '../../lib/settings';
+import {readUser, useAllUsers} from '../../lib/students';
 import {inThisWeek, weekStart} from '../../lib/week';
 import {TESTS, testInfo, type TestInfo} from '../../tests';
 
@@ -40,17 +42,18 @@ export interface AdminData {
 }
 
 export function useAdminData() {
-  const [raw, setRaw] = useState<{
-    users?: Record<string, Profile>;
+  const [rest, setRaw] = useState<{
     admins?: Record<string, boolean>;
     results?: Record<string, Record<string, unknown>>;
     keys?: Record<string, string>;
     exams?: Record<string, Partial<Exam>>;
     examAnswers?: Record<string, Record<string, Partial<ExamAnswer>>>;
     leaderboard?: Record<string, Record<string, Record<string, Partial<Entry>>>>;
-    pub?: Record<string, {photo?: string}>;
     error?: string;
   }>({});
+  // (Every student's record: kept on this device, only the changed ones downloaded, lib/students.)
+  const users = useAllUsers();
+  const raw = useMemo(() => ({...rest, users: users ?? undefined}), [rest, users]);
   const settings = useSettings();
   // Last week's results are cleared by whoever opens the site first after the reset; the teacher clears everyone's,
   // along with results of deleted accounts and leftovers in an older format.
@@ -58,7 +61,11 @@ export function useAdminData() {
     if (!raw.results || !raw.users || raw.error) return;
     const gone: Record<string, null> = {};
     for (const [uid, tree] of Object.entries(raw.results)) {
-      if (!raw.users[uid]) gone[`results/${uid}`] = null;
+      // (Gone only when the database itself has no such student: the records here are kept ones, and may lack a new one.)
+      if (!raw.users[uid])
+        get(ref(db, `users/${uid}/username`))
+          .then((s) => (s.exists() ? readUser(uid) : update(ref(db), {[`results/${uid}`]: null})))
+          .catch(() => {});
       else for (const key of Object.keys(tree ?? {})) if (!/^[0-9]{1,2}[AB]$/.test(key)) gone[`results/${uid}/${key}`] = null;
     }
     // Exams that ended before this week's reset go too, with their answers.
@@ -120,8 +127,8 @@ export function useAdminData() {
   // students, lib/lead and lib/people); everyone's picture and directory entry. Kept here, as the teacher's page has
   // everyone.
   useEffect(() => {
-    const {users, admins, error} = raw;
-    if (!users || !admins || error) return;
+    const {users, admins, leaderboard, error} = raw;
+    if (!users || !admins || !leaderboard || !settings || error) return;
     const n: Record<string, number> = {};
     const roster: Record<string, Record<string, string>> = {};
     for (const [uid, p] of Object.entries(users))
@@ -132,14 +139,21 @@ export function useAdminData() {
     // (What was kept before is looked for once a visit.)
     const old = legacyDone ? [] : LEGACY;
     legacyDone = true;
-    Promise.all([get(ref(db, 'classes')), get(ref(db, 'classRoster')), get(ref(db, 'people')), ...old.map((path) => get(ref(db, path)))])
-      .then(([classes, have, people, ...legacy]) => {
-        // Everyone's picture and directory entry (lib/people); those on this week's leaderboard keep a picture.
-        const onBoard = new Set(Object.values((raw.leaderboard ?? {})[weekKey()] ?? {}).flatMap((t) => Object.keys(t ?? {})));
-        const ops: Record<string, unknown> = profileFixes(users, admins, raw.pub ?? {}, (people.val() ?? {}) as Record<string, Record<string, unknown>>, onBoard, settings?.photos !== false);
-        const known = (classes.val() ?? {}) as Record<string, {n?: number}>;
+    // Everyone's picture; those on this week's leaderboard keep one. (The pictures there are, big, are read only for those
+    // whose should-be isn't what this device last saw through; all of them in a new week.)
+    const onBoard = new Set(Object.values(leaderboard[weekKey()] ?? {}).flatMap((t) => Object.keys(t ?? {})));
+    const pics = picsOf(users, admins, onBoard, settings.photos !== false);
+    const look = picsToLook(pics);
+    Promise.all([get(ref(db, 'classes')), get(ref(db, 'classRoster')), get(ref(db, 'people')), havePics(look), ...old.map((path) => get(ref(db, path)))])
+      .then(([classes, have, people, pub, ...legacy]) => {
+        // And their directory entry (lib/people).
+        const ops: Record<string, unknown> = {
+          ...pictureFixes(look === 'all' ? pics : Object.fromEntries(look.flatMap((uid) => (pics[uid] ? [[uid, pics[uid]]] : []))), pub),
+          ...entryFixes(users, admins, (people!.val() ?? {}) as Record<string, Record<string, unknown>>),
+        };
+        const known = (classes!.val() ?? {}) as Record<string, {n?: number}>;
         for (const [id, c] of Object.entries(known)) if (c?.n !== (n[id] ?? 0)) ops[`classes/${id}/n`] = n[id] ?? 0;
-        const was = (have.val() ?? {}) as Record<string, Record<string, unknown>>;
+        const was = (have!.val() ?? {}) as Record<string, Record<string, unknown>>;
         for (const id of new Set([...Object.keys(was), ...Object.keys(roster)])) {
           const now = id in known ? (roster[id] ?? {}) : {};
           for (const [uid, name] of Object.entries(now)) if (was[id]?.[uid] !== name) ops[`classRoster/${id}/${uid}`] = name;
@@ -147,15 +161,15 @@ export function useAdminData() {
         }
         // What the class leaders' counts were kept in before (replaced by classWork, and their explanations going
         // straight to the asker): cleared away.
-        legacy.forEach((x, i) => x.exists() && (ops[old[i]] = null));
-        if (Object.keys(ops).length) return update(ref(db), ops);
+        legacy.forEach((x, i) => x?.exists() && (ops[old[i]] = null));
+        return (Object.keys(ops).length ? update(ref(db), ops) : Promise.resolve()).then(() => picsSeen(pics));
       })
       .catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [raw.users, raw.admins, raw.error, raw.pub, raw.leaderboard, settings?.photos]);
+  }, [raw.users, raw.admins, raw.error, raw.leaderboard, !settings, settings?.photos]);
   const signIns = useSignIns();
   useEffect(() => {
-    const stops = (['users', 'admins', 'results', 'keys', 'exams', 'examAnswers', 'leaderboard', 'pub'] as const).map((path) =>
+    const stops = (['admins', 'results', 'keys', 'exams', 'examAnswers', 'leaderboard'] as const).map((path) =>
       onValue(
         ref(db, path),
         (s) => setRaw((r) => ({...r, [path]: s.val() ?? {}})),
@@ -192,29 +206,70 @@ export function useAdminData() {
   return {data: {students, results, keys, exams, examAnswers} as AdminData, error: raw.error};
 }
 
-/**
- * The pictures (pub/{uid}: photo and frame) and the directory (people/{uid}, lib/people) of every student: a picture for
- * each one whose profile is open, or who is on this week's leaderboard (for the podium); an entry for each one whose
- * profile is open. Their badges are their own page's to keep (left as they are). While photos are off, only
- * ready-made pictures.
- */
-export function profileFixes(
-  users: Record<string, Profile>,
-  admins: Record<string, boolean>,
-  pub: Record<string, {photo?: string; frame?: string}>,
-  people: Record<string, Record<string, unknown>>,
-  onBoard: Set<string>,
-  photos = true,
-) {
-  const ops: Record<string, unknown> = {};
-  const active = (uid: string) => !admins[uid] && typeof users[uid]?.username === 'string' && !users[uid].disabled;
-  const open = (uid: string) => active(uid) && !users[uid].prefs?.profileHidden;
-  for (const uid of new Set([...Object.keys(users), ...Object.keys(pub)])) {
-    const pic = open(uid) || (active(uid) && onBoard.has(uid)) ? pubOf(users[uid]?.photo, users[uid]?.frame, photos) : null;
-    if ((pub[uid]?.photo ?? null) !== (pic?.photo ?? null) || (pub[uid]?.frame ?? null) !== (pic?.frame ?? null)) ops[`pub/${uid}`] = pic;
+type Picture = {photo?: string; frame?: string};
+const activeIn = (users: Record<string, Profile>, admins: Record<string, boolean>) => (uid: string) => !admins[uid] && typeof users[uid]?.username === 'string' && !users[uid].disabled;
+
+/** What this device last saw the pictures right for: the week, and each student's picture's signature. */
+let seenPics: {week: string; sigs: Record<string, string>} | null = null;
+const PICS = 'batnab.picsSeen';
+const picSigs = (pics: Record<string, Picture>) => Object.fromEntries(Object.entries(pics).map(([uid, p]) => [uid, sigOf(p)]));
+function picsSeen(pics: Record<string, Picture>) {
+  seenPics = {week: String(weekKey()), sigs: picSigs(pics)};
+  try {
+    localStorage.setItem(PICS, JSON.stringify(seenPics));
+  } catch {
+    // (Storage off: known for this visit.)
   }
+}
+/** The students whose picture may not be what it should be: changed, new or gone since; everyone in a new week. */
+function picsToLook(pics: Record<string, Picture>): string[] | 'all' {
+  try {
+    seenPics ??= JSON.parse(localStorage.getItem(PICS) ?? 'null');
+  } catch {
+    // (Storage off, or as it was kept before.)
+  }
+  if (seenPics?.week !== String(weekKey()) || !seenPics.sigs) return 'all';
+  const [was, now] = [seenPics.sigs, picSigs(pics)];
+  const out = [...new Set([...Object.keys(was), ...Object.keys(now)])].filter((uid) => was[uid] !== now[uid]);
+  return out.length > 30 ? 'all' : out;
+}
+let allPics: Promise<Record<string, Picture>> | null = null;
+async function havePics(look: string[] | 'all'): Promise<Record<string, Picture>> {
+  // (Asked for again while it is on its way, as the page's parts come in: once.)
+  if (look === 'all')
+    return (allPics ??= get(ref(db, 'pub'))
+      .then((s) => (s.val() ?? {}) as Record<string, Picture>)
+      .finally(() => (allPics = null)));
+  return Object.fromEntries((await Promise.all(look.map(async (uid) => [uid, (await get(ref(db, `pub/${uid}`))).val() as Picture | null] as const))).flatMap(([uid, p]) => (p ? [[uid, p]] : [])));
+}
+/**
+ * The pictures there should be (pub/{uid}: photo and frame): one for each student whose profile is open, or who is on
+ * this week's leaderboard (for the podium). While photos are off, only ready-made pictures.
+ */
+export function picsOf(users: Record<string, Profile>, admins: Record<string, boolean>, onBoard: Set<string>, photos: boolean) {
+  const active = activeIn(users, admins);
+  const out: Record<string, Picture> = {};
+  for (const uid of Object.keys(users)) {
+    const pic = active(uid) && (!users[uid].prefs?.profileHidden || onBoard.has(uid)) ? pubOf(users[uid].photo, users[uid].frame, photos) : null;
+    if (pic) out[uid] = pic;
+  }
+  return out;
+}
+export function pictureFixes(want: Record<string, Picture>, have: Record<string, Picture>) {
+  const ops: Record<string, unknown> = {};
+  for (const uid of new Set([...Object.keys(want), ...Object.keys(have)]))
+    if ((have[uid]?.photo ?? null) !== (want[uid]?.photo ?? null) || (have[uid]?.frame ?? null) !== (want[uid]?.frame ?? null)) ops[`pub/${uid}`] = want[uid] ?? null;
+  return ops;
+}
+/**
+ * The directory (people/{uid}, lib/people): an entry for each student whose profile is open. Their badges are their own
+ * page's to keep (left as they are).
+ */
+export function entryFixes(users: Record<string, Profile>, admins: Record<string, boolean>, people: Record<string, Record<string, unknown>>) {
+  const active = activeIn(users, admins);
+  const ops: Record<string, unknown> = {};
   for (const uid of new Set([...Object.keys(users), ...Object.keys(people)])) {
-    if (!open(uid)) {
+    if (!active(uid) || users[uid].prefs?.profileHidden) {
       if (people[uid]) ops[`people/${uid}`] = null;
       continue;
     }

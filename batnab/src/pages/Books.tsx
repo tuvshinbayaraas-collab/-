@@ -3,6 +3,7 @@ import {useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react
 import type {PDFDocumentProxy} from 'pdfjs-dist/legacy/build/pdf.mjs';
 import Loading from '../components/Loading';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
+import PageHeader from '../components/PageHeader';
 import Sheet from '../components/Sheet';
 import {
   ACCEPT,
@@ -13,6 +14,7 @@ import {
   dropFile,
   entryFor,
   fileOf,
+  findBooks,
   GENRES,
   genreOf,
   getBook,
@@ -47,6 +49,7 @@ import {
   type Reads,
   type SharedBook,
 } from '../lib/books';
+import {keepCovers, useCover, whenNear} from '../lib/covers';
 import {addSet, addWords, useMySets} from '../lib/english';
 import {useOffline} from '../lib/connection';
 import {useLive} from '../lib/live';
@@ -57,6 +60,7 @@ import {Link, navigate, useLocation} from '../lib/router';
 import {useSession} from '../lib/session';
 import {useTheme} from '../lib/theme';
 import type {FoliateView, RelocateDetail, SearchHit, TocItem} from '../vendor/foliate-js/view';
+import {useAllUsers} from '../lib/students';
 
 /**
  * /books «Ном»: the teacher's books for the class (lib/books). The teacher adds them and sees who has read how far;
@@ -81,6 +85,10 @@ export default function Books() {
 }
 
 const DONE = 0.99;
+/** Cards drawn at once; from how many books there is a search. */
+const PAGE = 24;
+const FINDABLE = 8;
+const chip = (on: boolean) => `btn px-3 font-medium ${on ? 'border border-blue-400 bg-blue-500/20 text-blue-200' : 'btn-quiet'}`;
 const mb = (n: number) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(n < 10485760 ? 1 : 0)} MB`);
 const hrefOf = (e: BookEntry) => `/books?read=${encodeURIComponent(e.bid ?? e.id)}`;
 /** A teacher's book as this device knows it (its record here), for the downloaded ones when the class list can't come. */
@@ -130,6 +138,10 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
     setWasOffline(offline);
     setOnlyKept(offline);
   }
+  // The words searched for, and how many cards are drawn: more as the end comes near.
+  const [find, setFind] = useState('');
+  const [most, setMost] = useState(PAGE);
+  const end = useRef<HTMLDivElement>(null);
   const pick = useRef<HTMLInputElement>(null);
   const load = () =>
     Promise.all([listBooks(uid), keptFiles()]).then(
@@ -152,6 +164,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
     if (!shared?.length) return;
     const ids = new Set(shared.map((b) => b.id));
     for (const k of kept) if (!ids.has(k)) void dropFile(k).catch(() => {});
+    void keepCovers(ids).catch(() => {});
   }, [shared, kept]);
   const add = async (files: FileList | null) => {
     if (!files?.length) return;
@@ -196,7 +209,12 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
   // How many of each kind (the kinds there are, in GENRES' order); a kind with none here shows all.
   const kinds = all ? (Object.keys(GENRES) as Genre[]).map((g) => [g, all.filter((b) => genreOf(b) === g).length] as const).filter(([, n]) => n) : [];
   const kind = kinds.some(([g]) => g === genre) ? genre : null;
-  const list = all && kind ? all.filter((b) => genreOf(b) === kind) : all;
+  const list = all && findBooks(kind ? all.filter((b) => genreOf(b) === kind) : all, find);
+  const total = list?.length ?? 0;
+  const more = mine !== null && total > most;
+  useEffect(() => {
+    if (more && end.current) return whenNear(end.current, 600, () => setMost((n) => n + PAGE));
+  }, [more, most]);
   // (Without the internet, only a downloaded one opens.)
   const live = new Set((offline || !shared ? keptBooks : shared).map((b) => b.id));
   // The book being read: the last opened, not finished.
@@ -205,16 +223,9 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
   const managed = shared?.find((b) => b.id === manage);
   return (
     <div className="mx-auto max-w-4xl space-y-5 py-4 sm:py-6" data-books>
-      <header className="space-y-3">
-        <div className="flex items-center gap-3">
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-300">
-            <BookMarked size={22} />
-          </span>
-          <h1 className="text-2xl font-bold">Ном</h1>
-        </div>
-        <p className="text-sm text-neutral-400">
-          {admin ? 'Ангидаа ном нэмнэ. Сурагчид бүгд уншина, хэн хэр уншсаныг эндээс харна.' : 'Багшийн нэмсэн ном. Тодруулга, тэмдэглэл чинь энэ утсанд хадгалагдана.'}
-        </p>
+      <div className="space-y-3">
+        <PageHeader title="Ном" />
+        <p className="type-sub">{admin ? 'Ангидаа ном нэмнэ. Сурагчид бүгд уншина, хэн хэр уншсаныг эндээс харна.' : 'Тодруулга, тэмдэглэл чинь энэ утсанд хадгалагдана.'}</p>
         {admin && (
           <>
             <div className="flex flex-wrap items-center gap-3">
@@ -222,12 +233,12 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
                 type="button"
                 onClick={() => pick.current?.click()}
                 disabled={!!busy}
-                className="flex items-center gap-2 rounded-full bg-sky-500 px-4 py-2 text-sm font-semibold text-black hover:bg-sky-400 disabled:opacity-60"
+                className="btn btn-main"
                 data-book-add
               >
                 <Plus size={16} /> {busy ? 'Нэмж байна…' : 'Ном нэмэх'}
               </button>
-              <span className="text-xs text-neutral-500">EPUB, PDF, MOBI, FB2 · {mb(MAX_BOOK)} хүртэл</span>
+              <span className="type-sub">EPUB, PDF, MOBI, FB2 · {mb(MAX_BOOK)} хүртэл</span>
             </div>
             {busy && (
               <p className="text-sm text-neutral-300" role="status" data-book-busy>
@@ -248,7 +259,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
             />
           </>
         )}
-      </header>
+      </div>
       {error && (
         <p className="rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-300" role="alert" data-book-error>
           {error}
@@ -259,8 +270,8 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
           <Cover title={going.title} format={going.format} blob={going.cover} url={going.coverUrl} className="h-16 w-12 shrink-0 rounded-lg" />
           <span className="min-w-0 flex-1">
             <span className="block text-xs font-semibold text-amber-300">Үргэлжлүүлэх</span>
-            <span className="block truncate font-semibold">{going.title}</span>
-            <span className="block truncate text-xs text-neutral-400">
+            <span className="block font-semibold leading-snug [overflow-wrap:anywhere]">{going.title}</span>
+            <span className="block text-xs text-neutral-400 [overflow-wrap:anywhere]">
               {Math.round(going.pct * 100)}%{going.chapter ? ` · ${going.chapter}` : ''}
             </span>
             {going.left ? <span className="block text-xs text-neutral-400">Бүлэг дуустал {going.left} мин</span> : null}
@@ -274,7 +285,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
         </p>
       )}
       {(kept.size > 0 || offline) && mine !== null && (
-        <div className="flex gap-2" role="group" aria-label="Аль номыг харуулах" data-books-tabs>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Аль номыг харуулах" data-books-tabs>
           {[
             [false, 'Бүх ном'],
             [true, `Татсан ном (${keptBooks.length})`],
@@ -282,9 +293,12 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
             <button
               key={String(v)}
               type="button"
-              onClick={() => setOnlyKept(v as boolean)}
+              onClick={() => {
+                setOnlyKept(v as boolean);
+                setMost(PAGE);
+              }}
               aria-pressed={onlyKept === v}
-              className={`rounded-full px-3.5 py-1.5 text-sm ${onlyKept === v ? 'bg-amber-400 font-semibold text-black' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
+              className={chip(onlyKept === v)}
               data-books-tab={v ? 'kept' : 'all'}
             >
               {label}
@@ -292,15 +306,42 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
           ))}
         </div>
       )}
-      {mine !== null && all && all.length > 0 && (
+      {mine !== null && all && all.length >= FINDABLE && (
+        <div className="space-y-2">
+          <div className="relative">
+            <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400" aria-hidden />
+            <input
+              type="search"
+              value={find}
+              onChange={(e) => {
+                setFind(e.target.value.slice(0, 80));
+                setMost(PAGE);
+              }}
+              aria-label="Ном, зохиолч хайх"
+              placeholder="Ном, зохиолч хайх"
+              autoComplete="off"
+              enterKeyHint="search"
+              className="min-h-12 w-full rounded-xl border border-neutral-700 bg-neutral-900 pl-11 pr-3 text-base outline-none placeholder:text-neutral-400 focus:border-blue-500"
+              data-books-find
+            />
+          </div>
+          <p role="status" className={find.trim() ? 'type-sub' : 'sr-only'} data-books-found>
+            {!find.trim() ? '' : total ? `${total} ном` : 'Ийм ном олдсонгүй.'}
+          </p>
+        </div>
+      )}
+      {mine !== null && all && kinds.length > 1 && (
         <div className="flex flex-wrap gap-2" role="group" aria-label="Номын төрөл" data-books-genres>
           {[[null, 'Бүгд', all.length] as const, ...kinds.map(([g, n]) => [g, GENRES[g], n] as const)].map(([g, label, n]) => (
             <button
               key={g ?? 'all'}
               type="button"
-              onClick={() => setGenre(g)}
+              onClick={() => {
+                setGenre(g);
+                setMost(PAGE);
+              }}
               aria-pressed={kind === g}
-              className={`rounded-full px-3 py-1 text-sm ${kind === g ? 'bg-sky-500 font-semibold text-black' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
+              className={chip(kind === g)}
               data-books-genre={g ?? 'all'}
             >
               {label} <span className="tabular-nums opacity-70">{n}</span>
@@ -314,6 +355,18 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
         <p className="text-sm text-neutral-400" data-books-need-net>
           Бүх номыг харахад интернэт хэрэгтэй. Татсан номоо «Татсан ном» дээр дарж уншина.
         </p>
+      ) : find.trim() && !list.length ? (
+        <button
+          type="button"
+          onClick={() => {
+            setFind('');
+            setGenre(null);
+          }}
+          className="btn btn-quiet"
+          data-books-find-clear
+        >
+          Бүх номыг харах
+        </button>
       ) : onlyKept && !list.length ? (
         <section className="rounded-2xl border border-dashed border-neutral-700 p-6 text-center" data-books-none-kept>
           <Download size={26} className="mx-auto text-neutral-500" />
@@ -327,8 +380,8 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
           <p className="mt-1 text-sm text-neutral-400">{admin ? 'Нэмсэн ном тань сурагчдад шууд харагдана.' : 'Багш ном нэмэхээр энд гарна.'}</p>
         </section>
       ) : (
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" data-book-list>
-          {list.map((b) => (
+        <ul className="grid gap-3 sm:grid-cols-2" data-book-list>
+          {list.slice(0, most).map((b) => (
             <SharedCard
               key={b.id}
               b={b}
@@ -353,6 +406,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
           ))}
         </ul>
       )}
+      {more && <div ref={end} className="h-px" data-books-more />}
       {own.length > 0 && (
         <section className="space-y-2" data-books-own>
           <h2 className="font-semibold">Өмнө нэмсэн ном</h2>
@@ -380,9 +434,8 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
   );
 }
 
-/** A book's cover picture, or its title on a plain card. */
-/** A book's cover, or its name on grey (`roomTop`: below the star over its corner). */
-function Cover({title, format, blob, url, className = '', roomTop = false}: {title: string; format: string; blob?: Blob; url?: string; className?: string; roomTop?: boolean}) {
+/** A book's cover, or its name on grey. */
+function Cover({title, format, blob, url, className = ''}: {title: string; format: string; blob?: Blob; url?: string; className?: string}) {
   const [src, setSrc] = useState<string | null>(null);
   useEffect(() => {
     if (!blob) return;
@@ -396,7 +449,7 @@ function Cover({title, format, blob, url, className = '', roomTop = false}: {tit
       {shown ? (
         <img src={shown} alt="" className="h-full w-full object-cover" />
       ) : (
-        <span className={`flex h-full flex-col justify-between p-2 ${roomTop ? 'pt-10' : ''}`}>
+        <span className="flex h-full flex-col justify-between p-2">
           <span className="line-clamp-5 text-xs font-semibold text-neutral-200">{title}</span>
           <span className="text-[10px] uppercase text-neutral-500">{format}</span>
         </span>
@@ -445,56 +498,59 @@ function SharedCard({
   onGet: () => void;
   onFree: () => void;
 }) {
+  const card = useRef<HTMLLIElement>(null);
+  const cover = useCover(b, card, e?.coverUrl);
   return (
-    <li className="relative flex min-w-0 flex-col rounded-2xl bg-neutral-900" data-book={b.id}>
-      <Link href={`/books?read=${encodeURIComponent(b.id)}`} className="block flex-1 rounded-2xl p-2 hover:bg-neutral-800">
-        <Cover title={b.title} format={b.format} url={b.cover} roomTop={!!star} className="aspect-[3/4] rounded-xl" />
-        <span className="mt-2 line-clamp-2 block text-sm font-semibold leading-snug">{b.title}</span>
-        {b.author && <span className="block truncate text-xs text-neutral-400">{b.author}</span>}
-        <span className="mt-1 inline-block rounded-md bg-neutral-800 px-1.5 py-0.5 text-[11px] text-neutral-300" data-book-genre={genreOf(b)}>
-          {GENRES[genreOf(b)]}
+    <li ref={card} className="flex min-w-0 flex-col rounded-2xl bg-neutral-900" data-book={b.id}>
+      <Link href={`/books?read=${encodeURIComponent(b.id)}`} className="flex flex-1 flex-wrap items-start gap-3 rounded-2xl p-3 hover:bg-neutral-800">
+        <Cover title={b.title} format={b.format} url={cover} className="aspect-[3/4] w-24 shrink-0 rounded-xl" />
+        <span className="min-w-0 flex-[1_1_8rem]">
+          <span className="block font-semibold leading-snug [overflow-wrap:anywhere]">{b.title}</span>
+          {b.author && <span className="block text-sm text-neutral-400 [overflow-wrap:anywhere]">{b.author}</span>}
+          <span className="block text-sm text-neutral-400" data-book-genre={genreOf(b)}>
+            {GENRES[genreOf(b)]}
+          </span>
+          {b.about && (
+            <span className="mt-1.5 block text-sm leading-snug text-neutral-200 [overflow-wrap:anywhere]" data-book-about>
+              {b.about}
+            </span>
+          )}
+          {e?.opened ? <Progress e={e} /> : null}
+          {readers ? <span className="mt-1 block text-sm text-neutral-400" data-book-readers>{readers} сурагч уншиж байна</span> : null}
         </span>
-        {b.about && (
-          <span className="mt-1 line-clamp-3 block rounded-lg bg-sky-500/10 px-2 py-1 text-xs text-sky-200" data-book-about>
-            {b.about}
-          </span>
-        )}
-        <Progress e={e} />
-        {kept && (
-          <span className="mt-1 flex items-center gap-1 text-xs text-emerald-300" data-book-kept>
-            <Check size={13} /> Татсан
-          </span>
-        )}
-        {readers !== null && <span className="mt-1 block text-xs text-neutral-400" data-book-readers>{readers ? `${readers} сурагч уншиж байна` : 'Уншаагүй байна'}</span>}
       </Link>
-      {!kept && !offline && (
-        <button
-          type="button"
-          onClick={onGet}
-          disabled={getting !== undefined}
-          className="mx-2 mb-2 flex items-center justify-center gap-1.5 rounded-xl border border-neutral-700 py-1.5 text-xs text-neutral-200 hover:bg-neutral-800 disabled:opacity-70"
-          aria-label={`«${b.title}»-г утсандаа татах`}
-          data-book-get
-        >
-          <Download size={14} />
-          {getting !== undefined ? `Татаж байна ${Math.round(getting * 100)}%` : `Татах · ${mb(b.size)}`}
-        </button>
-      )}
-      {star && <StarButton title={b.title} {...star} />}
-      {onManage ? (
-        <button type="button" onClick={onManage} aria-label={`«${b.title}»: хэн уншсан, тайлбар, устгах`} className="absolute right-3 top-3 rounded-full bg-black/60 p-1.5 text-neutral-200 hover:text-white" data-book-manage>
-          <Settings2 size={14} />
-        </button>
-      ) : (
-        kept && (
-          <button type="button" onClick={onFree} aria-label={`«${b.title}»-ийн татсан файлыг утаснаас устгах`} className="absolute right-3 top-3 rounded-full bg-black/60 p-1.5 text-neutral-200 hover:text-red-300" data-book-free>
-            <Trash2 size={14} />
+      <div className="flex flex-wrap items-center gap-1 px-2 pb-2">
+        {star && <StarButton title={b.title} {...star} />}
+        {kept ? (
+          <>
+            <span className="flex min-h-11 items-center gap-1 px-2 text-sm text-emerald-300" data-book-kept>
+              <Check size={16} aria-hidden /> Татсан
+            </span>
+            {!onManage && (
+              <button type="button" onClick={onFree} aria-label={`«${b.title}»-ийн татсан файлыг утаснаас устгах`} className={`${quiet} ml-auto hover:text-red-300`} data-book-free>
+                <Trash2 size={16} />
+              </button>
+            )}
+          </>
+        ) : (
+          !offline && (
+            <button type="button" onClick={onGet} disabled={getting !== undefined} className={quiet} aria-label={`«${b.title}»-г утсандаа татах`} data-book-get>
+              <Download size={16} aria-hidden />
+              {getting !== undefined ? `Татаж байна ${Math.round(getting * 100)}%` : `Татах · ${mb(b.size)}`}
+            </button>
+          )
+        )}
+        {onManage && (
+          <button type="button" onClick={onManage} aria-label={`«${b.title}»: хэн уншсан, тайлбар, устгах`} className={`${quiet} ml-auto`} data-book-manage>
+            <Settings2 size={16} />
           </button>
-        )
-      )}
+        )}
+      </div>
     </li>
   );
 }
+/** A card's own small buttons. */
+const quiet = 'flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl px-2 text-sm text-neutral-300 hover:bg-neutral-800 disabled:opacity-70';
 
 /**
  * The yellow star on a book: how many gave it one; a tap gives this user's (the star pops), again takes it back.
@@ -513,11 +569,11 @@ function StarButton({title, count, mine, onToggle}: {title: string; count: numbe
       aria-pressed={mine}
       aria-label={`«${title}»: ${count} од${mine ? ', таны од өгсөн' : ''}`}
       title={mine ? 'Одоо буцааж авах' : 'Од өгөх'}
-      className={`absolute left-3 top-3 flex min-h-7 items-center gap-1 rounded-full bg-black/65 px-2 py-1 text-xs font-bold tabular-nums text-amber-200 shadow-md shadow-black/30 hover:bg-black/80 ${mine ? 'ring-1 ring-amber-400' : ''}`}
+      className={`${quiet} font-semibold tabular-nums`}
       data-book-star={mine ? 'mine' : ''}
     >
       <span ref={icon} className="flex">
-        <Star size={16} className={mine ? 'fill-amber-400 text-amber-400' : 'text-amber-400'} />
+        <Star size={20} className={mine ? 'fill-amber-400 text-amber-400' : 'text-amber-400'} />
       </span>
       {count > 0 && <span data-book-stars>{count}</span>}
     </button>
@@ -526,7 +582,7 @@ function StarButton({title, count, mine, onToggle}: {title: string; count: numbe
 
 /** The teacher's sheet for a book: their word on it for the class, who has read how far (and who hasn't begun), delete. */
 function ManageSheet({b, reads, onClose, onError}: {b: SharedBook; reads: Reads; onClose: () => void; onError: (e: string) => void}) {
-  const users = useLive('users', (v) => (v ?? {}) as Record<string, {name?: string; username?: string; disabled?: boolean}>);
+  const users = useAllUsers();
   const admins = useLive('admins', (v) => (v ?? {}) as Record<string, boolean>);
   const [title, setTitle] = useState(b.title);
   const [about, setAbout] = useState(b.about ?? '');

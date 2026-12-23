@@ -491,6 +491,24 @@
         }
       }
     },
+    "fresh": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$what": {
+          ".write": "auth != null && auth.uid === $uid && newData.exists() && root.child('users').child($uid).child('username').exists() && root.child('users').child($uid).child('disabled').val() !== true",
+          ".validate": "$what.matches(/^[up]$/) && newData.isString() && newData.val().matches(/^[0-9a-z]{1,16}$/)"
+        }
+      }
+    },
+    "topicSigs": {
+      ".read": "auth != null && (root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true))",
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$tid": {
+        ".validate": "newData.isString() && newData.val().matches(/^[0-9a-z]{1,16}$/) && newData.parent().parent().child('topics').child($tid).exists()"
+      }
+    },
     "topics": {
       ".read": "auth != null && (root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true))",
       ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
@@ -2358,6 +2376,10 @@
           ".write": "auth != null && root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true && data.parent().child('at').exists() && (!data.exists() || data.val() === auth.uid) && newData.val() === auth.uid && newData.parent().parent().parent().child('promoMembers').child(auth.uid).child('code').val() === $code",
           ".validate": "newData.isString() && newData.val().length <= 128"
         },
+        "secret": {
+          ".read": "auth != null && data.parent().child('by').val() === auth.uid",
+          ".validate": "newData.val() === true"
+        },
         "$other": {
           ".validate": false
         }
@@ -2394,6 +2416,17 @@
         },
         "at": {
           ".validate": "newData.isNumber()"
+        },
+        "added": {
+          ".validate": "newData.isNumber()"
+        },
+        "up": {
+          ".validate": "newData.isNumber()"
+        },
+        "kinds": {
+          "$kind": {
+            ".validate": "$kind.matches(/^[a-z]{2,12}$/) && newData.val() === true"
+          }
         },
         "eps": {
           "$eid": {
@@ -2438,6 +2471,88 @@
           "$other": {
             ".validate": false
           }
+        }
+      }
+    },
+    "promoSecret": {
+      ".read": "auth != null && ((auth.token.batnabOwner === true && root.child('admins').child(auth.uid).val() === true) || (root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true && root.child('promoMembers').child(auth.uid).child('code').exists() && root.child('promoCodes').child(root.child('promoMembers').child(auth.uid).child('code').val()).child('by').val() === auth.uid && root.child('promoCodes').child(root.child('promoMembers').child(auth.uid).child('code').val()).child('secret').val() === true)) && root.child('promoPins').child(auth.uid).child('h').exists() && root.child('promoOpen').child(auth.uid).child('h').val() === root.child('promoPins').child(auth.uid).child('h').val() && root.child('promoOpen').child(auth.uid).child('at').val() > now - 900000",
+      ".write": "auth != null && auth.token.batnabOwner === true && root.child('admins').child(auth.uid).val() === true",
+      "$sid": {
+        ".validate": "$sid.matches(/^[A-Za-z0-9_-]{1,40}$/) && newData.hasChildren(['title', 'at'])",
+        "title": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 120"
+        },
+        "cover": {
+          ".validate": "newData.isString() && newData.val().length <= 1000 && newData.val().matches(/^https:\\/\\/[^ ]+$/)"
+        },
+        "at": {
+          ".validate": "newData.isNumber()"
+        },
+        "added": {
+          ".validate": "newData.isNumber()"
+        },
+        "up": {
+          ".validate": "newData.isNumber()"
+        },
+        "kinds": {
+          "$kind": {
+            ".validate": "$kind.matches(/^[a-z]{2,12}$/) && newData.val() === true"
+          }
+        },
+        "eps": {
+          "$eid": {
+            ".validate": "$eid.matches(/^[A-Za-z0-9_-]{1,40}$/) && newData.hasChildren(['url', 'n'])",
+            "title": {
+              ".validate": "newData.isString() && newData.val().length <= 120"
+            },
+            "url": {
+              ".validate": "newData.isString() && newData.val().length <= 1000 && newData.val().matches(/^https:\\/\\/[^ ]+$/)"
+            },
+            "n": {
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 300"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "promoPins": {
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && ((auth.token.batnabOwner === true && root.child('admins').child(auth.uid).val() === true) || (root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true && root.child('promoMembers').child(auth.uid).child('code').exists() && root.child('promoCodes').child(root.child('promoMembers').child(auth.uid).child('code').val()).child('by').val() === auth.uid && root.child('promoCodes').child(root.child('promoMembers').child(auth.uid).child('code').val()).child('secret').val() === true)) && newData.exists() && (!data.exists() || auth.token.auth_time * 1000 > now - 300000 || (root.child('promoOpen').child($uid).child('h').val() === data.child('h').val() && root.child('promoOpen').child($uid).child('at').val() > now - 900000))",
+        ".validate": "newData.hasChildren(['h', 'at'])",
+        "h": {
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9a-f]{64}$/)"
+        },
+        "at": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".validate": "newData.val() === now"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "promoOpen": {
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid && ((auth.token.batnabOwner === true && root.child('admins').child(auth.uid).val() === true) || (root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true && root.child('promoMembers').child(auth.uid).child('code').exists() && root.child('promoCodes').child(root.child('promoMembers').child(auth.uid).child('code').val()).child('by').val() === auth.uid && root.child('promoCodes').child(root.child('promoMembers').child(auth.uid).child('code').val()).child('secret').val() === true)) && newData.exists() && ((newData.child('h').val() === '' && newData.child('n').val() === (data.exists() ? data.child('n').val() : 0)) || (newData.child('n').val() === 0 && root.child('promoPins').child($uid).child('h').val() !== null && data.child('h').val() === root.child('promoPins').child($uid).child('h').val() && newData.child('h').val() === root.child('promoPins').child($uid).child('h').val()) || (newData.child('n').val() === 0 && newData.parent().parent().child('promoPins').child($uid).child('at').val() === now && newData.child('h').val() === newData.parent().parent().child('promoPins').child($uid).child('h').val()) || (newData.child('n').val() === (data.exists() ? data.child('n').val() + 1 : 1) && (!data.exists() || data.child('n').val() < 5 || data.child('at').val() < now - 60000)))",
+        ".validate": "newData.hasChildren(['h', 'at', 'n'])",
+        "h": {
+          ".validate": "newData.isString() && newData.val().matches(/^([0-9a-f]{64})?$/)"
+        },
+        "at": {
+          ".validate": "newData.val() === now"
+        },
+        "n": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".validate": "newData.isNumber() && newData.val() >= 0"
+        },
+        "$other": {
+          ".validate": false
         }
       }
     },
@@ -2806,6 +2921,43 @@
         },
         "cover": {
           ".validate": "newData.isString() && newData.val().beginsWith('data:image/jpeg;base64,') && newData.val().length <= 60000"
+        },
+        "about": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 500"
+        },
+        "genre": {
+          ".validate": "newData.isString() && newData.val().matches(/^(lit|math|sci|hist|eng|other)$/)"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "bookIndex": {
+      ".read": "auth != null && (root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true))",
+      ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
+      "$bid": {
+        ".validate": "newData.hasChildren(['title', 'format', 'size', 'parts', 'at']) && newData.parent().parent().child('books').child($bid).exists()",
+        "title": {
+          ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 200"
+        },
+        "author": {
+          ".validate": "newData.isString() && newData.val().length <= 200"
+        },
+        "format": {
+          ".validate": "newData.isString() && newData.val().matches(/^(epub|pdf|mobi|fb2|cbz)$/)"
+        },
+        "size": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 20971520"
+        },
+        "parts": {
+          ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 40 && newData.val() % 1 === 0"
+        },
+        "at": {
+          ".validate": "newData.isNumber()"
+        },
+        "pic": {
+          ".validate": "newData.val() === true"
         },
         "about": {
           ".validate": "newData.isString() && newData.val().length >= 1 && newData.val().length <= 500"

@@ -35,6 +35,7 @@ import {
   type VideoFolder,
 } from '../../lib/videos';
 import BankPicker from './BankPicker';
+import {useAllUsers} from '../../lib/students';
 
 const go = (fid: string) => navigate(fid ? `/admin?tab=video&folder=${encodeURIComponent(fid)}` : '/admin?tab=video');
 const pill = 'flex items-center gap-1.5 rounded-full bg-neutral-800 px-3 py-1.5 text-sm font-medium hover:bg-neutral-700 disabled:opacity-50';
@@ -144,7 +145,7 @@ function FolderView({folder}: {folder: VideoFolder}) {
   const videos = useVideos(folder.id);
   const keys = useVideoKeys(folder.id);
   const watched = useWatched(null);
-  const users = useLive('users', (v) => (v ?? {}) as Record<string, {name?: string; username?: string; class?: string; disabled?: boolean}>);
+  const users = useAllUsers();
   const [adding, setAdding] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [error, setError] = useState('');

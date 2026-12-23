@@ -1,19 +1,21 @@
-import {ref, serverTimestamp, set, update} from 'firebase/database';
-import {useEffect, useState} from 'react';
+import {get, ref, serverTimestamp, set, update} from 'firebase/database';
+import {useEffect, useMemo, useState} from 'react';
 import {useAssignments} from '../lib/classroom';
 import {useDbConnected} from '../lib/connection';
 import {openKeys} from '../lib/cosmetics';
 import {db} from '../lib/firebase';
 import {setMyWork, useMyWork, type Work} from '../lib/lead';
 import {pubOf} from '../lib/leaderboard';
+import {sigOf} from '../lib/keptLive';
 import {useLive} from '../lib/live';
 import {entryOf, fieldsOf, syncMine, usePerson} from '../lib/people';
 import {flushKept} from '../lib/outbox';
 import {useMyResults} from '../lib/results';
 import {isStudent, useSession, type Profile} from '../lib/session';
 import {useLocation} from '../lib/router';
+import {forgetStudents} from '../lib/students';
 import {useNow} from '../lib/time';
-import {useProgress, useTopics} from '../lib/topics';
+import {keepTopicSigs, useProgress, useTopics} from '../lib/topics';
 import {useEarned} from './Badges';
 import {assignmentFor, assignmentState} from './Today';
 
@@ -24,7 +26,9 @@ const DAY = 86_400_000;
  * (lib/lead: started / done), so one who did it from a link straight to the topic or test isn't on the leader's
  * «not started» list; their own directory entry and picture for others (lib/people); the badges they have earned, and
  * the frames and banners those open. And what they sent without a connection and closed the app before it went
- * (lib/outbox): sent once the database is reachable again.
+ * (lib/outbox): sent once the database is reachable again. From the teacher's pages: the topics' signatures. And for
+ * the teacher's pages: whether this one's record has changed (lib/students), and nothing of the students left here
+ * once it isn't a teacher's device.
  */
 export default function WorkSync() {
   const session = useSession();
@@ -40,14 +44,38 @@ export default function WorkSync() {
     return () => clearTimeout(t);
   }, []);
   const busy = /^\/(test|live|print)(\/|$)/.test(path);
-  return uid ? (
+  const teacher = session.live && session.admin;
+  useEffect(() => (teacher ? keepTopicSigs() : undefined), [teacher]);
+  const notTeacher = session.ready && (!session.user || (session.live && !session.admin));
+  useEffect(() => {
+    if (notTeacher) void forgetStudents().catch(() => {});
+  }, [notTeacher]);
+  const signature = session.live && session.user && session.profile ? <Signature uid={session.user.uid} profile={session.profile} /> : null;
+  if (!uid) return signature;
+  return (
     <>
+      {signature}
       <Unsent uid={uid} />
       {cls && <Marks uid={uid} cls={cls} />}
       <Mine uid={uid} profile={session.profile!} />
       {late && !busy && <Earned uid={uid} profile={session.profile!} />}
     </>
-  ) : null;
+  );
+}
+
+/** The record's signature, written a moment after it changes (and put right on opening): the teacher's pages read it again. */
+function Signature({uid, profile}: {uid: string; profile: Profile}) {
+  const sig = useMemo(() => sigOf(profile), [profile]);
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const at = ref(db, `fresh/${uid}/u`);
+      get(at)
+        .then((s) => (s.val() === sig ? undefined : set(at, sig)))
+        .catch(() => {});
+    }, 1500);
+    return () => clearTimeout(t);
+  }, [uid, sig]);
+  return null;
 }
 
 /** What was left unsent on this phone (lib/outbox), sent each time the database is reachable. */

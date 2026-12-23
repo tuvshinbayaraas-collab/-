@@ -6,7 +6,7 @@ import {db} from '../../lib/firebase';
 import type {Work} from '../../lib/lead';
 import {forClass} from '../../lib/live';
 import {useNow} from '../../lib/time';
-import {useTopics, type Progress, type Topic} from '../../lib/topics';
+import {useAllProgress, useTopics, type Progress, type Topic} from '../../lib/topics';
 import type {AdminData} from './data';
 
 const DAY = 86_400_000;
@@ -59,15 +59,16 @@ let fixed = '';
 
 /**
  * On the teacher's page (every class's students, `all`): the class leaders' «started / done» worked out from the real
- * answers (the leaders can't read them) and the differences written, on opening and every 10 minutes after. Only the
- * answers to the recent assignments' topics are read, each student's own; the students' pages keep it in between.
+ * answers (the leaders can't read them) and the differences written, on opening and every 10 minutes after. The
+ * students' pages keep it in between.
  */
 export function useClassWorkFix(all: AdminData | null) {
   const assignments = useAssignments();
   const topics = useTopics();
+  const answers = useAllProgress();
   const now = useNow(600_000);
   useEffect(() => {
-    if (!all || !assignments || !topics) return;
+    if (!all || !assignments || !topics || !answers) return;
     const recent = assignments.filter((a) => a.due > now - 3 * DAY);
     const sig = `${recent.map((a) => a.id).join(',')}|${all.students.map((s) => `${s.uid}:${s.profile.class ?? ''}:${s.profile.disabled ? 1 : 0}`).join(',')}|${all.results.length}|${Math.floor(now / 600_000)}`;
     if (!recent.length || sig === fixed) return;
@@ -79,16 +80,16 @@ export function useClassWorkFix(all: AdminData | null) {
         ),
       ),
     ];
-    Promise.all([get(ref(db, 'classWork')), ...pairs.map((p) => get(ref(db, `topicProgress/${p}`)))])
-      .then(([have, ...answers]) => {
+    get(ref(db, 'classWork'))
+      .then((have) => {
         const progress: Record<string, Progress> = {};
-        pairs.forEach((p, i) => {
+        pairs.forEach((p) => {
           const [uid, tid] = p.split('/');
-          (progress[uid] ??= {})[tid] = (answers[i].val() ?? {}) as Progress[string];
+          (progress[uid] ??= {})[tid] = answers[uid]?.[tid] ?? {};
         });
         const ops = workFixes(recent, topics, all.students, progress, all.results, (have.val() ?? {}) as Have, Date.now());
         if (Object.keys(ops).length) return update(ref(db), ops);
       })
       .catch(() => (fixed = ''));
-  }, [all, assignments, topics, now]);
+  }, [all, assignments, topics, answers, now]);
 }

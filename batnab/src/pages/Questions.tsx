@@ -27,6 +27,9 @@ function Problem({ctx, href}: {ctx: Question['ctx']; href: string | null}) {
   );
 }
 
+/** Taking a question away: words alone, lighter than the answer it stands under. */
+const REMOVE = 'flex min-h-11 items-center gap-1 whitespace-nowrap rounded-xl px-3 text-sm text-neutral-400 hover:bg-neutral-800 hover:text-red-300';
+
 /**
  * /questions: the student's questions to the teacher and the answers, the freshest first, each with the problem it is
  * about folded away; opening the page marks answers as read. A question can be taken back while unanswered, deleted once
@@ -101,7 +104,7 @@ export default function Questions() {
                         </>
                       )}
                       <div className="mt-1 flex justify-end">
-                        <button onClick={() => remove(q, 'Энэ асуулт, хариуг нь устгах уу?')} className="btn btn-quiet text-xs">
+                        <button onClick={() => remove(q, 'Энэ асуулт, хариуг нь устгах уу?')} className={REMOVE}>
                           <Trash2 size={13} /> Устгах
                         </button>
                       </div>
@@ -112,7 +115,7 @@ export default function Questions() {
                         Хариу хүлээж байна
                         {q.help ? ' (ангийн дарга ч тайлбарлаж болно)' : ''}
                       </span>
-                      <button onClick={() => remove(q, 'Энэ асуултыг буцааж авах уу?')} className="btn btn-quiet ml-auto whitespace-nowrap text-xs">
+                      <button onClick={() => remove(q, 'Энэ асуултыг буцааж авах уу?')} className={`${REMOVE} ml-auto`}>
                         <Trash2 size={13} /> Буцааж авах
                       </button>
                     </div>

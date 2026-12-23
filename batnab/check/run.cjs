@@ -15,7 +15,7 @@
 //                            week's attempts: short, the list first, six rows and «Бүгдийг харах», folds, keys held back, the
 //                            games page with its duels and boards: short, no tap under 44px, a long name wrapping, nothing wrong
 //                            shown while its data is late, its heading at once, nothing written by opening it, the invite
-//                            sheet's «Урих» with nobody chosen: quiet, not disabled or faded, 44px, 4.5:1 in both looks,
+//                            sheet's «Invite» with nobody chosen: quiet, not disabled or faded, 44px, 4.5:1 in both looks,
 //                            and pressed it says what is missing and writes nothing; the profile page (/profile) with 9 medals
 //                            and 11 badges: short, drawn at once with a pulse for what is still coming (never «Одоогоор амжилт
 //                            алга» before it has come, the name unchanged, even with the database 5s late), «Амжилтууд» folded,
@@ -94,8 +94,15 @@ function stop() {
 }
 
 // ---- the database, as its owner (the emulator only)
-const owner = (method, p, body) =>
-  fetch(`${DB}/${p}.json?${NS}`, {method, headers: {Authorization: 'Bearer owner'}, body: body === undefined ? undefined : JSON.stringify(body)}).then((r) => r.json());
+const owner = async (method, p, body) => {
+  const said = await fetch(`${DB}/${p}.json?${NS}`, {method, headers: {Authorization: 'Bearer owner'}, body: body === undefined ? undefined : JSON.stringify(body)}).then((r) => r.json());
+  // (Topics written from outside the teacher's page: without their signatures, students' pages read them whole.)
+  if (method !== 'GET' && /^topics(\/|$)/.test(p)) await owner('DELETE', 'topicSigs');
+  // (And a student's record or answers: without its mark, the teacher's page would show what it keeps, src/lib/students.)
+  const of = method !== 'GET' && /^(users|topicProgress)(?:\/([^/]+))?/.exec(p);
+  if (of) for (const uid of of[2] ? [of[2]] : Object.keys(body ?? {})) await owner('PUT', `fresh/${uid}/${of[1] === 'users' ? 'u' : 'p'}`, `x${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`);
+  return said;
+};
 // As a signed-in person (their token) or no one: the status code (200 allowed, 401 refused).
 const as = (token, method, p, body) =>
   fetch(`${DB}/${p}.json?${NS}${token ? `&auth=${token}` : ''}`, {method, body: body === undefined ? undefined : JSON.stringify(body)}).then((r) => r.status);
@@ -172,8 +179,8 @@ async function login(b, user, device, theme, local = {}) {
     localStorage.setItem('batnab.push.asked', '1');
     localStorage.setItem('batnab.push.hide', '1');
     for (const [k, v] of Object.entries(local)) localStorage.setItem(k, v);
-    // The phone's first tap asks for the whole screen, which a resized window refuses.
-    Element.prototype.requestFullscreen = undefined;
+    // The phone's first tap asks for the whole screen, which a resized window refuses (`local`: 'check.full' keeps it).
+    if (!localStorage.getItem('check.full')) Element.prototype.requestFullscreen = undefined;
   }, {t: theme, local});
   await page.goto(`${B}/login`);
   await page.fill('input[autocomplete=username]', user);
@@ -210,10 +217,16 @@ async function sweep(page, url, label, {text200 = false, taps = false} = {}) {
   const main = (await page.locator('main').innerText()).replace(/\s+/g, ' ');
   check(`${label}: opens, no page errors`, !page.errs.length && !BROKEN.test(main), page.errs.join(' | ') || main.slice(0, 200));
   await page.addScriptTag({content: AXE}).catch(() => {});
+  // The cards off screen are drawn (and their choices measured, with the fonts in) when they come near: here all at once,
+  // so each is looked at as it is seen.
+  const drawn = await page.addStyleTag({content: '*{content-visibility:visible!important}'});
+  await page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
+  await sleep(200);
   const ax = await page.evaluate(async () => {
     const r = await window.axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']}, resultTypes: ['violations']});
     return r.violations.map((v) => ({id: v.id, impact: v.impact, where: v.nodes.slice(0, 2).map((n) => n.target.join(' ')).join(', ')}));
   });
+  await drawn.evaluate((e) => e.remove());
   const bad = ax.filter((v) => v.impact === 'serious' || v.impact === 'critical');
   check(`${label}: axe`, !bad.length, bad.map((v) => `${v.id}(${v.impact}) ${v.where}`).join(' ## '));
   for (const v of ax.filter((v) => !bad.includes(v))) note(`${label}: axe ${v.impact}: ${v.id} ${v.where}`);
@@ -839,8 +852,9 @@ async function promoFlow(b, o) {
     await stu.locator('[data-promo-on] a').waitFor({timeout: 8000});
     check('flow: promo: in by the link with one tap; the code leaves the address, the menu has the place', !/code=/.test(stu.url()) && (await more(stu)) === 1, stu.url());
     // The only show: its episodes on the first page. Its picture is bunny.net's own; not given one, a drawn sky.
-    const pic = await until(() => stu.locator('[data-promo-on]').evaluate((e) => [...e.parentElement.querySelectorAll('img')].some((i) => i.naturalWidth > 0 && !i.className.includes('opacity-0'))), (x) => x);
-    const skies = [await stu.locator('[data-promo-ep]').count(), await stu.locator('[data-sky]').count(), await boss.locator('[data-sky]').count()];
+    const pic = await until(() => stu.locator('[data-promo-on]').evaluate((e) => [...e.closest('[data-promo] > div').querySelectorAll('img')].some((i) => i.naturalWidth > 0 && !i.className.includes('opacity-0'))), (x) => x);
+    const top = (p) => p.locator('[data-promo] > div').first().locator('[data-sky]').count();
+    const skies = [await stu.locator('[data-promo-ep]').count(), await top(stu), await top(boss)];
     check('flow: promo: one show: its episodes at once; its picture from bunny.net, else a drawn sky', pic && skies.join() === '2,0,1', `${pic} ${skies} ${await stu.locator('[data-promo] img').evaluateAll((x) => x.map((i) => `${i.src} ${i.naturalWidth} ${i.className}`).join())}`);
     await stu.locator('[data-promo-on] a').click();
     const frame = () => stu.frames().find((f) => f.url().includes('mediadelivery'));
@@ -882,6 +896,31 @@ async function promoFlow(b, o) {
     await stu.locator('[data-promo-ep="73"]').waitFor({timeout: 8000}).catch(() => {});
     const part = async () => [await stu.locator('[data-promo-ep]').count(), await stu.locator('[data-promo-ep]').first().getAttribute('data-promo-ep')].join();
     const p1 = await part();
+    // The whole screen (in a window a computer's size: one made a phone's refuses it): nothing dark over the picture, the
+    // way out seen a moment and when its top edge is touched; the next episode comes without leaving it.
+    const wide = await open('chk1', {viewport: {width: 1280, height: 800}}, 'dark', {'check.full': '1'});
+    await Promise.all([bunny(wide), picture(wide, false)]);
+    await wide.goto(`${B}/promo?show=long&ep=l73`);
+    await wide.getByRole('button', {name: /тоглуулах/i}).click();
+    const inner = () => wide.frames().find((f) => f.url().includes('mediadelivery'));
+    await until(async () => (await inner()?.evaluate(() => typeof window.end).catch(() => '')) ?? '', (x) => x === 'function');
+    await wide.locator('[data-video-big]').click();
+    const exit = wide.locator('[data-video-exit]');
+    await exit.waitFor({timeout: 5000}).catch(() => {});
+    const seenNow = () => (exit.count().then((n) => (n ? exit.evaluate((e) => getComputedStyle(e).opacity) : '')));
+    const bars = await wide.locator('[data-video-bar]').count();
+    const hides = (await until(seenNow, (x) => x === '0')) === '0';
+    const fills = await wide.locator('[data-player]').evaluate((e) => [Math.round(e.getBoundingClientRect().height) === innerHeight, Math.round(e.getBoundingClientRect().width) === innerWidth].join());
+    await inner().evaluate(() => window.end());
+    await wide.locator('[data-promo-after]').getByRole('button', {name: /Үзэх/}).click();
+    const on74 = await until(async () => (/ep=l74/.test(wide.url()) ? wide.locator('[data-player] iframe').count() : 0), (x) => x === 1);
+    const whole = await wide.evaluate(() => !!document.fullscreenElement && !!document.querySelector('[data-video-exit]'));
+    await until(seenNow, (x) => x === '0');
+    await wide.mouse.move(500, 20);
+    const shows = (await until(seenNow, (x) => x === '1')) === '1';
+    await exit.click({timeout: 5000}).catch(() => {});
+    const left = await until(() => wide.evaluate(() => !document.fullscreenElement), (x) => x);
+    check('flow: promo: the whole screen: only the picture; the way out fades and comes back; the next episode without leaving it', bars === 0 && hides && fills === 'true,true' && on74 === 1 && whole && shows && left, JSON.stringify({bars, hides, fills, on74, whole, shows, left}));
     await stu.getByRole('button', {name: '101–120'}).click();
     check('flow: promo: a long show in parts of 50, the one with the episode on open', p1 === '50,51' && (await part()) === '20,101', `${p1} ${await part()}`);
     await sweep(stu, '/promo', 'promo: a friend, dark /promo', {text200: true, taps: true});
@@ -897,6 +936,326 @@ async function promoFlow(b, o) {
     await stu.locator('[data-promo-form]').waitFor({timeout: 8000});
     check('flow: promo: Owner closes the code: the friend\'s open page goes back to the form, the menu entry is gone', (await owner('GET', 'promoCodes')) === null && (await owner('GET', 'promoMembers')) === null && (await more(stu)) === 0);
     check('flow: promo: no page errors', pages.every((p) => !p.errs.length), pages.flatMap((p) => p.errs).join(' | '));
+  } finally {
+    await Promise.all(pages.map((p) => p.context().close()));
+    await clear();
+    await owner('DELETE', `admins/${O.localId}`);
+    await owner('DELETE', `users/${O.localId}`);
+  }
+}
+
+// Owner, signed in: a teacher whose token has the mark.
+async function ownerIn() {
+  const O = await account('chko');
+  await owner('PUT', `admins/${O.localId}`, true);
+  await owner('PUT', `users/${O.localId}`, {username: 'chko', name: 'Шалгах Эзэн'});
+  await fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/rgtbn-bb94f/accounts:update', {method: 'POST', headers: {'content-type': 'application/json', Authorization: 'Bearer owner'}, body: JSON.stringify({localId: O.localId, customAttributes: JSON.stringify({batnabOwner: true})})});
+  const own = (await account('chko')).idToken;
+  return {O, own};
+}
+
+// «Аниме» with many shows: found by name and by kind, picked among at the top, gone on with; and Owner's editing of them,
+// an episode at a time, with everyone's place in it kept.
+async function shelfFlow(b, o) {
+  const [A, a] = [o.A.localId, o.A.idToken];
+  const {O, own} = await ownerIn();
+  const clear = () => Promise.all(['promoCodes', 'promoMembers', 'promoShows', 'promoSeen'].map((n) => owner('DELETE', n)));
+  const now = Date.now();
+  const url = (k) => `https://example.com/${k}.mp4`;
+  const eps = (k, n) => Object.fromEntries(Array.from({length: n}, (_, i) => [`${k}x${i + 1}`, {url: url(`${k}-${i + 1}`), n: i + 1}]));
+  const pages = [];
+  const page = async (...x) => {
+    const p = await login(b, ...x);
+    pages.push(p);
+    return p;
+  };
+  try {
+    await clear();
+    await owner('PUT', 'promoCodes', {SHELFAAA: {name: 'Нэг', at: 1, by: A}});
+    await owner('PUT', `promoMembers/${A}`, {code: 'SHELFAAA', at: 1});
+    const kinds = ['action', 'comedy', 'sport'];
+    const old = now - 40 * 86400000;
+    await owner('PUT', 'promoShows', Object.fromEntries(Array.from({length: 30}, (_, i) => [`m${i + 1}`, {title: i === 6 ? 'Далайн түүх' : `Цуврал ${i + 1}`, at: old - i * 1000, eps: eps(`m${i + 1}`, i === 1 ? 120 : 3), kinds: {[kinds[i % 3]]: true}, ...(i === 4 ? {added: now - 1000} : {})}])));
+    await owner('PUT', `promoSeen/${A}`, {m2x73: {t: 500, d: 1400, at: now - 1000}, m3x1: {t: 1400, d: 1400, done: true, at: now - 2000}, m4x2: {t: 300, d: 1400, at: now - 3000}});
+    const s = {title: 'x', at: 1, eps: eps('q', 1)};
+    const rules = [await as(own, 'PUT', 'promoShows/q', {...s, added: 2, up: 3, kinds: {drama: true}}), await as(own, 'PUT', 'promoShows/q', {...s, kinds: {'Драм': true}}), await as(own, 'PUT', 'promoShows/q', {...s, kinds: {drama: 'x'}}), await as(own, 'PUT', 'promoShows/q', {...s, up: 'x'}), await as(a, 'PUT', 'promoShows/m1/up', 5), await as(own, 'DELETE', 'promoShows/q')];
+    check('rules: promo: a show\'s kinds and order: Owner\'s, and only as they should be', rules.join() === '200,401,401,401,401,200', rules.join());
+
+    const phone = devices['Pixel 7'];
+    const [stu, boss] = await Promise.all([page('chk1', phone, 'dark'), page('chko', phone, 'light')]);
+    const ids = (p) => p.locator('[data-promo-show]').evaluateAll((x) => x.map((e) => e.dataset.promoShow).join());
+    await stu.goto(`${B}/promo`);
+    await stu.locator('[data-promo-show]').first().waitFor({timeout: 10000});
+    const all = (await ids(stu)).split(',');
+    const going = await stu.locator('[data-promo-going]').evaluateAll((x) => x.map((e) => `${e.dataset.promoGoing} ${new URL(e.href).searchParams.get('ep')}`).join());
+    const mark = await textOf(stu.locator('[data-promo-show=m5]'));
+    const topIs = () => stu.locator('[data-promo-on] h2').innerText();
+    const first = `${await topIs()} ${new URL(await stu.locator('[data-promo-on] a').evaluate((e) => e.href)).searchParams.get('ep')}`;
+    check('flow: shelf: the one to go on with at the top, the others being watched in a row, then all, the one given episodes first', all.length === 24 && all.slice(0, 3).join() === 'm5,m1,m2' && going === 'm3 m3x2,m4 m4x2' && first === 'Цуврал 2 m2x73' && /Шинэ анги/.test(mark), JSON.stringify({n: all.length, all: all.slice(0, 3), going, first, mark}));
+    await stu.locator('[data-promo-picks] button').nth(2).click();
+    const pick = [await topIs(), await stu.locator('[data-promo-picks] [aria-pressed=true]').count(), await stu.locator('[data-promo-picks] button').count()];
+    check('flow: shelf: another is looked at in the top by its small poster', pick.join() === 'Цуврал 1,1,5', pick.join());
+    await stu.locator('[data-promo-more]').click();
+    const more = (await ids(stu)).split(',').length;
+    await stu.locator('[data-promo-find]').fill('далай');
+    const found = await ids(stu);
+    await stu.locator('[data-promo-find]').fill('байхгүй нэр');
+    const none = [await ids(stu), await stu.getByText('Ийм цуврал олдсонгүй.').count()];
+    await stu.getByRole('button', {name: 'Бүгдийг харах'}).click();
+    await stu.locator('[data-promo-kinds]').getByRole('button', {name: 'Инээдэм'}).click();
+    const funny = (await ids(stu)).split(',');
+    check('flow: shelf: all shown on a tap; found by name, by kind; nothing found says so, with a way back', more === 30 && found === 'm7' && none.join() === ',1' && funny.length === 10 && funny.includes('m2'), JSON.stringify({more, found, none, funny}));
+    // Into one and back: the list as it was left.
+    await stu.locator('[data-promo-show]').last().scrollIntoViewIfNeeded();
+    const y = await stu.evaluate(() => scrollY);
+    await stu.locator('[data-promo-show]').last().click();
+    await stu.locator('[data-promo-page]').waitFor({timeout: 8000});
+    const others = (await ids(stu)).split(',');
+    await stu.getByRole('link', {name: 'Аниме', exact: true}).first().click();
+    await stu.locator('[data-promo-find]').waitFor({timeout: 8000});
+    await sleep(300);
+    const back = [(await ids(stu)).split(',').length, Math.abs((await stu.evaluate(() => scrollY)) - y) < 60];
+    check('flow: shelf: a show has the others of its kind under it; back from it the list is as it was left', y > 200 && others.length === 10 && others.slice(0, 9).every((x) => funny.includes(x)) && back.join() === '10,true', JSON.stringify({y, others, back}));
+    await sweep(stu, '/promo', 'shelf: a friend, dark, many shows', {text200: true, taps: true});
+    await sweep(boss, '/promo', 'shelf: Owner, light, many shows', {text200: true, taps: true});
+
+    // Owner edits one episode of 120 from its poster: its name, link and place; one out and back; two more at the end.
+    await boss.goto(`${B}/promo`);
+    let asked = 0;
+    boss.on('dialog', () => asked++);
+    await boss.getByRole('button', {name: 'Засах: Цуврал 2', exact: true}).last().click();
+    const form = boss.locator('[data-promo-edit]');
+    const save = form.getByRole('button', {name: 'Хадгалах'});
+    await save.click();
+    const same = await form.getByText('Юу ч өөрчлөөгүй байна.').count();
+    await form.getByRole('button', {name: '51–100'}).click();
+    await form.locator('[data-promo-edit-ep="73"]').click();
+    const card = form.locator('[data-promo-edit-one]');
+    await card.getByLabel('Ангийн нэр').fill('Шинэ нэр');
+    await card.getByLabel('Линк').fill('юу ч биш');
+    await save.click();
+    const wrong = await form.getByRole('status').filter({hasText: '73-р ангид линк алга.'}).count();
+    await card.getByLabel('Линк').fill(url('new'));
+    await card.getByLabel('Дугаар').fill('2');
+    await card.getByLabel('Дугаар').press('Enter');
+    const moved = await textOf(form.locator('[data-promo-edit-ep][aria-pressed=true]'));
+    await form.locator('[data-promo-edit-ep="5"]').click();
+    await card.getByRole('button', {name: 'Ангийг хасах'}).click();
+    await form.getByRole('button', {name: 'Буцаах'}).click();
+    await form.locator('[data-promo-edit-ep="1"]').click();
+    await card.getByRole('button', {name: 'Ангийг хасах'}).click();
+    await form.locator('textarea').fill(`${url('a')}\nТөгсгөл ${url('b')}`);
+    const count = await textOf(form.locator('[data-promo-count]'));
+    await form.getByRole('button', {name: 'Драм'}).click();
+    await boss.addScriptTag({content: AXE});
+    const ax = await boss.evaluate(async () => (await window.axe.run(document.querySelector('[role=dialog]'), {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']}})).violations.map((v) => `${v.id} ${v.nodes[0].target}`));
+    // Closed by its ✕ with all this in it: asked first (and here kept, as the answer is no).
+    await boss.evaluate(() => ((window.wasConfirm = window.confirm), (window.confirm = () => ((window.askedFirst = true), false))));
+    await boss.getByRole('dialog').getByRole('button', {name: 'Хаах'}).click();
+    await sleep(500);
+    const kept = (await boss.evaluate(() => (window.confirm = window.wasConfirm) && window.askedFirst === true)) && (await form.count()) === 1;
+    await save.click();
+    await form.waitFor({state: 'detached', timeout: 8000});
+    const m2 = await owner('GET', 'promoShows/m2');
+    const list = Object.entries(m2.eps).sort(([, x], [, z]) => x.n - z.n);
+    const nums = list.every(([, x], i) => x.n === i + 1);
+    check('flow: shelf: Owner changes one episode among 120: named, given another link, moved, one taken out, two added, each keeping its id', same === 1 && wrong === 1 && moved === '2' && /^2 анги нэмэгдэнэ, нийт 121$/.test(count) && list.length === 121 && nums && list[0][0] === 'm2x73' && list[0][1].title === 'Шинэ нэр' && list[0][1].url === url('new') && list[1][0] === 'm2x2' && !m2.eps.m2x1 && list[120][1].title === 'Төгсгөл' && m2.added > now && m2.at === old - 1000 && Object.keys(m2.kinds).join() === 'comedy,drama', JSON.stringify({same, wrong, moved, count, n: list.length, nums, first: list[0], second: list[1]?.[0], last: list.at(-1), added: m2.added, kinds: m2.kinds}));
+    check('flow: shelf: the edit form: axe; what was written isn\'t lost without asking', !ax.length && kept, `${ax.join(' | ')} ${kept}`);
+    const up = async () => (await ids(boss)).split(',').slice(0, 2).join();
+    const added = await until(up, (x) => x.startsWith('m2'));
+    await boss.getByRole('button', {name: 'Засах: Цуврал 10', exact: true}).last().click();
+    await form.getByRole('checkbox', {name: 'Жагсаалтын эхэнд гаргах'}).check();
+    await save.click();
+    await form.waitFor({state: 'detached', timeout: 8000});
+    check('flow: shelf: a show given episodes comes first; so does the one Owner puts there; nothing asked for nothing', added.startsWith('m2') && (await until(up, (x) => x === 'm10,m2')) === 'm10,m2' && !asked, `${added} ${await up()} ${asked}`);
+    check('flow: shelf: no page errors', pages.every((p) => !p.errs.length), pages.flatMap((p) => p.errs).join(' | '));
+  } finally {
+    await Promise.all(pages.map((p) => p.context().close()));
+    await clear();
+    await owner('DELETE', `admins/${O.localId}`);
+    await owner('DELETE', `users/${O.localId}`);
+  }
+}
+
+// «Secret» in «Аниме»: shows behind a 4-digit code each one sets for themselves and gives every time. The rules hold it
+// (what the page only hides could be read around it), then the way through it on the page.
+async function secretFlow(b, o) {
+  const [A, a, C, c, t] = [o.A.localId, o.A.idToken, o.C.localId, o.C.idToken, o.T.idToken];
+  const {O, own} = await ownerIn();
+  const clear = () => Promise.all(['promoCodes', 'promoMembers', 'promoShows', 'promoSecret', 'promoPins', 'promoOpen', 'promoSeen'].map((n) => owner('DELETE', n)));
+  const now = {'.sv': 'timestamp'};
+  const [h1, h2] = ['1'.repeat(64), '2'.repeat(64)];
+  // Signed in long ago: the token as it was then (the emulator takes it unsigned).
+  const b64 = (x) => Buffer.from(JSON.stringify(x)).toString('base64url');
+  const old = (uid) => {
+    const s = Math.floor(Date.now() / 1000);
+    return `${b64({alg: 'none', typ: 'JWT'})}.${b64({iss: 'https://securetoken.google.com/rgtbn-bb94f', aud: 'rgtbn-bb94f', auth_time: s - 86400, iat: s, exp: s + 3600, sub: uid, user_id: uid, firebase: {identities: {}, sign_in_provider: 'password'}})}.`;
+  };
+  const newPin = (token, uid, h) => as(token, 'PATCH', '', {[`promoPins/${uid}`]: {h, at: now}, [`promoOpen/${uid}`]: {h, at: now, n: 0}});
+  const open = (token, uid, h, n) => as(token, 'PUT', `promoOpen/${uid}`, {h, at: now, n});
+  const look = (token) => as(token, 'GET', 'promoSecret');
+  const show = {title: 'Нууц цуврал', at: 1, eps: {x1: {url: 'https://example.com/1.mp4', n: 1}, x2: {url: 'https://example.com/2.mp4', n: 2}}};
+  const pages = [];
+  const page = async (...x) => {
+    const p = await login(b, ...x);
+    pages.push(p);
+    return p;
+  };
+  try {
+    await clear();
+    await owner('PUT', 'promoCodes', {SECRETAA: {name: 'Нэг', at: 1, by: A, secret: true}, SECRETBB: {name: 'Хоёр', at: 1, by: C}});
+    await owner('PUT', 'promoMembers', {[A]: {code: 'SECRETAA', at: 1}, [C]: {code: 'SECRETBB', at: 1}});
+    const put = [await as(own, 'PUT', 'promoSecret/s9', show), await as(t, 'PUT', 'promoSecret/s8', show), await as(a, 'PUT', 'promoSecret/s8', show)];
+    check('rules: secret: only Owner puts shows in', put.join() === '200,401,401', put.join());
+    const before = [await look(a), await look(own), await look(t), await look(null), await as(a, 'GET', 'promoSecret/s9/title'), await open(a, A, h1, 1), await look(a)];
+    check('rules: secret: closed to everyone (Owner too) before their own code is set', before.join() === '401,401,401,401,401,200,401', before.join());
+    await owner('DELETE', 'promoOpen');
+    const set = [await newPin(t, o.T.localId, h1), await newPin(a, C, h1), await as(a, 'PATCH', '', {[`promoPins/${A}`]: {h: '1234', at: now}}), await newPin(a, A, h1), await look(a), await look(c)];
+    check('rules: secret: one sets their own code only, and is in; no one else is by it', set.join() === '401,401,401,200,200,401', set.join());
+    // Not picked by Owner: a code of their own opens nothing, and they can't pick themselves; picked, it does.
+    const out = [await newPin(c, C, h1), await open(c, C, h1, 1), await as(c, 'PUT', 'promoCodes/SECRETBB/secret', true), await as(t, 'PUT', 'promoCodes/SECRETBB/secret', true), await as(c, 'GET', 'promoCodes/SECRETAA/secret'), await as(c, 'GET', 'promoCodes/SECRETBB/secret')];
+    out.push(await as(own, 'PUT', 'promoCodes/SECRETBB/secret', true), await newPin(c, C, h1), await look(c), await as(own, 'DELETE', 'promoCodes/SECRETBB/secret'), await look(c), await open(c, C, h1, 0), await as(c, 'GET', 'promoShows'));
+    check('rules: secret: only for the friends Owner picks, until they are picked no more', out.join() === '401,401,401,401,401,200,200,200,200,200,401,401,200', out.join());
+    const peek = [await as(a, 'GET', `promoPins/${A}`), await as(a, 'GET', `promoPins/${A}/h`), await as(a, 'GET', `promoOpen/${A}/h`), await as(t, 'GET', `promoPins/${A}`), await as(own, 'GET', 'promoPins'), await as(a, 'GET', `promoPins/${A}/at`), await as(a, 'GET', `promoOpen/${A}/n`)];
+    check('rules: secret: the code is read by no one', peek.join() === '401,401,401,401,401,200,200', peek.join());
+    const lock = [await open(a, A, '', 0), await look(a), await open(a, A, h2, 1), await look(a), await open(a, A, h2, 0), await open(a, A, h1, 2), await look(a), await open(a, A, h1, 0)];
+    check('rules: secret: locked, a wrong code opens nothing, the right one does', lock.join() === '200,401,200,401,401,200,200,200', lock.join());
+    const guesses = [await open(a, A, h2, 1), await open(a, A, h2, 1), await open(a, A, h2, 2), await open(a, A, h2, 3), await open(a, A, h2, 4), await open(a, A, h2, 5), await open(a, A, h1, 6), await open(a, A, h2, 0), await look(a)];
+    await owner('PUT', `promoOpen/${A}/at`, Date.now() - 61000);
+    guesses.push(await open(a, A, h1, 6), await look(a));
+    check('rules: secret: after five wrong codes one try a minute, and the count can\'t be put back', guesses.join() === '200,401,200,200,200,200,401,401,401,200,200', guesses.join());
+    await open(a, A, h1, 0);
+    await owner('PUT', `promoOpen/${A}/at`, Date.now() - 16 * 60000);
+    check('rules: secret: closed again by itself after 15 minutes', (await look(a)) === 401);
+    // (Signed in anew here: in the whole check the first sign-in is long past the five minutes.)
+    const was = old(A);
+    const change = [await as(was, 'GET', `promoPins/${A}/at`), await newPin(was, A, h2), await as(was, 'DELETE', `promoPins/${A}`), await newPin((await account('chk1')).idToken, A, h2), await look(a)];
+    check('rules: secret: a new code only from inside, or just after the password', change.join() === '200,401,401,200,200' && (await newPin(was, A, h1)) === 200, change.join());
+    await owner('DELETE', 'promoCodes/SECRETAA');
+    check('rules: secret: the promo code closed, this is too', (await look(a)) === 401 && (await open(a, A, h1, 0)) === 401);
+    await clear();
+
+    await owner('PUT', 'promoCodes', {SECRETAA: {name: 'Нэг', at: 1, by: A}});
+    await owner('PUT', `promoMembers/${A}`, {code: 'SECRETAA', at: 1});
+    await owner('PUT', 'promoShows/s1', {...show, title: 'Ил цуврал', eps: {o1: show.eps.x1}});
+    const phone = devices['Pixel 7'];
+    const [stu, boss] = await Promise.all([page('chk1', phone, 'dark'), page('chko', phone, 'light')]);
+    const pin = (p) => p.locator('#promo-pin');
+    const mode = (p, m) => p.locator(`[data-promo-pin=${m}]`).waitFor({timeout: 8000});
+    const says = (p, what) => p.locator('#promo-pin-say').filter({hasText: what}).waitFor({timeout: 8000}).then(() => true, () => false);
+    const inside = (p) => p.getByRole('heading', {level: 1, name: 'Secret'}).and(p.locator('[data-promo] h1')).waitFor({timeout: 8000}).then(() => true, () => false);
+    // Owner: their own code first, then a show put in it.
+    await boss.goto(`${B}/promo`);
+    await boss.locator('[data-promo-secret]').click();
+    await mode(boss, 'new');
+    await pin(boss).pressSequentially('4321');
+    await boss.getByText('Кодоо дахин бичнэ үү').waitFor();
+    await pin(boss).pressSequentially('4322');
+    const apart = await says(boss, 'Хоёр код таарсангүй');
+    await pin(boss).pressSequentially('4321');
+    await boss.getByText('Кодоо дахин бичнэ үү').waitFor();
+    await pin(boss).pressSequentially('4321');
+    const bossIn = await inside(boss);
+    await boss.getByRole('button', {name: 'Цуврал нэмэх'}).click();
+    const form = boss.locator('[data-promo-edit]');
+    await form.getByLabel('Нэр', {exact: true}).fill('Нууц цуврал');
+    await form.locator('textarea').fill('https://example.com/1.mp4\nhttps://example.com/2.mp4');
+    const ticked = await form.getByRole('checkbox', {name: /Secret дотор/}).isChecked();
+    await form.getByRole('button', {name: 'Хадгалах'}).click();
+    await boss.locator('[data-promo-on] a').waitFor({timeout: 8000});
+    const at = [Object.values((await owner('GET', 'promoSecret')) ?? {})[0]?.title, Object.keys((await owner('GET', 'promoShows')) ?? {}).join()];
+    check('flow: secret: Owner sets a code (written twice, the same), and what is added inside stays inside', apart && bossIn && ticked && at.join() === 'Нууц цуврал,s1', JSON.stringify({apart, bossIn, ticked, at}));
+
+    // A friend not picked: nothing says there is such a place, and its address is the shows everyone in sees. Picked:
+    // it is there at once.
+    await stu.goto(`${B}/promo?secret=1`);
+    await stu.locator('[data-promo]').waitFor({timeout: 10000});
+    const hidden = (await stu.locator('[data-promo-secret], [data-promo-pin]').count()) === 0 && !/secret/i.test(await textOf(stu.locator('body')));
+    await boss.goto(`${B}/promo`);
+    const tick = boss.getByRole('checkbox', {name: 'Нэг: Secret харуулах'});
+    await tick.click();
+    await stu.goto(`${B}/promo`);
+    const there = await stu.locator('[data-promo-secret]').waitFor({timeout: 10000}).then(() => true, () => false);
+    check('flow: secret: a friend sees it only when Owner picks them', hidden && there && (await tick.isChecked()), JSON.stringify({hidden, there}));
+    // A friend picked: nothing of it outside; their own code; asked for every time.
+    const outside = await textOf(stu.locator('main'));
+    await stu.locator('[data-promo-secret]').click();
+    await mode(stu, 'new');
+    for (const again of ['Кодоо дахин бичнэ үү', '']) {
+      await pin(stu).pressSequentially('1357');
+      if (again) await stu.getByText(again).waitFor();
+    }
+    const first = await inside(stu);
+    const sees = await textOf(stu.locator('main'));
+    await stu.getByRole('link', {name: 'Буцах: Аниме'}).click();
+    await stu.locator('[data-promo-secret]').click();
+    await mode(stu, 'give');
+    const shut = (await until(() => owner('GET', `promoOpen/${A}/h`), (x) => x === '')) === '';
+    await pin(stu).press('Enter');
+    const none = await says(stu, '4 оронтой тоогоо');
+    await pin(stu).pressSequentially('1111');
+    const wrong = await says(stu, 'Код буруу байна');
+    await pin(stu).pressSequentially('1357');
+    const second = await inside(stu);
+    await stu.reload();
+    await mode(stu, 'give');
+    check('flow: secret: a friend sets their own code, then is asked for it every time', !/Нууц цуврал/.test(outside) && first && /Нууц цуврал/.test(sees) && shut && none && wrong && second, JSON.stringify({outside: outside.slice(0, 80), first, shut, none, wrong, second}));
+
+    // Forgotten: the account's password, then a new one.
+    await stu.getByRole('button', {name: 'Кодоо мартсан уу?'}).click();
+    await mode(stu, 'password');
+    await pin(stu).fill('buruu-uug');
+    await stu.getByRole('button', {name: 'Үргэлжлүүлэх'}).click();
+    const bad = await says(stu, /нууц үг|буруу/i);
+    await pin(stu).fill(PASS);
+    await stu.getByRole('button', {name: 'Үргэлжлүүлэх'}).click();
+    await mode(stu, 'new');
+    for (const again of ['Кодоо дахин бичнэ үү', '']) {
+      await pin(stu).pressSequentially('2468');
+      if (again) await stu.getByText(again).waitFor();
+    }
+    check('flow: secret: a forgotten code is set anew after the password', bad && (await inside(stu)));
+    // An episode in it; the page out of sight for over a minute: locked.
+    await stu.locator('[data-promo-ep="2"]').click();
+    await stu.locator('[data-promo-page]').waitFor({timeout: 8000});
+    const back = await textOf(stu.locator('[data-promo-page] a').first());
+    await stu.evaluate(() => {
+      const real = Date.now;
+      const see = (v) => {
+        Object.defineProperty(document, 'visibilityState', {configurable: true, get: () => v});
+        document.dispatchEvent(new Event('visibilitychange'));
+      };
+      see('hidden');
+      Date.now = () => real() + 61000;
+      see('visible');
+      Date.now = real;
+    });
+    const locked = await stu.locator('[data-promo-pin=give]').waitFor({timeout: 8000}).then(() => true, () => false);
+    check('flow: secret: its episodes play in it; away for a minute, it is locked', back === 'Secret' && locked, `${back} ${locked}`);
+    await sweep(stu, '/promo?secret=1', 'secret: a friend, dark, the code asked for', {text200: true, taps: true});
+    await sweep(boss, '/promo?secret=1', 'secret: Owner, light, the code asked for', {text200: true, taps: true});
+
+    // Picked no more, with it open: back to the shows everyone in sees.
+    await stu.goto(`${B}/promo?secret=1`);
+    await mode(stu, 'give');
+    await pin(stu).pressSequentially('2468');
+    const again = await inside(stu);
+    await boss.goto(`${B}/promo`);
+    await tick.click();
+    const sentOut = await stu.getByRole('heading', {level: 1, name: 'Аниме'}).waitFor({timeout: 8000}).then(() => true, () => false);
+    check('flow: secret: picked no more, the friend is out of it at once', again && sentOut && (await stu.locator('[data-promo-secret], [data-promo-pin]').count()) === 0 && !/Нууц цуврал/.test(await textOf(stu.locator('body'))), JSON.stringify({again, sentOut}));
+
+    // Out of it, to where everyone in sees it.
+    await boss.goto(`${B}/promo?secret=1`);
+    await mode(boss, 'give');
+    await pin(boss).pressSequentially('4321');
+    await boss.locator('[data-promo-on] a').click();
+    await boss.getByRole('button', {name: 'Засах'}).click();
+    await boss.locator('[data-promo-edit]').getByRole('checkbox', {name: /Secret дотор/}).uncheck();
+    await boss.locator('[data-promo-edit]').getByRole('button', {name: 'Хадгалах'}).click();
+    const moved = await until(() => owner('GET', 'promoSecret'), (x) => x === null);
+    check('flow: secret: Owner moves a show out of it, whole', moved === null && Object.keys((await owner('GET', 'promoShows')) ?? {}).length === 2);
+    check('flow: secret: no page errors', pages.every((p) => !p.errs.length), pages.flatMap((p) => p.errs).join(' | '));
   } finally {
     await Promise.all(pages.map((p) => p.context().close()));
     await clear();
@@ -1718,7 +2077,7 @@ async function gamesFlow(b, o) {
     });
     return ax.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}(${v.impact}) ${v.where}`);
   };
-  // The invite sheet's «Урих» button: how it looks and what it says about itself.
+  // The invite sheet's «Invite» button: how it looks and what it says about itself.
   const sendState = (pg) =>
     pg.locator('[data-duel-send]').evaluate((e) => {
       const c = getComputedStyle(e);
@@ -1826,11 +2185,11 @@ async function gamesFlow(b, o) {
     check('flow: games: no tap under 44px in the invite sheet (the games, the search field, the classmates)', !sheetSmall.length && !!search && search.height >= 43.5 && whoText.includes(LONG_NAME), `${sheetSmall.slice(0, 8).join(', ')}; search ${JSON.stringify(search)}; ${whoText}`);
     const sheetSide = await sideways(dark);
     check('flow: games: the invite sheet doesn\'t scroll sideways or cut a name with «…» at 320px or 200% text', !loose(sheetSide.w320) && !loose(sheetSide.w200), JSON.stringify(sheetSide));
-    // «Урих» with nobody chosen: quiet but not greyed out (no `disabled`, full opacity, 44px high, text 4.5:1 or more).
+    // «Invite» with nobody chosen: quiet but not greyed out (no `disabled`, full opacity, 44px high, text 4.5:1 or more).
     const A = o.A.localId;
     const quiet = await sendState(dark);
     const quietInk = await contrastOf(dark, '[data-duel-send]');
-    check('flow: games: invite sheet: with nobody chosen «Урих» isn\'t disabled (aria-disabled instead), isn\'t faded, is 44px high and reads at 4.5:1 (dark)', !quiet.disabled && quiet.aria === 'true' && quiet.opacity === '1' && quiet.height >= 43.5 && quietInk >= 4.5, JSON.stringify({quiet, quietInk}));
+    check('flow: games: invite sheet: with nobody chosen «Invite» isn\'t disabled (aria-disabled instead), isn\'t faded, is 44px high and reads at 4.5:1 (dark)', !quiet.disabled && quiet.aria === 'true' && quiet.opacity === '1' && quiet.height >= 43.5 && quietInk >= 4.5, JSON.stringify({quiet, quietInk}));
     // Pressed: the sheet stays, one line says what is missing, and nothing is written.
     const dbNow = async () => JSON.stringify([await owner('GET', 'duels'), await owner('GET', `duelsOf/${A}`), await owner('GET', `duelLast/${A}`)]);
     const dbBefore = await dbNow();
@@ -1838,7 +2197,7 @@ async function gamesFlow(b, o) {
     const said = await until(() => textOf(dark.locator('[role=dialog] [role=status]')), (v) => v !== '', 4000);
     await sleep(800);
     const saidInk = await contrastOf(dark, '[role=dialog] [role=status]');
-    check('flow: games: invite sheet: pressing «Урих» with nobody chosen keeps the sheet, says «Хэнийг урихаа сонгоно уу.» (4.5:1) and writes no duel', (await dark.locator('[role=dialog]').count()) === 1 && said === 'Хэнийг урихаа сонгоно уу.' && saidInk >= 4.5 && (await dbNow()) === dbBefore, `${said}; ${saidInk}; ${(await dbNow()) === dbBefore ? 'db same' : 'db changed'}`);
+    check('flow: games: invite sheet: pressing «Invite» with nobody chosen keeps the sheet, says «Хэнийг урихаа сонгоно уу.» (4.5:1) and writes no duel', (await dark.locator('[role=dialog]').count()) === 1 && said === 'Хэнийг урихаа сонгоно уу.' && saidInk >= 4.5 && (await dbNow()) === dbBefore, `${said}; ${saidInk}; ${(await dbNow()) === dbBefore ? 'db same' : 'db changed'}`);
     const lineSide = await sideways(dark);
     const sheetAxe = await axeBad(dark);
     check('flow: games: invite sheet: with the line shown nothing scrolls sideways or is cut with «…» at 320px or 200% text, and axe finds no serious problem (dark)', !loose(lineSide.w320) && !loose(lineSide.w200) && !sheetAxe.length, JSON.stringify({lineSide, sheetAxe}));
@@ -1856,7 +2215,7 @@ async function gamesFlow(b, o) {
     await sleep(300);
     const solid = await sendState(dark);
     const lines = await dark.locator('[role=dialog] [role=status]').count();
-    check('flow: games: invite sheet: choosing a classmate takes the line and aria-disabled away and makes «Урих» filled', lines === 0 && solid.aria === null && !solid.disabled && solid.filled && !quiet.filled && solid.bg !== quiet.bg, JSON.stringify({lines, solid, quietBg: quiet.bg}));
+    check('flow: games: invite sheet: choosing a classmate takes the line and aria-disabled away and makes «Invite» filled', lines === 0 && solid.aria === null && !solid.disabled && solid.filled && !quiet.filled && solid.bg !== quiet.bg, JSON.stringify({lines, solid, quietBg: quiet.bg}));
     await dark.keyboard.press('Escape');
     await dark.locator('[role=dialog]').waitFor({state: 'detached', timeout: 5000}).catch(() => {});
     // The guards (they pass before the change too): nothing heavy is loaded for the page, and opening it writes nothing of its own.
@@ -1876,7 +2235,7 @@ async function gamesFlow(b, o) {
     const lightAxe = await axeBad(light);
     check('flow: games: the light look: the numbers, no tap under 44px, no axe problem, nothing sideways or cut at 320px or 200% text', arrived(await mainOf(light)) && !lightSmall.length && !lightAxe.length && !loose(lightSide.w320) && !loose(lightSide.w200), JSON.stringify({lightSmall, lightAxe, lightSide}));
     await sweep(light, '/games', 'student light /games (duels, boards)', {text200: true});
-    // The invite sheet in the light look: the quiet «Урих» and the line it says when pressed read at 4.5:1 and have no axe problem.
+    // The invite sheet in the light look: the quiet «Invite» and the line it says when pressed read at 4.5:1 and have no axe problem.
     await light.locator('[data-duel-new]').click({timeout: 5000});
     await light.locator('[role=dialog]').waitFor({timeout: 5000});
     await sleep(800);
@@ -1886,8 +2245,8 @@ async function gamesFlow(b, o) {
     await light.locator('[role=dialog] [role=status]').waitFor({timeout: 4000}).catch(() => {});
     const lightLine = await contrastOf(light, '[role=dialog] [role=status]').catch(() => 0);
     const lightLineAxe = await axeBad(light);
-    note(`games: invite sheet, nobody chosen: «Урих» text contrast ${quietInk}:1 dark, ${lightQuiet}:1 light; its line ${saidInk}:1 dark, ${lightLine}:1 light`);
-    check('flow: games: the light look: the invite sheet\'s quiet «Урих» and its line read at 4.5:1 and have no axe problem', lightQuiet >= 4.5 && lightLine >= 4.5 && !lightQuietAxe.length && !lightLineAxe.length, JSON.stringify({lightQuiet, lightLine, lightQuietAxe, lightLineAxe}));
+    note(`games: invite sheet, nobody chosen: «Invite» text contrast ${quietInk}:1 dark, ${lightQuiet}:1 light; its line ${saidInk}:1 dark, ${lightLine}:1 light`);
+    check('flow: games: the light look: the invite sheet\'s quiet «Invite» and its line read at 4.5:1 and have no axe problem', lightQuiet >= 4.5 && lightLine >= 4.5 && !lightQuietAxe.length && !lightLineAxe.length, JSON.stringify({lightQuiet, lightLine, lightQuietAxe, lightLineAxe}));
     await light.keyboard.press('Escape');
     check('flow: games: no page errors (light)', !light.errs.length, light.errs.join(' | '));
 
@@ -1930,14 +2289,14 @@ async function gamesFlow(b, o) {
     const inviteEarly = shown ? await textOf(invite) : '';
     const namePulses = shown ? await invite.locator('.animate-pulse').count() : 0;
     const standIn = await names.evaluate(() => window.__stand === true);
-    // «Урих» pressed while the class list is still on its way: the line says so (and sends nothing).
+    // «Invite» pressed while the class list is still on its way: the line says so (and sends nothing).
     await names.locator('[data-duel-new]').click({timeout: 3000}).catch(() => {});
     await sleep(800);
     await names.locator('[data-duel-send]').click({force: true, timeout: 3000}).catch(() => {});
     const loading = await until(() => textOf(names.locator('[role=dialog] [role=status]')), (v) => v !== '', 3000);
     await names.keyboard.press('Escape');
     const named = await until(() => textOf(names.locator('[data-duel-invite=chkd1]')), (v) => /Дорж урилаа/.test(v), 15000);
-    check('flow: games: class list late: «Урих» pressed with nobody chosen says «Ангийн жагсаалт ачаалж байна.»', loading === 'Ангийн жагсаалт ачаалж байна.', loading);
+    check('flow: games: class list late: «Invite» pressed with nobody chosen says «Ангийн жагсаалт ачаалж байна.»', loading === 'Ангийн жагсаалт ачаалж байна.', loading);
     check('flow: games: class list late: an invitation shows with a pulse for the name, never «Ангийн сурагч», then «Дорж урилаа»', shown && namePulses === 1 && !standIn && !/Ангийн сурагч|Дорж/.test(inviteEarly) && /Дорж урилаа/.test(named), `${shown}; pulses ${namePulses}; stand-in ${standIn}; ${inviteEarly} → ${named}`);
 
     // The database 5s late: the heading shows at once from the saved session (not a loading page until the settings come).
@@ -3201,6 +3560,369 @@ async function narrowFlow(b, o) {
   }
 }
 
+// «Ном» (/books) with a term's worth of books (80): the list comes without covers (bytes counted, against the whole of
+// `books`), a cover only for a card near the screen and never twice, 24 cards at a time, the search (ө typed as о), one
+// opened and read past its end; no sideways scroll (320px, 200% text), taps 44px; before the index is there the page lists
+// `books`; the teacher's add, change and delete keep `books` and `bookIndex` the same, and the job puts right what isn't.
+async function booksFlow(b, o) {
+  const a = o.A.idToken;
+  const N = 80;
+  const pages = [];
+  const names = ['books', 'bookIndex', 'bookParts', 'bookStars', 'bookReads'];
+  const clear = () => Promise.all(names.map((n) => owner('DELETE', n)));
+  process.env.FIREBASE_DATABASE_EMULATOR_HOST = '127.0.0.1:9000';
+  const {initializeApp, getApps} = require('firebase-admin/app');
+  const {getDatabase} = require('firebase-admin/database');
+  const db = getDatabase(getApps().find((x) => x.name === 'check') ?? initializeApp({projectId: 'rgtbn-bb94f', databaseURL: `${DB}?${NS}`}, 'check'));
+  const {putRight} = await import('../scripts/books.mjs');
+  /** Whether the two lists say the same: every book in both, the index without its cover. */
+  const agree = async () => {
+    const [full, light] = [(await owner('GET', 'books')) ?? {}, (await owner('GET', 'bookIndex')) ?? {}];
+    const bare = Object.fromEntries(Object.entries(full).map(([id, {cover, ...x}]) => [id, {...x, ...(cover ? {pic: true} : {})}]));
+    const flat = (v) => JSON.stringify(Object.entries(v).sort().map(([k, x]) => [k, Object.entries(x).sort()]));
+    return flat(bare) === flat(light);
+  };
+  /** A phone's page, with the bytes and the covers asked for since `net` was last cleared. */
+  const phone = async (user, ...x) => {
+    const p = await login(b, user, ...x);
+    pages.push(p);
+    p.net = {bytes: 0, covers: []};
+    await p.routeWebSocket(/127\.0\.0\.1:9000/, (ws) => {
+      const server = ws.connectToServer();
+      ws.onMessage((m) => {
+        for (const [, id] of String(m).matchAll(/books\/([\w-]+)\/cover/g)) p.net.covers.push(id);
+        server.send(m);
+      });
+      server.onMessage((m) => {
+        p.net.bytes += m.length;
+        ws.send(m);
+      });
+    });
+    return p;
+  };
+  try {
+    await clear();
+    const p = await phone('chk1', devices['Pixel 7'], 'dark');
+    const cover = await p.evaluate(() => {
+      const c = document.createElement('canvas');
+      [c.width, c.height] = [160, 213];
+      const x = c.getContext('2d');
+      const d = x.createImageData(160, 213);
+      for (let i = 0; i < d.data.length; i += 4) [d.data[i], d.data[i + 1], d.data[i + 2], d.data[i + 3]] = [60 + (i % 90), 90 + ((i * 7) % 70), 120 + ((i * 13) % 60), 255];
+      x.putImageData(d, 0, 0);
+      return c.toDataURL('image/jpeg', 0.8);
+    });
+    const file = Buffer.from(`<?xml version="1.0" encoding="utf-8"?><FictionBook xmlns="http://www.gribuser.ru/xml/fictionbook/2.0"><description><title-info><book-title>Шалгах ном</book-title><lang>mn</lang></title-info></description><body><section><title><p>Нэг</p></title><p>Эхний бүлгийн үг.</p></section><section><title><p>Хоёр</p></title><p>Сүүлийн бүлгийн үг.</p></section></body></FictionBook>`);
+    const about = 'Энд ном юуны тухай болохыг хоёр өгүүлбэрээр хэлнэ. Богино, нэг суухад уншина.';
+    const at = Date.now() - 1e7;
+    const books = Object.fromEntries(Array.from({length: N}, (_, i) => [`bk${i}`, {title: i === 70 ? 'Өвгөн ба далай' : `Шалгах ном дугаар ${i} нь`, author: i === 70 ? 'Эрнест Х.' : 'Зохиолч', about, genre: i % 2 ? 'lit' : 'eng', format: 'fb2', size: file.length, parts: 1, at: at - i * 1000, cover}]));
+    await owner('PUT', 'bookParts', Object.fromEntries(Object.keys(books).map((id) => [id, [file.toString('base64')]])));
+    await owner('PUT', 'books', books);
+    const cards = p.locator('[data-book-list] > li');
+
+    // Before the job has made the index: the whole of `books`, as it was.
+    await p.goto(`${B}/books`);
+    await cards.first().waitFor();
+    check('flow: books: without an index the page lists the books all the same', (await cards.count()) >= 24, String(await cards.count()));
+    const heavy = p.net.bytes;
+
+    await putRight(db, await owner('GET', 'books'));
+    check('flow: books: the job makes the index: the same books without their covers', await agree());
+    const q = await phone('chk2', devices['Pixel 7'], 'dark');
+    const list = q.locator('[data-book-list] > li');
+    q.net.bytes = 0;
+    await q.goto(`${B}/books`);
+    await list.first().waitFor();
+    await q.waitForFunction(() => document.querySelectorAll('[data-book-list] img').length >= 2, null, {timeout: 10000}).catch(() => {});
+    await sleep(1500);
+    const first = [...q.net.covers];
+    note(`books: ${N} books: ${Math.round(heavy / 1024)} KB with every cover, ${Math.round(q.net.bytes / 1024)} KB now (${first.length} covers)`);
+    check('flow: books: opening it downloads the list and the covers near the screen only', first.length >= 2 && first.length <= 12 && q.net.bytes < heavy / 4, JSON.stringify({heavy, now: q.net.bytes, covers: first.length}));
+    check('flow: books: 24 cards at first', (await list.count()) === 24, String(await list.count()));
+    await q.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await q.waitForFunction(() => document.querySelectorAll('[data-book-list] > li').length > 24, null, {timeout: 5000}).catch(() => {});
+    check('flow: books: more as the end comes near', (await list.count()) >= 48, String(await list.count()));
+    const small = await smallTaps(q, 'main');
+    check('flow: books: taps are 44px or more', !small.length, small.join(', '));
+
+    await q.locator('[data-books-find]').fill('овгон далай');
+    await sleep(300);
+    check('flow: books: the search finds «Өвгөн ба далай» typed «овгон далай»', (await list.count()) === 1 && /Өвгөн/.test(await list.first().innerText()) && (await q.locator('[data-books-found]').innerText()) === '1 ном');
+    await q.locator('[data-books-find]').fill('ийм ном байхгүй');
+    await sleep(300);
+    check('flow: books: nothing found says so, one tap shows them all', (await list.count()) === 0 && /олдсонгүй/.test(await q.locator('[data-books-found]').innerText()));
+    await q.locator('[data-books-find-clear]').click();
+    check('flow: books: all are back', (await list.count()) === 24);
+
+    q.net.covers.length = 0;
+    await q.goto(`${B}/books`);
+    await list.first().waitFor();
+    await q.waitForFunction(() => document.querySelectorAll('[data-book-list] img').length >= 2, null, {timeout: 10000}).catch(() => {});
+    await sleep(800);
+    check('flow: books: a cover downloaded once comes from the phone', !q.net.covers.some((id) => first.includes(id)) && (await q.locator('[data-book-list] img').count()) >= 2, q.net.covers.join());
+    const wide = {};
+    await q.setViewportSize({width: 320, height: 640});
+    for (const size of ['100%', '200%']) {
+      await q.evaluate((s) => (document.documentElement.style.fontSize = s), size);
+      await sleep(400);
+      wide[size] = await q.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    }
+    check('flow: books: no sideways scroll at 320px, with 200% text too', Object.values(wide).every((w) => w === 0), JSON.stringify(wide));
+    await q.setViewportSize(devices['Pixel 7'].viewport);
+
+    await q.goto(`${B}/books?read=bk70`);
+    await q.locator('[data-reader]').waitFor({timeout: 20000});
+    await sleep(1500);
+    const text = async () => (await Promise.all(q.frames().map((f) => f.evaluate(() => document.body?.innerText ?? '').catch(() => '')))).join(' ');
+    const opened = /Эхний бүлгийн/.test(await text());
+    for (let i = 0; i < 6; i++) await q.locator('[data-reader-next]').click().then(() => sleep(250));
+    const ended = /Сүүлийн бүлгийн/.test(await text());
+    for (let i = 0; i < 6; i++) await q.keyboard.press('ArrowLeft').then(() => sleep(250));
+    // (The screen changing size as chapters load, too.)
+    for (let i = 0; i < 8; i++) await q.locator('[data-reader-next]').click({noWaitAfter: true}).then(() => q.setViewportSize({width: 412, height: 700 + 20 * (i % 3)})).then(() => sleep(40));
+    for (let i = 0; i < 6; i++) await q.keyboard.press('ArrowLeft').then(() => sleep(250));
+    check('flow: books: a book opens, and past its end the pages still turn back', opened && ended && /Эхний бүлгийн/.test(await text()), JSON.stringify({opened, ended}));
+    check('flow: books: no page errors', !p.errs.length && !q.errs.length, [...p.errs, ...q.errs].join(' | '));
+
+    // The teacher: a book added, renamed, deleted; both lists say the same each time.
+    const t = await phone('chkt', {viewport: {width: 1280, height: 900}}, 'light');
+    await t.goto(`${B}/books`);
+    await t.locator('[data-book-list] > li').first().waitFor();
+    await t.locator('[data-book-file]').setInputFiles({name: 'shine.fb2', mimeType: 'application/x-fictionbook+xml', buffer: file});
+    const mine = t.locator('[data-book-list] > li').filter({has: t.locator('text="Шалгах ном"')});
+    await mine.waitFor({timeout: 15000});
+    const id = await mine.getAttribute('data-book');
+    const added = await agree();
+    await mine.locator('[data-book-manage]').click();
+    await t.locator('[data-book-title-input]').fill('Шинэ нэр');
+    await t.locator('[data-book-about-input]').fill('Баасан гараг гэхэд.');
+    await t.locator('[data-book-about-save]').click();
+    await sleep(700);
+    const renamed = (await agree()) && (await owner('GET', `bookIndex/${id}/title`)) === 'Шинэ нэр' && (await owner('GET', `bookIndex/${id}/about`)) === 'Баасан гараг гэхэд.';
+    await t.locator('[data-book-delete]').click();
+    await sleep(900);
+    const gone = (await agree()) && (await owner('GET', `books/${id}`)) === null && (await owner('GET', `bookParts/${id}`)) === null;
+    check('flow: books: the teacher\'s add, change and delete go to both lists', added && renamed && gone && !t.errs.length, JSON.stringify({added, renamed, gone, errs: t.errs}));
+
+    // One missing from the index, one wrong, one that isn't there any more: put right, the books themselves as they were.
+    const was = JSON.stringify(await owner('GET', 'books'));
+    await owner('DELETE', 'bookIndex/bk1');
+    await owner('PUT', 'bookIndex/bk2/title', 'Буруу');
+    await owner('PUT', 'bookIndex/zzz', {title: 'x', format: 'epub', size: 1, parts: 1, at: 1});
+    await putRight(db, await owner('GET', 'books'));
+    check('flow: books: the job puts the index right and leaves the books alone', (await agree()) && was === JSON.stringify(await owner('GET', 'books')));
+
+    const row = {title: 'x', format: 'fb2', size: 1, parts: 1, at: 1};
+    const T = o.T.idToken;
+    const said = [await as(a, 'GET', 'bookIndex'), await as(null, 'GET', 'bookIndex'), await as(a, 'PUT', 'bookIndex/bk1/title', 'x'), await as(T, 'PUT', 'bookIndex/bk1', {...row, pic: true}), await as(T, 'PUT', 'bookIndex/nobook', row), await as(T, 'PUT', 'bookIndex/bk1', {...row, cover}), await as(T, 'PUT', 'bookIndex/bk1', {...row, pic: 'x'})];
+    check('rules: books: the index: students read, the teacher writes, only of books there are and without covers', said.join() === '200,401,401,200,401,401,401', said.join());
+  } finally {
+    for (const p of pages) await p.context().close().catch(() => {});
+    await clear();
+  }
+}
+
+// The topics kept on the student's device (lib/keptLive): the teacher's page writes their signatures; a student's first
+// visit downloads the topics, the next one none of them; one changed by the teacher comes alone and shows without a
+// reload, one deleted goes; without signatures the whole is read. And the teacher's pages: every student's picture is read
+// only when one should have changed.
+async function keptFlow(b, o) {
+  const pages = [];
+  const long = 'Тэгш өнцөгт гурвалжны катетууд нь 6 ба 8 бол гипотенузыг ол. '.repeat(4);
+  const ids = Array.from({length: 10}, (_, i) => `KP${i}`);
+  const page = async (user, device) => {
+    const p = await login(b, user, device, 'dark');
+    pages.push(p);
+    p.got = {topics: 0, pub: 0, bytes: 0};
+    await p.routeWebSocket(/127\.0\.0\.1:9000/, (ws) => {
+      const server = ws.connectToServer();
+      ws.onMessage((m) => {
+        for (const [, at] of String(m).matchAll(/"p":"\/?((?:topics|pub)(?:\/[\w-]+)?)"/g)) p.got[at.split('/')[0]]++;
+        server.send(m);
+      });
+      server.onMessage((m) => {
+        p.got.bytes += m.length;
+        ws.send(m);
+      });
+    });
+    return p;
+  };
+  const open = async (p, url) => {
+    Object.assign(p.got, {topics: 0, pub: 0, bytes: 0});
+    await p.goto(B + url);
+    await p.locator('main').waitFor();
+    await sleep(2000);
+    return {...p.got};
+  };
+  const until = async (f, ms = 6000) => {
+    for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) if (await f()) return true;
+    return false;
+  };
+  try {
+    for (const [i, id] of ids.entries())
+      await owner('PUT', `topics/${id}`, {title: `Хадгалах сэдэв ${i}`, published: true, order: i, createdAt: 1, problems: Array.from({length: 20}, (_, q) => ({id: `q${q}`, kind: 'choice', k: true, text: long, choices: {A: '1', B: '2'}}))});
+    const s = await page('chk1', devices['Pixel 7']);
+    const bare = await open(s, '/topics');
+    check('flow: kept: without signatures the topics come whole', bare.topics === 1 && /Хадгалах сэдэв 9/.test(await s.locator('main').innerText()), JSON.stringify(bare));
+
+    const t = await page('chkt', {viewport: {width: 1280, height: 900}});
+    const first = await open(t, '/admin?tab=students');
+    const all = await until(async () => Object.keys((await owner('GET', 'topicSigs')) ?? {}).length === Object.keys(await owner('GET', 'topics')).length);
+    check('flow: kept: the teacher\'s page writes every topic\'s signature', all);
+    const again = await open(t, '/admin?tab=students');
+    check('flow: kept: the students\' pictures are read once, not on every visit', first.pub === 1 && again.pub === 0, JSON.stringify({first, again}));
+
+    const one = await open(s, '/topics');
+    const two = await open(s, '/topics');
+    check('flow: kept: the topics are downloaded once', one.topics > 10 && two.topics === 0 && two.bytes < one.bytes / 5 && /Хадгалах сэдэв 9/.test(await s.locator('main').innerText()), JSON.stringify({one, two}));
+    note(`kept: a student's page: ${Math.round(bare.bytes / 1024)} KB before, ${Math.round(two.bytes / 1024)} KB now`);
+
+    // (The pages where topics are edited read them whole and keep the signatures right; the others don't.)
+    await open(t, '/admin?tab=topics');
+    check('flow: kept: the teacher\'s other pages read no topics again', again.topics === 0 && t.got.topics >= 1, JSON.stringify({again, now: t.got}));
+    s.got.topics = 0;
+    await fetch(`${DB}/topics/KP3/title.json?${NS}&auth=${o.T.idToken}`, {method: 'PUT', body: JSON.stringify('Өөрчилсөн сэдэв')});
+    const came = await until(async () => /Өөрчилсөн сэдэв/.test(await s.locator('main').innerText()));
+    check('flow: kept: a topic the teacher changes shows at once, and comes alone', came && s.got.topics === 1, JSON.stringify({came, ...s.got}));
+    await fetch(`${DB}/topics/KP4.json?${NS}&auth=${o.T.idToken}`, {method: 'DELETE'});
+    check('flow: kept: a deleted one goes', await until(async () => !/Хадгалах сэдэв 4/.test(await s.locator('main').innerText())));
+    const [a, T] = [o.A.idToken, o.T.idToken];
+    const said = [await as(a, 'GET', 'topicSigs'), await as(null, 'GET', 'topicSigs'), await as(a, 'PUT', 'topicSigs/KP1', 'abc'), await as(T, 'PUT', 'topicSigs/KP1', 'x y'), await as(T, 'PUT', 'topicSigs/none', 'abc')];
+    check('rules: topics\' signatures: students read, the teacher writes, only of topics there are', said.join() === '200,401,401,401,401', said.join());
+    check('flow: kept: no page errors', !s.errs.length && !t.errs.length, [...s.errs, ...t.errs].join(' | '));
+  } finally {
+    for (const p of pages) await p.context().close().catch(() => {});
+    for (const id of ids) await owner('DELETE', `topics/${id}`);
+  }
+}
+
+// The students' records and answers kept on the teacher's device (lib/students): everyone's is read once, the next visit reads
+// none of it; an answer, a new nickname and a new name show without a reload and after one, that student's alone read; what is
+// kept goes at sign-out. And the marks' rules.
+async function studentsFlow(b, o) {
+  const [A, C] = [o.A.localId, o.C.localId];
+  const pages = [];
+  const was = await owner('GET', `users/${A}`);
+  const page = async (user, device) => {
+    const p = await login(b, user, device, 'dark');
+    pages.push(p);
+    p.asked = [];
+    await p.routeWebSocket(/127\.0\.0\.1:9000/, (ws) => {
+      const server = ws.connectToServer();
+      ws.onMessage((m) => {
+        const of = /"a":"[qg]","b":\{"p":"\/?((?:users|topicProgress|topics|fresh)(?:\/[\w-]+)?)"/.exec(String(m));
+        if (of) p.asked.push(of[1]);
+        server.send(m);
+      });
+      server.onMessage((m) => ws.send(m));
+    });
+    return p;
+  };
+  const open = async (p, url) => {
+    p.asked = [];
+    await p.goto(B + url);
+    await p.locator('main h1').first().waitFor();
+    await sleep(2500);
+    return p.asked.filter((x) => x !== `users/${o.T.localId}` && x !== 'fresh');
+  };
+  const shows = async (p, re, ms = 8000) => {
+    for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) if (re.test(await textOf(p.locator('main')))) return true;
+    return false;
+  };
+  const keptHere = (p) =>
+    p.evaluate(async () => {
+      const count = (name) =>
+        new Promise((done) => {
+          const r = indexedDB.open(name);
+          r.onerror = () => done(-1);
+          r.onsuccess = () => {
+            const db = r.result;
+            const st = [...db.objectStoreNames][0];
+            if (!st) return done(0);
+            const c = db.transaction(st).objectStore(st).count();
+            c.onsuccess = () => (db.close(), done(c.result));
+          };
+        });
+      return {students: await count('batnab-students'), answers: await count('batnab-answers'), flag: localStorage.getItem('batnab.students')};
+    });
+  try {
+    await owner('PUT', 'topics/CHKS', {title: 'Хадгалсан хариулт', published: true, order: 5, createdAt: 1, problems: [{id: 's1', kind: 'choice', k: true, text: 'Нэгдүгээр: $2+2=?$', choices: {A: '3', B: '4'}}]});
+    await owner('PUT', 'topicKeys/CHKS', {s1: 'B'});
+    const t = await page('chkt', {viewport: {width: 1280, height: 900}});
+    const one = await open(t, '/admin?tab=students');
+    const two = await open(t, '/admin?tab=students');
+    check('flow: students kept: everyone is read once, not on every visit', one.includes('users') && one.includes('topicProgress') && !two.some((x) => /^(users|topicProgress|topics)/.test(x)) && /Хоёр Сурагч/.test(await textOf(t.locator('main'))), JSON.stringify({one, two}));
+
+    // An answer given on the student's page.
+    const s = await page('chk1', devices['Pixel 7']);
+    await open(t, '/admin/topic/CHKS?tab=results');
+    t.asked = [];
+    await open(s, '/topics/CHKS');
+    await s.locator('main button[aria-pressed]').nth(1).click();
+    await s.locator('main form button', {hasText: 'Шалгах'}).first().click();
+    const mark = await (async () => {
+      for (let i = 0; i < 40; i++, await sleep(150)) {
+        const m = (await owner('GET', `fresh/${A}`))?.p;
+        if (m && !m.startsWith('x') && (await owner('GET', `topicProgress/${A}/CHKS/s1/a`)) === 'B') return m;
+      }
+    })();
+    await sleep(1500);
+    check('flow: students kept: an answer is marked, and read alone', !!mark && t.asked.filter((x) => x.startsWith('topicProgress')).join() === `topicProgress/${A}`, JSON.stringify({mark, asked: t.asked}));
+    const three = await open(t, '/admin?tab=topics');
+    check('flow: students kept: the next visit has the answer without reading it again', !three.some((x) => x === 'users' || x.startsWith('topicProgress')) && (await shows(t, /Хадгалсан хариулт[^]*?1\/\d+ бодсон/)), JSON.stringify({three, A, C}));
+
+    // The student's own change, written by their page's signature; the teacher's, marked with it.
+    await open(t, '/admin?tab=students');
+    await fetch(`${DB}/users/${A}/nickname.json?${NS}&auth=${o.A.idToken}`, {method: 'PUT', body: JSON.stringify('Шинэ хоч')});
+    const nick = await shows(t, /Шинэ хоч/);
+    check('flow: students kept: a new nickname shows at once, that student alone read', nick && t.asked.filter((x) => x.startsWith('users/') && !x.includes(o.T.localId)).join() === `users/${A}`, JSON.stringify({nick, asked: t.asked}));
+    const u = await page('chkt', {viewport: {width: 1280, height: 900}});
+    await open(u, `/admin/student/${C}`);
+    await open(t, '/admin?tab=students');
+    await u.locator('button[aria-label="Нэр засах"]').click();
+    await u.locator('main form input').first().fill('Өөр Нэр');
+    await u.locator('main form button[aria-label="Хадгалах"]').first().click();
+    const name = await shows(t, /Өөр Нэр/);
+    await sleep(1500);
+    const four = await open(t, '/admin?tab=students');
+    check('flow: students kept: a new name shows on the other device, and stays', name && /Өөр Нэр/.test(await textOf(t.locator('main'))) && !four.some((x) => /^(users|topicProgress)/.test(x)), JSON.stringify({name, four}));
+
+    const before = await keptHere(t);
+    await t.goto(`${B}/`);
+    await sleep(1000);
+    await t.locator('header button[aria-label="Миний бүртгэл"]').click();
+    await t.locator('button', {hasText: 'Гарах'}).click();
+    await sleep(2500);
+    const after = await keptHere(t);
+    check('flow: students kept: gone from the device at sign-out', before.students > 1 && before.answers >= 1 && !!before.flag && after.students === 0 && after.answers === 0 && !after.flag, JSON.stringify({before, after}));
+
+    const [a, T] = [o.A.idToken, o.T.idToken];
+    const said = [];
+    for (const [who, method, at, body] of [
+      [T, 'GET', 'fresh'],
+      [a, 'GET', `fresh/${A}`],
+      [a, 'PUT', `fresh/${A}/p`, 'abc1'],
+      [T, 'PUT', `fresh/${C}/u`, 'abc1'],
+      [a, 'GET', 'fresh'],
+      [null, 'GET', 'fresh'],
+      [a, 'PUT', `fresh/${C}/p`, 'abc1'],
+      [null, 'PUT', `fresh/${A}/p`, 'abc1'],
+      [a, 'PUT', `fresh/${A}/p`, 'A b'],
+      [a, 'PUT', `fresh/${A}/z`, 'abc1'],
+      [a, 'DELETE', `fresh/${A}/p`],
+    ])
+      said.push(await as(who, method, at, body));
+    check('rules: the students\' marks: their own, and the teacher', said.join() === '200,200,200,200,401,401,401,401,401,401,401', said.join());
+    const errs = pages.flatMap((p) => p.errs);
+    check('flow: students kept: no page errors', !errs.length, errs.join(' | '));
+  } finally {
+    for (const p of pages) await p.context().close().catch(() => {});
+    await owner('PUT', `users/${A}`, was);
+    await owner('PUT', `users/${C}/name`, 'Хоёр Сурагч');
+    for (const x of ['topics/CHKS', 'topicKeys/CHKS', `topicProgress/${A}/CHKS`]) await owner('DELETE', x);
+  }
+}
+
 // «Миний асуултууд» (/questions) on a phone: the heading at once with the database 5s late and no empty sentence yet; each
 // problem folded (a test's not downloaded until opened), no right answer in it; the freshest answer on top; taps 44px; no
 // sideways scroll (320px, 200% text); no «seen» mark, delete or withdraw before the session is live, all three after; the
@@ -3425,6 +4147,11 @@ async function main() {
       await bankFlow(b, o);
       await questionsFlow(b, o);
       await promoFlow(b, o);
+      await secretFlow(b, o);
+      await shelfFlow(b, o);
+      await booksFlow(b, o);
+      await keptFlow(b, o);
+      await studentsFlow(b, o);
       await learnFlow(b, o);
       await gameFlow(b, o);
       await keysFlow(b);
@@ -3445,4 +4172,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, narrowFlow, profileFlow, profileEditFlow, bankFlow, questionsFlow, promoFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};
+module.exports = {serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, narrowFlow, profileFlow, profileEditFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up};

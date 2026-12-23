@@ -11,6 +11,7 @@ import {auth, db} from './firebase';
 import {useLive} from './live';
 import {publicName} from './leaderboard';
 import type {Profile} from './session';
+import {changed} from './students';
 
 export const ABOUT_MAX = 150;
 
@@ -103,4 +104,4 @@ export async function saveAbout(p: Profile, text: string) {
 }
 
 /** The teacher takes a student's «Миний тухай» down. */
-export const removeAbout = (uid: string) => update(ref(db), {[`users/${uid}/about`]: null, [`people/${uid}/about`]: null});
+export const removeAbout = (uid: string) => update(ref(db), {...changed([uid], 'u'), [`users/${uid}/about`]: null, [`people/${uid}/about`]: null});

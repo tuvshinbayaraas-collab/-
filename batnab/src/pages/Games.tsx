@@ -1,6 +1,6 @@
 import {CalendarDays, ChevronRight, Flame, Gamepad2, Medal} from 'lucide-react';
 import DuelSection from '../components/Duels';
-import GameIcon from '../components/GameIcon';
+import GamePicture from '../components/GamePicture';
 import Loading from '../components/Loading';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import PageHeader from '../components/PageHeader';
@@ -76,7 +76,7 @@ function Daily() {
       className="press card-main mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 hover:brightness-110"
       data-daily-card
     >
-      <GameIcon game={game.id} size={32} className="mx-1.5 shrink-0 text-blue-300" />
+      <GamePicture game={game.id} />
       {/* With big text the streak and the arrow go under the words, which never squeeze to a letter a line. */}
       <span className="min-w-0 flex-1 basis-32">
         <span className="flex items-center gap-1.5 text-xs font-semibold text-neutral-300">
@@ -114,7 +114,7 @@ function Daily() {
 }
 
 /**
- * One game as a short row: its sign, name, one line on how it goes, and one on the standings (the student's best, who leads
+ * One game as a short row: its picture, name, one line on how it goes, and one on the standings (the student's best, who leads
  * their class, the class that leads). Until the board is in the standings are a pulse, not «nobody played».
  */
 function Tile({game}: {game: GameInfo}) {
@@ -128,9 +128,9 @@ function Tile({game}: {game: GameInfo}) {
   const topName = topClass ? classes?.find((c) => c.id === topClass.cls)?.name : undefined;
   return (
     <li>
-      {/* With big text the words go under the icon, which never squeezes them to a letter a line. */}
+      {/* With big text the words go under the picture, which never squeezes them to a letter a line. */}
       <Link href={`/games/${game.id}`} className="press card flex h-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 hover:bg-neutral-800" data-game-tile={game.id}>
-        <GameIcon game={game.id} size={28} className="mx-1 shrink-0 text-blue-300" />
+        <GamePicture game={game.id} />
         <span className="min-w-0 flex-1 basis-32">
           <span className="block text-base font-bold leading-snug text-neutral-50">{game.title}</span>
           <span className="block text-sm leading-snug text-neutral-300">{game.short}</span>

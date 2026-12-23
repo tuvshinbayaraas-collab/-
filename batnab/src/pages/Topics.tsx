@@ -73,9 +73,10 @@ export default function Topics() {
                       short with «…». `max-w-full`: a word longer than the row breaks instead of sticking out. */}
                   <div className="max-w-full flex-1">
                     <p className="font-semibold leading-snug break-words">
-                      {t.title}
-                      {!t.published && <span className="ml-2 inline-block rounded-full bg-neutral-800 px-2 py-0.5 align-middle text-xs font-medium text-neutral-300">Ноорог</span>}
-                      {answers && !done && <span className="ml-2 inline-block rounded-full bg-blue-500/15 px-2 py-0.5 align-middle text-xs font-medium text-blue-300">Шинэ</span>}
+                      {/* (A space, not a margin: a badge on its own line starts at the edge.) */}
+                      {t.title}{' '}
+                      {!t.published && <span className="mr-1 inline-block rounded-full bg-neutral-800 px-2 py-0.5 align-middle text-xs font-medium text-neutral-300">Ноорог</span>}
+                      {answers && !done && <span className="inline-block rounded-full bg-blue-500/15 px-2 py-0.5 align-middle text-xs font-medium text-blue-300">Шинэ</span>}
                     </p>
                     {answers && done > 0 && done < total && <Track value={done} total={total} className="mt-1" />}
                     {more && (

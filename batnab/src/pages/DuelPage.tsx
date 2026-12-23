@@ -248,7 +248,7 @@ function DuelView({d, me, name, now}: {d: Duel; me: string | null; name: Name; n
             className="btn btn-main mt-4"
             data-duel-again
           >
-            <RotateCcw size={17} /> Урих
+            <RotateCcw size={17} /> <span lang="en">Invite</span>
           </button>
         )}
       </section>

@@ -6,6 +6,7 @@ import {giveWords, type WordSet} from '../lib/english';
 import {useLive} from '../lib/live';
 import {nameHas} from '../lib/nameSearch';
 import type {Pack} from '../lib/wordPacks';
+import {useAllUsers} from '../lib/students';
 
 type Packs = typeof import('../lib/wordPacks');
 
@@ -317,7 +318,7 @@ function PacksSheet({uid, admin, have, onClose}: {uid: string; admin: boolean; h
 
 /** The teacher picks students (not teachers, not closed accounts): by class, or by name or login name. */
 function Students({picked, onPick}: {picked: Set<string>; onPick: (s: Set<string>) => void}) {
-  const users = useLive('users', (v) => (v ?? {}) as Record<string, User | null>);
+  const users = useAllUsers() as Record<string, User | null> | null;
   const admins = useLive('admins', (v) => (v ?? {}) as Record<string, unknown>);
   const classes = useClasses();
   const [cls, setCls] = useState('');

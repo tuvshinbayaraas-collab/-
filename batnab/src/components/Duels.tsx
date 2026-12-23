@@ -32,8 +32,8 @@ const TONE: Record<string, string> = {win: 'bg-green-500/15 text-green-300', los
 
 /**
  * On /games, for a student: duels with classmates, as short as it can be. One row (title, the tally or a line about it,
- * «Урих») when there are none. Invitations first (play or turn down), then the ones under way, then the last results in a
- * fold (shut: they are history, and the tally above them says how they went). «Урих» picks a classmate and a game. Only
+ * «Invite») when there are none. Invitations first (play or turn down), then the ones under way, then the last results in a
+ * fold (shut: they are history, and the tally above them says how they went). «Invite» picks a classmate and a game. Only
  * reads, until a button is pressed. A classmate's name or the tally not yet in is a pulse.
  */
 export default function DuelSection() {
@@ -76,7 +76,7 @@ export default function DuelSection() {
           )}
         </div>
         <button type="button" onClick={() => setPicking(true)} className="btn btn-quiet shrink-0" data-duel-new>
-          Урих
+          <span lang="en">Invite</span>
         </button>
       </div>
       {/* The lists stay in place while they empty, so a row leaving (an invitation turned down) can fade out. */}
@@ -174,7 +174,7 @@ function Row({d, me, st, rival, note, hot, tone}: {d: Duel; me: string; st: Duel
 }
 
 /**
- * Picking a classmate and a game, then the duel's page (where the challenger can play first). With nobody chosen «Урих» looks
+ * Picking a classmate and a game, then the duel's page (where the challenger can play first). With nobody chosen «Invite» looks
  * quiet (not greyed out) and, pressed, says what is missing; it is disabled only while the invitation is on its way.
  */
 export function ChallengeSheet({me, roster, onClose, game: first, to}: {me: string; roster: Record<string, string> | null; onClose: () => void; game?: GameId; to?: string}) {
@@ -269,7 +269,7 @@ export function ChallengeSheet({me, roster, onClose, game: first, to}: {me: stri
         className={`btn mt-4 w-full ${who ? 'btn-main' : 'btn-quiet'}`}
         data-duel-send
       >
-        {busy ? <Loader2 size={18} className="animate-spin motion-reduce:animate-none" /> : <Swords size={18} />} Урих
+        {busy ? <Loader2 size={18} className="animate-spin motion-reduce:animate-none" /> : <Swords size={18} />} <span lang="en">Invite</span>
       </button>
     </Sheet>
   );

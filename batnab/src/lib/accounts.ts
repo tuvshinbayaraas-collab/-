@@ -17,6 +17,7 @@ import {gamePathsOf} from './games';
 import {duelPathsOf} from './duels';
 import {pollPathsOf} from './polls';
 import {leadPathsOf, outOfClass} from './lead';
+import {changed} from './students';
 
 /**
  * Creates a student's sign-in account and profile (in `classId`, if given). The account is created in a second, throwaway Firebase app so
@@ -47,20 +48,23 @@ export async function createStudent(name: string, username: string, password: st
       if ((await get(ref(db, `users/${uid}/username`))).exists()) throw e;
     }
     await signOut(a);
-    await set(ref(db, `users/${uid}`), {username, name, createdAt: serverTimestamp(), ...(classId ? {class: classId} : {})});
+    await update(ref(db), {...changed([uid], 'u'), [`users/${uid}`]: {username, name, createdAt: serverTimestamp(), ...(classId ? {class: classId} : {})}});
     return uid;
   } finally {
     await deleteApp(app).catch(() => {});
   }
 }
 
-export const renameStudent = (uid: string, name: string) => set(ref(db, `users/${uid}/name`), name.trim().replace(/\s+/g, ' ').slice(0, 60));
-export const setBlocked = (uid: string, blocked: boolean) => set(ref(db, `users/${uid}/disabled`), blocked || null);
+/** A part of a student's record changed by the teacher (with the student's new mark, lib/students). */
+const put = (uid: string, key: string, v: unknown) => update(ref(db), {...changed([uid], 'u'), [`users/${uid}/${key}`]: v});
+export const renameStudent = (uid: string, name: string) => put(uid, 'name', name.trim().replace(/\s+/g, ' ').slice(0, 60));
+export const setBlocked = (uid: string, blocked: boolean) => put(uid, 'disabled', blocked || null);
 /** «Ангийн дарга» on or off; taken off, the class leader's frame and banner (lib/frames, lib/banners) go with it. */
 export async function setLead(uid: string, lead: boolean) {
-  if (lead) return set(ref(db, `users/${uid}/lead`), true);
+  if (lead) return put(uid, 'lead', true);
   const [frame, banner] = await Promise.all(['frame', 'banner'].map(async (k) => (await get(ref(db, `users/${uid}/${k}`)).catch(() => null))?.val()));
   return update(ref(db), {
+    ...changed([uid], 'u'),
     [`users/${uid}/lead`]: null,
     // (So that being made a leader again says «… нээгдлээ» again.)
     [`users/${uid}/prefs/unlocked/lead`]: null,
@@ -83,6 +87,7 @@ export async function deleteStudent(uid: string) {
   const polls = Object.keys((pollsNow ?? {}) as Record<string, unknown>);
   return update(ref(db), {
     [`users/${uid}`]: null,
+    [`fresh/${uid}`]: null,
     [`results/${uid}`]: null,
     [`questions/${uid}`]: null,
     [`topicProgress/${uid}`]: null,
@@ -109,7 +114,7 @@ export async function deleteStudent(uid: string) {
 }
 export const deleteResult = (uid: string, test: string, id: string) => set(ref(db, `results/${uid}/${test}/${id}`), null);
 /** The teacher takes a student's photo down (from the leaderboard podium too; their frame stays). */
-export const removePhoto = (uid: string) => update(ref(db), {[`users/${uid}/photo`]: null, [`pub/${uid}/photo`]: null});
+export const removePhoto = (uid: string) => update(ref(db), {...changed([uid], 'u'), [`users/${uid}/photo`]: null, [`pub/${uid}/photo`]: null});
 
 function me() {
   const uid = auth.currentUser?.uid;
