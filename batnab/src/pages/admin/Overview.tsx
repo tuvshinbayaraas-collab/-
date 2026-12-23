@@ -325,6 +325,12 @@ function ClassTable({data}: {data: AdminData}) {
   );
 }
 
+/** A row of tabs that runs off a phone's side opens with the picked one in the middle of it. */
+const inView = (row: HTMLElement | null) => {
+  const on = row?.querySelector<HTMLElement>('[aria-current]');
+  if (row && on) row.scrollLeft = on.offsetLeft - row.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+};
+
 type View = 'summary' | 'questions' | 'students' | 'copies';
 const VIEWS: [View, string][] = [
   ['summary', 'Тойм'],
@@ -353,13 +359,13 @@ function TestDetail({report}: {report: TestReport}) {
           <Link href="/admin?tab=overview" aria-label="Бүх тест" title="Бүх тест" className="hit shrink-0 rounded-full p-1.5 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
             <ArrowLeft size={18} />
           </Link>
-          <div className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
+          <div ref={inView} className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
             {TESTS.map((t) => (
               <Link
                 key={t.id}
                 href={href(t.id)}
                 aria-current={t.id === info.id ? 'page' : undefined}
-                className={`shrink-0 rounded-full px-3 py-1 text-sm font-medium ${t.id === info.id ? 'bg-neutral-100 text-neutral-900' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
+                className={`flex shrink-0 items-center rounded-full px-3 py-1 text-sm font-medium ${t.id === info.id ? 'bg-neutral-100 text-neutral-900' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
               >
                 {t.title}
               </Link>
@@ -373,7 +379,7 @@ function TestDetail({report}: {report: TestReport}) {
               href={href(info.id, v)}
               role="tab"
               aria-selected={view === v}
-              className={`rounded-full py-1.5 text-center ${view === v ? 'bg-neutral-700 text-neutral-50' : 'text-neutral-400 hover:text-neutral-200'}`}
+              className={`flex flex-wrap items-center justify-center rounded-full py-1.5 text-center ${view === v ? 'bg-neutral-700 text-neutral-50' : 'text-neutral-400 hover:text-neutral-200'}`}
             >
               {label}
               {v === 'students' && <span className="ml-1 text-xs text-neutral-400">{rows.length}</span>}

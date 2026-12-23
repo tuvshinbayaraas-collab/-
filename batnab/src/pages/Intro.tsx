@@ -4,7 +4,9 @@
 import {ArrowLeft, ArrowRight, Check, Flame, FlaskConical, Moon, Presentation, Sun, X} from 'lucide-react';
 import {useEffect, useRef, useState, type ReactNode} from 'react';
 import {LogoMark} from '../components/Logo';
+import {rest} from '../lib/connection';
 import {Link} from '../lib/router';
+import {useSession} from '../lib/session';
 import {useSettings} from '../lib/settings';
 import {applyTheme, lightSupported, useTheme} from '../lib/theme';
 import {testInfo} from '../tests';
@@ -15,6 +17,10 @@ export default function Intro() {
   const settings = useSettings();
   // (Тест 1.А until the settings come, as it is unless the teacher changed it: the buttons don't move about.)
   const trial = testInfo(settings ? settings.trial : '1A');
+  // (A visitor needs only the settings from the database.)
+  const {ready, user} = useSession();
+  const visitor = ready && !user && !!settings;
+  useEffect(() => (visitor ? rest() : undefined), [visitor]);
   const [at, setAt] = useState<number | null>(null);
   const showing = at !== null;
 

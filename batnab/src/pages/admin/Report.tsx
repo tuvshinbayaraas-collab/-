@@ -36,7 +36,7 @@ const nameless = (data: AdminData): AdminData => ({
  * (?view=parents) each student's own sheet (./ParentSheets). «Нэр нуух» is for the class's tables on a screen before the
  * parents: nobody's name is on them, on paper either, till it is pressed again (kept for this tab, so a reload shows none).
  */
-export default function Report({data, picked}: {data: AdminData; picked: string}) {
+export default function Report({data, all, picked}: {data: AdminData; all: AdminData; picked: string}) {
   const {query} = useLocation();
   const classes = useClasses();
   const [hidden, setHidden] = useState(wasNameless);
@@ -87,7 +87,7 @@ export default function Report({data, picked}: {data: AdminData; picked: string}
           <OneTaskReport data={shown} picked={picked} name={name} id={task} />
         </>
       ) : parents ? (
-        <ParentSheets data={data} />
+        <ParentSheets data={data} everyone={all} />
       ) : tasks ? (
         <TasksReport data={shown} picked={picked} name={name} />
       ) : (

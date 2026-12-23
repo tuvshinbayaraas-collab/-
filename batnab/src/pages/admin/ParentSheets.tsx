@@ -1,7 +1,7 @@
 // The report's «Эцэг эхэд» (/admin/report?view=parents): one student on a sheet, for their own parents, so nobody else's marks
 // are on it. One at a time on the screen (?s={uid}), or everyone's one after another (?s=all); both print.
 import {ArrowLeft, ArrowRight} from 'lucide-react';
-import {useEffect, type ReactNode} from 'react';
+import {Fragment, useEffect, type ReactNode} from 'react';
 import Loading from '../../components/Loading';
 import {useClasses} from '../../lib/classes';
 import {useAllStats} from '../../lib/english';
@@ -11,9 +11,11 @@ import {useLive} from '../../lib/live';
 import {formatDate} from '../../lib/results';
 import {Link, navigate, useLocation} from '../../lib/router';
 import {dayKey} from '../../lib/stats';
+import {testInfo} from '../../tests';
 import {dayLabel, useNow} from '../../lib/time';
 import {useAllMarks, useAllProgress, useTopics, type Progress} from '../../lib/topics';
 import {weekStart} from '../../lib/week';
+import {forClass} from './Classes';
 import {gradeOf, mean, type AdminData, type Student} from './data';
 import {Bar, isDone, useTaskRows, WORDS, type Row} from './TaskReport';
 import {pctOf, topicScores, useAllTopicKeys} from './WeakTopics';
@@ -36,8 +38,12 @@ interface Sheet {
   topics: {id: string; title: string; pct: number}[];
   /** The tests' mean, a week each, the oldest first; the class's beside it. */
   weeks: {at: number; pct: number; cls: number | null}[];
-  /** The last DAYS days: problems answered in each, the oldest first. */
+  /** The newest of those weeks' tests, each with its best score. */
+  tests: {title: string; score: number; total: number}[];
+  /** The last DAYS days: problems answered in each (this week's tests too), the oldest first. */
   days: number[];
+  /** Tests of an earlier week within those days: kept by the week, so their days aren't known. */
+  undated: boolean;
   words: number;
 }
 
@@ -84,7 +90,9 @@ function useSheets(data: AdminData): Sheet[] | null {
         .sort(([x], [y]) => x - y)
         .slice(-WEEKS)
         .map(([at, pct]) => ({at, pct, cls: classMean(profile.class, at)})),
-      days: daysOf(progress[uid], stats[uid]?.days, now),
+      tests: testsOf(uid, data, history[uid], now),
+      days: daysOf(progress[uid], stats[uid]?.days, data.results.filter((r) => r.uid === uid), now),
+      undated: Object.keys(history[uid] ?? {}).some((w) => Number(w) > now - DAYS * DAY),
       words: words[uid]?.learned ?? 0,
     };
   });
@@ -107,21 +115,39 @@ function weeksOf(uid: string, data: AdminData, history: History | undefined, now
   return out;
 }
 
-/** Problems answered on each of the last DAYS days: the topics' and the daily practice's. */
-function daysOf(progress: Progress | undefined, practice: Record<string, number> | undefined, now: number) {
+/** The newest week with a graded test: each of its tests with the best score. */
+function testsOf(uid: string, data: AdminData, history: History | undefined, now: number): Sheet['tests'] {
+  const best = new Map<string, {score: number; total: number}>();
+  for (const r of data.results) {
+    const g = r.uid === uid && r.at >= weekStart(now) ? gradeOf(r, data.keys) : null;
+    if (g && (best.get(r.test)?.score ?? -1) < g.score) best.set(r.test, {score: g.score, total: g.total});
+  }
+  if (!best.size) {
+    const weeks = Object.entries(history ?? {}).sort(([x], [y]) => Number(y) - Number(x));
+    const last = weeks.find(([, tests]) => Object.values(tests ?? {}).some((v) => typeof v.score === 'number'));
+    for (const [test, v] of Object.entries(last?.[1] ?? {})) if (typeof v.score === 'number') best.set(test, {score: v.score, total: v.total});
+  }
+  return [...best].map(([test, g]) => ({title: (testInfo(test)?.title ?? test).replace('Тест ', ''), ...g})).sort((x, y) => x.title.localeCompare(y.title, 'mn'));
+}
+
+/** Problems answered on each of the last DAYS days: the topics', the daily practice's and this week's tests'. */
+function daysOf(progress: Progress | undefined, practice: Record<string, number> | undefined, results: AdminData['results'], now: number) {
   const n = new Map<string, number>();
   const from = now - (DAYS + 1) * DAY;
   for (const topic of Object.values(progress ?? {})) for (const {at} of Object.values(topic ?? {})) if (at > from) n.set(dayKey(at), (n.get(dayKey(at)) ?? 0) + 1);
+  for (const r of results) n.set(dayKey(r.at), (n.get(dayKey(r.at)) ?? 0) + 1);
   for (const [day, c] of Object.entries(practice ?? {})) n.set(day, (n.get(day) ?? 0) + (Number(c) || 0));
   return Array.from({length: DAYS}, (_, i) => n.get(dayKey(now - (DAYS - 1 - i) * DAY)) ?? 0);
 }
 
-export default function ParentSheets({data}: {data: AdminData}) {
+export default function ParentSheets({data, everyone}: {data: AdminData; everyone: AdminData}) {
   const {query} = useLocation();
-  const sheets = useSheets(data);
   const want = query.get('s') ?? '';
   const all = want === 'all';
-  const at = sheets ? Math.max(0, sheets.findIndex((s) => s.student.uid === want)) : 0;
+  // (From a student's page while another class is picked: that student's own class, never someone else's sheet.)
+  const far = !want || all || data.students.some((s) => s.uid === want) ? undefined : everyone.students.find((s) => s.uid === want);
+  const sheets = useSheets(far ? forClass(everyone, far.profile.class ?? '') : data);
+  const at = sheets && want && !all ? sheets.findIndex((s) => s.student.uid === want) : 0;
   const one = sheets?.[at];
   // (The name a saved PDF gets.)
   const title = !one ? '' : all ? `${one.cls} сурагч бүрийн дүн` : `${one.student.profile.name} ${one.cls}`.trim();
@@ -134,7 +160,7 @@ export default function ParentSheets({data}: {data: AdminData}) {
     };
   }, [title]);
   if (!sheets) return <Loading small />;
-  if (!one) return <p className="text-neutral-400">Энэ ангид сурагч алга.</p>;
+  if (!one) return <p className="text-neutral-400">{want && !all ? 'Энэ сурагч олдсонгүй. Бүртгэл нь хаагдсан байж болно.' : 'Энэ ангид сурагч алга.'}</p>;
   const href = (s: string) => `/admin/report?view=parents&s=${s}`;
   const step = 'grid h-11 w-11 shrink-0 place-items-center rounded-full bg-neutral-900 text-neutral-200 hover:bg-neutral-800';
   const to = (i: number) => sheets[(i + sheets.length) % sheets.length].student;
@@ -177,7 +203,7 @@ export default function ParentSheets({data}: {data: AdminData}) {
 const soft = 'text-neutral-400 print:text-neutral-600';
 
 function SheetCard({s}: {s: Sheet}) {
-  const {student, tasks, weeks, days, topics} = s;
+  const {student, tasks, weeks, tests, days, topics} = s;
   const done = tasks.filter((t) => isDone(t.row)).length;
   const total = tasks.reduce((n, t) => n + t.row.total, 0);
   const count = tasks.reduce((n, t) => n + t.row.count, 0);
@@ -189,7 +215,8 @@ function SheetCard({s}: {s: Sheet}) {
     .reverse();
   const last = weeks[weeks.length - 1];
   // One page of paper each: with many assignments everything is printed smaller, and the lines for notes go.
-  const fit = tasks.length > 12 ? 'print:[zoom:0.68]' : tasks.length > 9 ? 'print:[zoom:0.75]' : tasks.length > 5 ? 'print:[zoom:0.88]' : '';
+  const many = tasks.length > 5;
+  const fit = tasks.length > 12 ? 'print:[zoom:0.68]' : tasks.length > 9 ? 'print:[zoom:0.75]' : many ? 'print:[zoom:0.88]' : tasks.length > 2 ? 'print:[zoom:0.94]' : '';
   return (
     <article data-parent-sheet={student.uid} className={`break-after-page rounded-2xl bg-neutral-900 p-4 last:break-after-auto sm:p-6 print:rounded-none print:bg-white print:p-0 ${fit}`}>
       <header className="border-b border-neutral-700 pb-3 print:border-neutral-400">
@@ -198,7 +225,7 @@ function SheetCard({s}: {s: Sheet}) {
       </header>
       <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-3 print:grid-cols-3">
         <Fact label="Даалгавар" value={tasks.length ? `${done}/${tasks.length}` : '—'} more={!tasks.length ? 'өгөөгүй байна' : total ? `дуусгасан, ${count}/${total} бодлого бодсон` : 'дуусгасан'} />
-        <Fact label="Эхний удаадаа зөв" value={s.judged ? `${pctOf(s.right, s.judged)}%` : '—'} more={s.judged ? `${s.judged} бодлогоос ${s.right}` : 'бодлого бодоогүй байна'} />
+        <Fact label="Эхний удаадаа зөв" value={s.judged >= ENOUGH ? `${pctOf(s.right, s.judged)}%` : '—'} more={!s.judged ? 'бодлого бодоогүй байна' : s.judged < ENOUGH ? `${s.judged} л бодлого бодсон` : `${s.judged} бодлогоос ${s.right}`} />
         <Fact label="Хичээллэсэн өдөр" value={`${active}`} more={`сүүлийн ${DAYS} өдрөөс`} />
       </dl>
       <Part title="Даалгавар">
@@ -250,6 +277,19 @@ function SheetCard({s}: {s: Sheet}) {
               <p className={`mt-2 text-sm ${soft}`}>
                 Долоо хоног бүрийн дундаж.{last.cls !== null && ` Сүүлийнх нь ${Math.round(last.pct)}%, ангийн дундаж ${Math.round(last.cls)}%.`}
               </p>
+              {tests.length > 0 && (
+                <p className="mt-1 text-sm">
+                  Сүүлд өгсөн тест:{' '}
+                  {tests.map((t, i) => (
+                    <Fragment key={t.title}>
+                      <span className="whitespace-nowrap tabular-nums">
+                        {t.title} {t.score}/{t.total}
+                      </span>
+                      {i < tests.length - 1 && ', '}
+                    </Fragment>
+                  ))}
+                </p>
+              )}
             </>
           ) : (
             <p className={`text-sm ${soft}`}>Тест өгөөгүй байна.</p>
@@ -262,7 +302,7 @@ function SheetCard({s}: {s: Sheet}) {
             ))}
           </div>
           <p className={`mt-1.5 text-sm ${soft}`}>
-            Будсан нь бодлого бодсон өдөр, баруун захынх нь өнөөдөр.{s.words > 0 && ` Англи хэлний ${s.words} үг сурсан.`}
+            Будсан нь бодлого бодсон өдөр, баруун захынх нь өнөөдөр.{s.undated && ' Өмнөх долоо хоногуудын тестийн өдөр ороогүй.'}{s.words > 0 && ` Англи хэлний ${s.words} үг сурсан.`}
           </p>
         </Part>
       </div>
@@ -274,7 +314,7 @@ function SheetCard({s}: {s: Sheet}) {
           </div>
         </Part>
       )}
-      {!fit && (
+      {!many && (
         <div className="mt-4 hidden print:block">
           <p className="text-sm font-semibold">Тэмдэглэл</p>
           <div className="mt-7 border-b border-neutral-400" />

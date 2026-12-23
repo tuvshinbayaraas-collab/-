@@ -1181,7 +1181,7 @@ function Results({topic, answers, data, focus, onOpen, onMissed, go}: {topic: To
                   disabled={!r.done}
                   aria-label="Дахин бодуулах"
                   title="Дахин бодуулах"
-                  className={icon}
+                  className={`${icon} disabled:invisible`}
                 >
                   <RotateCcw size={15} />
                 </button>

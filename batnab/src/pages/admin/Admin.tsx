@@ -140,7 +140,7 @@ export default function Admin({student, topic, report}: {student?: string; topic
           ) : student ? (
             <StudentDetail uid={student} data={all} />
           ) : report ? (
-            <Report data={data} picked={picked} />
+            <Report data={data} all={all} picked={picked} />
           ) : topic ? (
             <TopicEditor id={topic} data={data} />
           ) : tab === 'tasks' ? (

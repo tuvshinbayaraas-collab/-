@@ -232,7 +232,8 @@ const squeezed = (page) =>
 async function teacherPhoneFlow(b, o) {
   const p = await login(b, 'chkt', devices['Pixel 7'], 'dark');
   const [small, tight] = [[], []];
-  for (const u of [...TABS.map((t) => `/admin?tab=${t}`), `/admin/student/${o.A.localId}`, '/admin/topic/CHK', '/admin/report', '/live']) {
+  await seedResults(o);
+  for (const u of [...TABS.map((t) => `/admin?tab=${t}`), ...['', '&view=questions', '&view=students', '&view=copies'].map((v) => `/admin?tab=overview&test=8A${v}`), '/admin?tab=overview&test=1A', `/admin/student/${o.A.localId}`, '/admin/topic/CHK', '/admin/topic/CHK?results', '/admin/report', '/live']) {
     await p.goto(B + u);
     await p.locator('main h1').first().waitFor({timeout: 15000});
     await until(() => p.locator('main .animate-spin').count(), (n) => !n, 8000);
@@ -247,6 +248,13 @@ async function teacherPhoneFlow(b, o) {
     }
     await p.setViewportSize({width: 412, height: 839});
   }
+  await p.goto(`${B}/admin?tab=overview&test=8A`);
+  const picked = p.locator('main a[aria-current=page]', {hasText: 'Тест 8.А'});
+  await picked.waitFor({timeout: 15000});
+  await sleep(300);
+  const at = await picked.boundingBox();
+  check('flow: teacher on a phone: the picked test is in view among the tests', !!at && at.x >= 0 && at.x + at.width <= 412, JSON.stringify(at));
+  await clearResults(o);
   check('flow: teacher on a phone: no tap under 44px on any of the pages', !small.length, small.slice(0, 12).join('; '));
   check('flow: teacher on a phone: no text squeezed into a narrow column', !tight.length, tight.slice(0, 12).join('; '));
   const said = [];
@@ -4313,6 +4321,25 @@ async function studentsFlow(b, o) {
 // the trial test's button works, both looks, 320px and 200% text; on a computer «Дэлгэцэд үзүүлэх» shows it a part at a time
 // over the whole screen, each part fitting it, turned by the arrows and a clicker, closed by Esc with the text's size put back.
 async function introFlow(b, o) {
+  // A room of parents opens it at once: each lets go of the database once it has the settings, nothing says «no internet», and
+  // the next page takes the connection again.
+  {
+    const c = await b.newContext(devices['Pixel 7']);
+    const p = await c.newPage();
+    const socks = [];
+    p.on('websocket', (w) => /:9000/.test(w.url()) && socks.push(w));
+    await p.goto(`${B}/eej`);
+    await p.locator('[data-intro] h1').waitFor();
+    const shut = await until(async () => socks.length > 0 && socks.every((w) => w.isClosed()), Boolean, 12000);
+    await sleep(8000);
+    const still = socks.every((w) => w.isClosed());
+    const said = await textOf(p.locator('body'));
+    await p.locator('main a[href^="/test/"]').first().click();
+    await p.locator('main h1, main h2').first().waitFor({timeout: 15000});
+    const again = await until(async () => socks.some((w) => !w.isClosed()), Boolean, 8000);
+    check('flow: /eej: a visitor holds no database connection once the page is there, and the test takes one again', shut && still && again && !/интернэт|холболт/i.test(said), JSON.stringify({shut, still, again, n: socks.length, said: said.slice(0, 200)}));
+    await c.close();
+  }
   const errs = [];
   const linked = (p) => p.locator('a[href*="eej"], a[href="/about"], [data-intro]').count();
   for (const look of ['light', 'dark']) {
@@ -4567,7 +4594,7 @@ async function parentsFlow(b, o) {
     check('flow: parents: a student\'s own sheet: one on the page, no one else on it', (await sheet.count()) === 1 && !others.length && t.url().endsWith(`&s=${uid}`), JSON.stringify({others, url: t.url()}));
     check(
       'flow: parents: the sheet: homework, the weeks of tests with the class\'s mean, the days',
-      /0\/2 дуусгасан, 2\/6 бодлого бодсон/.test(text) && /Дутуу , ?1\/3 бодсон/.test(text.replace('Дутуу,', 'Дутуу ,')) && /50%.*80%/.test(text) && /Сүүлийнх нь 80%, ангийн дундаж 50%/.test(text) && /Хичээллэсэн өдөр [1-9] /.test(text),
+      /0\/2 дуусгасан, 2\/6 бодлого бодсон/.test(text) && /Дутуу , ?1\/3 бодсон/.test(text.replace('Дутуу,', 'Дутуу ,')) && /50%.*80%/.test(text) && /Сүүлийнх нь 80%, ангийн дундаж 50%/.test(text) && /Сүүлд өгсөн тест: 1\.А 24\/30/.test(text) && /Хичээллэсэн өдөр [1-9] /.test(text),
       text,
     );
     const titled = await t.title();
@@ -4577,6 +4604,19 @@ async function parentsFlow(b, o) {
     await t.goBack();
     const back = await until(() => sheet.first().getAttribute('data-parent-sheet').catch(() => ''), (v) => v === uid, 6000);
     check('flow: parents: on to the next student and back; the student\'s name for the saved PDF', next !== uid && back === uid && titled === `${name} 11_1`, JSON.stringify({next, back, titled, lone: lone.slice(0, 80)}));
+    // Another class picked, and a uid nobody has: the student asked for, or no sheet at all; never someone else's.
+    const other = o.C.localId;
+    const theirs = await owner('GET', `users/${other}/name`);
+    await t.locator('button', {hasText: '11_1'}).first().click();
+    await t.goto(`${B}/admin/report?view=parents&s=${other}`);
+    const got = await until(() => sheet.first().getAttribute('data-parent-sheet').catch(() => ''), Boolean, 15000);
+    const gotText = await textOf(sheet.first());
+    await t.goto(`${B}/admin/report?view=parents&s=nobody`);
+    const nobody = await until(() => textOf(t.locator('main')), (v) => /олдсонгүй/.test(v), 15000);
+    check('flow: parents: with another class picked, still the student asked for; an unknown one shows nobody\'s sheet', got === other && gotText.startsWith(theirs) && /олдсонгүй/.test(nobody) && !(await sheet.count()), JSON.stringify({got, other, gotText: gotText.slice(0, 80), nobody: nobody.slice(-120)}));
+    await t.locator('button', {hasText: 'Бүх анги'}).first().click();
+    await t.goto(`${B}/admin/report?view=parents&s=${uid}`);
+    await pick.waitFor({timeout: 15000});
     await pick.selectOption('all');
     await until(() => sheet.count(), (v) => v > 3, 5000);
     const n = await sheet.count();
