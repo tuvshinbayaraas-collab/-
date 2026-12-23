@@ -190,9 +190,9 @@ function Assignments({data, picked}: {data: AdminData; picked: string}) {
         <Targets value={to} onChange={setTo} />
         {error && <p className="text-sm text-red-400">{error}</p>}
         {note && <p className="text-sm text-green-300">{note}</p>}
-        <button disabled={busy || !chosen || !due} className={primary}>
+        <ReadyButton submit busy={busy} missing={!chosen ? 'Нээлттэй сэдэв алга. Эхлээд «Сэдэв» хэсэгт нэгийг нээгээрэй.' : !due && 'Хугацаагаа оруулаарай.'} className={primary}>
           <ClipboardList size={16} /> {busy ? 'Өгч байна…' : 'Даалгавар өгөх'}
-        </button>
+        </ReadyButton>
       </form>
 
       {!shown.length ? (
@@ -205,6 +205,7 @@ function Assignments({data, picked}: {data: AdminData; picked: string}) {
               return {s, st: assignmentState(a, topics, progress?.[s.uid], data.results.filter((r) => r.uid === s.uid), history?.[s.uid])};
             });
             const done = rows.filter((r) => r.st.done);
+            const begun = rows.filter((r) => !r.st.done && r.st.count > 0).length;
             const over = a.due < now;
             const names = Object.keys(a.classes ?? {}).map((id) => classes.find((c) => c.id === id)?.name).filter(Boolean);
             return (
@@ -217,6 +218,7 @@ function Assignments({data, picked}: {data: AdminData; picked: string}) {
                     </span>
                     <span className={`block text-xs ${over ? 'text-neutral-500' : 'text-neutral-400'}`}>
                       {dayLabel(a.due)} {clock(a.due)} хүртэл · {over ? 'дууссан' : dueLeft(a.due, now)} · {names.length ? names.join(', ') : 'Бүх анги'}
+                      {begun > 0 && ` · ${begun} ${over ? 'дутуу' : 'эхэлсэн'}`}
                     </span>
                   </button>
                   <span className="w-16 shrink-0 text-right">
@@ -250,8 +252,9 @@ function Assignments({data, picked}: {data: AdminData; picked: string}) {
                     </p>
                   );
                 })()}
-                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-neutral-800">
-                  <div className="h-full rounded-full bg-[#3987e5]" style={{width: `${rows.length ? (done.length / rows.length) * 100 : 0}%`}} />
+                {/* Done, then begun (paler), of everyone it is for. */}
+                <div aria-hidden className="mt-2 flex h-1.5 gap-0.5 overflow-hidden rounded-full bg-neutral-800">
+                  {[done.length, begun].map((n, i) => n > 0 && <span key={i} className={`bg-[#3987e5] ${i ? 'opacity-45' : ''}`} style={{width: `${(n / rows.length) * 100}%`}} />)}
                 </div>
                 {open === a.id && (
                   <div className="mt-3">
