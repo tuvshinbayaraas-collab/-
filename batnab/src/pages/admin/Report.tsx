@@ -2,15 +2,13 @@ import {ArrowLeft, Eye, EyeOff, Printer} from 'lucide-react';
 import {useState} from 'react';
 import {useAllQuestions} from '../../lib/classroom';
 import {useClasses} from '../../lib/classes';
-import type {History} from '../../lib/history';
 import {percent} from '../../lib/keys';
-import {forClass, useLive} from '../../lib/live';
+import {forClass} from '../../lib/live';
 import {formatDate} from '../../lib/results';
 import {Link, useLocation} from '../../lib/router';
-import type {Stats} from '../../lib/stats';
 import {useAllMarks, useAllProgress, useTopics} from '../../lib/topics';
 import {TESTS} from '../../tests';
-import {gradeOf, mean, type AdminData} from './data';
+import {gradeOf, mean, useAllDays, useAllHistory, type AdminData} from './data';
 import {cell, OneTaskReport, TasksReport, useTaskRows} from './TaskReport';
 import {pctOf, topicScores, useAllTopicKeys} from './WeakTopics';
 import ParentSheets from './ParentSheets';
@@ -103,8 +101,8 @@ function ClassReport({data, name}: {data: AdminData; name: string}) {
   const keys = useAllTopicKeys();
   const marks = useAllMarks();
   const tasks = useTaskRows(data);
-  const history = useLive('history', (v) => (v ?? {}) as Record<string, History>);
-  const stats = useLive('stats', (v) => (v ?? {}) as Record<string, Partial<Stats>>);
+  const history = useAllHistory();
+  const stats = useAllDays();
   const questions = useAllQuestions();
   if (!topics || !progress || !keys || !marks || !tasks || !history || !stats) return <Loading small />;
 

@@ -6,17 +6,22 @@ import {awardEnglishMedals, seasonStart} from '../../lib/englishBoard';
 import {awardGameMedals, roundStart} from '../../lib/games';
 import {db} from '../../lib/firebase';
 import {sigOf} from '../../lib/keptLive';
-import {useSignIns} from '../../lib/live';
+import {sharedLive, useSignIns} from '../../lib/live';
 import {choiceAt, grade, percent, type Grade} from '../../lib/keys';
 import {compare, finishedWeeks, medalData, parseWeek, publicName, pubOf, weekKey, weekMedals, type Entry} from '../../lib/leaderboard';
 import {entryOf} from '../../lib/people';
 import {archiveOps, type History} from '../../lib/history';
 import {flatten, type Result} from '../../lib/results';
 import type {Profile} from '../../lib/session';
+import type {Stats} from '../../lib/stats';
 import {useSettings} from '../../lib/settings';
 import {readUser, staleUsers, useAllUsers} from '../../lib/students';
 import {inThisWeek, weekStart} from '../../lib/week';
 import {TESTS, testInfo, type TestInfo} from '../../tests';
+
+/** The class's weeks before and its days of practice, for the report: read once, so its tabs also open while the internet is gone. */
+export const useAllHistory = sharedLive('history', (v) => (v ?? {}) as Record<string, History>, {}).use;
+export const useAllDays = sharedLive('stats', (v) => (v ?? {}) as Record<string, Partial<Stats>>, {}).use;
 
 /** Where the class leaders' things were kept before: the teacher's page clears them away. */
 const LEGACY = ['doneBy', 'doneCount', 'helpAnswers'];

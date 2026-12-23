@@ -1,13 +1,12 @@
 // The report's «Эцэг эхэд» (/admin/report?view=parents): one student on a sheet, for their own parents, so nobody else's marks
 // are on it. One at a time on the screen (?s={uid}), or everyone's one after another (?s=all); both print.
-import {ArrowLeft, ArrowRight} from 'lucide-react';
-import {Fragment, useEffect, type ReactNode} from 'react';
+import {ArrowLeft, ArrowRight, Send} from 'lucide-react';
+import {Fragment, useEffect, useState, type ReactNode} from 'react';
 import Loading from '../../components/Loading';
 import {useClasses} from '../../lib/classes';
 import {useAllStats} from '../../lib/english';
 import type {History} from '../../lib/history';
 import {percent} from '../../lib/keys';
-import {useLive} from '../../lib/live';
 import {formatDate} from '../../lib/results';
 import {Link, navigate, useLocation} from '../../lib/router';
 import {dayKey} from '../../lib/stats';
@@ -16,7 +15,7 @@ import {dayLabel, useNow} from '../../lib/time';
 import {useAllMarks, useAllProgress, useTopics, type Progress} from '../../lib/topics';
 import {weekStart} from '../../lib/week';
 import {forClass} from './Classes';
-import {gradeOf, mean, type AdminData, type Student} from './data';
+import {gradeOf, mean, useAllDays, useAllHistory, type AdminData, type Student} from './data';
 import {Bar, isDone, useTaskRows, WORDS, type Row} from './TaskReport';
 import {pctOf, topicScores, useAllTopicKeys} from './WeakTopics';
 
@@ -56,8 +55,8 @@ function useSheets(data: AdminData): Sheet[] | null {
   const keys = useAllTopicKeys();
   const marks = useAllMarks();
   const tasks = useTaskRows(data);
-  const history = useLive('history', (v) => (v ?? {}) as Record<string, History>);
-  const stats = useLive('stats', (v) => (v ?? {}) as Record<string, {days?: Record<string, number>}>);
+  const history = useAllHistory();
+  const stats = useAllDays();
   const words = useAllStats(true);
   if (!classes || !topics || !progress || !keys || !marks || !tasks || !history || !stats || !words) return null;
   const students = data.students.filter((s) => !s.profile.disabled);
@@ -177,7 +176,7 @@ export default function ParentSheets({data, everyone}: {data: AdminData; everyon
           aria-label="Сурагч"
           value={all ? 'all' : one.student.uid}
           onChange={(e) => navigate(href(e.target.value))}
-          className="min-h-11 min-w-0 max-w-full flex-1 rounded-xl border border-neutral-700 bg-neutral-900 px-3 sm:max-w-xs"
+          className="min-h-11 min-w-0 max-w-full flex-1 basis-[160px] rounded-xl border border-neutral-700 bg-neutral-900 px-3 sm:max-w-xs"
         >
           {sheets.map((s) => (
             <option key={s.student.uid} value={s.student.uid}>
@@ -191,6 +190,7 @@ export default function ParentSheets({data, everyone}: {data: AdminData; everyon
             <ArrowRight size={18} />
           </Link>
         )}
+        {!all && <SendButton key={one.student.uid} text={messageOf(one)} />}
         <p className="w-full text-sm text-neutral-400">{all ? 'Хэвлэхэд сурагч бүр тусдаа хуудсанд гарна.' : 'Зөвхөн энэ сурагчийн дүн. Бүгдийг нэг дор хэвлэх бол «Бүх сурагч»-ийг сонго.'}</p>
       </div>
       {(all ? sheets : [one]).map((s) => (
@@ -200,6 +200,69 @@ export default function ParentSheets({data, everyone}: {data: AdminData; everyon
   );
 }
 
+/** «12.24», without the weekday. */
+const day = (at: number) => dayLabel(at).replace(/ \(.*/, '');
+
+/** The sheet as a message, for a parent who couldn't come. */
+function messageOf({student, cls, tasks, right, judged, topics, weeks, tests, days}: Sheet) {
+  const last = weeks[weeks.length - 1];
+  const {good, weak} = goodAndWeak(topics);
+  return [
+    `${student.profile.name}${cls ? `, ${cls} анги` : ''}. Математикийн дүн, ${formatDate(Date.now()).split(' ')[0]}`,
+    '',
+    tasks.length ? `Даалгавар: ${tasks.filter((t) => isDone(t.row)).length}/${tasks.length} дуусгасан` : 'Даалгавар: өгөөгүй байна',
+    ...tasks.map((t) => `• ${t.title} (${day(t.due)} ${t.over ? 'дууссан' : 'хүртэл'}): ${WORDS[t.row.state].toLowerCase()}${t.row.count > 0 && !isDone(t.row) ? `, ${t.row.count}/${t.row.total} бодсон` : ''}`),
+    '',
+    judged >= ENOUGH && `Эхний удаадаа зөв: ${pctOf(right, judged)}% (${judged} бодлогоос ${right})`,
+    last ? `Тестийн дундаж: ${Math.round(last.pct)}% (${day(last.at)})` : 'Тест: өгөөгүй байна',
+    tests.length > 0 && `Сүүлд өгсөн тест: ${tests.map((t) => `${t.title} ${t.score}/${t.total}`).join(', ')}`,
+    `Хичээллэсэн өдөр: сүүлийн ${DAYS} өдрөөс ${days.filter(Boolean).length}`,
+    good.length > 0 && `Сайн байгаа: ${good.map((t) => t.title).join(', ')}`,
+    weak.length > 0 && `Давтах хэрэгтэй: ${weak.map((t) => t.title).join(', ')}`,
+  ]
+    .filter((l) => l !== false)
+    .join('\n');
+}
+
+/** On a phone its own «share» sheet opens (Messenger, a text message); on a computer the text is copied. */
+function SendButton({text}: {text: string}) {
+  const [state, setState] = useState<'' | 'copied' | 'shown'>('');
+  const send = async () => {
+    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+      try {
+        return await navigator.share({text});
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(text);
+      setState('copied');
+    } catch {
+      setState('shown');
+    }
+  };
+  return (
+    <>
+      <button onClick={send} data-send className="flex min-h-11 items-center gap-2 rounded-full bg-neutral-900 px-4 text-sm text-neutral-200 hover:bg-neutral-800">
+        <Send size={16} /> Мессежээр явуулах
+      </button>
+      <span role="status" className="text-sm text-green-300">
+        {state === 'copied' && 'Хуулсан. Мессеждээ буулга.'}
+      </span>
+      {state === 'shown' && <textarea readOnly aria-label="Мессежийн текст" value={text} rows={8} onFocus={(e) => e.target.select()} className="w-full rounded-xl border border-neutral-700 bg-neutral-900 p-3 text-sm" />}
+    </>
+  );
+}
+
+const goodAndWeak = (topics: Sheet['topics']) => ({
+  good: topics.filter((t) => t.pct >= 70).slice(0, 3),
+  weak: topics
+    .filter((t) => t.pct < 50)
+    .slice(-3)
+    .reverse(),
+});
+
 const soft = 'text-neutral-400 print:text-neutral-600';
 
 function SheetCard({s}: {s: Sheet}) {
@@ -208,11 +271,7 @@ function SheetCard({s}: {s: Sheet}) {
   const total = tasks.reduce((n, t) => n + t.row.total, 0);
   const count = tasks.reduce((n, t) => n + t.row.count, 0);
   const active = days.filter(Boolean).length;
-  const good = topics.filter((t) => t.pct >= 70).slice(0, 3);
-  const weak = topics
-    .filter((t) => t.pct < 50)
-    .slice(-3)
-    .reverse();
+  const {good, weak} = goodAndWeak(topics);
   const last = weeks[weeks.length - 1];
   // One page of paper each: with many assignments everything is printed smaller, and the lines for notes go.
   const many = tasks.length > 5;
@@ -270,7 +329,7 @@ function SheetCard({s}: {s: Sheet}) {
                     <span aria-hidden className="mx-auto mt-1 flex h-16 w-6 items-end">
                       <span className="block w-full rounded-t bg-[#3987e5] [print-color-adjust:exact]" style={{height: `${Math.max(3, w.pct)}%`}} />
                     </span>
-                    <span className={`mt-1 block border-t border-neutral-700 pt-1 print:border-neutral-400 ${soft}`}>{dayLabel(w.at).replace(/ \(.*/, '')}</span>
+                    <span className={`mt-1 block border-t border-neutral-700 pt-1 print:border-neutral-400 ${soft}`}>{day(w.at)}</span>
                   </li>
                 ))}
               </ul>

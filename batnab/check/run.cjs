@@ -4604,6 +4604,39 @@ async function parentsFlow(b, o) {
     await t.goBack();
     const back = await until(() => sheet.first().getAttribute('data-parent-sheet').catch(() => ''), (v) => v === uid, 6000);
     check('flow: parents: on to the next student and back; the student\'s name for the saved PDF', next !== uid && back === uid && titled === `${name} 11_1`, JSON.stringify({next, back, titled, lone: lone.slice(0, 80)}));
+    // The sheet as a message: on a computer the text is copied, on a phone its own share sheet opens with it.
+    await t.context().grantPermissions(['clipboard-read', 'clipboard-write'], {origin: B});
+    await t.goto(`${B}/admin/report?view=parents&s=${uid}`);
+    await t.locator('[data-send]').click({timeout: 15000});
+    await t.getByText('Хуулсан. Мессеждээ буулга.').waitFor({timeout: 5000}).catch(() => {});
+    const sent = await t.evaluate(() => navigator.clipboard.readText());
+    const ph = await login(b, 'chkt', devices['Pixel 7'], 'dark');
+    await ph.addInitScript(() => {
+      navigator.share = (d) => ((window.__shared = d.text), Promise.resolve());
+    });
+    await ph.goto(`${B}/admin/report?view=parents&s=${uid}`);
+    await ph.locator('[data-send]').click({timeout: 15000});
+    const wide = (await ph.getByLabel('Сурагч', {exact: true}).boundingBox()).width;
+    const shared = await until(() => ph.evaluate(() => window.__shared ?? ''), Boolean, 5000);
+    check(
+      'flow: parents: the sheet as a message: copied on a computer, shared from a phone, no one else in it',
+      sent.startsWith(name) && /Даалгавар: 0\/2 дуусгасан/.test(sent) && /дутуу, 1\/3 бодсон/.test(sent) && /Тестийн дундаж: 80%/.test(sent) && /1\.А 24\/30/.test(sent) && !/undefined|NaN|false/.test(sent) && !Object.values(mates).some((m) => sent.includes(m)) && shared === sent && wide > 200 && !ph.errs.length,
+      JSON.stringify({sent, same: shared === sent, wide, errs: ph.errs}),
+    );
+    await ph.context().close();
+    // The meeting room's internet gone with the report open: each of its tabs, and the next student, still open.
+    await t.goto(`${B}/admin/report?view=parents&s=${uid}`);
+    await sheet.first().waitFor({timeout: 15000});
+    await t.context().setOffline(true);
+    const kept = {};
+    await t.locator('a[aria-label^="Дараах"]').click();
+    kept.next = await until(() => sheet.first().getAttribute('data-parent-sheet'), (v) => v !== uid, 5000);
+    for (const n of ['Даалгавар', 'Ерөнхий']) {
+      await t.getByRole('navigation', {name: 'Тайлан'}).getByRole('link', {name: n, exact: true}).click();
+      kept[n] = await t.locator('main table').first().waitFor({timeout: 5000}).then(() => true, () => false);
+    }
+    await t.context().setOffline(false);
+    check('flow: parents: without internet the open report still shows every tab and the next student', kept.next !== uid && kept['Даалгавар'] && kept['Ерөнхий'], JSON.stringify(kept));
     // Another class picked, and a uid nobody has: the student asked for, or no sheet at all; never someone else's.
     const other = o.C.localId;
     const theirs = await owner('GET', `users/${other}/name`);
