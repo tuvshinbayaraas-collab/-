@@ -1317,7 +1317,7 @@
         },
         "games": {
           "$game": {
-            ".validate": "$game.matches(/^(sprint|g24|graph|tf|ees)$/) && newData.hasChildren(['lv', 'best'])",
+            ".validate": "$game.matches(/^(sprint|g24|graph|tf|ees|angle)$/) && newData.hasChildren(['lv', 'best'])",
             "lv": {
               ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 5 && newData.val() % 1 === 0"
             },
@@ -1437,12 +1437,13 @@
       "$week": {
         ".validate": "$week.matches(/^[0-9]{13}$/)",
         "$game": {
-          ".validate": "$game.matches(/^(sprint|g24|graph|tf|ees)$/)",
+          ".indexOn": ["cls", "s"],
+          ".validate": "$game.matches(/^(sprint|g24|graph|tf|ees|angle)$/)",
           "$uid": {
             ".write": "auth != null && auth.uid === $uid && root.child('users').child($uid).child('username').exists() && root.child('users').child($uid).child('disabled').val() !== true && (!newData.exists() || ($week === (now - ((now - 144000000) % 1209600000)) + '' && root.child('settings/games').val() !== false && (!data.exists() || newData.child('s').val() >= data.child('s').val())))",
             ".validate": "newData.hasChildren(['s', 'at', 'name'])",
             "s": {
-              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() % 1 === 0 && (($game === 'sprint' && newData.val() <= 500) || ($game === 'g24' && newData.val() <= 200) || ($game === 'graph' && newData.val() <= 500) || ($game === 'tf' && newData.val() <= 1000) || ($game === 'ees' && newData.val() <= 500))"
+              ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() % 1 === 0 && (($game === 'sprint' && newData.val() <= 500) || ($game === 'g24' && newData.val() <= 200) || ($game === 'graph' && newData.val() <= 500) || ($game === 'tf' && newData.val() <= 1000) || ($game === 'ees' && newData.val() <= 500) || ($game === 'angle' && newData.val() <= 500))"
             },
             "at": {
               ".validate": "newData.val() === now"
@@ -1469,7 +1470,7 @@
           ".write": "auth != null && auth.uid === $uid && root.child('users').child($uid).child('username').exists() && root.child('users').child($uid).child('disabled').val() !== true && root.child('settings/games').val() !== false && newData.exists() && ((!data.exists() && $day === ((now + 28800000) - ((now + 28800000) % 86400000)) / 86400000 + '' && !newData.child('s').exists()) || (data.exists() && !data.child('s').exists() && newData.child('s').exists() && newData.child('g').val() === data.child('g').val() && newData.child('at').val() === data.child('at').val() && now - data.child('at').val() <= 300000))",
           ".validate": "newData.hasChildren(['g', 'at'])",
           "g": {
-            ".validate": "newData.isString() && newData.val().matches(/^(sprint|g24|graph|tf|ees)$/)"
+            ".validate": "newData.isString() && newData.val().matches(/^(sprint|g24|graph|tf|ees|angle)$/)"
           },
           "at": {
             ".validate": "newData.val() === now || newData.val() === data.val()"
@@ -1487,15 +1488,16 @@
       ".read": "auth != null && (root.child('admins').child(auth.uid).val() === true || (root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true))",
       ".write": "auth != null && root.child('admins').child(auth.uid).val() === true",
       "$day": {
+        ".indexOn": ["cls"],
         ".validate": "$day.matches(/^[0-9]{5,6}$/)",
         "$uid": {
           ".write": "auth != null && auth.uid === $uid && root.child('users').child($uid).child('username').exists() && root.child('users').child($uid).child('disabled').val() !== true && (!newData.exists() || (!data.exists() && root.child('settings/games').val() !== false && newData.child('s').val() === newData.parent().parent().parent().child('gameTries').child($uid).child($day).child('s').val() && newData.child('g').val() === newData.parent().parent().parent().child('gameTries').child($uid).child($day).child('g').val()))",
           ".validate": "newData.hasChildren(['s', 'at', 'name', 'g'])",
           "s": {
-            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() % 1 === 0 && ((newData.parent().child('g').val() === 'sprint' && newData.val() <= 500) || (newData.parent().child('g').val() === 'g24' && newData.val() <= 200) || (newData.parent().child('g').val() === 'graph' && newData.val() <= 500) || (newData.parent().child('g').val() === 'tf' && newData.val() <= 1000) || (newData.parent().child('g').val() === 'ees' && newData.val() <= 500))"
+            ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() % 1 === 0 && ((newData.parent().child('g').val() === 'sprint' && newData.val() <= 500) || (newData.parent().child('g').val() === 'g24' && newData.val() <= 200) || (newData.parent().child('g').val() === 'graph' && newData.val() <= 500) || (newData.parent().child('g').val() === 'tf' && newData.val() <= 1000) || (newData.parent().child('g').val() === 'ees' && newData.val() <= 500) || (newData.parent().child('g').val() === 'angle' && newData.val() <= 500))"
           },
           "g": {
-            ".validate": "newData.isString() && newData.val().matches(/^(sprint|g24|graph|tf|ees)$/)"
+            ".validate": "newData.isString() && newData.val().matches(/^(sprint|g24|graph|tf|ees|angle)$/)"
           },
           "at": {
             ".validate": "newData.val() === now"
@@ -1518,12 +1520,12 @@
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || (root.child('settings/games').val() !== false && root.child('users').child(auth.uid).child('username').exists() && root.child('users').child(auth.uid).child('disabled').val() !== true))",
         "$key": {
-          ".validate": "$key < (now - ((now - 144000000) % 1209600000)) + '' && $key.matches(/^[0-9]{13}_(sprint|g24|graph|tf|ees)$/) && newData.hasChildren(['place', 'game', 'score']) && $key.endsWith('_' + newData.child('game').val())",
+          ".validate": "$key < (now - ((now - 144000000) % 1209600000)) + '' && $key.matches(/^[0-9]{13}_(sprint|g24|graph|tf|ees|angle)$/) && newData.hasChildren(['place', 'game', 'score']) && $key.endsWith('_' + newData.child('game').val())",
           "place": {
             ".validate": "newData.isNumber() && newData.val() >= 1 && newData.val() <= 3 && newData.val() % 1 === 0"
           },
           "game": {
-            ".validate": "newData.isString() && newData.val().matches(/^(sprint|g24|graph|tf|ees)$/)"
+            ".validate": "newData.isString() && newData.val().matches(/^(sprint|g24|graph|tf|ees|angle)$/)"
           },
           "score": {
             ".validate": "newData.isNumber() && newData.val() >= 0"
@@ -1564,7 +1566,7 @@
           ".validate": "newData.isString() && (!data.exists() || newData.val() === data.val())"
         },
         "g": {
-          ".validate": "newData.isString() && newData.val().matches(/^(sprint|g24|graph|tf|ees)$/)"
+          ".validate": "newData.isString() && newData.val().matches(/^(sprint|g24|graph|tf|ees|angle)$/)"
         },
         "at": {
           ".validate": "newData.isNumber() && (newData.val() === now || newData.val() === data.val())"
@@ -1590,7 +1592,7 @@
               ".validate": "newData.isNumber() && (newData.val() === now || newData.val() === data.val())"
             },
             "s": {
-              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0 && ((newData.parent().parent().parent().child('g').val() === 'sprint' && newData.val() <= 500) || (newData.parent().parent().parent().child('g').val() === 'g24' && newData.val() <= 200) || (newData.parent().parent().parent().child('g').val() === 'graph' && newData.val() <= 500) || (newData.parent().parent().parent().child('g').val() === 'tf' && newData.val() <= 1000) || (newData.parent().parent().parent().child('g').val() === 'ees' && newData.val() <= 500))"
+              ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() % 1 === 0 && ((newData.parent().parent().parent().child('g').val() === 'sprint' && newData.val() <= 500) || (newData.parent().parent().parent().child('g').val() === 'g24' && newData.val() <= 200) || (newData.parent().parent().parent().child('g').val() === 'graph' && newData.val() <= 500) || (newData.parent().parent().parent().child('g').val() === 'tf' && newData.val() <= 1000) || (newData.parent().parent().parent().child('g').val() === 'ees' && newData.val() <= 500) || (newData.parent().parent().parent().child('g').val() === 'angle' && newData.val() <= 500))"
             },
             "end": {
               ".validate": "newData.isNumber() && (newData.val() === now || newData.val() === data.val())"

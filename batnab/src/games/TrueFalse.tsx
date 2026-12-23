@@ -17,6 +17,7 @@ export default function TrueFalse({play}: {play: Play}) {
   const [streak, setStreak] = useState(0);
   const [lad, setLad] = useState(() => ladder(play.start));
   const [cur, setCur] = useState<{claim: Claim; level: number}>(() => {
+    if (play.queue) return play.queue[0] as {claim: Claim; level: number};
     const level = daily ? levelAt(0) : play.start;
     return {claim: claimAt(level, undefined, play.rngAt?.(0)), level};
   });
@@ -32,23 +33,20 @@ export default function TrueFalse({play}: {play: Play}) {
     if (good) play.add(cur.level * bonus(streak));
     else {
       play.penalty(2);
-      play.miss({q: claim.tex, your: says ? 'Зөв' : 'Буруу', right: claim.truth ? 'Зөв' : `Буруу. Зөв нь ${claim.right}`, why: claim.why});
+      play.miss({q: claim.tex, your: says ? 'Зөв' : 'Буруу', right: claim.truth ? 'Зөв' : `Буруу. Зөв нь ${claim.right}`, why: claim.why, item: cur});
     }
     const next = climb(lad, good);
     play.reached(next.top);
     const k = n + 1;
-    setTimeout(
-      () => {
-        setStreak(good ? streak + 1 : 0);
-        setN(k);
-        setLad(next);
-        const level = daily ? levelAt(k) : next.level;
-        setCur((c) => ({claim: claimAt(level, c.claim.tex, play.rngAt?.(k)), level}));
-        setShown(null);
-        busy.current = false;
-      },
-      good ? 300 : 1400,
-    );
+    play.then(good, good ? 300 : 1400, () => {
+      setStreak(good ? streak + 1 : 0);
+      setN(k);
+      setLad(next);
+      const level = daily ? levelAt(k) : next.level;
+      setCur((c) => (play.queue?.[k] as typeof c | undefined) ?? {claim: claimAt(level, c.claim.tex, play.rngAt?.(k)), level});
+      setShown(null);
+      busy.current = false;
+    });
   };
   const answerRef = useRef(answer);
   answerRef.current = answer;
@@ -68,7 +66,7 @@ export default function TrueFalse({play}: {play: Play}) {
       <div className={`rounded-2xl p-6 text-center transition-colors ${shown ? (shown.good ? 'bg-green-500/15' : 'bg-red-500/15') : 'bg-neutral-900'}`} aria-live="polite">
         <p className="text-xs font-semibold text-neutral-400">
           {cur.level}-р түвшин · Дараалан зөв: {streak}
-          {bonus(streak) > 1 && <span className="ml-1.5 rounded-full bg-amber-500/20 px-1.5 py-px text-amber-200">×2</span>}
+          {bonus(streak) > 1 && !play.free && <span className="ml-1.5 rounded-full bg-amber-500/20 px-1.5 py-px text-amber-200">×2</span>}
         </p>
         {/* A fixed box: a long statement gets smaller, and after a slip the right one shows in its place. */}
         <div key={n} className="mt-3 flex h-24 animate-[q-in_.18s_var(--ease-out)] flex-col">

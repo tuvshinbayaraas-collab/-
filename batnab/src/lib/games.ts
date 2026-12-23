@@ -23,7 +23,7 @@ import type {Profile} from './session';
 import {serverNow} from './time';
 import {until} from './week';
 
-export type GameId = 'sprint' | 'g24' | 'graph' | 'tf' | 'ees';
+export type GameId = 'sprint' | 'g24' | 'graph' | 'tf' | 'ees' | 'angle';
 
 export interface GameInfo {
   id: GameId;
@@ -83,6 +83,18 @@ export const GAMES: GameInfo[] = [
     seconds: 120,
     levels: 5,
   },
+  {
+    id: 'angle',
+    title: 'Өнцөг ол',
+    short: 'Зургаас x өнцгийг ол',
+    rules: [
+      'Зурагт өгсөн өнцгүүдээс x-ийг бодож, дөрвөн хариултаас зөвийг нь дарна.',
+      'Шулуун, гурвалжнаас эхлээд параллель шулуун, тойрог хүртэл гарна. Хүнд зураг илүү оноотой.',
+      'Хугацаа 90 секунд. Алдвал 5 секунд хасагдана.',
+    ],
+    seconds: 90,
+    levels: 5,
+  },
 ];
 
 export const gameOf = (id: string | undefined) => GAMES.find((g) => g.id === id) ?? null;
@@ -108,9 +120,10 @@ const DAY = 86_400_000;
 /** The day in Ulaanbaatar, counted from 1 January 1970 (what the rules work out from `now`). */
 export const ubDay = (at = serverNow()) => Math.floor((at + 8 * 3600_000) / DAY);
 
-/** The games of the day's challenge, one after another. */
+/** The games of the day's challenge, one after another; «Өнцөг ол» joins them on 24 December 2026 (day 20811). */
 const DAILY: GameId[] = ['sprint', 'g24', 'graph', 'tf', 'ees'];
-export const dailyGame = (day = ubDay()) => gameOf(DAILY[day % DAILY.length])!;
+const WITH_ANGLES = 20_811;
+export const dailyGame = (day = ubDay()) => gameOf(day < WITH_ANGLES ? DAILY[day % DAILY.length] : [...DAILY, 'angle'][(day - WITH_ANGLES + 5) % 6])!;
 /** The source of the day's i-th problem: the same on every phone. */
 export const dailyRng = (day: number, game: GameId) => (i: number): Rng => seeded(seedOf('batnab', day, game, i));
 
@@ -121,11 +134,24 @@ const board = (v: unknown, game?: GameId) =>
     )
     .sort((a, b) => b.s - a.s || a.at - b.at);
 
-/** This round's scores in a game, best first (null while loading). */
-export const useGameBoard = (game: GameId, on = true) => useLive(on ? `gameScores/${thisRound()}/${game}` : null, (v) => board(v));
+/** This round's scores in a game, best first (null while loading): everyone's, a class's own, or the `top` few. */
+export const useGameBoard = (game: GameId, on = true, only?: {cls: string} | {top: number}) =>
+  useLive(on ? `gameScores/${thisRound()}/${game}` : null, (v) => board(v), only && ('cls' in only ? {by: 'cls', is: only.cls} : {by: 's', last: only.top}));
+/** The student's own best this round (0: none; null while loading), whatever class it was made in. */
+export const useMyScore = (game: GameId, uid: string | undefined) => useLive(uid ? `gameScores/${thisRound()}/${game}/${uid}/s` : null, (v) => (typeof v === 'number' ? v : 0));
 
-/** The day's challenge scores, best first. */
-export const useDailyBoard = (day: number, game: GameId, on = true) => useLive(on ? `gameDaily/${day}` : null, (v) => board(v, game));
+/** The day's challenge scores, best first (a class's own with `cls`). */
+export const useDailyBoard = (day: number, game: GameId, on = true, cls?: string) =>
+  useLive(on ? `gameDaily/${day}` : null, (v) => board(v, game), cls ? {by: 'cls', is: cls} : undefined);
+
+/** Where `s` puts the student in a list: their place, the one just ahead, and how many others there are. */
+export function standing(list: Score[], uid: string | undefined, s: number) {
+  const own = list.findIndex((e) => e.uid === uid && e.s >= s);
+  const others = list.filter((e) => e.uid !== uid);
+  // (A score just made comes after an equal one that was there.)
+  const ahead = own >= 0 ? list.slice(0, own) : others.filter((e) => e.s >= s);
+  return {place: ahead.length + 1, next: ahead.at(-1), others: others.length};
+}
 
 /** The classes by the sum of their ten best (so a big class doesn't win by numbers alone), with how many played. */
 export function classTotals(list: Score[]) {

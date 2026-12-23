@@ -16,7 +16,9 @@
 //                            games page with its duels and boards: short, no tap under 44px, a long name wrapping, nothing wrong
 //                            shown while its data is late, its heading at once, nothing written by opening it, the invite
 //                            sheet's «Invite» with nobody chosen: quiet, not disabled or faded, 44px, 4.5:1 in both looks,
-//                            and pressed it says what is missing and writes nothing; the profile page (/profile) with 9 medals
+//                            and pressed it says what is missing and writes nothing; playing: «Цаггүй дасгал», the slips again, the
+//                            place in the class, only the class's scores read, «Өнцөг ол»'s pictures measured; «Англи хэл»: a
+//                            note, its words, a typed quiz; the profile page (/profile) with 9 medals
 //                            and 11 badges: short, drawn at once with a pulse for what is still coming (never «Одоогоор амжилт
 //                            алга» before it has come, the name unchanged, even with the database 5s late), «Амжилтууд» folded,
 //                            the first 3 medals, no tap under 44px, no sideways scroll, both looks and every profile colour,
@@ -397,7 +399,7 @@ async function holdBack(page, what, ms = 6000, sent = null) {
     ws.onMessage((msg) => {
       try {
         const j = JSON.parse(msg);
-        if (sent && ['q', 'p', 'm', 'o'].includes(j.d?.a)) sent.push({a: j.d.a, p: String(j.d.b?.p), keys: Object.keys(j.d.b?.d ?? {}).join(',')});
+        if (sent && ['q', 'p', 'm', 'o'].includes(j.d?.a)) sent.push({a: j.d.a, p: String(j.d.b?.p), ...(j.d.b?.q ? {some: j.d.b.q} : {}), keys: Object.keys(j.d.b?.d ?? {}).join(',')});
         if (j.d?.a === 'q' && has(String(j.d.b?.p))) asked.add(j.d.r);
       } catch {
         // not JSON: passed on as it is
@@ -783,6 +785,23 @@ async function promoFlow(b, o) {
     check('rules: promo: in with a code (not a disabled student)', shut === 401 && inn === 200 && (await as(a, 'GET', 'promoShows')) === 200, `${shut},${inn}`);
     const used = [await come(c, o.C.localId, 'CHECKAAA'), await as(c, 'GET', 'promoShows'), await as(a, 'GET', 'promoCodes'), await as(a, 'PUT', 'promoShows/s2', show), await as(a, 'DELETE', 'promoCodes/CHECKAAA'), await as(a, 'DELETE', 'promoCodes/CHECKAAA/by')];
     check('rules: promo: a used code lets no one else in; a member changes neither codes nor shows', used.every((x) => x === 401), used.join());
+    // What a friend already in, or someone with half a right, could still try.
+    const C = o.C.localId;
+    const pry = [];
+    for (const [who, token] of [['friend', a], ['student', c], ['teacher', t]])
+      for (const n of ['promoCodes', 'promoCodes/CHECKAAA', 'promoCodes/CHECKAAA/name', 'promoCodes/CHECKAAA/by', 'promoCodes/CHECKBBB', 'promoMembers', who === 'friend' ? `promoMembers/${C}` : `promoMembers/${A}`, 'promoSeen', 'promoPins', 'promoOpen', 'promoSecret'])
+        if ((await as(token, 'GET', n)) !== 401) pry.push(`${who} reads ${n}`);
+    const along = {[`promoCodes/CHECKBBB/by`]: C, [`promoMembers/${C}`]: {code: 'CHECKBBB', at: now}};
+    for (const [what, more] of [['«Secret»', {'promoCodes/CHECKBBB/secret': true}], ['another name', {'promoCodes/CHECKBBB/name': 'x'}], ['a show', {'promoShows/s9': show}], ['the one in thrown out', {[`promoMembers/${A}`]: null}]])
+      if ((await as(c, 'PATCH', '', {...along, ...more})) !== 401) pry.push(`a code used takes ${what} along`);
+    check('rules: promo: no one learns the codes, who has one or who is in; a code used takes nothing else along', !pry.length, pry.join(', '));
+    await owner('PUT', `users/${A}/disabled`, true);
+    const blocked = [await as(a, 'GET', 'promoShows'), await as(a, 'PUT', `promoSeen/${A}/e1`, {t: 1, at: now})];
+    await owner('DELETE', `users/${A}/disabled`);
+    await owner('DELETE', `admins/${O.localId}`);
+    const mark = [await as(own, 'GET', 'promoCodes'), await as(own, 'GET', 'promoShows'), await as(own, 'PUT', 'promoShows/s9', show)];
+    await owner('PUT', `admins/${O.localId}`, true);
+    check('rules: promo: a friend blocked is out at once; Owner\'s mark opens nothing without the teacher\'s place', blocked.join() === '401,401' && mark.join() === '401,401,401', `${blocked} ${mark}`);
     const place = {t: 10, d: 100, at: now};
     const marks = [await as(a, 'PUT', `promoSeen/${A}/e1`, place), await as(a, 'GET', `promoSeen/${A}`), await as(a, 'PUT', `promoSeen/${o.C.localId}/e1`, place), await as(c, 'PUT', `promoSeen/${o.C.localId}/e1`, place), await as(c, 'GET', `promoSeen/${A}`), await as(a, 'PUT', `promoSeen/${A}/e1`, {...place, t: -1})];
     check('rules: promo: a member keeps their own place, no one else\'s', marks.join() === '200,200,401,401,401,401', marks.join());
@@ -1734,13 +1753,15 @@ async function clearResults(o) {
 // sprint, g24 and graph from students of two classes (tf and ees empty); and student 1's duels: one invitation, two going (one with
 // a long classmate name), five over (2 won, 1 lost, 1 drawn, 1 turned down). seedGames puts them in and gives back what was there,
 // clearGames puts that back (other flows read stats/A and the class roster, and count the rest).
-const GAME_IDS = ['sprint', 'g24', 'graph', 'tf', 'ees'];
+const GAME_IDS = ['sprint', 'g24', 'graph', 'tf', 'ees', 'angle'];
+// (As lib/games dailyGame: «Өнцөг ол» joined the day's challenge on day 20811.)
+const dayGame = (day) => (day < 20811 ? GAME_IDS[day % 5] : GAME_IDS[(day - 20811 + 5) % 6]);
 const LONG_NAME = 'Баярмагнайцэцэгмөнхтөгөлдөр Цогтсайхан';
 const gameDay = () => Math.floor((Date.now() + 8 * 3600e3) / DAY);
 const gameRound = () => String(Date.now() - ((Date.now() - 144_000_000) % (14 * DAY)));
 async function seedGames(o) {
   const [A, day, round, now, H] = [o.A.localId, gameDay(), gameRound(), Date.now(), 3600e3];
-  const today = GAME_IDS[day % GAME_IDS.length];
+  const today = dayGame(day);
   const was = {};
   for (const x of [`stats/${A}`, `gameTries/${A}`, `duelsOf/${A}`, 'classRoster/CA', `gameScores/${round}`, `gameDaily/${day}`]) was[x] = await owner('GET', x);
   const who = {[A]: ['Нэгээ', 'CA'], chkg1: ['Дорж', 'CA'], chkg2: ['Болд', 'CB'], chkg3: ['Тулга', 'CB'], chkg4: ['Сарнай', 'CA'], chkg6: ['Оюу', 'CB']};
@@ -1779,6 +1800,249 @@ async function seedGames(o) {
 async function clearGames(o, was) {
   for (let i = 1; i <= 8; i++) await owner('DELETE', `duels/chkd${i}`);
   for (const [x, v] of Object.entries(was)) await (v === null ? owner('DELETE', x) : owner('PUT', x, v));
+}
+
+// «Англи хэл»: a note of one's own, its words, and a quiz of typing them: what is missing is said (no button goes grey without
+// a word), a word typed wrong is typed right before going on, the count at the end.
+async function englishFlow(b, o) {
+  const C = o.C.localId;
+  const mine = ['englishMine', 'englishWords', 'englishLearn', 'englishDays', 'englishStats'].map((x) => `${x}/${C}`);
+  for (const p of mine) await owner('DELETE', p);
+  const p = await login(b, 'chk2', devices['Pixel 7'], 'dark');
+  try {
+    await p.goto(`${B}/english?tab=notes`);
+    const name = p.locator('[data-new-set]');
+    await name.or(p.locator('[data-new-set-open]')).first().waitFor({timeout: 10000});
+    if (!(await name.count())) await p.locator('[data-new-set-open]').click();
+    const says = [];
+    const said = async (loc) => says.push(await textOf(loc.first()));
+    await p.getByRole('button', {name: 'Үүсгэх'}).click();
+    await said(p.locator('main', {hasText: 'нэрийг нь бич'}).getByText('нэрийг нь бич'));
+    await name.fill('Шалгах тэмдэглэл');
+    await name.press('Enter');
+    await p.locator('[data-add-word]').waitFor({timeout: 8000});
+    const add = p.locator('[data-add]');
+    await add.click();
+    await said(p.locator('[data-add-word] [role=status]'));
+    await p.locator('[data-en]').fill('apple');
+    await add.click();
+    await said(p.locator('[data-add-word] [role=status]'));
+    await p.locator('[data-mn]').fill('алим');
+    await p.locator('[data-mn]').press('Enter');
+    for (const [en, mn] of [['window', 'цонх'], ['river', 'гол']]) {
+      await p.locator('[data-en]').fill(en);
+      await p.locator('[data-mn]').fill(mn);
+      await p.locator('[data-mn]').press('Enter');
+    }
+    const kept = await until(() => owner('GET', `englishWords/${C}`), (v) => Object.values(Object.values(v ?? {})[0] ?? {}).length === 3, 6000);
+    check('flow: english: a note of one\'s own and its words kept', Object.values(Object.values(kept ?? {})[0] ?? {}).map((w) => w.en).sort().join() === 'apple,river,window', JSON.stringify(kept));
+    await p.locator('[data-quiz-open]').first().click();
+    await p.getByText('Бичиж хариулах', {exact: true}).click();
+    await p.locator('[data-quiz-start]').click();
+    const typed = p.locator('[data-typed]');
+    await typed.waitFor({timeout: 8000});
+    await p.locator('[data-check]').click();
+    await said(p.locator('[data-quiz] form [role=status]'));
+    const WORDS = {алим: 'apple', цонх: 'window', гол: 'river'};
+    const now = async () => WORDS[/(алим|цонх|гол)/.exec(await textOf(p.locator('[data-quiz]')))?.[1]];
+    // The first one wrong: «Дараах» leads to the box until the word is typed right.
+    const one = await now();
+    await typed.fill('wrongword');
+    await p.locator('[data-check]').click();
+    const next = p.locator('[data-next]');
+    await next.waitFor({timeout: 4000});
+    await next.click({force: true});
+    const stays = (await p.locator('[data-retype]').count()) === 1 && (await p.locator('[data-retype]').evaluate((e) => e === document.activeElement));
+    const small = await smallTaps(p, '[data-quiz]');
+    await p.locator('[data-retype]').fill(one);
+    await next.click();
+    for (let i = 0; i < 2; i++) {
+      await until(() => typed.inputValue().catch(() => 'x'), (v) => v === '', 4000);
+      await typed.fill(await now());
+      await p.locator('[data-check]').click();
+      await sleep(1800);
+    }
+    const score = await until(() => textOf(p.locator('[data-score]')), (v) => !!v, 6000);
+    check('flow: english: every form says what is missing', says.length === 4 && /нэрийг нь бич/.test(says[0]) && says[1] === 'Англи үгээ бичнэ үү.' && says[2] === 'Монгол утгыг нь бичнэ үү.' && says[3] === 'Хариугаа бичнэ үү.', JSON.stringify(says));
+    check('flow: english: a word typed wrong is typed right before going on, then the count', stays && score === '2 / 3', JSON.stringify({stays, score, one}));
+    check('flow: english: the quiz: no tap under 44px, no page errors', !small.length && !p.errs.length, JSON.stringify({small, errs: p.errs}));
+  } finally {
+    await p.context().close().catch(() => {});
+    for (const x of mine) await owner('DELETE', x);
+  }
+}
+
+// Playing: «Цаггүй дасгал» (no clock, nothing written, a slip waits to be read, the slips given again), the class's place after a
+// game, a tap meant for the game just over not starting another, only the class's scores read, and «Өнцөг ол»'s pictures measured.
+async function playFlow(b, o) {
+  const [A, a, round] = [o.A.localId, o.A.idToken, gameRound()];
+  const was = await seedGames(o);
+  const stats = await owner('GET', `stats/${A}/games`);
+  const now = {'.sv': 'timestamp'};
+  const phone = devices['Pixel 7'];
+  const pages = [];
+  try {
+    const put = (g, s) => as(a, 'PUT', `gameScores/${round}/${g}/${A}`, {s, at: now, name: 'Нэгээ', cls: 'CA'});
+    const scores = [await put('angle', 12), await put('angle', 11), await put('angle', 501), await put('other', 5), await as(a, 'PUT', `stats/${A}/games/angle`, {lv: 2, best: 12})];
+    check('flow: play: rules: a score in «Өнцөг ол» is taken, not a lower one, one past the ceiling or one in no game', scores.join() === '200,401,401,401,200', scores.join());
+    await owner('DELETE', `gameScores/${round}/angle`);
+
+    const p = await login(b, 'chk1', phone, 'dark');
+    pages.push(p);
+    const sent = [];
+    await watchSocket(p, sent);
+    // What only a whole board could tell is read when it is asked for.
+    const whole = () => sent.filter((x) => x.a === 'q' && !x.some && new RegExp(`^/gameScores/\\d+/\\w+$`).test(x.p)).map((x) => x.p);
+    await p.goto(`${B}/games`);
+    await p.locator('[data-game-tile=sprint]', {hasText: 'Дорж (410)'}).waitFor({timeout: 10000});
+    const part = sent.filter((x) => x.a === 'q' && x.some?.i === 'cls').length;
+    check('flow: play: the list of games reads the class\'s scores only', part >= GAME_IDS.length && !whole().length, JSON.stringify({part, whole: whole()}));
+    await p.goto(`${B}/games/sprint`);
+    await p.locator('[data-game-board] li').first().waitFor();
+    const before = whole().length;
+    await p.getByRole('tab', {name: 'Бүгд'}).click();
+    const all = await until(() => textOf(p.locator('[data-game-board]')), (v) => /Болд/.test(v), 5000);
+    check('flow: play: a game\'s board: the class first, everyone\'s when asked for', before === 0 && whole().length === 1 && /Болд.*520/.test(all) && /Медальт байранд орохын тулд 411 оноо/.test(all), JSON.stringify({before, after: whole(), all: all.slice(0, 200)}));
+
+    // Practice, without a clock.
+    const writes = () => sent.filter((x) => x.a !== 'q' && !/^\/?usage\//.test(x.p) && /gameScores|gameTries|gameDaily|games/.test(`${x.p} ${x.keys}`));
+    const answer = (t) => {
+      const [, x, op, y] = /^(\d+) ([+−]) (\d+)$/.exec(t) ?? [];
+      return op === '+' ? Number(x) + Number(y) : Number(x) - Number(y);
+    };
+    const sum = () => textOf(p.locator('[data-sum]'));
+    const type = async (n) => {
+      for (const c of String(Math.abs(n))) await p.getByRole('button', {name: c, exact: true}).click();
+    };
+    const sizes = () => smallTaps(p);
+    await p.locator('[data-free]').click();
+    await p.locator('[data-practice]').waitFor();
+    await p.getByRole('button', {name: 'OK', exact: true}).click();
+    const asked = await textOf(p.locator('[data-typed]'));
+    const first = await sum();
+    await type(answer(first) === 7 ? 8 : 7);
+    await p.getByRole('button', {name: 'OK', exact: true}).click();
+    const slip = p.locator('[data-slip]');
+    await slip.waitFor();
+    await sleep(2500);
+    const said = await textOf(slip);
+    const waits = (await slip.count()) === 1 && (await sum()) === first;
+    const small = await sizes();
+    check('flow: play: practice: no clock, OK with nothing written says so, and a slip waits with the right answer until «Цааш»', !(await p.locator('[data-time-bar]').count()) && asked === 'Хариугаа бичнэ үү' && waits && said.includes(`Зөв нь: ${answer(first)}`), JSON.stringify({asked, waits, said, first}));
+    const wide = {};
+    for (const [w, big] of [[320, false], [412, true]]) {
+      await p.setViewportSize({width: w, height: 860});
+      const css = big ? await p.addStyleTag({content: 'html{font-size:200%!important}'}) : null;
+      await sleep(300);
+      wide[w] = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      if (css) await css.evaluate((e) => e.remove());
+    }
+    await p.setViewportSize(phone.viewport);
+    check('flow: play: practice: no tap under 44px, nothing sideways at 320px or 200% text', !small.length && Object.values(wide).every((x) => x <= 0), JSON.stringify({small, wide}));
+    await slip.getByRole('button', {name: 'Цааш'}).press('Enter');
+    await until(sum, (v) => v !== first, 3000);
+    await type(answer(await sum()));
+    await until(() => textOf(p.locator('[data-practice-tally]')), (v) => /1 зөв, 1 алдсан/.test(v), 3000);
+    await p.getByRole('button', {name: 'Дуусгах'}).click();
+    const tally = await textOf(p.locator('[data-tally]'));
+    await p.waitForTimeout(1000);
+    await p.locator('[data-again]').click();
+    await p.locator('[data-practice]').waitFor();
+    const same = await sum();
+    const of = await textOf(p.locator('[data-practice]'));
+    await type(answer(same));
+    const end = await until(() => textOf(p.locator('[data-tally]')), (v) => /зөв/.test(v), 4000);
+    check('flow: play: practice: the count, then the slip given again, over by itself when it is right; nothing written', /^2 бодлогоос 1 зөв$/.test(tally) && same === first && /^1 \/ 1 0 зөв/.test(of) && /^1 бодлогоос 1 зөв$/.test(end) && !writes().length, JSON.stringify({tally, same, first, of, end, writes: writes()}));
+
+    // Each game in practice: a wrong answer, its explanation, the same problem again.
+    const seen = {};
+    for (const [g, choice] of [['graph', '[data-choice]'], ['ees', '[data-ees-choice]'], ['angle', '[data-angle-choice]'], ['tf', null], ['g24', null]]) {
+      await p.goto(`${B}/games/${g}`);
+      await p.locator('[data-free]').click();
+      await p.locator('[data-practice]').waitFor();
+      if (g === 'g24') {
+        await p.getByRole('button', {name: 'Нэмэх'}).click();
+        seen.first = await textOf(p.locator('main'));
+        await p.getByRole('button', {name: 'Аргыг харах'}).click();
+      } else {
+        for (let i = 0; i < 12 && !(await slip.count()); i++) {
+          await (choice ? p.locator(choice).first() : p.getByRole('button', {name: 'Зөв', exact: true})).click();
+          await sleep(700);
+        }
+      }
+      await slip.waitFor({timeout: 4000}).catch(() => {});
+      seen[g] = await textOf(slip).catch(() => '');
+      await slip.getByRole('button', {name: 'Цааш'}).click().catch(() => {});
+      await p.getByRole('button', {name: 'Дуусгах'}).click();
+      await sleep(1000);
+      await p.locator('[data-again]').click();
+      seen[`${g}2`] = await textOf(p.locator('[data-practice]'));
+    }
+    check(
+      'flow: play: practice in every game: a slip says the right answer (24: a way), and comes again after',
+      ['graph', 'ees', 'angle', 'tf'].every((g) => /Таны хариу: .*Зөв нь: .*Цааш/.test(seen[g]) && /^1 \/ 1/.test(seen[`${g}2`])) && /Арга нь: .*24.*Цааш/.test(seen.g24) && /^1 \/ 1/.test(seen.g242) && /Эхлээд тоогоо сонго/.test(seen.first),
+      JSON.stringify(seen).slice(0, 900),
+    );
+    check('flow: play: practice in every game: nothing written', !writes().length, JSON.stringify(writes()));
+
+    // A game against the clock (4 seconds of it here): the place in the class, and no other game begun by a late tap.
+    await p.route('**/src/lib/games.ts*', async (r) => {
+      const res = await r.fetch();
+      await r.fulfill({response: res, body: (await res.text()).replace(/seconds: 60,/, 'seconds: 4,')});
+    });
+    await p.goto(`${B}/games/sprint`);
+    const go = p.locator('main button', {hasText: /^\s*Эхлэх$/});
+    await go.click();
+    await p.locator('[data-sum]').waitFor({timeout: 8000});
+    await type(answer(await sum()));
+    const done = p.getByRole('button', {name: 'Дахин тоглох'});
+    await done.waitFor({timeout: 9000});
+    await done.click();
+    await sleep(600);
+    const stays = (await done.count()) === 1 && !(await p.locator('[data-countdown]').count());
+    const stood = await until(() => textOf(p.locator('[data-standing]')).catch(() => ''), (v) => !!v, 5000);
+    const line = await textOf(p.locator('[data-tally]'));
+    const kept = await owner('GET', `stats/${A}/games/sprint`);
+    check('flow: play: a game over: how many right, the place in the class; a tap right as it ends starts no other', stays && /^Ангидаа 2-р байр\. Өмнөх нь Дорж, 410 оноо\.$/.test(stood) && /^\d+ зөв/.test(line) && kept?.best >= 1, JSON.stringify({stays, stood, line, kept}));
+    await done.click();
+    check('flow: play: and one a second later does', await p.locator('[data-countdown]').waitFor({timeout: 3000}).then(() => true, () => false));
+
+    // «Өнцөг ол»: every picture is what it says: its angles measured, four answers, one right, and the rule ends in it.
+    const wrong = await p.evaluate(async () => {
+      const {KINDS, puzzleOf} = await import('/src/games/angles.ts');
+      const {seeded, seedOf} = await import('/src/lib/rand.ts');
+      const bad = [];
+      KINDS.forEach((kinds, l) =>
+        kinds.forEach((kind) => {
+          for (let i = 0; i < 300; i++) {
+            const q = puzzleOf(l + 1, kind, seeded(seedOf('check', kind, i, Date.now())));
+            const at = q.fig.pts;
+            for (const m of q.fig.marks) {
+              const [u, w] = [m.a, m.b].map((n) => [at[n][0] - at[m.v][0], at[n][1] - at[m.v][1]]);
+              const is = (Math.acos((u[0] * w[0] + u[1] * w[1]) / Math.hypot(...u) / Math.hypot(...w)) * 180) / Math.PI;
+              const says = m.x ? q.answer : m.right ? 90 : m.deg;
+              if (says !== undefined && Math.abs(is - says) > 0.01) bad.push(`${kind}: ${is} for ${says}`);
+            }
+            const ends = Number(/(\d+)$/.exec(q.why)?.[1]);
+            if (new Set(q.choices).size !== 4 || q.choices.filter((c) => c === q.answer).length !== 1 || q.choices.some((c) => !Number.isInteger(c) || c < 5 || c >= 180) || ends !== q.answer) bad.push(`${kind}: ${q.choices} / ${q.answer} / ${q.why}`);
+          }
+        }),
+      );
+      return bad;
+    });
+    check('flow: play: «Өнцөг ол»: 5700 pictures measured: every angle is what is written, one of four answers right', !wrong.length, `${wrong.length}: ${wrong.slice(0, 4).join(' ## ')}`);
+    check('flow: play: no page errors', !p.errs.length, p.errs.join(' | '));
+    await sweep(p, '/games/angle', 'student dark /games/angle', {text200: true, taps: true});
+    const boss = await login(b, 'chkt', {viewport: {width: 1280, height: 900}}, 'light');
+    pages.push(boss);
+    await boss.goto(`${B}/games`);
+    const lead = await until(() => textOf(boss.locator('[data-game-tile=sprint]')), (v) => /520/.test(v), 6000);
+    check('flow: play: the teacher sees who leads', /Тэргүүлэгч: Болд \(520\)/.test(lead), lead);
+  } finally {
+    for (const p of pages) await p.context().close().catch(() => {});
+    await clearGames(o, was);
+    await (stats === null ? owner('DELETE', `stats/${A}/games`) : owner('PUT', `stats/${A}/games`, stats));
+  }
 }
 
 // What «Профайл» (/profile) shows for a student who has done a lot, made up: 4 tests tried (one perfect), a streak of 30, 12
@@ -2015,7 +2279,7 @@ async function watchSocket(page, sent) {
     ws.onMessage((msg) => {
       try {
         const j = JSON.parse(msg);
-        if (['q', 'p', 'm', 'o'].includes(j.d?.a)) sent.push({a: j.d.a, p: String(j.d.b?.p), keys: Object.keys(j.d.b?.d ?? {}).join(',')});
+        if (['q', 'p', 'm', 'o'].includes(j.d?.a)) sent.push({a: j.d.a, p: String(j.d.b?.p), ...(j.d.b?.q ? {some: j.d.b.q} : {}), keys: Object.keys(j.d.b?.d ?? {}).join(',')});
       } catch {
         // not JSON: passed on as it is
       }
@@ -2035,13 +2299,13 @@ async function watchSocket(page, sent) {
 async function gamesFlow(b, o) {
   const phone = devices['Pixel 7'];
   const day = gameDay();
-  const todayTitle = {sprint: 'Хурдан тооцоо', g24: '24 тоглоом', graph: 'График таах', tf: 'Зөв үү, буруу юу?', ees: 'ЭЕШ сорил'}[GAME_IDS[day % GAME_IDS.length]];
+  const todayTitle = {sprint: 'Хурдан тооцоо', g24: '24 тоглоом', graph: 'График таах', tf: 'Зөв үү, буруу юу?', ees: 'ЭЕШ сорил', angle: 'Өнцөг ол'}[dayGame(day)];
   const mainOf = (pg) => textOf(pg.locator('main'));
   const height = (pg) => pg.evaluate(() => document.documentElement.scrollHeight);
   const topOf = (pg, sel) => pg.locator(sel).first().evaluate((e) => Math.round(e.getBoundingClientRect().top + scrollY)).catch(() => -1);
   const heads = (pg) => pg.evaluate(() => [...document.querySelectorAll('main h1, main h2, main h3, main h4, main h5, main h6')].map((h) => ({level: +h.tagName[1], text: h.innerText.replace(/\s+/g, ' ').trim()})));
   // Everything that has come once the boards, the duels and the class list are all in.
-  const arrived = (v) => /Таны оноо: 420/.test(v) && /2 ялалт/.test(v) && /11_2/.test(v) && /Дорж урилаа/.test(v) && /Сарнай/.test(v);
+  const arrived = (v) => /Таны оноо: 420/.test(v) && /2 ялалт/.test(v) && /Ангидаа 2-р байр/.test(v) && /Дорж урилаа/.test(v) && /Сарнай/.test(v);
   const open = async (pg) => {
     await pg.goto(`${B}/games`);
     await until(() => mainOf(pg), arrived, 15000);
@@ -2133,7 +2397,7 @@ async function gamesFlow(b, o) {
     const page = await height(dark);
     const [dailyTop, duelsTop, tileTop] = [await topOf(dark, '[data-daily-card]'), await topOf(dark, '[data-duels]'), await topOf(dark, '[data-game-tile]')];
     note(`games: 412px dark, 1 invitation, 2 going, 5 over, 3 games played: page ${page}px; daily card at ${dailyTop}px, duels at ${duelsTop}px, first game at ${tileTop}px`);
-    check('flow: games: the page is 1260px or less at 412px (the made-up duels and boards, dark)', page <= 1260, `${page}px`);
+    check('flow: games: the page is 1320px or less at 412px (the made-up duels and boards, dark)', page <= 1320, `${page}px`);
     check('flow: games: the daily card comes first (within 160px of the top), then the duels, and the first game is within 650px (412px)', dailyTop > 0 && dailyTop <= 160 && dailyTop < duelsTop && duelsTop < tileTop && tileTop <= 650, `daily ${dailyTop}, duels ${duelsTop}, first game ${tileTop}`);
     // The numbers and names that came: the daily try and its place, the streak, the tally, the invitation, each game's best, its
     // leader in the class and the class that leads; the games nobody played; the medals line with the time left.
@@ -2149,10 +2413,10 @@ async function gamesFlow(b, o) {
       `${card} ## ${streak} ## ${tallyText}`,
     );
     check(
-      'flow: games: each game shows the student\'s best, who leads their class and the class that leads (and «тоглосон хүн алга» when no one played)',
-      /340/.test(g.sprint) && /Дорж \(410\)/.test(g.sprint) && /11_2/.test(g.sprint) &&
-        /\b90\b/.test(g.g24) && /Дорж \(120\)/.test(g.g24) && /11_1/.test(g.g24) &&
-        /Сарнай \(60\)/.test(g.graph) && /11_2/.test(g.graph) && !/Таны оноо|Энэ 14 хоногт:/.test(g.graph) &&
+      'flow: games: each game shows the student\'s best, their place in the class and who leads it (and «тоглосон хүн алга» when no one played)',
+      /Таны оноо: 340 · Ангидаа 2-р байр · Тэргүүлэгч: Дорж \(410\)/.test(g.sprint) &&
+        /Таны оноо: 90 · Ангидаа 2-р байр · Тэргүүлэгч: Дорж \(120\)/.test(g.g24) &&
+        /Тэргүүлэгч: Сарнай \(60\)/.test(g.graph) && !/Таны оноо|Энэ 14 хоногт:/.test(g.graph) &&
         /тоглосон хүн алга/.test(g.tf) && /тоглосон хүн алга/.test(g.ees) && /үлдлээ/.test(medals) && /\d/.test(medals),
       JSON.stringify({...g, medals}),
     );
@@ -4408,7 +4672,7 @@ async function mathFlow(b, o) {
     await watchSocket(g, sent);
     await g.route('**/src/lib/games.ts*', async (r) => {
       const res = await r.fetch();
-      await r.fulfill({response: res, body: (await res.text()).replace(/const DAILY = \[[^\]]*\]/, 'const DAILY = ["tf"]')});
+      await r.fulfill({response: res, body: (await res.text()).replace(/gameOf\(day < WITH_ANGLES[^;]*;/, 'gameOf("tf");')});
     });
     const writes = () => sent.filter((x) => x.a !== 'q' && /gameTries/.test(`${x.p} ${x.keys}`)).length;
     const go = g.locator('main button', {hasText: /^\s*Эхлэх$/});
@@ -4494,6 +4758,8 @@ async function main() {
       await cardsFlow(b, o);
       await resultsFlow(b, o);
       await gamesFlow(b, o);
+      await playFlow(b, o);
+      await englishFlow(b, o);
       await narrowFlow(b, o);
       await profileFlow(b, o);
       await profileEditFlow(b, o);
@@ -4528,4 +4794,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {flows, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, narrowFlow, profileFlow, profileEditFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up, mathFlow};
+module.exports = {flows, smallTaps, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, playFlow, englishFlow, narrowFlow, profileFlow, profileEditFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up, mathFlow};

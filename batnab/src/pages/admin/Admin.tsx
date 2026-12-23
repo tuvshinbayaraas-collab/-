@@ -103,7 +103,7 @@ export default function Admin({student, topic, report}: {student?: string; topic
       <div className="flex flex-wrap items-center gap-3 print:hidden">
         <h1 className="flex-auto text-xl font-bold sm:text-2xl">Багшийн самбар</h1>
         {!report && (
-          <Link href="/admin/report" className="flex items-center gap-1.5 rounded-full bg-neutral-900 px-3.5 py-1.5 text-sm font-medium text-neutral-300 hover:bg-neutral-800">
+          <Link href="/admin/report" className="hit flex items-center gap-1.5 rounded-full bg-neutral-900 px-3.5 py-1.5 text-sm font-medium text-neutral-300 hover:bg-neutral-800">
             <Printer size={15} /> Тайлан
           </Link>
         )}

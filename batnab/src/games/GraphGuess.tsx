@@ -1,4 +1,4 @@
-import {useRef, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {Plot} from '../components/figures';
 import Fit from '../components/Fit';
 import MathText from '../components/MathText';
@@ -20,7 +20,7 @@ export default function GraphGuess({play}: {play: Play}) {
   const daily = !!play.rngAt;
   const [n, setN] = useState(0);
   const [lad, setLad] = useState(() => ladder(play.start));
-  const [round, setRound] = useState<Round>(() => newRound(daily ? levelOfRound(0) : play.start, play.rngAt?.(0)));
+  const [round, setRound] = useState<Round>(() => (play.queue?.[0] as Round | undefined) ?? newRound(daily ? levelOfRound(0) : play.start, play.rngAt?.(0)));
   const [picked, setPicked] = useState<Curve | null>(null);
   const busy = useRef(false);
 
@@ -32,22 +32,33 @@ export default function GraphGuess({play}: {play: Play}) {
     if (good) play.add(STAGE[round.curve.kind]);
     else {
       play.penalty(5);
-      play.miss({q: 'Аль тэгшитгэлийн график вэ?', your: tex(c), right: tex(round.curve), why: whyNot(round.curve, c), fig: <Graph c={round.curve} scale={11} />});
+      play.miss({q: 'Аль тэгшитгэлийн график вэ?', your: tex(c), right: tex(round.curve), why: whyNot(round.curve, c), fig: <Graph c={round.curve} scale={11} />, item: round});
     }
     const next = climb(lad, good);
     play.reached(next.top);
     const k = n + 1;
-    setTimeout(
-      () => {
-        setN(k);
-        setLad(next);
-        setRound(newRound(daily ? levelOfRound(k) : next.level, play.rngAt?.(k)));
-        setPicked(null);
-        busy.current = false;
-      },
-      good ? 450 : 1300,
-    );
+    play.then(good, good ? 450 : 1300, () => {
+      setN(k);
+      setLad(next);
+      setRound((play.queue?.[k] as Round | undefined) ?? newRound(daily ? levelOfRound(k) : next.level, play.rngAt?.(k)));
+      setPicked(null);
+      busy.current = false;
+    });
   };
+
+  // The keys 1–4 too, on a computer.
+  const chooseRef = useRef<(i: number) => void>(() => {});
+  chooseRef.current = (i) => round.choices[i] && choose(round.choices[i]);
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      const i = '1234'.indexOf(e.key);
+      if (i < 0 || e.ctrlKey || e.metaKey || e.altKey) return;
+      e.preventDefault();
+      chooseRef.current(i);
+    };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  }, []);
 
   return (
     <div className="space-y-4">
@@ -80,6 +91,7 @@ export default function GraphGuess({play}: {play: Play}) {
           );
         })}
       </div>
+      <p className="hidden text-center text-xs text-neutral-500 sm:block">Гараар: 1, 2, 3, 4</p>
     </div>
   );
 }

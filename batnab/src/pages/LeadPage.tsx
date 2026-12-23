@@ -301,7 +301,7 @@ function Tile({
     >
       <p className="flex items-center gap-1.5 text-sm text-neutral-400">
         <span className="text-teal-300">{icon}</span>
-        <span className="min-w-0 flex-1 truncate">{label}</span>
+        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{label}</span>
         <ChevronRight size={15} className="shrink-0 text-neutral-600 group-hover:text-neutral-400" />
       </p>
       <p className="mt-1 text-2xl font-semibold tabular-nums">
