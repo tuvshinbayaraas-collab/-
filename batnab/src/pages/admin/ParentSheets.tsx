@@ -206,8 +206,8 @@ export const day = (at: number) => dayLabel(at).replace(/ \(.*/, '');
 
 // What a parent reads is kind: what the child did comes first, and what isn't done «wasn't managed yet». Nothing untrue is said;
 // the plain words and every percent stay in the teacher's own tables.
-const GENTLE: Record<Row['state'], string> = {not: 'Орж амжаагүй', wait: 'Хараахан эхлээгүй', short: 'Дуусгаж амжаагүй', part: 'Эхэлсэн', late: 'Хожуу дуусгасан', done: 'Дуусгасан'};
-const NOT_YET = 'орж амжаагүй байна';
+const GENTLE: Record<Row['state'], string> = {not: 'Орж амжаагүй', wait: 'Эхлээгүй', short: 'Дуусгаж амжаагүй', part: 'Хийж байгаа', late: 'Хожуу хийсэн', done: 'Хийсэн'};
+const NOT_YET = 'орж амжаагүй';
 
 /** The sheet's three numbers. A low share of right answers is told as how many were right. */
 function factsOf({tasks, right, judged, days}: Sheet) {
@@ -224,16 +224,16 @@ function factsOf({tasks, right, judged, days}: Sheet) {
       !tasks.length
         ? {label: 'Даалгавар', value: '—', more: 'өгөөгүй байна'}
         : done
-          ? {label: 'Даалгавар', value: `${done}/${tasks.length}`, more: total ? `дуусгасан, ${count}/${total} бодлого бодсон` : 'дуусгасан'}
+          ? {label: 'Даалгавар', value: `${done}/${tasks.length}`, more: total ? `хийсэн, ${count}/${total} бодлого` : 'хийсэн'}
           : count
             ? {label: 'Даалгавар', value: `${count}`, more: 'бодлого бодсон'}
             : {label: 'Даалгавар', value: '—', more: NOT_YET},
       judged < ENOUGH || !right
-        ? {label: 'Эхний удаадаа зөв', value: '—', more: judged ? `${judged} бодлого бодсон` : NOT_YET}
+        ? {label: 'Эхний удаад зөв', value: '—', more: judged ? `${judged} бодлого бодсон` : NOT_YET}
         : pct >= 50
-          ? {label: 'Эхний удаадаа зөв', value: `${pct}%`, more: `${judged} бодлогоос ${right}`}
-          : {label: 'Эхний удаадаа зөв', value: `${right}`, more: `бодсон ${judged} бодлогоос`},
-      active ? {label: 'Хичээллэсэн өдөр', value: `${active}`, more: `сүүлийн ${DAYS} өдрөөс`} : {label: 'Хичээллэсэн өдөр', value: '—', more: NOT_YET},
+          ? {label: 'Эхний удаад зөв', value: `${pct}%`, more: `${judged} бодлогоос ${right}`}
+          : {label: 'Эхний удаад зөв', value: `${right}`, more: `${judged} бодлогоос`},
+      active ? {label: 'Бодлого бодсон өдөр', value: `${active}`, more: `сүүлийн ${DAYS} өдөрт`} : {label: 'Бодлого бодсон өдөр', value: '—', more: NOT_YET},
     ],
   };
 }
@@ -242,16 +242,14 @@ function factsOf({tasks, right, judged, days}: Sheet) {
 function kindOf(s: Sheet): {text: string; none: boolean} {
   const {done, active, solved} = factsOf(s);
   const [before, last] = [s.weeks[s.weeks.length - 2], s.weeks[s.weeks.length - 1]];
-  if (!solved && !done && !active && !last && !s.words) return {text: `Хараахан ${NOT_YET}. ${isNewYear() ? 'Шинэ оноос хамт эхэлье.' : 'Хамт эхэлье.'}`, none: true};
-  const {good} = goodAndWeak(s.topics);
+  if (!solved && !done && !active && !last && !s.words) return {text: 'Сайтад орж амжаагүй байгаа.', none: true};
   const said = [
-    s.tasks.length > 0 && done === s.tasks.length && 'Даалгавраа бүгдийг дуусгасан.',
-    before && last && last.pct - before.pct >= 5 ? `Тестийн дүн нь ахисан: өмнө нь ${Math.round(before.pct)}%, одоо ${Math.round(last.pct)}%.` : last && last.pct >= 80 && 'Тестээ сайн өгсөн.',
-    active >= 12 && 'Тогтмол хичээллэж байна.',
-    good.length > 0 && `«${good[0].title.replace(/\.$/, '')}» сэдвийг сайн ойлгосон.`,
-    solved > 0 && `${solved} бодлого бодсон байна.`,
-    s.words > 0 && `Англи хэлний ${s.words} үг сурсан.`,
-    'Эхлэл тавигдсан, цаашид үргэлжлүүлэхэд нь дэмжээрэй.',
+    s.tasks.length > 0 && done === s.tasks.length && 'Даалгавраа бүгдийг нь хийсэн.',
+    before && last && last.pct - before.pct >= 5 ? `Тестийн дүн нь ${Math.round(before.pct)}%-иас ${Math.round(last.pct)}% болсон.` : last && last.pct >= 80 && 'Тестээ сайн өгсөн.',
+    active >= 12 && 'Бодлогоо тогтмол боддог.',
+    solved > 0 && `${solved} бодлого бодсон.`,
+    s.words > 0 && `Англи ${s.words} үг цээжилсэн.`,
+    last ? 'Тестээ өгсөн.' : active > 0 && `${active} өдөр бодлого бодсон.`,
   ].filter((x) => typeof x === 'string');
   return {text: said.slice(0, 2).join(' '), none: false};
 }
@@ -273,12 +271,12 @@ function messageOf(s: Sheet) {
           tasks.length ? `Даалгавар: ${facts[0].value === '—' ? '' : `${facts[0].value} `}${facts[0].more}` : 'Даалгавар: одоогоор алга',
           ...tasks.map((t) => `• ${t.title} (${day(t.due)} ${t.over ? 'дууссан' : 'хүртэл'}): ${GENTLE[t.row.state].toLowerCase()}${t.row.count > 0 && !isDone(t.row) ? `, ${t.row.count}/${t.row.total} бодсон` : ''}`),
           '',
-          facts[1].value !== '—' && `Эхний удаадаа зөв: ${facts[1].value} (${facts[1].more})`,
-          last ? `Тестийн дундаж: ${Math.round(last.pct)}% (${day(last.at)})` : 'Тест: өгч амжаагүй байна',
+          facts[1].value !== '—' && `Эхний удаад зөв: ${facts[1].value} (${facts[1].more})`,
+          last ? `Тестийн дундаж: ${Math.round(last.pct)}% (${day(last.at)})` : 'Тест: өгч амжаагүй',
           tests.length > 0 && `Сүүлд өгсөн тест: ${tests.map((t) => `${t.title} ${t.score}/${t.total}`).join(', ')}`,
-          facts[2].value !== '—' && `Хичээллэсэн өдөр: ${facts[2].value} (${facts[2].more})`,
+          facts[2].value !== '—' && `Бодлого бодсон өдөр: ${facts[2].value} (${facts[2].more})`,
           good.length > 0 && `Сайн байгаа: ${good.map((t) => t.title).join(', ')}`,
-          weak.length > 0 && `Цаашид давтах: ${weak.map((t) => t.title).join(', ')}`,
+          weak.length > 0 && `Давтах: ${weak.map((t) => t.title).join(', ')}`,
         ]),
     isNewYear() && `\n${GREETING}.`,
   ]
@@ -347,7 +345,7 @@ function SheetCard({s}: {s: Sheet}) {
         </div>
         <NewYear className="text-sm sm:mt-1.5" />
       </header>
-      <p className="mt-4 rounded-xl bg-blue-500/10 px-4 py-3 font-medium [overflow-wrap:anywhere] print:mt-3 print:bg-transparent print:p-0" data-kind>
+      <p className="mt-4 [overflow-wrap:anywhere] print:mt-3" data-kind>
         {text}
       </p>
       {!none && (
@@ -405,7 +403,7 @@ function SheetCard({s}: {s: Sheet}) {
                   ))}
                 </ul>
                 <p className={`mt-2 text-sm ${soft}`}>
-                  Долоо хоног бүрийн дундаж.{last.cls !== null && last.pct >= last.cls && ` Сүүлийнх нь ${Math.round(last.pct)}%, ангийн дундаж ${Math.round(last.cls)}%.`}
+                  Долоо хоногийн дундаж.{last.cls !== null && last.pct >= last.cls && ` Сүүлийнх нь ${Math.round(last.pct)}%, ангийнх ${Math.round(last.cls)}%.`}
                 </p>
                 {tests.length > 0 && (
                   <p className="mt-1 text-sm">
@@ -422,7 +420,7 @@ function SheetCard({s}: {s: Sheet}) {
                 )}
               </>
             ) : (
-              <p className={`text-sm ${soft}`}>Тест өгч амжаагүй байна.</p>
+              <p className={`text-sm ${soft}`}>Тест өгч амжаагүй.</p>
             )}
           </Part>
           <Part title={`Сүүлийн ${DAYS} өдөр`}>
@@ -432,7 +430,7 @@ function SheetCard({s}: {s: Sheet}) {
               ))}
             </div>
             <p className={`mt-1.5 text-sm ${soft}`}>
-              Будсан нь бодлого бодсон өдөр, баруун захынх нь өнөөдөр.{s.undated && ' Өмнөх долоо хоногуудын тестийн өдөр ороогүй.'}{s.words > 0 && ` Англи хэлний ${s.words} үг сурсан.`}
+              Цэнхэр нь бодлого бодсон өдөр, хамгийн баруун талынх нь өнөөдөр.{s.undated && ' Өмнөх тестүүдийн өдөр ороогүй.'}{s.words > 0 && ` Англи ${s.words} үг цээжилсэн.`}
             </p>
           </Part>
         </div>
@@ -441,7 +439,7 @@ function SheetCard({s}: {s: Sheet}) {
         <Part title="Сэдвүүд">
           <div className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2 print:grid-cols-2">
             {good.length > 0 && <Topics title="Сайн байгаа" items={good} />}
-            {weak.length > 0 && <Topics title="Цаашид давтах" items={weak} bare />}
+            {weak.length > 0 && <Topics title="Давтах" items={weak} bare />}
           </div>
         </Part>
       )}
