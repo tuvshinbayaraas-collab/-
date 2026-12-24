@@ -1,19 +1,22 @@
-import {CalendarDays, ChevronRight, Flame, Gamepad2, Medal} from 'lucide-react';
+import {CalendarDays, ChevronRight, Flame, Medal} from 'lucide-react';
 import DuelSection from '../components/Duels';
 import GamePicture from '../components/GamePicture';
+import GamesClosed from '../components/GamesClosed';
 import Loading from '../components/Loading';
-import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
+import {InactiveNote, LockedNote} from '../components/Notices';
 import PageHeader from '../components/PageHeader';
+import SledPicture from '../components/SledPicture';
 import {dailyGame, GAMES, liveStreak, standing, ubDay, untilMedals, useDailyBoard, useGameBoard, useMyScore, useStreak, useTry, type GameInfo} from '../lib/games';
 import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
 import {useSettings} from '../lib/settings';
+import {HILLS, hillsDone, useStats} from '../lib/stats';
 
 /** Where a value will be while it is on its way: never a sentence that may turn out wrong, and never «…». */
 const Pulse = ({className}: {className: string}) => <span aria-hidden className={`inline-block animate-pulse rounded bg-neutral-500/25 align-middle motion-reduce:animate-none ${className}`} />;
 
 /**
- * /games — «Тоглоом»: the day's challenge, duels with classmates, then the five games, each with the student's best this
+ * /games — «Тоглоом»: the day's challenge, duels with classmates, «Чарга» (pages/Sled), then the six games, each with the student's best this
  * round and who leads, and a line on the medals every 14 days. As short as it can be. The frame (the heading) shows from the
  * saved session at once; the rest is drawn (but kept hidden, so its reads start now) until the teacher's settings are in,
  * so a student never sees the games and then «Тоглоом түр хаалттай». The page only reads.
@@ -38,6 +41,7 @@ export default function Games() {
         <Daily />
         <DuelSection />
         <h2 className="sr-only">Тоглоомууд</h2>
+        <SledCard />
         <p className="type-sub mt-3 flex items-start gap-2" data-medal-info>
           <Medal size={16} className="mt-0.5 shrink-0 text-amber-300" aria-hidden />
           <span>
@@ -112,6 +116,27 @@ function Daily() {
   );
 }
 
+/** «Чарга», a game of another kind (no clock, no board): its picture, and how many hills are done. */
+function SledCard() {
+  const session = useSession();
+  const student = !!session.profile && !session.admin;
+  const stats = useStats(student ? session.user?.uid : undefined);
+  const n = hillsDone(stats?.sled ?? '');
+  return (
+    <Link href="/games/sled" className="press card mt-3 block overflow-hidden p-0 hover:bg-neutral-800" data-sled-card={n}>
+      <SledPicture me={session.profile ?? null} />
+      <span className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5">
+        <span className="min-w-0 flex-1 basis-32">
+          <span className="block text-base font-bold leading-snug text-neutral-50">Чарга</span>
+          <span className="block text-sm leading-snug text-neutral-300">Функцийн тоог тааруулж гурван тугаар бууна</span>
+          {student && !stats ? <Pulse className="mt-0.5 h-3.5 w-24" /> : n > 0 && <span className="mt-0.5 block text-xs leading-snug tabular-nums text-neutral-300">{`Давсан уул: ${n}/${HILLS}`}</span>}
+        </span>
+        <ChevronRight size={18} className="ml-auto shrink-0 text-neutral-400" aria-hidden />
+      </span>
+    </Link>
+  );
+}
+
 /**
  * One game as a short row: its picture, name, one line on how it goes, and one on the standings: the student's best, their place
  * in the class and who leads it (only the class's scores are read; for the teacher, the one who leads). Until the board is
@@ -150,16 +175,5 @@ function Tile({game}: {game: GameInfo}) {
         <ChevronRight size={18} className="ml-auto shrink-0 text-neutral-400" aria-hidden />
       </Link>
     </li>
-  );
-}
-
-export function GamesClosed() {
-  return (
-    <CenterNote icon={<Gamepad2 size={28} />} title="Тоглоом түр хаалттай">
-      <p className="text-sm text-neutral-400">Багш нээхээр тоглож болно.</p>
-      <Link href="/" className="mt-3 inline-block text-blue-400 hover:underline">
-        Нүүр хуудас руу
-      </Link>
-    </CenterNote>
   );
 }

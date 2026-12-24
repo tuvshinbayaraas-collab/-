@@ -9,7 +9,7 @@ import {useMedals} from '../lib/medals';
 import {useLive} from '../lib/live';
 import {useMyResults, type Result} from '../lib/results';
 import {openedKeys, waitingKeys} from '../lib/ayan';
-import {badges, MEDAL_BADGES, nextBadge, useStats, type BadgeFacts} from '../lib/stats';
+import {badges, hillsDone, MEDAL_BADGES, nextBadge, useStats, type BadgeFacts} from '../lib/stats';
 import {BANNERS} from '../lib/banners';
 import {FRAMES} from '../lib/frames';
 import {EFFECTS, THEMES} from '../lib/themes';
@@ -73,6 +73,7 @@ export function useBadgeFacts(uid: string | undefined, results: Result[] | null,
     essays: {w50: essays.w50?.status === 'ok', w250: essays.w250?.status === 'ok', w1000: essays.w1000?.status === 'ok'},
     wordMedals: (medals ?? []).filter((m) => m.english).length,
     wordGold: (medals ?? []).some((m) => m.english && m.place === 1),
+    hills: hillsDone(stats.sled),
     season: openedKeys(stats.ayan),
     waiting: waitingKeys(stats.ayan),
   };
@@ -136,6 +137,7 @@ const WHERE: Record<string, string> = {
   streak30: '/daily',
   fixer: '/mistakes',
   curious: '/topics',
+  sled: '/games/sled',
   words50: '/english',
   words250: '/english',
   words1000: '/english',

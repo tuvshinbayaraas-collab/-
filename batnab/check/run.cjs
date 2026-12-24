@@ -480,6 +480,9 @@ async function rules(o) {
   await owner('PATCH', '', {'ayanPal/w26/CA': null, ...Object.fromEntries(Object.keys(mates).map((u) => [`users/${u}`, null]))});
   const rest = [await put(`stats/${o.A.localId}/rest`, '2026-12-27'), await put(`stats/${o.A.localId}/rest`, 'x'), await put(`stats/${o.C.localId}/rest`, '2026-12-27')];
   check("rules: streak: the day off is a date, one's own", rest.join() === '200,401,401', rest.join());
+  const hills = [];
+  for (const [v, who = o.A.localId] of [['301'], ['3'.repeat(24)], ['3'.repeat(25)], ['4'], [''], [301], [['3']], ['3', o.C.localId]]) hills.push(await put(`stats/${who}/sled`, v));
+  check("rules: «Чарга»: the stars of its 24 hills, one's own", hills.join() === '200,200,401,401,401,401,401,401', hills.join());
   await (stats === null ? owner('DELETE', `stats/${o.A.localId}`) : owner('PUT', `stats/${o.A.localId}`, stats));
   // The streak on a profile card: read of a student who is in the directory, by the signed-in; the rest of their numbers never.
   const other = o.C.localId;
@@ -2048,6 +2051,225 @@ async function clearGames(o, was) {
   for (const [x, v] of Object.entries(was)) await (v === null ? owner('DELETE', x) : owner('PUT', x, v));
 }
 
+// «Чарга» (/games/sled; src/games/sled): a hill is a graph whose numbers the student sets, for the sled to pass three flags. The first
+// hill on a phone (its road moves as its number is turned; gone wrong: by how much a flag was missed, and the same numbers again
+// aren't a try; done: stars, kept in stats/{uid}/sled and never fewer after), one whose road comes only with «Явах» (the road
+// tried stays, dotted; a hint from the second miss, the answer from the fourth), then every hill at 320px, done with its right
+// numbers; its card on /games, its quest and points on Winter Pass, its achievement; the teacher's isn't kept; shut with the games.
+async function sledFlow(b, o) {
+  const A = o.A.localId;
+  const phone = devices['Pixel 7'];
+  const quick = {...phone, reducedMotion: 'reduce'};
+  const day = (n) => new Date(Date.now() + 8 * 3600e3 + n * DAY).toISOString().slice(0, 10);
+  const from = (n) => ({'batnab.ayan.from': day(n)});
+  const paths = [`stats/${A}`, `people/${A}`, 'ayanRoad', `stats/${o.T.localId}`];
+  const was = {};
+  for (const x of paths) was[x] = await owner('GET', x);
+  const pages = [];
+  const enter = async (user, device, theme, local) => {
+    const p = await login(b, user, device, theme, local);
+    pages.push(p);
+    return p;
+  };
+  const kept = (v) => until(() => owner('GET', `stats/${A}/sled`), (x) => x === v, 8000);
+  const open = async (p, hill) => {
+    await p.locator('[data-map]').click();
+    await p.locator(`[data-open="${hill}"]`).click();
+    await p.locator(`[data-hill="${hill}"]`).waitFor({timeout: 5000});
+  };
+  /** Goes, and waits for how it ended: the stars, or '' for a miss. */
+  const go = async (p, twice = false) => {
+    await p.locator('[data-go-button]').click();
+    if (twice) await p.locator('[data-go-button]').click();
+    const end = p.locator('[data-missed], [data-done]').first();
+    await end.waitFor({timeout: 12000});
+    return (await end.getAttribute('data-done')) ?? '';
+  };
+  /** Turns the hill's numbers to the right ones: found by the game's own functions from what the flags say. */
+  const solve = async (p) => {
+    const hill = Number(await p.locator('[data-hill]').getAttribute('data-hill')) - 1;
+    const flags = await p.locator('[data-flag] .sled-cloth text').allTextContents();
+    const plan = await p.evaluate(
+      async ([hill, flags]) => {
+        const g = await import('/src/games/sled.ts');
+        const num = (t) => {
+          t = t.replace('−', '-').replace(',', '.');
+          if (!t.includes('π')) return +t;
+          const [a, d] = t.replace('π', '').split('/');
+          return ((a === '' ? 1 : +a) * Math.PI) / (d ? +d : 1);
+        };
+        const at = flags.map((t) => t.slice(1, -1).split(';').map((x) => num(x.trim())));
+        const step = (list, v) => list.findIndex((x) => Math.abs(x - v) < 1e-9);
+        for (let s = 0; s < 400; s++) {
+          const h = g.hillAt(hill, s);
+          if (h.flags.every(([x, y], k) => Math.abs(x - at[k][0]) < 0.01 && Math.abs(y - at[k][1]) < 0.01)) return h.dials.map((d) => [d.id, step(d.list, h.right[d.id]), step(d.list, h.first[d.id])]);
+        }
+        return null;
+      },
+      [hill, flags],
+    );
+    if (!plan) throw new Error(`hill ${hill + 1}: no numbers for ${flags.join()}`);
+    // (Where a dial stands: to its foot first, then up.)
+    for (const [id, right] of plan) {
+      const down = p.locator(`[data-turn="${id}-"]`);
+      while ((await down.getAttribute('aria-disabled')) !== 'true') await down.click();
+      for (let n = 0; n < right; n++) await p.locator(`[data-turn="${id}+"]`).click();
+    }
+  };
+  const wide = (p) => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  try {
+    await owner('PUT', `stats/${A}`, {streak: 1, best: 1, last: day(-1), days: {[day(-1)]: 5}});
+    let p = await enter('chk1', phone, 'dark');
+    await p.goto(`${B}/games`);
+    const card = p.locator('[data-sled-card]');
+    await card.waitFor({timeout: 15000});
+    const fresh = [await card.getAttribute('data-sled-card'), await textOf(card)];
+    await card.click();
+    await p.locator('[data-flag="3"]').waitFor({timeout: 15000});
+    await p.locator('.katex').first().waitFor({timeout: 10000});
+    check('flow: sled: its card on /games (nothing done yet: no count), and it opens at the first hill', fresh[0] === '0' && /Чарга/.test(fresh[1]) && !/0\/24|Давсан/.test(fresh[1]) && (await p.locator('[data-hill]').getAttribute('data-hill')) === '1' && (await p.locator('main h1').count()) === 1, fresh.join('; '));
+    // The road moves with the number, from the arrow keys too.
+    const road = () => p.locator('#sled-snow').getAttribute('d');
+    const settle = async () => {
+      let d = await road();
+      return until(road, (x) => x === d || ((d = x), false), 3000);
+    };
+    const [flat, first] = [await settle(), await textOf(p.locator('[data-tex]'))];
+    await p.locator('[data-turn="b+"]').focus();
+    await p.keyboard.press('ArrowUp');
+    await until(road, (d) => d !== flat, 2000);
+    const [raised, second] = [await settle(), await textOf(p.locator('[data-tex]'))];
+    check('flow: sled: turning a number moves the road and the function, by the arrow keys too', raised !== flat && second !== first, `${first} → ${second}`);
+    // Gone wrong: the flag and by how much; the same numbers again are no try.
+    const one = await go(p);
+    const missed = await textOf(p.locator('[data-missed]'));
+    await p.locator('[data-go-button]').click();
+    const again = await textOf(p.locator('[data-missed]'));
+    check('flow: sled: a miss says which flag and by how much, on the scene too; the same numbers again only say to change them', one === '' && /тугийн доогуур .*нэгжээр өнгөрлөө\.$/.test(missed) && (await p.locator('[data-off]').count()) === 1 && /Тоогоо өөрчлөөд дахин яв\.$/.test(again), `${missed}; ${again}`);
+    await solve(p);
+    const two = await go(p);
+    check('flow: sled: done on the second try: two stars, all three flags passed, what it shows in a line, and it is kept', two === '2' && (await p.locator('[data-flag][data-on]').count()) === 3 && /огтолно/.test(await textOf(p.locator('[data-fact]'))) && (await kept('2')) === '2', `${two}; ${await textOf(p.locator('[data-fact]'))}`);
+    // Again from the start: three stars; «Явах» pressed on the way goes straight to the end.
+    await p.locator('[data-again]').click();
+    await p.locator('[data-go-button]').waitFor({timeout: 5000});
+    await solve(p);
+    await settle();
+    const t0 = Date.now();
+    const three = await go(p, true);
+    const took = Date.now() - t0;
+    check('flow: sled: «Дахин», right at once: three stars; «Явах» pressed again on the way goes to its end', three === '3' && took < 1500 && (await kept('3')) === '3', `${three}; ${took}ms`);
+    const small = await smallTaps(p, 'main');
+    await p.locator('[data-next]').click();
+    await p.locator('[data-hill="2"]').waitFor({timeout: 5000});
+    check('flow: sled: the next hill opens; no tap under 44px, no page errors', !small.length && !(await smallTaps(p, 'main')).length && !p.errs.length, `${small.join()}; ${p.errs.join(' | ')}`);
+
+    // A hill whose road comes with «Явах»: missed four times over.
+    p = await enter('chk1', quick, 'dark', from(-1));
+    await p.goto(`${B}/games/sled`);
+    await p.locator('[data-hill]').waitFor({timeout: 15000});
+    const begins = await p.locator('[data-hill]').getAttribute('data-hill');
+    await open(p, 3);
+    const say = await textOf(p.locator('[data-say]'));
+    const seen = [];
+    for (const turn of [null, 'k-', 'k+', 'k-']) {
+      if (turn) await p.locator(`[data-turn="${turn}"]`).click();
+      if (turn) seen.push(await p.locator('[data-before]').count());
+      seen.push(await go(p), (await p.locator('[data-help]').count()) + 2 * (await p.locator('[data-answer]').count()));
+      if (await p.locator('[data-help]').count()) await p.locator('[data-help]').click();
+    }
+    const hint = await textOf(p.locator('[data-hint]'));
+    await p.locator('[data-answer]').click();
+    const told = await textOf(p.locator('[data-say]'));
+    const last = await go(p);
+    check('flow: sled: a hill from its flags alone: opened at the first not done; the road tried before stays; a hint from the second miss, the answer from the fourth, one star with it', begins === '2' && /^Гурван тугийн цэгээс/.test(say) && seen.join() === ',0,1,,1,1,,0,1,,2' && /\$|туг/.test(hint) && /гурван тугаар гарна/.test(told) && last === '1' && (await kept('301')) === '301', `${begins}; ${say}; ${seen.join()}; ${hint}; ${told}; ${last}`);
+    await p.locator('[data-map]').click();
+    const list = p.locator('[role=dialog]');
+    await list.waitFor({timeout: 5000});
+    const names = await list.locator('[data-open]').evaluateAll((all) => all.map((x) => x.getAttribute('aria-label')));
+    check('flow: sled: the list of hills: all 24 can be opened, with the stars of those done', names.length === 24 && names[0] === '1-р уул, 3 од' && names[1] === '2-р уул' && names[2] === '3-р уул, 1 од' && /Давсан нь: 2\/24/.test(await textOf(list)) && !(await smallTaps(p, '[role=dialog]')).length, names.slice(0, 4).join('; '));
+    await p.keyboard.press('Escape');
+    // Every hill, with other numbers each time: the right ones pass all three flags, and those it begins with don't.
+    const sound = await p.evaluate(async () => {
+      const g = await import('/src/games/sled.ts');
+      const bad = [];
+      for (let i = 0; i < 24; i++)
+        for (let s = 0; s < 25; s++) {
+          const h = g.hillAt(i, `check${s}`);
+          if (!g.passedAll(g.ride(h, h.right)) || g.passedAll(g.ride(h, h.first))) bad.push(`${i + 1}/${s}`);
+        }
+      return bad;
+    });
+    check('flow: sled: 25 of each hill: its right numbers pass all the flags, those it begins with never', !sound.length, sound.join());
+    // On the narrowest phone each hill fits, and can be done.
+    await p.setViewportSize({width: 320, height: 640});
+    const off = [];
+    for (let i = 1; i <= 24; i++) {
+      await open(p, i);
+      await solve(p);
+      const fits = await p.evaluate(() => {
+        const box = document.querySelector('[data-scene]').getBoundingClientRect();
+        const out = [];
+        for (const t of document.querySelectorAll('.sled-cloth')) {
+          const r = t.getBoundingClientRect();
+          if (r.left < box.left - 1 || r.right > box.right + 1 || r.top < box.top - 1 || r.bottom > box.bottom + 1) out.push(`flag ${t.textContent}`);
+        }
+        for (const t of document.querySelectorAll('[data-tex] .katex, [data-dial] output .katex')) if (t.parentElement.closest('div').scrollWidth > t.parentElement.closest('div').clientWidth + 1) out.push(`cut ${t.textContent.slice(0, 12)}`);
+        if (document.documentElement.scrollWidth > document.documentElement.clientWidth) out.push('sideways');
+        return out;
+      });
+      const end = await go(p);
+      if (end !== '3' || fits.length) off.push(`${i}: ${end || 'missed'} ${fits.join()}`);
+    }
+    check('flow: sled: every hill at 320px: nothing cut or sideways, and the right numbers do it at once', !off.length, off.join('; '));
+    await p.locator('[data-next]').click();
+    const all = await textOf(p.locator('[role=dialog]'));
+    check('flow: sled: after the last one, the list; all are kept', /24\/24/.test(all) && (await kept('3'.repeat(24))) === '3'.repeat(24), all.slice(0, 60));
+    check('flow: sled: its achievement is on the profile', /(^|,)sled(,|$)/.test((await until(() => owner('GET', `people/${A}/badges`), (v) => /sled/.test(v ?? ''), 12000)) ?? ''), String(await owner('GET', `people/${A}/badges`)));
+    await sweep(p, '/games/sled', 'student dark /games/sled', {text200: true, taps: true});
+    // Winter Pass: a star for 3, 10 and 24 hills, ten points each, while it is on; shut with the games.
+    await owner('PUT', `stats/${A}`, {streak: 1, best: 1, last: day(-1), days: {[day(-1)]: 5}});
+    await p.goto(`${B}/`);
+    const points = (v) => until(async () => Number(await p.locator('[data-ayan]').getAttribute('data-points', {timeout: 3000}).catch(() => -1)), v, 12000);
+    const [none, got] = [await points((v) => v >= 10), []];
+    for (const [n, by] of [[2, 0], [3, 10], [10, 20], [24, 30]]) {
+      await owner('PUT', `stats/${A}/sled`, '1'.repeat(n));
+      got.push((await points((v) => v === none + by)) - none);
+    }
+    await p.goto(`${B}/ayan`);
+    const quest = await until(() => textOf(p.locator('[data-quest="sled"]')), (v) => /24\/24/.test(v), 15000);
+    const isDone = await p.locator('[data-quest="sled"]').getAttribute('data-done');
+    check('flow: sled: its quest on Winter Pass, ten points for 3, 10 and 24 hills', got.join() === '0,10,20,30' && /24\/24 уул/.test(quest) && isDone === 'true' && (await wide(p)) === 0, `${none}; ${got.join()}; ${quest}`);
+    const over = await enter('chk1', quick, 'light', from(-22));
+    await owner('DELETE', `stats/${A}/ayan`);
+    await over.goto(`${B}/ayan`);
+    const after = await until(() => over.locator('[data-level]').first().getAttribute('data-level', {timeout: 3000}).catch(() => ''), (v) => v !== '', 15000);
+    check('flow: sled: hills done once the season is over bring it no points', after === '0', after);
+    await sweep(over, '/games/sled', 'student light /games/sled', {taps: true});
+    await owner('PUT', 'settings/games', false);
+    await over.goto(`${B}/games/sled`);
+    const shut = await over.getByText('Тоглоом түр хаалттай').first().waitFor({timeout: 12000}).then(() => true, () => false);
+    await p.goto(`${B}/ayan`);
+    await p.locator('[data-quest="topic"]').first().waitFor({timeout: 15000});
+    await until(() => p.locator('[data-quest="sled"]').count(), (n) => n === 0, 5000);
+    check('flow: sled: shut with the games, and no quest then', shut && !(await over.locator('[data-scene]').count()) && !(await p.locator('[data-quest="sled"]').count()), String(shut));
+    await owner('PUT', 'settings/games', true);
+    // The teacher's: the same game, nothing kept.
+    const t = await enter('chkt', {viewport: {width: 1280, height: 800}, reducedMotion: 'reduce'}, 'light');
+    await t.goto(`${B}/games/sled`);
+    await t.locator('[data-flag="3"]').waitFor({timeout: 15000});
+    await solve(t);
+    const theirs = await go(t);
+    await sleep(800);
+    const seat = await t.evaluate(() => [...document.querySelectorAll('[data-scene], [data-next]')].map((x) => x.getBoundingClientRect()).every((r) => r.top >= 0 && r.bottom <= innerHeight));
+    check("flow: sled: the teacher's: the scene and its buttons on one screen, nothing kept", theirs === '3' && seat && JSON.stringify(await owner('GET', `stats/${o.T.localId}`)) === JSON.stringify(was[`stats/${o.T.localId}`]) && (await wide(t)) === 0, `${theirs}; ${seat}`);
+    check('flow: sled: no page errors', pages.every((x) => !x.errs.length), pages.flatMap((x) => x.errs).join(' | '));
+  } finally {
+    await owner('PUT', 'settings/games', true);
+    for (const x of pages) await x.context().close().catch(() => {});
+    for (const [x, v] of Object.entries(was)) await (v === null ? owner('DELETE', x) : owner('PUT', x, v));
+  }
+}
+
 // «Англи хэл»: a note of one's own, its words, and a quiz of typing them: what is missing is said (no button goes grey without
 // a word), a word typed wrong is typed right before going on, the count at the end.
 async function englishFlow(b, o) {
@@ -2293,7 +2515,7 @@ async function playFlow(b, o) {
 
 // What «Профайл» (/profile) shows for a student who has done a lot, made up: 4 tests tried (one perfect), a streak of 30, 12
 // problems learned, 6 weeks of history, a finished topic answered right, a question asked, 7 weeks' test medals and 2 games'
-// (11 of the 17 badges, 9 medals), a frame and a banner, and their name in the class list. seedProfile puts it in and gives back
+// (11 of the 18 badges, 9 medals), a frame and a banner, and their name in the class list. seedProfile puts it in and gives back
 // what was there (with the medals' keys, for what the phone has already seen celebrated); clearProfile puts that back.
 async function seedProfile(o) {
   const [A, now] = [o.A.localId, Date.now()];
@@ -2581,8 +2803,8 @@ async function gamesFlow(b, o) {
       for (const root of roots)
         for (const e of root.querySelectorAll('*')) {
           if (getComputedStyle(e).textOverflow === 'ellipsis' && e.scrollWidth > e.clientWidth + 1) cut.push((e.innerText || '').slice(0, 30));
-          // (A `hit` button's reach, drawn past a small button, makes its row look wider: not counted.)
-          if (e.clientWidth > 2 && e.scrollWidth > e.clientWidth + 1 && !(e instanceof SVGElement) && !e.matches('.hit') && ![...e.children].some((c) => c.matches('.hit'))) wide.push(`${e.tagName.toLowerCase()} «${(e.innerText || '').slice(0, 20)}»`);
+          // (A `hit` button's reach, drawn past a small button, makes its row look wider: not counted. Nor a picture cut by its frame.)
+          if (e.clientWidth > 2 && e.scrollWidth > e.clientWidth + 1 && !(e instanceof SVGElement) && !e.closest('[aria-hidden=true]') && !e.matches('.hit') && ![...e.children].some((c) => c.matches('.hit'))) wide.push(`${e.tagName.toLowerCase()} «${(e.innerText || '').slice(0, 20)}»`);
         }
       return {page: document.documentElement.scrollWidth - document.documentElement.clientWidth, cut, wide: wide.slice(0, 4)};
     });
@@ -2655,10 +2877,10 @@ async function gamesFlow(b, o) {
     await open(dark);
     // Short: the page's height at 412px is bounded, the daily card comes first, then the duels, and the first game is near the top.
     const page = await height(dark);
-    const [dailyTop, duelsTop, tileTop] = [await topOf(dark, '[data-daily-card]'), await topOf(dark, '[data-duels]'), await topOf(dark, '[data-game-tile]')];
+    const [dailyTop, duelsTop, tileTop] = [await topOf(dark, '[data-daily-card]'), await topOf(dark, '[data-duels]'), await topOf(dark, '[data-sled-card]')];
     note(`games: 412px dark, 1 invitation, 2 going, 5 over, 3 games played: page ${page}px; daily card at ${dailyTop}px, duels at ${duelsTop}px, first game at ${tileTop}px`);
-    check('flow: games: the page is 1320px or less at 412px (the made-up duels and boards, dark)', page <= 1320, `${page}px`);
-    check('flow: games: the daily card comes first (within 160px of the top), then the duels, and the first game is within 650px (412px)', dailyTop > 0 && dailyTop <= 160 && dailyTop < duelsTop && duelsTop < tileTop && tileTop <= 650, `daily ${dailyTop}, duels ${duelsTop}, first game ${tileTop}`);
+    check('flow: games: the page is 1540px or less at 412px (the made-up duels and boards, dark)', page <= 1540, `${page}px`);
+    check('flow: games: the daily card comes first (within 160px of the top), then the duels, and the first game («Чарга») is within 650px (412px)', dailyTop > 0 && dailyTop <= 160 && dailyTop < duelsTop && duelsTop < tileTop && tileTop <= 650, `daily ${dailyTop}, duels ${duelsTop}, first game ${tileTop}`);
     // The numbers and names that came: the daily try and its place, the streak, the tally, the invitation, each game's best, its
     // leader in the class and the class that leads; the games nobody played; the medals line with the time left.
     const card = await textOf(dark.locator('[data-daily-card]'));
@@ -3001,7 +3223,7 @@ async function profileFlow(b, o) {
     dark.on('request', (r) => asked.push(r.url()));
     await open(dark);
     const page = await height(dark);
-    note(`profile: 412px dark, plain: page ${plainHeight}px; 9 medals, 11 of 17 badges: page ${page}px`);
+    note(`profile: 412px dark, plain: page ${plainHeight}px; 9 medals, 11 of 18 badges: page ${page}px`);
     check('flow: profile: the page is 1950px or less at 412px with 9 medals and 11 badges (dark)', page <= 1950, `${page}px`);
     check('flow: profile: the page with no badges or medals yet is no taller than 1900px at 412px (dark)', plainHeight <= 1900, `${plainHeight}px`);
     // The card: the 4 (none picked: the golds, the newest first), then one folded line; nothing listed until it is opened.
@@ -3048,8 +3270,8 @@ async function profileFlow(b, o) {
     const levels = hs.map((h) => h.level);
     const seenHeads = hs.map((h) => `h${h.level} ${h.text}`).join(' | ');
     check(
-      'flow: profile: one h1 (the name), then «Бүх медаль, амжилт», «Амжилтууд 11/17», «Медалиуд 9», «Ахиц», «Бүх амжилт», no heading level skipped',
-      levels[0] === 1 && levels.filter((l) => l === 1).length === 1 && levels.every((l, i) => i === 0 || l - levels[i - 1] <= 1) && hs[0].text === 'Нэг Сурагч' && ['h2 Бүх медаль, амжилт (20)', 'h3 Амжилтууд 11/17', 'h3 Медалиуд 9', 'h2 Ахиц', 'h2 Бүх амжилт 11/17'].every((x) => seenHeads.includes(x)),
+      'flow: profile: one h1 (the name), then «Бүх медаль, амжилт», «Амжилтууд 11/18», «Медалиуд 9», «Ахиц», «Бүх амжилт», no heading level skipped',
+      levels[0] === 1 && levels.filter((l) => l === 1).length === 1 && levels.every((l, i) => i === 0 || l - levels[i - 1] <= 1) && hs[0].text === 'Нэг Сурагч' && ['h2 Бүх медаль, амжилт (20)', 'h3 Амжилтууд 11/18', 'h3 Медалиуд 9', 'h2 Ахиц', 'h2 Бүх амжилт 11/18'].every((x) => seenHeads.includes(x)),
       seenHeads,
     );
     await more.click({timeout: 3000}).catch(() => {});
@@ -5265,7 +5487,7 @@ async function ayanFlow(b, o) {
     await shot.waitFor({state: 'detached', timeout: 5000});
     // The quests: today's, and those of the whole season with their stars.
     const quests = await p.locator('[data-quest]').evaluateAll((all) => all.map((x) => `${x.dataset.quest}${x.dataset.done ? '+' : ''} ${x.innerText.replace(/\s+/g, ' ')}`));
-    check("flow: ayan: today's quests and the season's, how far each is", quests.length === 9 && /^words\+/.test(quests[2]) && /^task .*Шалгах сэдэв/.test(quests[3]) && /6\/10/.test(quests[4]) && /1\/3/.test(quests[6]) && /25\/100/.test(quests[7]), quests.join(' | '));
+    check("flow: ayan: today's quests and the season's, how far each is", quests.length === 10 && /^words\+/.test(quests[2]) && /^task .*Шалгах сэдэв/.test(quests[3]) && /^sled .*0\/3 уул/.test(quests[4]) && /6\/10/.test(quests[5]) && /1\/3/.test(quests[7]) && /25\/100/.test(quests[8]), quests.join(' | '));
     // The homework done: its points; the next level's gift waits on the road.
     await owner('PUT', `topicProgress/${A}/CHK`, {c1: {a: '4', at: now - DAY}, c2: {a: 'A', at: now - 5000}, c3: {a: 'B', at: now - 4000}});
     const ten = await until(() => p.locator('[data-step="10"]').getAttribute('data-state'), (v) => v === 'gift', 15000);
@@ -5364,7 +5586,7 @@ async function ayanFlow(b, o) {
     await p.locator('[data-step="16"]').evaluate((e) => e.click());
     const ahead = await until(() => textOf(p.locator('[data-stage]')), (v) => /Ice Breaker/.test(v));
     const plan = await p.locator('[data-quest="day"], [data-quest="game"]').allInnerTexts();
-    check('flow: ayan: the week before it: when it begins, the road seen once from its top, its gifts and first quests to look at', /3 өдрийн дараа эхэлнэ/.test(soon) && top > 1500 && start < 40 && /Level 16, 190 оноо/.test(ahead) && /Эхний өдрийн quest/.test(await textOf(p.locator('main'))) && plan.length === 3 && (await p.locator('[data-quest] a').count()) === 0 && (await owner('GET', `stats/${A}/ayan`)) === null, `${soon}; ${top} → ${start}; ${ahead}; ${plan.length}`);
+    check('flow: ayan: the week before it: when it begins, the road seen once from its top, its gifts and first quests to look at', /3 өдрийн дараа эхэлнэ/.test(soon) && top > 1500 && start < 40 && /Level 16, 190 оноо/.test(ahead) && /Эхний өдрийн quest/.test(await textOf(p.locator('main'))) && plan.length === 3 && (await p.locator('[data-quest]:not([data-quest="sled"]) a').count()) === 0 && (await owner('GET', `stats/${A}/ayan`)) === null, `${soon}; ${top} → ${start}; ${ahead}; ${plan.length}`);
     await p.goto(`${B}/ayan`);
     await scroll.waitFor({timeout: 15000});
     await sleep(300);
@@ -6588,6 +6810,7 @@ async function main() {
         [2, () => introFlow(b, o)],
         [2, () => tasksFlow(b, o)],
         [2, () => ayanFlow(b, o)],
+        [2, () => sledFlow(b, o)],
         [2, () => parentsFlow(b, o)],
         [2, () => teacherPhoneFlow(b, o)],
         [2, () => keptFlow(b, o)],
@@ -6615,4 +6838,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {flows, smallTaps, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, playFlow, englishFlow, parentsFlow, teacherPhoneFlow, narrowFlow, profileFlow, profileEditFlow, profileMoreFlow, ownColorsFlow, accountFlow, passwordFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, ayanFlow, reminders, rules, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up, mathFlow};
+module.exports = {flows, smallTaps, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, playFlow, sledFlow, englishFlow, parentsFlow, teacherPhoneFlow, narrowFlow, profileFlow, profileEditFlow, profileMoreFlow, ownColorsFlow, accountFlow, passwordFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, ayanFlow, reminders, rules, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up, mathFlow};

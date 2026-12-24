@@ -75,14 +75,15 @@
     animation: sheet-pop 0.2s var(--ease-out);
   }
 }
-/* Asked for less motion: nothing moves or slides, changes just happen (fades and colours too, being that short). */
+/* Asked for less motion: nothing moves or slides, changes just happen, fades and colours too. (`transition: none`: any length,
+   1ms too, makes every change of every element a transition, so what is measured right after a change is still the old size.) */
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,
   ::after {
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 1ms !important;
+    transition: none !important;
     scroll-behavior: auto !important;
   }
 }
@@ -627,6 +628,15 @@
     main > * {
       animation: fade-in 0.2s var(--ease-out);
     }
+  }
+  /* No single word left alone on a line: a heading's lines about as long as each other, a text's last line not too short. */
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
   }
   /* A word too long for its line (large text on a narrow phone) breaks there, so the page never scrolls sideways. */
   body {

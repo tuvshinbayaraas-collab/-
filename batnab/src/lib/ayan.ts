@@ -11,7 +11,7 @@
 //                                it off while they hide their profile or stay off the boards; the class reads it.
 //   ayanPal/{season}/{class}/{uid} = {to, at}: the classmate a student picked for «Найзтайгаа» (the days both practised), and
 //                                when. Theirs to set, change and take back; read by the two of them alone.
-// Points: the day's practice (twice as many on the feasts' days), two small quests a day, homework, and six long quests for the
+// Points: the day's practice (twice as many on the feasts' days), two small quests a day, homework, and seven long quests for the
 // whole season with three stars each, which can be done any day, so one who begins late still has time. All of it is worked
 // out from the days themselves: a quest done on a day counts for good, whether they looked here that day or not.
 import {onValue, ref, runTransaction, serverTimestamp, set} from 'firebase/database';
@@ -21,7 +21,7 @@ import {db, emulators} from './firebase';
 import {useLive, useSignIns} from './live';
 import {useMistakes} from './mistakes';
 import {useSettings} from './settings';
-import {dayKey, useStats, type Stats} from './stats';
+import {dayKey, HILLS, hillsDone, useStats, type Stats} from './stats';
 import {useTasks, type Task} from './tasks';
 import {serverNow} from './time';
 import {useProgress, type Progress} from './topics';
@@ -215,13 +215,13 @@ function questsOn(i: number, d: Days, games: boolean): Quest[] {
 const sum = (x: Record<number, number>) => Object.values(x).reduce((a, b) => a + b, 0);
 /** «Найзтайгаа»: its three stars, in days practised by both. */
 export const PAL = [3, 7, 12] as const;
-/** `together`: those days so far (undefined: not offered). */
-const longQuests = (d: Days, learned: number, games: boolean, together?: number): LongQuest[] => [
+/** `hills`: those of «Чарга» done (pages/Sled); `together`: the days so far with a friend (undefined: not offered). */
+const longQuests = (d: Days, learned: number, games: boolean, hills: number, together?: number): LongQuest[] => [
   {id: 'days', title: 'Өдрийн дасгал хийсэн өдөр', now: d.practised.size, steps: [5, 10, 15], href: '/daily'},
   {id: 'topic', title: 'Сэдвээс бодсон бодлого', now: sum(d.solved), steps: [20, 50, 100], href: '/topics'},
   {id: 'fixed', title: 'Алдааны дэвтрээс сурсан бодлого', now: learned, steps: [1, 3, 6], href: '/mistakes'},
   {id: 'words', title: 'Давтсан англи үг', now: sum(d.words), steps: [100, 250, 500], href: '/english'},
-  ...(games ? [{id: 'game', title: 'Өнөөдрийн сорилд тоглосон өдөр', now: d.played.size, steps: [3, 7, 12], href: '/games/daily'} as const] : []),
+  ...(games ? [{id: 'game', title: 'Өнөөдрийн сорилд тоглосон өдөр', now: d.played.size, steps: [3, 7, 12], href: '/games/daily'} as const, {id: 'sled', title: '«Чарга»-д давсан уул', now: hills, steps: [3, 10, HILLS], href: '/games/sled'} as const] : []),
   ...(together === undefined ? [] : [{id: 'pal', title: 'Найзтайгаа дасгал хийсэн өдөр', now: together, steps: PAL, href: '/ayan#pal'} as const]),
 ];
 
@@ -233,7 +233,7 @@ const cardsOf = (practised: Iterable<number>) => Math.min(CARDS, [...practised].
 const NOTHING: Days = {practised: new Set(), solved: {}, topics: {}, words: {}, played: new Set()};
 /** The first day's and the long ones, nothing done yet: to show before it begins, and to the teacher. */
 export const firstQuests = (games: boolean) => questsOn(0, NOTHING, games);
-export const freshLong = (games: boolean, pal: boolean) => longQuests(NOTHING, 0, games, pal ? 0 : undefined);
+export const freshLong = (games: boolean, pal: boolean) => longQuests(NOTHING, 0, games, 0, pal ? 0 : undefined);
 
 const FIRST = dayNo(startsAt);
 /** The season's day a moment is on (0: the first), or -1. */
@@ -400,12 +400,14 @@ function count(stats: Stats, x: {tasks: Task[] | null; byDay: ReturnType<typeof 
   };
   const today = todayIndex(now);
   const together = [...(x.pal?.did ?? [])].filter((i) => d.practised.has(i)).length;
-  const long = longQuests(d, x.learned ?? 0, x.games, x.pal ? together : undefined);
+  const long = longQuests(d, x.learned ?? 0, x.games, hillsDone(stats.sled), x.pal ? together : undefined);
   const tasks = (x.tasks ?? []).filter(isOurs);
   let points = 0;
   if (now >= startsAt) {
     for (let i = 0; i < DAYS; i++) for (const q of questsOn(i, d, x.games)) if (isDone(q)) points += q.points;
-    points += tasks.filter(taskCounts).length * POINTS.task + long.reduce((n, q) => n + starsOf(q), 0) * POINTS.star;
+    // (The hills have no days: once it is over they count no more, what they had earned is in `saved`.)
+    const stars = long.filter((q) => q.id !== 'sled' || now < endsAt).reduce((n, q) => n + starsOf(q), 0);
+    points += tasks.filter(taskCounts).length * POINTS.task + stars * POINTS.star;
   }
   const saved = stats.ayan[season.id] ?? 0;
   points = Math.min(1000, Math.max(points, saved));
@@ -443,9 +445,9 @@ export interface Fact {
 }
 /** What was done in the season, only what there is of: the days, the problems, the words and the cards first. */
 export const factsOf = (long: {id: string; now: number}[], cards: number): Fact[] => {
-  const of = {days: 'өдөр', topic: 'бодлого', words: 'англи үг', fixed: 'дэвтрээс сурсан', game: 'сорил', pal: 'өдөр найзтайгаа'} as Record<string, string>;
+  const of = {days: 'өдөр', topic: 'бодлого', words: 'англи үг', fixed: 'дэвтрээс сурсан', game: 'сорил', sled: 'чаргаар буусан уул', pal: 'өдөр найзтайгаа'} as Record<string, string>;
   const all = long.filter((q) => q.now > 0 && of[q.id]).map((q) => ({id: q.id, n: q.now, of: of[q.id]}));
-  const small = (q: {id: string}) => ['fixed', 'game', 'pal'].includes(q.id);
+  const small = (q: {id: string}) => ['fixed', 'game', 'sled', 'pal'].includes(q.id);
   return [...all.filter((q) => !small(q)), ...(cards > 1 ? [{n: cards, of: 'Тооны карт'}] : []), ...all.filter(small)].map(({n, of}) => ({n, of}));
 };
 

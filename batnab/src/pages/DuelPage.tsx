@@ -2,6 +2,7 @@ import {ArrowLeft, RotateCcw, Swords, Trophy} from 'lucide-react';
 import {Suspense, useEffect, useState} from 'react';
 import {ChallengeSheet, nameIn} from '../components/Duels';
 import GameIcon from '../components/GameIcon';
+import GamesClosed from '../components/GamesClosed';
 import Loading from '../components/Loading';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import {GAME, LOAD} from '../games/load';
@@ -15,7 +16,6 @@ import {useSession} from '../lib/session';
 import {useSettings} from '../lib/settings';
 import {useNow} from '../lib/time';
 import {until} from '../lib/week';
-import {GamesClosed} from './Games';
 
 type Name = (uid: string) => string;
 

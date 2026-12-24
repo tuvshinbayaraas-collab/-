@@ -3,7 +3,8 @@
 // nothing is sent anywhere by it.
 import {iceStage, isBig, levelOf, season, towardNext, type Fact} from './ayan';
 import {bulbs, sculptures} from './iceFeast';
-import {aurora, FAR, far, FRONT, front, ground, H, lantern, MID, mid, moon, NODES, placeOf, roadTo, stars, W} from './winterScene';
+import {FAR, FRONT, front, ground, lantern, MID, mid, NODES, placeOf, roadTo} from './winterScene';
+import {aurora, far, H, moon, stars, W} from './winterSky';
 
 export const WIDE = 1080;
 export const HIGH = 1350;

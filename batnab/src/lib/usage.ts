@@ -10,12 +10,12 @@ import {dayKey} from './stats';
 
 /**
  * The place a page is: the first part of its address (`home` for the front page), `-item` for one thing inside it (a
- * topic, a test, a game), and the tab, a game being played or a book being read where the address says so.
+ * topic, a test, a game; «Чарга» by its own name), and the tab, a game being played or a book being read where the address says so.
  */
 export function placeOf(path: string, query: URLSearchParams): string | null {
   const parts = path.split('/').filter(Boolean);
   let place = parts[0] ?? 'home';
-  if (parts.length > 1) place += '-item';
+  if (parts.length > 1) place += path === '/games/sled' ? '-sled' : '-item';
   const tab = query.get('tab');
   if (tab) place += `-${tab}`;
   if (query.has('play')) place += '-play';
