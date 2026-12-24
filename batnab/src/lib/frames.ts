@@ -1,12 +1,18 @@
 // A frame around the student's picture (users/{uid}/frame; pub/{uid}/frame for classmates, like the photo). The plain
 // ones anyone may take; the special ones open with a badge (lib/stats), a medal (a test's or a game's) or being a class leader.
 // The site checks what is earned; the rules check the medal and the class leader (the rest is only how one looks).
+// An id that starts with «c» is a ring in the student's own two colours (lib/own).
+import {pairFrame} from './own';
 
 export interface Frame {
   id: string;
   name: string;
   /** The ring's paint (a colour or a gradient). */
   bg: string;
+  /** Light around the ring, near and far (big pictures only). */
+  glow?: [string, string];
+  /** Two thin rings in place of one: the outer, the inner. */
+  double?: [string, string];
   /** What opens it: a badge's id (lib/stats), a step of a season (lib/ayan; `season`: only then), or being a class leader. */
   earn?: {badge?: string; lead?: true; season?: true; hint: string};
 }
@@ -32,7 +38,7 @@ export const FRAMES: Frame[] = [
   {id: 'lead', name: 'Ангийн дарга', bg: 'linear-gradient(135deg, #5eead4, #0f766e)', earn: {lead: true, hint: 'Ангийн дарга болоход'}},
 ];
 
-export const frameOf = (id: string | null | undefined) => (id ? (FRAMES.find((f) => f.id === id) ?? null) : null);
+export const frameOf = (id: string | null | undefined): Frame | null => (id ? (FRAMES.find((f) => f.id === id) ?? pairFrame(id)) : null);
 
 /** Whether a frame is open to the student: a plain one always, a special one once its badge (ids) or role is theirs. */
 export const isOpen = (f: Frame, badges: Set<string>, lead: boolean) => !f.earn || (f.earn.lead ? lead : !!f.earn.badge && badges.has(f.earn.badge));

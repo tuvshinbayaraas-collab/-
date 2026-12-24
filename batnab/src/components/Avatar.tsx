@@ -22,10 +22,16 @@ export default function Avatar({name, photo, frame, size = 36}: {name: string; p
   const f = frameOf(frame);
   if (!f) return <Picture name={name} photo={photo} size={size} />;
   // A thin ring, then a thin dark gap so the picture stands apart from it; a special frame's ornament over it.
-  const ring = Math.max(2, Math.round(size * 0.05));
+  const ring = f.double ? Math.max(3, Math.round(size * 0.08)) : Math.max(2, Math.round(size * 0.05));
   const gap = Math.max(1, Math.round(size * 0.03));
+  const line = (to: number, color: string) => `inset 0 0 0 ${(ring * to).toFixed(1)}px ${color}`;
+  const shadow = f.double
+    ? `${line(0.4, f.double[0])}, ${line(0.62, 'var(--color-neutral-950)')}`
+    : f.glow && size >= 40
+      ? `0 0 ${Math.round(size * 0.05)}px ${f.glow[1]}, 0 0 ${Math.round(size * 0.15)}px ${f.glow[0]}`
+      : undefined;
   return (
-    <div className="relative shrink-0 rounded-full" style={{width: size, height: size, padding: ring, background: f.bg}} data-frame={f.id}>
+    <div className="relative shrink-0 rounded-full" style={{width: size, height: size, padding: ring, background: f.bg, boxShadow: shadow}} data-frame={f.id}>
       <div className="rounded-full bg-neutral-950" style={{padding: gap}}>
         <Picture name={name} photo={photo} size={size - 2 * ring - 2 * gap} />
       </div>
