@@ -117,8 +117,9 @@ export interface BadgeFacts {
   /** English season medals, and whether one is a gold. */
   wordMedals: number;
   wordGold: boolean;
-  /** What the seasons' points have opened (lib/ayan openedKeys). */
+  /** The seasons' gifts opened, and those still to be (lib/ayan openedKeys, waitingKeys). */
   season: string[];
+  waiting: string[];
 }
 
 /** Every badge there is all year (lib/people publishes the ids a student earned, for their public profile). */
@@ -143,7 +144,10 @@ export const BADGES: Omit<Badge, 'earned'>[] = [
 ];
 
 /** A season's own (lib/ayan), for finishing it: listed only once earned, since it can't be earned any other time. */
-export const SEASON_BADGES: Omit<Badge, 'earned'>[] = [{id: 'w26s5', icon: '❄️', name: 'Winter Hero', hint: 'Winter Pass 2026-г дуусгах'}];
+export const SEASON_BADGES: Omit<Badge, 'earned'>[] = [
+  {id: 'w26n16', icon: '🧊', name: 'Ice Breaker', hint: 'Winter Pass 2026-д level 16 хүрэх'},
+  {id: 'w26n24', icon: '❄️', name: 'Winter Hero', hint: 'Winter Pass 2026-г дуусгах'},
+];
 export const ALL_BADGES = [...BADGES, ...SEASON_BADGES];
 
 /** The badges that need a medal given (not only due): the rules check it for the title and the gold looks. */

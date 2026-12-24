@@ -47,10 +47,21 @@ const HEART = (
   </svg>
 );
 
-/** One bit of an effect: a dot, a ring, a strip, a streak, a heart or a sign. */
+const FIREWORK = (
+  <svg viewBox="-24 -24 48 48" width="100%" height="100%" fill="none" stroke="currentColor" strokeLinecap="round">
+    {/* (The rays by turns long, with a spark at the end, and short.) */}
+    {Array.from({length: 16}, (_, i) => {
+      const [c, s] = [Math.cos((i * Math.PI) / 8), Math.sin((i * Math.PI) / 8)];
+      const p = (r: number) => `${(c * r).toFixed(1)} ${(s * r).toFixed(1)}`;
+      return <path key={i} d={i % 2 ? `M${p(6)}L${p(12)}` : `M${p(7)}L${p(17)}M${p(21.5)}h.01`} strokeWidth={i % 2 ? 1 : 1.7} />;
+    })}
+  </svg>
+);
+
+/** One bit of an effect: a dot, a ring, a strip, a streak, a heart, a firework or a sign. */
 function Bit({e, i}: {e: Effect; i: number}) {
   const shape = e.shape === 'text' ? '' : `pe-${e.shape}`;
-  return <i className={`pe-g ${shape} ${e.glow ? 'pe-glow' : ''}`}>{e.shape === 'heart' ? HEART : e.shape === 'text' ? e.glyphs![i % e.glyphs!.length] : null}</i>;
+  return <i className={`pe-g ${shape} ${e.glow ? 'pe-glow' : ''}`}>{e.shape === 'heart' ? HEART : e.shape === 'burst' ? FIREWORK : e.shape === 'text' ? e.glyphs![i % e.glyphs!.length] : null}</i>;
 }
 
 /**
@@ -62,7 +73,7 @@ export function ProfileEffect({id, count = 14}: {id?: string | null; count?: num
   if (!e) return null;
   return (
     <div className={`pe pe-${e.motion} ${e.extra ? `pe-${e.extra}` : ''} pointer-events-none absolute inset-0 overflow-hidden`} aria-hidden data-effect={e.id}>
-      {Array.from({length: count}, (_, i) => {
+      {Array.from({length: Math.round(count * (e.dense ?? 1))}, (_, i) => {
         const d = e.speed + ((i * 7) % 5) * (e.speed / 6);
         return (
           <span
@@ -71,9 +82,10 @@ export function ProfileEffect({id, count = 14}: {id?: string | null; count?: num
             style={
               {
                 left: `${(i * 37 + 11) % 97}%`,
+                '--l': `${(i * 37 + 11) % 97}%`,
                 color: e.colors[i % e.colors.length],
                 '--y': `${(i * 53 + 17) % 92}%`,
-                '--s': `${e.size + ((i * 5) % 6)}px`,
+                '--s': `${e.shape === 'burst' ? e.size * (0.7 + ((i * 5) % 6) / 10) : e.size + ((i * 5) % 6)}px`,
                 '--d': `${d.toFixed(2)}s`,
                 '--dl': `${(-((i * 1.7) % d)).toFixed(2)}s`,
               } as CSSProperties

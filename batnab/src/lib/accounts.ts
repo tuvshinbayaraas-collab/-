@@ -134,6 +134,8 @@ export const saveLooks = (l: {accent: string | null; mood: string | null; title:
 export const saveStyle = (st: {theme: string | null; effect: string | null}) => update(ref(db), {[`users/${me()}/theme`]: st.theme, [`users/${me()}/effect`]: st.effect});
 /** A ready look (lib/looksets): frame, banner, colours, effect and the name's colour at once; null takes one off. */
 export const saveSet = (l: Look) => update(ref(db), Object.fromEntries(Object.entries(l).map(([k, v]) => [`users/${me()}/${k}`, v])));
+/** Some of the looks, and the picture, at once (components/WearButton); null takes one off. */
+export const saveSome = (l: Partial<Record<keyof Look | 'mood' | 'title' | 'photo', string | null>>) => update(ref(db), Object.fromEntries(Object.entries(l).map(([k, v]) => [`users/${me()}/${k}`, v])));
 /** What the card shows of the student's choosing (lib/showcase): «Showcase», «Зорилго», «Дуртай сэдэв»; null takes it off. */
 export const saveShown = (key: 'pins' | 'goal' | 'fav', value: string | null) => set(ref(db, `users/${me()}/${key}`), value);
 /** The banner across the top of the profile (lib/banners), or none. */

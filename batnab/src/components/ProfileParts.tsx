@@ -5,6 +5,7 @@ import {refreshMine} from '../lib/leaderboard';
 import type {Look} from '../lib/looksets';
 import {syncMine} from '../lib/people';
 import {keepPrev, loadPrev, type PrevPart, type PrevValues} from '../lib/profilePrev';
+import {Link} from '../lib/router';
 import {useSession, type Profile} from '../lib/session';
 
 // What the sheets of «Профайл засах» share (pages/Profile, components/ColorMaker): when a change may be written, the row
@@ -174,14 +175,19 @@ export const prevOf = (uid: string, part: PrevPart): PrevValues | undefined => l
  * What a tap on a special one says: how to earn it (a lock beside it), or, while what is open to the student is still
  * on its way, that it is being looked up (nothing is locked or open until it has come).
  */
-export function Why({known, what, hint}: {known: boolean; what: string; hint: string}) {
+export function Why({earned, what, earn}: {earned: {waiting: Set<string>} | null; what: string; earn: {badge?: string; season?: true; hint: string}}) {
   return (
     <p role="status" className="mt-3 flex items-start gap-2 rounded-xl bg-neutral-800/60 px-3 py-2 text-sm text-neutral-300">
-      {known ? (
+      {earned ? (
         <>
           <Lock size={15} className="mt-0.5 shrink-0 text-neutral-400" />
           <span>
-            {what} нээгдэх нь: {hint}.
+            {what} нээгдэх нь: {earn.badge && earned.waiting.has(earn.badge) ? 'Winter Pass-ийн бэлгээ нээх' : earn.hint}.{' '}
+            {earn.season && (
+              <Link href="/ayan" className="hit font-semibold text-blue-300">
+                Winter Pass харах
+              </Link>
+            )}
           </span>
         </>
       ) : (

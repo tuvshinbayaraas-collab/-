@@ -1,5 +1,5 @@
 import type {ReactNode} from 'react';
-import {bannerOf, bannerParts, NO_BANNER, ownBanner} from '../lib/banners';
+import {bannerOf, bannerParts, NO_BANNER, ownBanner} from '../lib/bannerArt';
 
 /** A banner's shape, as on Discord: the card's full width, a little under three times as wide as it is tall. */
 export const BANNER_SHAPE = 'aspect-[17/6] w-full';

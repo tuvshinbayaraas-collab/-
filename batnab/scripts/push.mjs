@@ -29,7 +29,8 @@ const TESTS = Object.fromEntries(
   [...readFileSync(new URL('../src/tests/index.ts', import.meta.url), 'utf8').matchAll(/\{id: '([0-9A-Za-z]+)', title: '([^']+)'/g)].map((m) => [m[1], m[2]]),
 );
 
-// The season (src/lib/ayan.ts: id: 'w26', name: '…', from: '…', to: '…'; its steps {at: 10, key: '…', name: '…'}).
+// The season (src/lib/ayan.ts: id: 'w26', name: '…', from: '…', to: '…'; its steps {at: 10, key: '…', name: '…'}; a day's
+// points, twice as many on some, POINTS and DOUBLE).
 const AYAN = readFileSync(new URL('../src/lib/ayan.ts', import.meta.url), 'utf8');
 const [, id, name, from, to] = AYAN.match(/id: '(\w+)', name: '([^']+)', from: '([\d-]+)', to: '([\d-]+)'/);
 export const SEASON = {
@@ -38,6 +39,8 @@ export const SEASON = {
   from,
   to,
   steps: [...AYAN.matchAll(/at: (\d+), key: '\w+', name: '([^']+)'/g)].map((m) => ({at: Number(m[1]), name: m[2]})),
+  day: Number(AYAN.match(/POINTS = \{day: (\d+)/)[1]),
+  double: AYAN.match(/DOUBLE = \[([\d, ]+)\]/)[1].split(',').map(Number),
 };
 export const midnight = (day) => Date.parse(`${day}T00:00:00+08:00`);
 
@@ -210,7 +213,7 @@ async function notesOf(db, users, now) {
     }
     // The season's first morning (as the bell: src/lib/ayan.ts startNote).
     if (now < midnight(SEASON.to) + DAY)
-      notes.push({id: `ay:${SEASON.id}`, at: midnight(SEASON.from) + 10 * 3_600_000, text: `${SEASON.name} эхэллээ. Дасгал, даалгавраа хийгээд ${SEASON.steps.length} шагнал нээнэ.`, href: '/ayan'});
+      notes.push({id: `ay:${SEASON.id}`, at: midnight(SEASON.from) + 10 * 3_600_000, text: `${SEASON.name} эхэллээ. Дасгалаа хийгээд эхний бэлгээ нээгээрэй.`, href: '/ayan'});
     // The teacher's checks: one line a topic (how many since the last time).
     for (const [tid, byPid] of entries(marks)) {
       const ats = entries(byPid).map(([, m]) => num(m?.at)).filter((at) => at > (u.since ?? 0) && at <= now);

@@ -33,12 +33,17 @@ export const FRAMES: Frame[] = [
   {id: 'rainbow', name: 'Rainbow', bg: 'conic-gradient(#ef4444, #f97316, #facc15, #22c55e, #3b82f6, #8b5cf6, #ef4444)', earn: {badge: 'topics5', hint: '5 сэдвийг бүрэн бодох'}},
   {id: 'gold', name: 'Gold', bg: 'linear-gradient(135deg, #fde68a, #d97706, #fef3c7)', earn: {badge: 'medal', hint: 'Тест эсвэл тоглоомоос медаль авах'}},
   {id: 'galaxy', name: 'Galaxy', bg: 'linear-gradient(135deg, #a78bfa, #6366f1, #f0abfc)', earn: {badge: 'streak30', hint: '30 өдөр дараалан өдрийн дасгал хийх'}},
-  {id: 'snow', name: 'Snow', bg: 'linear-gradient(160deg, #ffffff, #bae6fd 45%, #60a5fa)', earn: {badge: 'w26s2', season: true, hint: 'Winter Pass-д 40 оноо цуглуулах'}},
-  {id: 'frost', name: 'Ice Crown', bg: 'conic-gradient(from 20deg, #e0f2fe, #38bdf8, #818cf8, #e0f2fe, #22d3ee, #6366f1, #e0f2fe)', earn: {badge: 'w26s5', season: true, hint: 'Winter Pass-д 150 оноо цуглуулах'}},
+  // The winter season's (lib/ayan).
+  {id: 'pine', name: 'Pine', bg: 'linear-gradient(160deg, #dcfce7, #22c55e 38%, #14532d)', earn: {badge: 'w26n1', season: true, hint: 'Winter Pass, level 1'}},
+  {id: 'snow', name: 'Snow', bg: 'linear-gradient(160deg, #ffffff, #bae6fd 45%, #60a5fa)', earn: {badge: 'w26n8', season: true, hint: 'Winter Pass, level 8'}},
+  {id: 'crystal', name: 'Crystal', bg: 'conic-gradient(from 30deg, #ecfeff, #22d3ee, #0e7490, #a5f3fc, #06b6d4, #ecfeff)', earn: {badge: 'w26n10', season: true, hint: 'Winter Pass, level 10'}},
+  {id: 'aurora', name: 'Northern Lights', bg: 'conic-gradient(from 210deg, #34d399, #22d3ee, #a78bfa, #f0abfc, #5eead4, #34d399)', glow: ['#5eead4', '#a78bfa'], earn: {badge: 'w26n16', season: true, hint: 'Winter Pass, level 16'}},
+  {id: 'leopard', name: 'Snow Leopard', bg: 'linear-gradient(150deg, #ffffff, #dbe3ef 50%, #a3b1c6)', earn: {badge: 'w26n18', season: true, hint: 'Winter Pass, level 18'}},
+  {id: 'frost', name: 'Ice Crown', bg: 'conic-gradient(from 20deg, #e0f2fe, #38bdf8, #818cf8, #e0f2fe, #22d3ee, #6366f1, #e0f2fe)', earn: {badge: 'w26n24', season: true, hint: 'Winter Pass, level 24'}},
   {id: 'lead', name: 'Ангийн дарга', bg: 'linear-gradient(135deg, #5eead4, #0f766e)', earn: {lead: true, hint: 'Ангийн дарга болоход'}},
 ];
 
 export const frameOf = (id: string | null | undefined): Frame | null => (id ? (FRAMES.find((f) => f.id === id) ?? pairFrame(id)) : null);
 
 /** Whether a frame is open to the student: a plain one always, a special one once its badge (ids) or role is theirs. */
-export const isOpen = (f: Frame, badges: Set<string>, lead: boolean) => !f.earn || (f.earn.lead ? lead : !!f.earn.badge && badges.has(f.earn.badge));
+export const isOpen = (f: Pick<Frame, 'earn'>, badges: Set<string>, lead: boolean) => !f.earn || (f.earn.lead ? lead : !!f.earn.badge && badges.has(f.earn.badge));

@@ -417,7 +417,7 @@ export default function TopicView({id}: {id: string}) {
                       <RotateCcw size={15} /> Дахин эхнээс нь бодох
                     </button>
                   </div>
-                  {current === 1 && <AyanNote uid={uid} classId={session.profile?.class} href={`/topics/${t.id}`} />}
+                  {current === 1 && <AyanNote uid={uid} href={`/topics/${t.id}`} />}
                 </ResultCard>
                 <NextUp uid={uid} not={`/topics/${t.id}`} />
               </div>

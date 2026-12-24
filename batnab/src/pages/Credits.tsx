@@ -37,7 +37,15 @@ export default function Credits() {
         ))}
       </ul>
 
-      <p className="mt-6 text-center text-xs text-neutral-500">© {new Date().getFullYear()} Batnab</p>
+      {/* The animals on Winter Pass's road (lib/winterArt). */}
+      <p className="mt-6 text-center text-xs text-neutral-400">
+        Winter Pass-ийн амьтад:{' '}
+        <a href="https://github.com/microsoft/fluentui-emoji" target="_blank" rel="noreferrer" className="hit underline">
+          Fluent Emoji
+        </a>
+        , Microsoft, MIT
+      </p>
+      <p className="mt-3 text-center text-xs text-neutral-500">© {new Date().getFullYear()} Batnab</p>
     </div>
   );
 }

@@ -2,7 +2,7 @@ import {ArrowLeftRight, Check, Dices, Plus, X} from 'lucide-react';
 import {useEffect, useState, type CSSProperties, type ReactNode} from 'react';
 import {colorName, contrast, fromHsl, goWith, hueAt, parseHex, stepOf, toHsl, type Hsl} from '../lib/color';
 import {frameOf} from '../lib/frames';
-import {bannerOf} from '../lib/banners';
+import {bannerOf} from '../lib/bannerArt';
 import {publicName} from '../lib/leaderboard';
 import {lookOf, sameLook, type Look} from '../lib/looksets';
 import {accentOf} from '../lib/looks';

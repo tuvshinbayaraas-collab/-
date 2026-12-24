@@ -222,7 +222,7 @@ export default function Daily() {
               <ResultCard perfect="exam" id={`daily-${uid}-${day}`}>
                 <p className="text-lg font-bold">Өнөөдрийнх дууслаа. Маргааш шинэ нь гарна.</p>
                 <ClassGoalNote uid={uid} cls={session.profile?.class} />
-                <AyanNote uid={uid} classId={session.profile?.class} day />
+                <AyanNote uid={uid} day />
               </ResultCard>
               <NextUp uid={uid} not="/daily" />
             </div>
