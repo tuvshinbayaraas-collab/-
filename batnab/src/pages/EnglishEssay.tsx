@@ -83,7 +83,7 @@ const STUCK = 86_400_000;
 
 /** A prompt for Claude (or another AI chat) that points out the mistakes and leaves the writing to the student. */
 const checkPrompt = (text: string, level: string) =>
-  `Чи миний англи хэлний багш. Би монгол сурагч, түвшин ойролцоогоор ${level}. Доорх зохион бичлэгийг би өөрөө бичсэн.
+  `Чи миний англи хэлний багш. Би монгол сурагч, түвшин ойролцоогоор ${level}. Доорх essay-г би өөрөө бичсэн.
 
 <essay>
 ${text}
@@ -92,10 +92,10 @@ ${text}
 1. Дүрэм, үгийн хэрэглээний алдааг хүснэгтээр гарга: миний бичсэн | зөв | тайлбар (монголоор, нэг өгүүлбэр).
 2. Бүтцийг үнэл: оршил, гол хэсэг, дүгнэлт байгаа эсэх, догол мөр бүр нэг санаатай эсэх.
 3. Сайжруулах 3 зөвлөгөө өг.
-Зохион бичлэгийг бүхэлд нь дахин бүү бич. Би өөрөө засна.`;
+Essay-г бүхэлд нь дахин бүү бич. Би өөрөө засна.`;
 
 /**
- * «Зохион бичлэг» (/english?essay=w50): the essay a word title needs (lib/essay LEVELS). One's words being learned
+ * «Essay» (/english?essay=w50): the essay a word title needs (lib/essay LEVELS). One's words being learned
  * are found in it as one writes; the helper gives topics, the build of an essay, linking words, the words not used
  * yet, an AI check. Sent to Claude (the agent) once it has enough of one's words and words in all; Claude lets it
  * through and the title opens, or sends it back with what to fix.
@@ -207,7 +207,7 @@ export default function EssayPage({uid, sets, learn, goal}: {uid: string; sets: 
           <ArrowLeft size={20} />
         </Link>
         <div className="min-w-0">
-          <h1 className="text-xl font-bold">Зохион бичлэг</h1>
+          <h1 className="text-xl font-bold">Essay</h1>
           <p className="text-sm text-neutral-400">«{level.name}» цолны шалгалт</p>
         </div>
       </header>
@@ -296,7 +296,7 @@ export default function EssayPage({uid, sets, learn, goal}: {uid: string; sets: 
             spellCheck
             autoCapitalize="sentences"
             placeholder={topic >= 0 ? `${TOPICS[topic][0]}\n\nNowadays, ...` : 'Энд англиар бичнэ...'}
-            aria-label="Зохион бичлэг"
+            aria-label="Essay"
             className="w-full rounded-2xl bg-neutral-900 px-4 py-3 text-[15px] leading-relaxed outline-none ring-1 ring-neutral-800 focus:ring-sky-500"
             data-essay-text
           />
@@ -449,7 +449,7 @@ export default function EssayPage({uid, sets, learn, goal}: {uid: string; sets: 
             AI-аар алдаагаа шалгуулах <ChevronRight size={16} className="ml-auto transition-transform group-open:rotate-90" />
           </summary>
           <div className="space-y-2 px-4 pb-4">
-            <p className="text-xs text-neutral-400">Хуулаад AI чатад буулгана. Алдааг чинь заана, засахыг чамд үлдээнэ.</p>
+            <p className="text-xs text-neutral-400">Хуулаад AI чатад буулгана. Алдааг чинь заана, өөрөө засна.</p>
             <textarea ref={ai} readOnly value={prompt} rows={6} aria-label="AI-д өгөх бичвэр" className="w-full rounded-xl bg-neutral-950 px-3 py-2 font-mono text-xs leading-relaxed outline-none ring-1 ring-neutral-800" />
             <div className="flex flex-wrap items-center gap-2">
               <button type="button" onClick={copy} className="flex items-center gap-2 rounded-full bg-neutral-800 px-4 py-2 text-sm font-semibold hover:bg-neutral-700" data-essay-ai-copy>

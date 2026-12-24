@@ -1,7 +1,8 @@
 // «Миний зам» (components/RoadPicture): where a student is on the season's road, as a picture to keep or to send to a
 // friend. Made on the phone itself from the road's own drawings (lib/winterScene), the words in the site's letters;
 // nothing is sent anywhere by it.
-import {isBig, levelOf, season, towardNext, type Fact} from './ayan';
+import {iceStage, isBig, levelOf, season, towardNext, type Fact} from './ayan';
+import {bulbs, sculptures} from './iceFeast';
 import {aurora, FAR, far, FRONT, front, ground, H, lantern, MID, mid, moon, NODES, placeOf, roadTo, stars, W} from './winterScene';
 
 export const WIDE = 1080;
@@ -91,6 +92,9 @@ export async function roadPicture({name, when, points, facts, pic}: {name: strin
   const pole = near < 42 ? 58 - near / 3 : 26;
   const [px, py, r] = [mx, my - pole - 27, 27];
   const seen = NODES.map(([x, y], i) => ({x, y, i, r: isBig(i) ? 32 : 24, got: i < level})).filter((n) => n.x > x0 - 40 && n.x < x0 + V + 40);
+  // (The ice feast's sculptures, once they stand; its bulbs while it is on.)
+  const ice = iceStage();
+  const feast = ice === 'on' ? bulbs() + sculptures() : ice === 'after' ? sculptures() : '';
   const scene =
     sky('ra', [[0, '#0c163f'], [0.42, '#22337c'], [0.7, '#5668b8'], [1, '#93a8e0']], 1) +
     sky('rb', [[0, '#040819'], [0.45, '#0a1c46'], [0.72, '#12486b'], [1, '#2b8a97']], ramp(p, 0.2, 0.38) * (1 - ramp(p, 0.62, 0.8))) +
@@ -99,7 +103,7 @@ export async function roadPicture({name, when, points, facts, pic}: {name: strin
     `<g transform="translate(${V - 176} -16)" opacity="${1 - ramp(p, 0.52, 0.72)}">${moon()}</g>` +
     `<g transform="translate(${shift(FAR)} 0)"><g transform="translate(520 -6)" opacity="${0.9 * (1 - ramp(p, 0.5, 0.68))}" style="mix-blend-mode:screen">${aurora(0)}${aurora(1)}</g>${far()}</g>` +
     `<g transform="translate(${shift(MID)} 0)">${mid()}</g>` +
-    `<g transform="translate(${-x0} 0)">${ground()}` +
+    `<g transform="translate(${-x0} 0)">${ground()}${feast}` +
     `<g fill="none" stroke-linecap="round"><path d="${roadTo(NODES.length)}" stroke="#5d79c4" stroke-width="15" opacity=".3"/><path d="${roadTo(NODES.length)}" stroke="#fff" stroke-width="11" opacity=".8"/><path d="${roadTo(level, t)}" stroke="#b86e06" stroke-width="9" opacity=".55"/><path d="${roadTo(level, t)}" stroke="#ffc53d" stroke-width="6"/><path d="${roadTo(level, t)}" stroke="#fff3c9" stroke-width="1.6"/></g>` +
     seen.map((n) => lantern(n.i, n.got)).join('') +
     `<defs><linearGradient id="rg" x2="0" y2="1"><stop stop-color="#ffe08a"/><stop offset="1" stop-color="#f59e0b"/></linearGradient><linearGradient id="rn" x2="0" y2="1"><stop stop-color="#3b4d9c"/><stop offset="1" stop-color="#1a2660"/></linearGradient></defs>` +

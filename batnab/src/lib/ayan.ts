@@ -11,7 +11,7 @@
 //                                it off while they hide their profile or stay off the boards; the class reads it.
 //   ayanPal/{season}/{class}/{uid} = {to, at}: the classmate a student picked for «Найзтайгаа» (the days both practised), and
 //                                when. Theirs to set, change and take back; read by the two of them alone.
-// Points: the day's practice (twice as many over New Year), two small quests a day, homework, and six long quests for the
+// Points: the day's practice (twice as many on the feasts' days), two small quests a day, homework, and six long quests for the
 // whole season with three stars each, which can be done any day, so one who begins late still has time. All of it is worked
 // out from the days themselves: a quest done on a day counts for good, whether they looked here that day or not.
 import {onValue, ref, runTransaction, serverTimestamp, set} from 'firebase/database';
@@ -166,9 +166,23 @@ export interface LongQuest {
 }
 export const starsOf = (q: LongQuest) => q.steps.filter((n) => q.now >= n).length;
 
-/** Over New Year (31 December to 2 January) a day's practice counts twice. */
-const DOUBLE = [3, 4, 5];
-export const dayPoints = (i: number) => POINTS.day * (DOUBLE.includes(i) ? 2 : 1);
+/** A feast on the way, from its first day of the season to its last: on its days a day's practice counts twice. */
+export interface Feast {
+  id: 'year' | 'ice';
+  name: string;
+  /** «Over it», in a sentence. */
+  over: string;
+  from: number;
+  to: number;
+}
+// (New Year, 31 December to 2 January, and halfway the ice feast, 9 and 10 January. scripts/push.mjs reads these lines.)
+export const FEASTS: Feast[] = [
+  {id: 'year', name: 'Шинэ жил', over: 'Шинэ жилээр', from: 3, to: 5},
+  {id: 'ice', name: 'Мөсний баяр', over: 'Мөсний баяраар', from: 12, to: 13},
+];
+/** The feast a day of the season is in. */
+const feastOn = (i: number) => FEASTS.find((f) => i >= f.from && i <= f.to);
+export const dayPoints = (i: number) => POINTS.day * (feastOn(i) ? 2 : 1);
 
 /** What the quests are counted from, by the season's days (0: the first). */
 interface Days {
@@ -205,7 +219,7 @@ export const PAL = [3, 7, 12] as const;
 const longQuests = (d: Days, learned: number, games: boolean, together?: number): LongQuest[] => [
   {id: 'days', title: 'Өдрийн дасгал хийсэн өдөр', now: d.practised.size, steps: [5, 10, 15], href: '/daily'},
   {id: 'topic', title: 'Сэдвээс бодсон бодлого', now: sum(d.solved), steps: [20, 50, 100], href: '/topics'},
-  {id: 'fixed', title: 'Бүрэн сурсан алдаа', now: learned, steps: [1, 3, 6], href: '/mistakes'},
+  {id: 'fixed', title: 'Алдааны дэвтрээс сурсан бодлого', now: learned, steps: [1, 3, 6], href: '/mistakes'},
   {id: 'words', title: 'Давтсан англи үг', now: sum(d.words), steps: [100, 250, 500], href: '/english'},
   ...(games ? [{id: 'game', title: 'Өнөөдрийн сорилд тоглосон өдөр', now: d.played.size, steps: [3, 7, 12], href: '/games/daily'} as const] : []),
   ...(together === undefined ? [] : [{id: 'pal', title: 'Найзтайгаа дасгал хийсэн өдөр', now: together, steps: PAL, href: '/ayan#pal'} as const]),
@@ -228,10 +242,21 @@ const indexAt = (at: number) => (at >= startsAt && at < endsAt ? dayNo(at) - FIR
 export const todayIndex = (now = serverNow()) => indexAt(now);
 /** The date of the season's day `i`. */
 const dateAt = (i: number) => dayKey(startsAt + i * DAY);
-/** The first and the last of the days that count twice, and whether they are still to come (or on). */
-export const twice = {from: dateAt(DOUBLE[0]), to: dateAt(DOUBLE[DOUBLE.length - 1])};
-export const twiceAhead = (now = serverNow()) => now < startsAt + (DOUBLE[DOUBLE.length - 1] + 1) * DAY;
-export const twiceNow = (now = serverNow()) => DOUBLE.includes(todayIndex(now));
+/** The feast that is on. */
+export const feastNow = (now = serverNow()) => feastOn(todayIndex(now));
+/** The one that is on or the next to come, with its dates. */
+export const feastAhead = (now = serverNow()) => {
+  const f = FEASTS.find((x) => now < startsAt + (x.to + 1) * DAY);
+  return f && {...f, first: dateAt(f.from), last: dateAt(f.to)};
+};
+/** What the road shows of the ice feast: after New Year it is being built, then it is on, and its sculptures stay. */
+export const iceStage = (now = serverNow()) => {
+  const i = todayIndex(now);
+  return i <= FEASTS[0].to ? undefined : i < FEASTS[1].from ? 'soon' : i <= FEASTS[1].to ? 'on' : 'after';
+};
+export type IceStage = NonNullable<ReturnType<typeof iceStage>>;
+/** The ice feast's first morning, in the bell and on the phones, as `startNote`. */
+export const iceNote = {at: startsAt + FEASTS[1].from * DAY + 10 * 3_600_000, text: `${FEASTS[1].name} эхэллээ. Өнөөдөр, маргааш оноо, карт хоёр дахин.`};
 
 const inSeason = (day: string) => day >= season.from && day <= season.to;
 function solvedByDay(progress: Progress | null) {
@@ -418,7 +443,7 @@ export interface Fact {
 }
 /** What was done in the season, only what there is of: the days, the problems, the words and the cards first. */
 export const factsOf = (long: {id: string; now: number}[], cards: number): Fact[] => {
-  const of = {days: 'өдөр', topic: 'бодлого', words: 'англи үг', fixed: 'сурсан алдаа', game: 'сорил', pal: 'өдөр найзтайгаа'} as Record<string, string>;
+  const of = {days: 'өдөр', topic: 'бодлого', words: 'англи үг', fixed: 'дэвтрээс сурсан', game: 'сорил', pal: 'өдөр найзтайгаа'} as Record<string, string>;
   const all = long.filter((q) => q.now > 0 && of[q.id]).map((q) => ({id: q.id, n: q.now, of: of[q.id]}));
   const small = (q: {id: string}) => ['fixed', 'game', 'pal'].includes(q.id);
   return [...all.filter((q) => !small(q)), ...(cards > 1 ? [{n: cards, of: 'Тооны карт'}] : []), ...all.filter(small)].map(({n, of}) => ({n, of}));

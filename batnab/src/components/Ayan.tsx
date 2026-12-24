@@ -1,6 +1,6 @@
 import {ChevronRight, Snowflake} from 'lucide-react';
 import {lazy, Suspense, useState, type CSSProperties, type ReactNode} from 'react';
-import {CHAPTERS, dayPoints, daysTo, endsAt, isDone, levelOf, nextStep, openGifts, phase, POINTS, season, startsAt, todayIndex, towardNext, twiceNow, useAyan} from '../lib/ayan';
+import {CHAPTERS, dayPoints, daysTo, endsAt, feastNow, isDone, levelOf, nextStep, openGifts, phase, POINTS, season, startsAt, todayIndex, towardNext, useAyan} from '../lib/ayan';
 import {useRoster} from '../lib/lead';
 import {Link} from '../lib/router';
 import {useSession, type Profile} from '../lib/session';
@@ -58,6 +58,7 @@ export function AyanCard({uid}: {uid: string}) {
   const points = a?.points ?? 0;
   const waiting = p === 'soon' ? [] : (a?.gifts ?? []);
   const next = nextStep(points);
+  const feast = feastNow();
   const wait = daysTo(startsAt);
   const text =
     p === 'soon'
@@ -72,8 +73,8 @@ export function AyanCard({uid}: {uid: string}) {
             ? 'Дасгалаа хийвэл эхний бэлэг нээгдэнэ.'
             : friend
               ? `${friend} өнөөдөр хийчихсэн. Чамайг хүлээж байна.`
-            : next && twiceNow() && a?.today[0] && !isDone(a.today[0])
-              ? `Level ${a.level}. Өнөөдөр оноо, карт хоёр дахин.`
+            : next && feast && a?.today[0] && !isDone(a.today[0])
+              ? `${feast.id === 'ice' ? feast.name : `Level ${a.level}`}. Өнөөдөр оноо, карт хоёр дахин.`
               : next
               ? `Level ${a!.level}. Дараагийн бэлэг хүртэл ${next.at - points} оноо.`
               : `Level ${a!.level}. ${CHAPTERS[2]}н оргилд гарлаа.`;

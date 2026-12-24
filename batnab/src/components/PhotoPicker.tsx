@@ -152,10 +152,9 @@ export default function PhotoPicker({name, photo, frame, earned, wait, onSave, o
           {input(cameraRef, 'user')}
         </div>
       ) : (
-        <p className="mt-4 rounded-xl bg-neutral-800/60 px-3 py-2.5 text-sm text-neutral-300">Одоохондоо өөрийн зураг тавихгүй. Дүрсээс сонгоорой.</p>
+        <p className="mt-4 rounded-xl bg-neutral-800/60 px-3 py-2.5 text-sm text-neutral-300">Өөрийн зураг тавихыг багш хаасан. Дүрсээс сонгоорой.</p>
       )}
       <p className="mt-5 text-sm font-medium text-neutral-300">Нэрийн үсэг</p>
-      <p className="text-xs text-neutral-400">Нэрийнхээ эхний үсгийг дуртай өнгөөрөө.</p>
       <div className="mt-2 grid grid-cols-6 gap-2" role="group" aria-label="Нэрийн үсгийн өнгө">
         {LETTERS.map((l) => (
           <LetterButton key={l.id} name={name} label={l.name} bg={l.bg} on={choice === letterId(l.id)} onClick={() => setChoice(letterId(l.id))} />

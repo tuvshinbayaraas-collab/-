@@ -115,7 +115,7 @@ export default function Overview({data, test}: {data: AdminData; test?: string})
           <Link key={t} href={`/admin?tab=exams&test=${t}`} className="flex items-center gap-3 rounded-xl bg-green-500/10 px-4 py-3 text-sm text-green-200 hover:bg-green-500/15">
             <CalendarClock size={18} className="shrink-0" />
             <span className="flex-1">
-              Шалгалт явагдаж байна: <span className="font-semibold">{testInfo(t)!.title}</span> ({clock(e.start)}–{clock(e.end)}) • {answers.filter((a) => a.done).length}/{active.length}{' '}
+              Шалгалт явж байна: <span className="font-semibold">{testInfo(t)!.title}</span> ({clock(e.start)}–{clock(e.end)}) • {answers.filter((a) => a.done).length}/{active.length}{' '}
               дуусгасан, {answers.filter((a) => a.leaves > 0).length} нь хуудаснаас гарсан
             </span>
             <ChevronRight size={16} />

@@ -102,7 +102,7 @@ export default function StudentPassword({
           </span>
         </label>
         <p role="status" className={`mt-2 text-sm ${error ? 'text-amber-300' : 'text-neutral-400'}`}>
-          {error || 'Өөрөө зохиож бичиж болно. Дүн, ахиц нь хэвээр үлдэнэ.'}
+          {error || 'Өөрчилж бичиж болно. Дүн, ахиц нь хэвээр үлдэнэ.'}
         </p>
         <div className="mt-5 grid grid-cols-2 gap-2">
           <button type="button" onClick={onClose} className="btn btn-quiet">

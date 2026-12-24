@@ -15,7 +15,7 @@ import {useTest} from './useTest';
 
 // "Hard" uses the warning status colour, always with an icon and a label (see Overview).
 
-const STATE_LABEL: Record<ExamState, string> = {upcoming: 'Товлогдсон', active: 'Явагдаж байна', ended: 'Дууссан'};
+const STATE_LABEL: Record<ExamState, string> = {upcoming: 'Товлогдсон', active: 'Явж байна', ended: 'Дууссан'};
 const STATE_STYLE: Record<ExamState, string> = {
   upcoming: 'bg-neutral-800 text-neutral-200',
   active: 'bg-green-500/15 text-green-300',

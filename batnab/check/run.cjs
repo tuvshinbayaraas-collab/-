@@ -194,6 +194,9 @@ async function login(b, user, device, theme, local = {}) {
     localStorage.setItem('batnab.push.hide', '1');
     if (season) localStorage.setItem('batnab.ayan.from', season);
     for (const [k, v] of Object.entries(local)) localStorage.setItem(k, v);
+    // (A flow that goes on to another day of the season keeps it from then on.)
+    const moved = sessionStorage.getItem('check.from');
+    if (moved) localStorage.setItem('batnab.ayan.from', moved);
     // The phone's first tap asks for the whole screen, which a resized window refuses (`local`: 'check.full' keeps it).
     if (!localStorage.getItem('check.full')) Element.prototype.requestFullscreen = undefined;
   }, {t: theme, local, season: SEASON_FROM});
@@ -2145,7 +2148,7 @@ async function playFlow(b, o) {
     const before = whole().length;
     await p.getByRole('tab', {name: 'Бүгд'}).click();
     const all = await until(() => textOf(p.locator('[data-game-board]')), (v) => /Болд/.test(v), 5000);
-    check('flow: play: a game\'s board: the class first, everyone\'s when asked for', before === 0 && whole().length === 1 && /Болд.*520/.test(all) && /Медальт байранд 411 оноо хэрэгтэй/.test(all), JSON.stringify({before, after: whole(), all: all.slice(0, 200)}));
+    check('flow: play: a game\'s board: the class first, everyone\'s when asked for', before === 0 && whole().length === 1 && /Болд.*520/.test(all) && /Медаль авахад 411 оноо хэрэгтэй/.test(all), JSON.stringify({before, after: whole(), all: all.slice(0, 200)}));
 
     // Practice, without a clock.
     const writes = () => sent.filter((x) => x.a !== 'q' && !/^\/?usage\//.test(x.p) && /gameScores|gameTries|gameDaily|games/.test(`${x.p} ${x.keys}`));
@@ -3953,7 +3956,7 @@ async function ownColorsFlow(b, o) {
     for (let i = 0; i < 3; i++) await pg.keyboard.press('ArrowRight');
     await pg.keyboard.press('PageUp');
     const [moved, saidNow] = [await worn(), await hue.getAttribute('aria-valuetext')];
-    await d.getByRole('slider', {name: 'Гэрэл'}).focus();
+    await d.getByRole('slider', {name: 'Цайвар'}).focus();
     await pg.keyboard.press('PageDown');
     const darker = await worn();
     check('flow: own colours: the sliders move the first colour by keyboard and say its name, the second stays', moved.theme !== picked.theme && moved.theme.endsWith('-0ea5e9') && !!said && !!saidNow && darker.theme !== moved.theme && darker.theme.endsWith('-0ea5e9'), `${said} → ${saidNow}; ${moved.theme}; ${darker.theme}`);
@@ -5316,7 +5319,31 @@ async function ayanFlow(b, o) {
     const party = p.locator('.wr-party [data-effect="fireworks"]');
     await party.waitFor({state: 'attached', timeout: 15000});
     const eve = [await textOf(p.locator('[data-ayan-left]')), await textOf(p.locator('[data-numbers]').locator('xpath=..'))];
-    check('flow: ayan: over New Year the day counts twice, and it says so', /Өнөөдөр оноо, карт хоёр дахин/.test(twice) && /Өнөөдөр оноо, карт хоёр дахин/.test(eve[0]) && /-нд хоёр карт, оноо хоёр дахин/.test(eve[1]), `${twice}; ${eve.join('; ')}`);
+    check('flow: ayan: over New Year the day counts twice, and it says so', /Өнөөдөр оноо, карт хоёр дахин/.test(twice) && /Өнөөдөр оноо, карт хоёр дахин/.test(eve[0]) && /Шинэ жилээр \(.+\) хоёр карт, оноо хоёр дахин/.test(eve[1]), `${twice}; ${eve.join('; ')}`);
+    // The ice feast (its second day): the strip, the road and the bell say so; its palace is being built the week before, and the sculptures stay after it.
+    const goTo = async (n, path) => {
+      await p.evaluate((v) => sessionStorage.setItem('check.from', v), day(n));
+      await p.goto(`${B}${path}`);
+    };
+    await goTo(-13, '/');
+    const icy = await until(() => textOf(p.locator('[data-ayan]')), (v) => /дахин/.test(v), 15000);
+    await p.getByRole('button', {name: /^Мэдэгдэл/}).click();
+    const iceTold = p.getByRole('dialog', {name: 'Мэдэгдэл'}).getByText('Мөсний баяр эхэллээ. Өнөөдөр, маргааш оноо, карт хоёр дахин.');
+    await iceTold.waitFor({timeout: 10000}).catch(() => {});
+    const bell = await iceTold.count();
+    await p.keyboard.press('Escape');
+    await p.goto(`${B}/ayan`);
+    await p.locator('[data-ice="on"]').waitFor({state: 'attached', timeout: 15000});
+    await p.locator('.wr-party[data-feast="ice"] .wr-beams').waitFor({state: 'attached', timeout: 15000});
+    const icyPage = [await textOf(p.locator('[data-ayan-left]')), await textOf(p.locator('[data-numbers]').locator('xpath=..'))];
+    check('flow: ayan: over the ice feast too, on the strip, the road and in the bell', /Мөсний баяр\. Өнөөдөр оноо, карт хоёр дахин/.test(icy) && bell === 1 && /Мөсний баяр: оноо, карт хоёр дахин/.test(icyPage[0]) && /Мөсний баяраар \(.+\) хоёр карт, оноо хоёр дахин/.test(icyPage[1]), `${icy}; ${bell}; ${icyPage.join('; ')}`);
+    const around = [];
+    for (const [n, stage] of [[-8, 'soon'], [-16, 'after']]) {
+      await goTo(n, '/ayan');
+      await p.locator(`[data-ice="${stage}"]`).waitFor({state: 'attached', timeout: 15000}).catch(() => {});
+      around.push(await p.locator(`[data-ice="${stage}"]`).count(), await p.locator('[data-feast]').count(), await textOf(p.locator('[data-numbers]').locator('xpath=..')));
+    }
+    check('flow: ayan: its palace is being built the week before, and its sculptures stay after it', around[0] === 1 && around[1] === 0 && /Мөсний баяраар \(/.test(around[2]) && around[3] === 1 && around[4] === 0 && !/хоёр карт/.test(around[5]), around.join('; '));
     await closed(p);
     await owner('PUT', `stats/${A}`, kept0);
     // A second day missed within the week: the streak is over.
@@ -5351,7 +5378,7 @@ async function ayanFlow(b, o) {
     const said2 = await until(() => textOf(recap), (v) => /өдөр/.test(v), 15000);
     await recap.getByRole('button', {name: 'Зураг болгох'}).click();
     await p.locator('[data-road-picture="made"]').waitFor({timeout: 15000});
-    check('flow: ayan: just over: what was done in it, only what there is of, and its picture', /^Чиний өвөл 4 өдөр/.test(said2) && !/(^| )0 /.test(said2) && !(await p.locator('[data-quest]').count()), said2);
+    check('flow: ayan: just over: what was done in it, only what there is of, and its picture', /^Энэ өвөл хийсэн нь 4 өдөр/.test(said2) && !/(^| )0 /.test(said2) && !(await p.locator('[data-quest]').count()), said2);
     await closed(p);
     // With a friend. Before it begins: one who picked them is picked back with one press; the bell has said so.
     await owner('PATCH', '', {'users/chkm1': {username: 'chkm1', name: 'Зам Найз', class: 'CA'}, 'people/chkm1': {name: '@chkm1', cls: 'CA'}, [`users/${A}/prefs/notesCleared`]: null, [`stats/${A}`]: {streak: 1, best: 9, last: day(-1), days: days(-1)}, 'ayanPal/w26/CA': {chkm1: {to: A, at: Date.now() - 60000}}});
@@ -5427,6 +5454,13 @@ async function ayanFlow(b, o) {
     await t.getByRole('button', {name: 'Болсон'}).click();
     await sleep(500);
     check("flow: ayan: the teacher tries any level and its gift; nothing is written", tried === '8' && !demo && (await owner('GET', `stats/${o.T.localId}/ayan`)) === null && (await owner('GET', `stats/${A}/ayan/w26g`)) === 1023, `${tried}; ${demo}`);
+    const seenAs = async (name) => {
+      await t.getByRole('button', {name, exact: true}).click();
+      await sleep(900);
+      return [await t.locator('.wr-party').getAttribute('data-feast', {timeout: 300}).catch(() => 'none'), await t.locator('[data-ice]').getAttribute('data-ice', {timeout: 300}).catch(() => 'none')].join();
+    };
+    const feasts = [await seenAs('Мөсний баяр'), await seenAs('Шинэ жил'), await seenAs('Энгийн өдөр')].join('; ');
+    check('flow: ayan: the teacher sees the road as on the feasts\' days', feasts === 'ice,on; year,none; none,soon', feasts);
     await closed(t);
     check('flow: ayan: no errors on the page', !errs.length, errs.join(' | '));
   } finally {
@@ -6043,7 +6077,7 @@ async function reminders() {
   const {getDatabase} = require('firebase-admin/database');
   const app = getApps().find((x) => x.name === 'check') ?? initializeApp({projectId: 'rgtbn-bb94f', databaseURL: `${DB}?${NS}`}, 'check');
   const db = getDatabase(app);
-  const {homework, sendPushes} = await import('../scripts/push.mjs');
+  const {homework, sendPushes, SEASON} = await import('../scripts/push.mjs');
   const {remind} = await import('../scripts/remind.mjs');
   const evening = (d) => Date.parse(`${d}T19:00:00+08:00`);
   const now = evening('2027-01-05');
@@ -6141,6 +6175,12 @@ async function reminders() {
     const p2 = await sendPushes(db, {dry: true});
     const news = async (u) => Object.values((await owner('GET', `pushLog/${u}`)) ?? {}).filter((m) => /Шалгах мэдээ/.test(m.body)).length;
     const [theirs, others] = [await news('chkr1'), await news('chkr5')];
+    // On a feast's day the practice counts twice, on the phones' side too.
+    await owner('DELETE', 'pushLog/chkr6');
+    await remind(db, {...opts, now: evening('2027-01-09')});
+    const feast = Object.values((await owner('GET', 'pushLog/chkr6')) ?? {}).map((m) => m.body);
+    const twice = [2, 3, 5, 6, 11, 12, 13, 14].map((i) => Number(SEASON.double(i)));
+    check("reminder: on a feast's day the practice's points are counted twice", feast.length === 1 && /^Winter Pass: өнөөдрийн дасгалаа хийвэл дараагийн бэлэг нээгдэнэ: «Crystal» frame\.$/.test(feast[0]) && twice.join('') === '01100110' && SEASON.steps.length === 24, JSON.stringify([feast, twice]));
     check('push: the teacher\'s news goes once, to the class', theirs === 1 && others === 0 && p1.to.includes('chkr1') && !p2.to.length, JSON.stringify([theirs, others, p1.to, p2.to]));
   } finally {
     await clear();

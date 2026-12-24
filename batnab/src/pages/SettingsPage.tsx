@@ -143,7 +143,7 @@ export default function SettingsPage() {
 
       {buddyFor(session) && (
         <Group title="Бодоо">
-          {toggle('buddyOff', 'blue', <Smile size={18} />, 'Бодоог харуулах', 'Хариулт бүрт үг хэлнэ. Аль үг нь тусалсныг нэргүй тоолно.', true)}
+          {toggle('buddyOff', 'blue', <Smile size={18} />, 'Бодоог харуулах', 'Хариулт бүрт чинь үг хэлнэ. Аль нь тустай байсныг тоолно, нэр хадгалахгүй.', true)}
           {!prefs.buddyOff && toggle('buddyTopicOff', 'blue', <Move size={18} />, 'Сэдэв дээр ч харуулах', 'Удаан дараад зөөж болно.', true)}
         </Group>
       )}
