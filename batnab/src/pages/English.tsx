@@ -512,7 +512,7 @@ function EssayCard({uid, learned}: {uid: string; learned: number}) {
   const next = essays && nextLevel(essays, learned);
   if (!next || !next.due) return null;
   const {level, essay} = next;
-  const state = !essay ? 'бичих цаг боллоо' : essay.status === 'back' ? 'Claude буцаасан, засна' : 'Claude шалгаж байна';
+  const state = !essay ? 'бичиж болно' : essay.status === 'back' ? 'Claude буцаасан, засна' : 'Claude шалгаж байна';
   return (
     <Link href={`/english?essay=${level.goal}`} className="flex items-center gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 hover:bg-amber-500/15" data-essay-card={level.goal}>
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-500/15 text-xl" aria-hidden>
@@ -752,7 +752,7 @@ function AimsSheet({uid, name, aims, onClose}: {uid: string; name: string; aims:
     onClose();
   };
   return (
-    <Sheet title="Өдрийн зорилго" sub="Өдөрт цөөнийг, гэхдээ өдөр бүр." onClose={onClose}>
+    <Sheet title="Өдрийн зорилго" onClose={onClose}>
       <div className="space-y-4" data-aims>
         <Chips label="Өдөрт хэдэн хариулт" items={[...GOALS].sort((a, b) => a - b).map((g) => [g, String(g)] as [number, string])} value={goal} onChange={setGoal} />
         <Chips label="Өдөрт хэдэн шинэ үг эхлэх" items={[...FRESH].sort((a, b) => a - b).map((g) => [g, String(g)] as [number, string])} value={fresh} onChange={setFresh} />
@@ -1679,7 +1679,7 @@ function BulkAdd({words: inNote, onClose, onAdd}: {words: Word[]; onClose: () =>
             <b className="text-emerald-300">{add.length}</b> үг нэмэгдэнэ
             {words.length > fresh.length && <span className="text-neutral-400"> · {words.length - fresh.length} давхардсан (алгасна)</span>}
             {fresh.length > room && <span className="text-amber-300"> · {fresh.length - room} нь багтахгүй ({MAX_WORDS} хүртэл)</span>}
-            {bare.length > paired.words.length && <span className="text-amber-300"> · {bare.length - paired.words.length} үг утгаа хүлээж байна</span>}
+            {bare.length > paired.words.length && <span className="text-amber-300"> · {bare.length - paired.words.length} үгийн утга дутуу</span>}
           </p>
           {bad.length > 0 && (
             <p className="text-amber-300">

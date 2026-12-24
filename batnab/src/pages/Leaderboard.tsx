@@ -73,8 +73,8 @@ export default function Leaderboard() {
           type="button"
           onClick={() => setRules((r) => !r)}
           aria-expanded={rules}
-          aria-label="Эрэмбийн дүрэм"
-          title="Эрэмбийн дүрэм"
+          aria-label="Яаж эрэмбэлдэг вэ?"
+          title="Яаж эрэмбэлдэг вэ?"
           className={`hit flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${rules ? 'bg-blue-500/20 text-blue-200' : 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200'}`}
         >
           <CircleHelp size={20} />
@@ -263,8 +263,8 @@ function Rules({onClose}: {onClose: () => void}) {
   return (
     <>
       <div className="fixed inset-0 z-20" onClick={onClose} aria-hidden />
-      <div role="dialog" aria-label="Эрэмбийн дүрэм" className="menu-in absolute right-0 top-12 z-30 origin-top-right w-[min(22rem,calc(100vw-2rem))] rounded-2xl bg-neutral-800 p-4 text-sm shadow-xl">
-        <p className="font-semibold">Эрэмбийн дүрэм</p>
+      <div role="dialog" aria-label="Яаж эрэмбэлдэг вэ?" className="menu-in absolute right-0 top-12 z-30 origin-top-right w-[min(22rem,calc(100vw-2rem))] rounded-2xl bg-neutral-800 p-4 text-sm shadow-xl">
+        <p className="font-semibold">Яаж эрэмбэлдэг вэ?</p>
         <ul className="mt-2 list-disc space-y-1.5 pl-5 text-neutral-300 marker:text-neutral-500">
           <li>
             <b>Тест тус бүрээр</b>: долоо хоногийн хамгийн сайн оролдлого. Тэнцвэл <b>түрүүлж авсан</b> нь дээр.

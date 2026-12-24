@@ -181,7 +181,7 @@ function ProblemPath() {
   ];
   return (
     <figure className="rounded-3xl bg-neutral-900 p-[min(1.25rem,5vw)] shadow-xl shadow-black/10 sm:p-7">
-      <figcaption className="text-sm text-neutral-400">Нэг бодлогын зам</figcaption>
+      <figcaption className="text-sm text-neutral-400">Нэг бодлогыг ингэж давтана</figcaption>
       <p className="mt-1.5 text-[min(1.75rem,8vw)] font-semibold tracking-tight">
         <span aria-label="6-гийн квадрат нэмэх нь 8-ын квадратаас язгуур хэд вэ?">
           <span className="inline-flex items-stretch align-bottom">

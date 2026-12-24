@@ -445,7 +445,7 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
               )}
               {(personal || result?.record) && (
                 <p className="mx-auto mt-3 flex w-fit animate-[pop-in_.5s_var(--ease-out)_.35s_both] items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1 text-sm font-semibold text-amber-200" data-record>
-                  <Crown size={15} /> {personal ? 'Хувийн шинэ рекорд!' : '14 хоногийн шинэ рекорд!'}
+                  <Crown size={15} /> {personal ? 'Рекордоо эвдлээ!' : '14 хоногийн шинэ рекорд!'}
                 </p>
               )}
               {daily && student && !free && (
@@ -688,7 +688,7 @@ function Board({game, day, me, myClass, title, remove}: {game: GameId; day?: num
   // What a medal takes just now: more than the third of everyone has.
   const top = useGameBoard(game, !!me && !daily, {top: 3});
   const third = top && top.length === 3 && !top.some((e) => e.uid === me) ? top[2].s : 0;
-  const note = daily ? 'Маргааш шинэ сорил гарна' : `${third ? `Медальт байранд ${third + 1} оноо хэрэгтэй.` : 'Эхний гурав медаль авна.'} ${untilMedals()} үлдлээ`;
+  const note = daily ? 'Маргааш шинэ сорил гарна' : `${third ? `Медаль авахад ${third + 1} оноо хэрэгтэй.` : 'Эхний гурав медаль авна.'} ${untilMedals()} үлдлээ`;
   const list = board ?? [];
   const shown = list.slice(0, 10);
   const mine = list.findIndex((e) => e.uid === me);

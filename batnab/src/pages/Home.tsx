@@ -173,7 +173,7 @@ export default function Home() {
           <div className="min-w-0">
             {first.length > 0 && (
               <section className="mt-4" data-exam-now>
-                <h2 className="sr-only">Явагдаж буй шалгалт</h2>
+                <h2 className="sr-only">Явж байгаа шалгалт</h2>
                 <div className="grid gap-3 sm:grid-cols-2">{first.map(examCard)}</div>
               </section>
             )}
@@ -418,7 +418,7 @@ function ExamCard({test, exam, uid, now, main}: {test: string; exam: Exam; uid: 
     state === 'upcoming' ? (
       <p className="text-sm text-neutral-400">Эхлэхэд {span(exam.start - now)}</p>
     ) : state === 'active' ? (
-      <p className="text-sm font-medium text-neutral-100">{mine?.done ? 'Өгсөн. Дүн шалгалтын дараа гарна' : `Явагдаж байна • ${span(exam.end - now)} үлдлээ`}</p>
+      <p className="text-sm font-medium text-neutral-100">{mine?.done ? 'Өгсөн. Дүн шалгалтын дараа гарна' : `Явж байна • ${span(exam.end - now)} үлдлээ`}</p>
     ) : (
       <p className="text-sm text-neutral-400">Дууссан • {!mine ? 'өгөөгүй' : g ? `дүн ${g.score}/${g.total} (${percent(g)}%)` : keys[test] === undefined ? '…' : 'дүн удахгүй гарна'}</p>
     );

@@ -1,12 +1,15 @@
 import {Check, ChevronLeft, ChevronRight} from 'lucide-react';
-import {memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref} from 'react';
-import {isBig, levelOf, PART, season, towardNext} from '../lib/ayan';
+import {lazy, memo, Suspense, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref} from 'react';
+import {isBig, levelOf, PART, season, towardNext, type Feast, type IceStage} from '../lib/ayan';
 import {shownName, type Profile} from '../lib/session';
 import {aurora, FAR, far, FRONT, front, ground, H, lantern, MID, mid, moon, NODES, placeOf, roadTo, stars, W} from '../lib/winterScene';
 import Avatar from './Avatar';
 import {GiftBox, RewardMini} from './Gift';
 import {ProfileEffect} from './ProfileCard';
 import './winter.css';
+
+const IceFeast = lazy(() => import('./IceFeast'));
+const Beams = lazy(() => import('./IceFeast').then((m) => ({default: m.Beams})));
 
 // The browser moves the layers by itself (winter.css), or this does.
 const AUTO = typeof CSS !== 'undefined' && !!CSS.supports?.('timeline-scope', '--a') && CSS.supports('animation-timeline', '--a');
@@ -153,7 +156,8 @@ export default function WinterRoad({
   hold,
   from,
   mates,
-  party,
+  feast,
+  ice,
   children,
   ref,
 }: {
@@ -171,8 +175,10 @@ export default function WinterRoad({
   from?: number;
   /** The class on the road, by the level they are at (0: the first). */
   mates?: Record<number, Mate[]>;
-  /** Fireworks in the sky (over New Year). */
-  party?: boolean;
+  /** The feast that is on: fireworks in the sky over New Year, beams of light over the ice feast. */
+  feast?: Feast['id'];
+  /** What there is of the ice feast by the road. */
+  ice?: IceStage;
   children?: ReactNode;
   ref?: Ref<RoadHandle>;
 }) {
@@ -384,9 +390,15 @@ export default function WinterRoad({
       </div>
       {/* (The sky a little darker behind the title.) */}
       <div className="wr-sky bg-gradient-to-b from-[#050a1f]/60 to-transparent to-35%" />
-      {party && (
-        <div className="wr-party">
-          <ProfileEffect id="fireworks" count={12} />
+      {feast && (
+        <div className="wr-party" data-feast={feast}>
+          {feast === 'year' ? (
+            <ProfileEffect id="fireworks" count={12} />
+          ) : (
+            <Suspense fallback={null}>
+              <Beams />
+            </Suspense>
+          )}
         </div>
       )}
       {!still && layer(0, 'far', far, <Aurora />)}
@@ -399,6 +411,11 @@ export default function WinterRoad({
             <Drawing of={ground} len={W} />
           </div>
           <i className="wr-shade" aria-hidden />
+          {ice && (
+            <Suspense fallback={null}>
+              <IceFeast stage={ice} />
+            </Suspense>
+          )}
           <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="pointer-events-none absolute left-0 top-0" aria-hidden>
             <g fill="none" strokeLinecap="round">
               <path d={WHOLE} stroke="#5d79c4" strokeWidth="15" opacity=".3" />

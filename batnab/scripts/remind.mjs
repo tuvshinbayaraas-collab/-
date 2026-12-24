@@ -40,8 +40,8 @@ async function lineFor(db, uid, cls, stats, work, now) {
   const ends = last === today - DAY ? !free(today) : last === today - 2 * DAY && free(today - DAY);
   if (ends && num(stats.streak) >= 2) return [`${stats.streak} өдрийн streak чинь тасрах гэж байна. Өнөөдөр ${PROBLEMS} бодлого хийвэл үлдэнэ.`, '/daily'];
   if (now >= midnight(SEASON.from) && now < midnight(SEASON.to) + DAY) {
-    // (A day's practice: its points, twice as many over New Year.)
-    const ofDay = (at) => SEASON.day * (SEASON.double.includes(Math.round((at - midnight(SEASON.from)) / DAY)) ? 2 : 1);
+    // (A day's practice: its points, twice as many on a feast's days.)
+    const ofDay = (at) => SEASON.day * (SEASON.double(Math.round((at - midnight(SEASON.from)) / DAY)) ? 2 : 1);
     const days = entries(stats?.days).filter(([d]) => d >= SEASON.from && d <= SEASON.to);
     const points = Math.max(num(stats?.ayan?.[SEASON.id]), days.reduce((n, [d]) => n + ofDay(midnight(d)), 0));
     const pal = cls && (await val(db, `ayanPal/${SEASON.id}/${cls}/${uid}/to`));

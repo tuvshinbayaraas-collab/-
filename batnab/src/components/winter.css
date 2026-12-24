@@ -241,11 +241,48 @@
   color: #3a2202;
 }
 
-/* Over New Year: fireworks behind the mountains, beside the title. */
+/* A feast: fireworks behind the mountains, beside the title; or beams of light. */
 .wr-party {
   position: absolute;
   inset: 0 0 auto;
   height: 250px;
+  pointer-events: none;
+}
+.wr-beams > i {
+  position: absolute;
+  bottom: 0;
+  width: 92px;
+  height: 290px;
+  margin-left: -46px;
+  clip-path: polygon(47% 100%, 53% 100%, 100% 0, 0 0);
+  transform-origin: 50% 100%;
+  opacity: 0.55;
+}
+/* The ice of the sculptures glittering: a star of four rays that comes and goes. */
+.wr-glint {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  background: #ffffff;
+  clip-path: polygon(50% 0, 57% 43%, 100% 50%, 57% 57%, 50% 100%, 43% 57%, 0 50%, 43% 43%);
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wr-beams > i {
+    animation: wr-beam 7s ease-in-out infinite alternate;
+  }
+  .wr-glint {
+    animation: wr-glint 5s ease-in-out infinite;
+  }
+}
+@keyframes wr-beam {
+  from { transform: rotate(-19deg); }
+  to { transform: rotate(17deg); }
+}
+@keyframes wr-glint {
+  0%, 70%, 100% { opacity: 0; transform: scale(0.3) rotate(0deg); }
+  82% { opacity: 1; transform: scale(1) rotate(45deg); }
 }
 
 /* The class: faces standing on the level they are at. */
