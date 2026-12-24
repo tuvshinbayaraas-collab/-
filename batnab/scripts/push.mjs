@@ -2,8 +2,9 @@
 // each run of the agent's workflow (scripts/agent.mjs plan, before anything else), every account with a device gets
 // what is new for it since the last time, as the site's own list says it (lib/notifications.ts): a new assignment,
 // one due within a day and not done, the teacher's notes, polls and exams, the class leader's reminders and notes,
-// the teacher's checks and replies, a leader's explanation, a classmate's duel and how one went; a leader gets
-// classmates' questions; the teacher, new questions and mistake reports. Older than a day is not sent (a late run doesn't send old news); three at most each
+// the teacher's checks and replies, a leader's explanation, a classmate's duel and how one went, a season's first
+// morning; a leader gets classmates' questions; the teacher, new questions and mistake reports. The evening's reminder
+// is scripts/remind.mjs, which sends these too while it waits for its hour. Older than a day is not sent (a late run doesn't send old news); three at most each
 // run, the rest as one «more». A device that no longer takes them is taken off.
 //   pushState = {last, users/{uid}: up to when theirs went}   the runner's own (no one else reads or writes it)
 // Nothing read is printed (the logs are public): counts only. PUSH_DRY=1 (or against the emulators) writes what
@@ -27,20 +28,32 @@ const TESTS = Object.fromEntries(
   [...readFileSync(new URL('../src/tests/index.ts', import.meta.url), 'utf8').matchAll(/\{id: '([0-9A-Za-z]+)', title: '([^']+)'/g)].map((m) => [m[1], m[2]]),
 );
 
+// The season (src/lib/ayan.ts: id: 'w26', name: '…', from: '…', to: '…'; its steps {at: 10, key: '…', name: '…'}).
+const AYAN = readFileSync(new URL('../src/lib/ayan.ts', import.meta.url), 'utf8');
+const [, id, name, from, to] = AYAN.match(/id: '(\w+)', name: '([^']+)', from: '([\d-]+)', to: '([\d-]+)'/);
+export const SEASON = {
+  id,
+  name,
+  from,
+  to,
+  steps: [...AYAN.matchAll(/at: (\d+), key: '\w+', name: '([^']+)'/g)].map((m) => ({at: Number(m[1]), name: m[2]})),
+};
+export const midnight = (day) => Date.parse(`${day}T00:00:00+08:00`);
+
 const pad = (n) => String(n).padStart(2, '0');
 /** "12.07 (Да) 08:59" in Mongolia's time. */
-function when(ts) {
+export function when(ts) {
   const d = new Date(ts + 8 * 3_600_000);
   return `${pad(d.getUTCMonth() + 1)}.${pad(d.getUTCDate())} (${WEEKDAYS[d.getUTCDay()]}) ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
 }
-const clip = (s, n = 160) => {
+export const clip = (s, n = 160) => {
   const t = String(s ?? '').replace(/\s+/g, ' ').trim();
   return t.length > n ? `${t.slice(0, n - 1)}…` : t;
 };
 const forClass = (classes, cls) => !classes || !Object.keys(classes).length || (!!cls && !!classes[cls]);
-const num = (v) => (typeof v === 'number' ? v : 0);
-const val = async (db, path) => (await db.ref(path).get()).val();
-const entries = (v) => Object.entries(v && typeof v === 'object' ? v : {});
+export const num = (v) => (typeof v === 'number' ? v : 0);
+export const val = async (db, path) => (await db.ref(path).get()).val();
+export const entries = (v) => Object.entries(v && typeof v === 'object' ? v : {});
 
 /** When a duel's go is over (src/lib/duels.ts goEnd): its end, or 5 minutes after it began. */
 const goEnd = (go, now) => (!go ? undefined : typeof go.end === 'number' ? go.end : now > go.at + DUEL_PLAY ? go.at + DUEL_PLAY : undefined);
@@ -88,13 +101,14 @@ async function duelNotes(id, d, me, now, name) {
   return [{id: `dr:${id}`, at: decided, text, href}];
 }
 
-/** What would be on each account's list now (only the kinds sent), by uid. */
-async function notesOf(db, users, now) {
-  const [assignments, announcements, polls, exams] = await Promise.all(['assignments', 'announcements', 'polls', 'exams'].map((p) => val(db, p)));
-  const live = entries(assignments).filter(([, a]) => a && (a.kind === 'topic' || a.kind === 'test') && typeof a.due === 'number' && a.due > now - DAY);
+/** The homework whose time isn't long over: which of it is a student's to do, what it is called, whether they did it. */
+export async function homework(db, now) {
+  const live = entries(await val(db, 'assignments'))
+    .filter(([, a]) => a && (a.kind === 'topic' || a.kind === 'test') && typeof a.due === 'number' && a.due > now - DAY)
+    .map(([id, a]) => ({...a, id}));
   // The assignments' topics: title and who may open them; the problems only of those still to do.
   const topics = {};
-  for (const ref of new Set(live.filter(([, a]) => a.kind === 'topic').map(([, a]) => a.ref)))
+  for (const ref of new Set(live.filter((a) => a.kind === 'topic').map((a) => a.ref)))
     if (typeof ref === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(ref)) {
       const [title, published, classes] = await Promise.all(['title', 'published', 'classes'].map((k) => val(db, `topics/${ref}/${k}`)));
       if (typeof title === 'string') topics[ref] = {title, published: published === true, classes};
@@ -102,6 +116,31 @@ async function notesOf(db, users, now) {
   const problemsOf = {};
   const problems = async (tid) =>
     (problemsOf[tid] ??= val(db, `topics/${tid}/problems`).then((v) => (Array.isArray(v) ? v : Object.values(v ?? {})).map((p) => p?.id).filter((id) => typeof id === 'string')));
+  const did = async (uid, a) => {
+    if (a.kind === 'test') {
+      if (entries(await val(db, `results/${uid}/${a.ref}`)).some(([, r]) => num(r?.at) >= num(a.createdAt))) return true;
+      // (Done before Saturday's reset: only its week is known.)
+      return entries(await val(db, `history/${uid}`)).some(([week, tests]) => Number(week) + 7 * DAY > num(a.createdAt) && !!tests?.[a.ref]);
+    }
+    const ps = await problems(a.ref);
+    const mine = (await val(db, `topicProgress/${uid}/${a.ref}`)) ?? {};
+    return ps.length > 0 && ps.every((p) => mine[p]);
+  };
+  const known = {};
+  return {
+    live,
+    /** As the site: their class's, and its topic or test there for them to open. */
+    theirs: (cls) => live.filter((a) => forClass(a.classes, cls) && (a.kind === 'test' ? TESTS[a.ref] : topics[a.ref]?.published && forClass(topics[a.ref].classes, cls))),
+    title: (a) => (a.kind === 'test' ? TESTS[a.ref] : topics[a.ref].title),
+    href: (a) => (a.kind === 'topic' ? `/topics/${a.ref}` : `/test/${a.ref}`),
+    topicTitle: (tid) => topics[tid]?.title,
+    done: (uid, a) => (known[`${uid}/${a.id}`] ??= did(uid, a)),
+  };
+}
+
+/** What would be on each account's list now (only the kinds sent), by uid. */
+async function notesOf(db, users, now) {
+  const [work, announcements, polls, exams] = await Promise.all([homework(db, now), ...['announcements', 'polls', 'exams'].map((p) => val(db, p))]);
   const perClass = {};
   const classBits = (cls, lead) =>
     (perClass[`${cls}|${lead}`] ??= Promise.all([val(db, `classReminders/${cls}`), val(db, `classNotes/${cls}`), lead ? val(db, `helpQueue/${cls}`) : null]));
@@ -131,21 +170,10 @@ async function notesOf(db, users, now) {
     const cls = u.class;
     const [reminders, classNotes, help] = cls ? await classBits(cls, u.lead) : [null, null, null];
     const [nudges, questions, marks] = await Promise.all([cls ? val(db, `classNudges/${cls}/${uid}`) : null, val(db, `questions/${uid}`), val(db, `topicMarks/${uid}`)]);
-    const doneCache = {};
-    const done = (a) =>
-      (doneCache[a.id] ??= (async () => {
-        if (a.kind === 'test') return entries(await val(db, `results/${uid}/${a.ref}`)).some(([, r]) => num(r?.at) >= num(a.createdAt));
-        const ps = await problems(a.ref);
-        const mine = (await val(db, `topicProgress/${uid}/${a.ref}`)) ?? {};
-        return ps.length > 0 && ps.every((p) => mine[p]);
-      })());
-    for (const [id, x] of live) {
-      const a = {...x, id};
-      const t = a.kind === 'topic' ? topics[a.ref] : null;
-      // As the site: their class's, and its topic or test there for them to open.
-      if (!forClass(a.classes, cls) || (a.kind === 'test' ? !TESTS[a.ref] : !t || !t.published || !forClass(t.classes, cls))) continue;
-      const title = a.kind === 'test' ? TESTS[a.ref] : t.title;
-      const href = a.kind === 'topic' ? `/topics/${a.ref}` : `/test/${a.ref}`;
+    for (const a of work.theirs(cls)) {
+      const id = a.id;
+      const title = work.title(a);
+      const href = work.href(a);
       const due = `${when(a.due)} хүртэл`;
       notes.push({id: `a:${id}`, at: num(a.createdAt), text: `Шинэ даалгавар: ${title} · ${due}`, href});
       if (now >= a.due) continue;
@@ -153,7 +181,7 @@ async function notesOf(db, users, now) {
       const n = nudges?.[id];
       const soon = now >= a.due - DAY;
       if (!soon && !(r && r.by !== uid) && !n) continue;
-      if (await done(a)) continue;
+      if (await work.done(uid, a)) continue;
       if (soon) notes.push({id: `d:${id}`, at: a.due - DAY, text: `Маргаашаас өмнө дуусгах: ${title} · ${due}`, href});
       if (r && r.by !== uid) notes.push({id: `cr:${id}:${r.at}`, at: num(r.at), text: `Ангийн дарга сануулж байна: ${title} · ${due}`, href});
       if (n) notes.push({id: `nu:${id}:${n.at}`, at: num(n.at), text: `Ангийн дарга ${clip(n.name, 40)} танд сануулж байна: ${title} · ${due}`, href});
@@ -169,11 +197,14 @@ async function notesOf(db, users, now) {
       notes.push({id: `e:${test}:${e.start}`, at: num(e.createdAt) || e.start - DAY, text: `Шалгалт товлогдлоо: ${title} · ${when(e.start)}`, href: `/test/${test}`});
       if (now >= e.start) notes.push({id: `s:${test}:${e.start}`, at: e.start, text: `Шалгалт эхэллээ: ${title}`, href: `/test/${test}`});
     }
+    // The season's first morning (as the bell: src/lib/ayan.ts startNote).
+    if (now < midnight(SEASON.to) + DAY)
+      notes.push({id: `ay:${SEASON.id}`, at: midnight(SEASON.from) + 10 * 3_600_000, text: `${SEASON.name} эхэллээ. Дасгал, даалгавар бүр оноо өгч, ${SEASON.steps.length} шагнал нээнэ.`, href: '/ayan'});
     // The teacher's checks: one line a topic (how many since the last time).
     for (const [tid, byPid] of entries(marks)) {
       const ats = entries(byPid).map(([, m]) => num(m?.at)).filter((at) => at > (u.since ?? 0) && at <= now);
       if (!ats.length) continue;
-      const title = topics[tid]?.title ?? (await val(db, `topics/${tid}/title`));
+      const title = work.topicTitle(tid) ?? (await val(db, `topics/${tid}/title`));
       if (typeof title !== 'string') continue;
       notes.push({id: `mk:${tid}`, at: Math.max(...ats), text: `Багш ${ats.length} хариултыг тань шалгалаа: ${title}`, href: `/topics/${tid}`});
     }
@@ -191,7 +222,7 @@ async function notesOf(db, users, now) {
 }
 
 /** Firebase Cloud Messaging, or (dry) a note of what would go. */
-async function sender(db, dry) {
+export async function sender(db, dry) {
   if (dry)
     return async (uid, tokens, message) => {
       await db.ref(`pushLog/${uid}`).push({...message, n: tokens.length});
@@ -205,14 +236,11 @@ async function sender(db, dry) {
   };
 }
 
-/** Sends what is new to every device (the agent's run). */
-export async function sendPushes(db, {dry = !!process.env.PUSH_DRY || !!process.env.FIREBASE_DATABASE_EMULATOR_HOST} = {}) {
-  const now = Date.now();
-  const state = (await val(db, 'pushState')) ?? {};
-  // Two runs at once (a schedule and a start from the site): one is enough.
-  if (num(state.last) > now - 45_000) return {skipped: true};
-  await db.ref('pushState/last').set(now);
-  // Each device once (signed in to another account since: the newest one keeps it).
+/** Whether to write what would go to pushLog instead of sending it. */
+export const DRY = !!process.env.PUSH_DRY || !!process.env.FIREBASE_DATABASE_EMULATOR_HOST;
+
+/** Each account's devices, and the addresses to take off: a device once (signed in to another account since: the newest one keeps it). */
+export async function devicesOf(db) {
   const byToken = new Map();
   const gone = {};
   for (const [uid, devices] of entries(await val(db, 'pushTokens')))
@@ -226,6 +254,28 @@ export async function sendPushes(db, {dry = !!process.env.PUSH_DRY || !!process.
     }
   const devices = {};
   for (const [t, d] of byToken) (devices[d.uid] ??= []).push({t, ...d});
+  return {devices, gone};
+}
+
+/** One message to all of an account's devices: how many got it; a device that takes no more goes to `gone`, why others didn't to `failed`. */
+export async function sendTo(send, uid, devices, message, gone, failed) {
+  const errors = await send(uid, devices.map((d) => d.t), message);
+  errors.forEach((e, i) => {
+    if (e && GONE.has(e)) gone[`pushTokens/${uid}/${devices[i].device}`] = null;
+    // Why not (the codes only, for the log): e.g. the service account not allowed to send.
+    else if (e) failed[e] = (failed[e] ?? 0) + 1;
+  });
+  return errors.filter((e) => !e).length;
+}
+
+/** Sends what is new to every device (the agent's run, and scripts/remind.mjs while it waits). `to`: the accounts that got something. */
+export async function sendPushes(db, {dry = DRY} = {}) {
+  const now = Date.now();
+  const state = (await val(db, 'pushState')) ?? {};
+  // Two runs at once (a schedule and a start from the site): one is enough.
+  if (num(state.last) > now - 45_000) return {skipped: true, to: []};
+  await db.ref('pushState/last').set(now);
+  const {devices, gone} = await devicesOf(db);
   const admins = (await val(db, 'admins')) ?? {};
   const users = {};
   for (const uid of Object.keys(devices)) {
@@ -242,23 +292,16 @@ export async function sendPushes(db, {dry = !!process.env.PUSH_DRY || !!process.
   const send = await sender(db, dry);
   const done = {};
   const failed = {};
+  const to = [];
   let sent = 0;
   for (const [uid, u] of Object.entries(users)) {
     const fresh = (all[uid] ?? []).filter((n) => n.at > u.since && n.at <= now + 60_000).sort((a, b) => b.at - a.at);
     done[`pushState/users/${uid}`] = now;
     if (!fresh.length) continue;
     const list = fresh.length > MAX_EACH ? [...fresh.slice(0, MAX_EACH - 1), {id: 'more', text: `Бас ${fresh.length - MAX_EACH + 1} шинэ мэдэгдэл байна`, href: u.admin ? '/admin' : '/'}] : fresh;
-    const tokens = devices[uid].map((d) => d.t);
-    for (const n of list) {
-      const errors = await send(uid, tokens, {title: 'Batnab', body: n.text, href: n.href, tag: n.id});
-      errors.forEach((e, i) => {
-        if (e && GONE.has(e)) gone[`pushTokens/${uid}/${devices[uid][i].device}`] = null;
-        // Why not (the codes only, for the log): e.g. the service account not allowed to send.
-        else if (e) failed[e] = (failed[e] ?? 0) + 1;
-      });
-      sent += errors.filter((e) => !e).length;
-    }
+    to.push(uid);
+    for (const n of list) sent += await sendTo(send, uid, devices[uid], {title: 'Batnab', body: n.text, href: n.href, tag: n.id}, gone, failed);
   }
   await db.ref().update({...done, ...gone});
-  return {accounts: Object.keys(users).length, sent, removed: Object.keys(gone).length, failed};
+  return {accounts: Object.keys(users).length, sent, removed: Object.keys(gone).length, failed, to};
 }

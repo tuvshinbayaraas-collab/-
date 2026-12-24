@@ -1,6 +1,7 @@
 import {get, ref, serverTimestamp, set, update} from 'firebase/database';
 import {useEffect, useMemo, useState} from 'react';
 import {useAssignments} from '../lib/classroom';
+import {keepPoints, phase, startsAt, useAyan} from '../lib/ayan';
 import {useDbConnected} from '../lib/connection';
 import {openKeys} from '../lib/cosmetics';
 import {db} from '../lib/firebase';
@@ -14,7 +15,7 @@ import {useMyResults} from '../lib/results';
 import {isStudent, useSession, type Profile} from '../lib/session';
 import {useLocation} from '../lib/router';
 import {forgetStudents} from '../lib/students';
-import {useNow} from '../lib/time';
+import {serverNow, useNow} from '../lib/time';
 import {keepTopicSigs, useProgress, useTopics} from '../lib/topics';
 import {useEarned} from './Badges';
 import {assignmentFor, assignmentState, useTaskHistory} from '../lib/tasks';
@@ -59,6 +60,7 @@ export default function WorkSync() {
       {cls && <Marks uid={uid} cls={cls} />}
       <Mine uid={uid} profile={session.profile!} />
       {late && !busy && <Earned uid={uid} profile={session.profile!} />}
+      {late && !busy && phase() && serverNow() >= startsAt && <Points uid={uid} cls={cls} />}
     </>
   );
 }
@@ -112,6 +114,16 @@ function Earned({uid, profile}: {uid: string; profile: Profile}) {
     if (!fresh) return;
     update(ref(db, `users/${uid}/prefs/unlocked`), Object.fromEntries(fresh.split(',').map((k) => [k, serverTimestamp()]))).catch(() => {});
   }, [fresh, uid]);
+  return null;
+}
+
+/** The season's points (lib/ayan), kept whenever there are more of them: what they open stays open. */
+function Points({uid, cls}: {uid: string; cls?: string}) {
+  const a = useAyan(uid, cls);
+  const more = a?.full && a.points > a.saved ? a.points : 0;
+  useEffect(() => {
+    if (more) keepPoints(uid, more).catch(() => {});
+  }, [uid, more]);
   return null;
 }
 

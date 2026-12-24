@@ -12,10 +12,10 @@ import {nameHas} from '../lib/nameSearch';
 import {usePeople, type Person} from '../lib/people';
 import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
-import {BADGES} from '../lib/stats';
+import {ALL_BADGES} from '../lib/stats';
 
 type Scope = 'class' | 'all';
-const ICON = new Map(BADGES.map((b) => [b.id, b.icon]));
+const ICON = new Map(ALL_BADGES.map((b) => [b.id, b.icon]));
 /** Lower case, «ё» as «е», for matching what was typed. */
 
 /**

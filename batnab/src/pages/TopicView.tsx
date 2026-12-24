@@ -2,6 +2,7 @@ import {ArrowDown, ArrowLeft, BookOpen, ChevronDown, ListChecks, NotebookPen, Pe
 import {lazy, Suspense, useEffect, useRef, useState, type MouseEvent} from 'react';
 import {flushSync} from 'react-dom';
 import {loadKatex} from '../components/katexLoad';
+import {AyanNote} from '../components/Ayan';
 import NextUp from '../components/NextUp';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import {isPerfect, PerfectTitle, ResultCard} from '../components/Perfect';
@@ -416,6 +417,7 @@ export default function TopicView({id}: {id: string}) {
                       <RotateCcw size={15} /> Дахин эхнээс нь бодох
                     </button>
                   </div>
+                  {current === 1 && <AyanNote uid={uid} classId={session.profile?.class} href={`/topics/${t.id}`} />}
                 </ResultCard>
                 <NextUp uid={uid} not={`/topics/${t.id}`} />
               </div>

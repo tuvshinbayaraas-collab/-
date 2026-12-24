@@ -1,7 +1,7 @@
 // More of a student's own on their profile, all picked from what is there (nothing typed): the colour of their name
 // (users/{uid}/accent), a small sign beside it (mood) and a title under it (title: a badge they earned, lib/stats).
 // Shown on their profile and, for others, from people/{uid} (lib/people).
-import {BADGES} from './stats';
+import {ALL_BADGES} from './stats';
 
 export const ACCENTS = [
   {id: 'sky', name: 'Цэнхэр', color: '#38bdf8', light: '#0369a1'},
@@ -27,10 +27,11 @@ export const MOODS = [
   {id: 'smile', emoji: '😎'},
   {id: 'heart', emoji: '💙'},
   {id: 'clover', emoji: '🍀'},
-] as const;
+  {id: 'snow', emoji: '❄️', earn: {badge: 'w26s1', season: true, hint: 'Өвлийн аянд 10 оноо цуглуулах'}},
+] as {id: string; emoji: string; earn?: {badge: string; season?: true; hint: string}}[];
 
 /** The colour on the dark look; `light` is the same hue, deep enough to read on the light look's white. */
 export const accentOf = (id: string | null | undefined) => ACCENTS.find((a) => a.id === id);
 export const moodOf = (id: string | null | undefined) => MOODS.find((m) => m.id === id)?.emoji;
 /** The title's words and sign: the badge's. */
-export const titleOf = (id: string | null | undefined) => BADGES.find((b) => b.id === id) ?? null;
+export const titleOf = (id: string | null | undefined) => ALL_BADGES.find((b) => b.id === id) ?? null;

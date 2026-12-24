@@ -5,6 +5,8 @@
 
 export interface Earn {
   badge: string;
+  /** Opened by a step of a season (lib/ayan): only then. */
+  season?: true;
   hint: string;
 }
 
@@ -30,6 +32,7 @@ export const THEMES: Theme[] = [
   {id: 'berry', name: 'Нэрс', dark: ['#4a044e', '#1e1b4b'], light: ['#fae8ff', '#e0e7ff']},
   {id: 'mono', name: 'Хар цагаан', dark: ['#262626', '#0a0a0a'], light: ['#f5f5f5', '#e5e5e5']},
   {id: 'gold', name: 'Алтан', dark: ['#422006', '#451a03'], light: ['#fef9c3', '#fef3c7'], earn: {badge: 'medal', hint: 'Тест эсвэл тоглоомоос медаль авах'}},
+  {id: 'ice', name: 'Мөс', dark: ['#0c2a4d', '#1e1b4b'], light: ['#e0f2fe', '#eef2ff'], earn: {badge: 'w26s4', season: true, hint: 'Өвлийн аянд 110 оноо цуглуулах'}},
 ];
 
 export interface Effect {
@@ -61,6 +64,7 @@ export const EFFECTS: Effect[] = [
   {id: 'confetti', name: 'Конфетти', motion: 'fall', shape: 'rect', colors: ['#f472b6', '#facc15', '#34d399', '#60a5fa', '#a78bfa'], speed: 8, size: 9, extra: 'spin', earn: {badge: 'perfect', hint: 'Тестэд бүх бодлогыг зөв бодох'}},
   {id: 'comets', name: 'Од харвах', motion: 'shoot', shape: 'streak', colors: ['#ffffff', '#c7d2fe', '#a5f3fc'], speed: 6, size: 10, earn: {badge: 'streak30', hint: '30 өдөр дараалан өдрийн дасгал хийх'}},
   {id: 'gold', name: 'Алтан гялбаа', motion: 'twinkle', shape: 'text', glyphs: ['✦', '✧', '✦'], colors: ['#fde68a', '#fbbf24', '#fef3c7'], speed: 2.6, size: 12, glow: true, earn: {badge: 'medal', hint: 'Тест эсвэл тоглоомоос медаль авах'}},
+  {id: 'flakes', name: 'Цасан ширхэг', motion: 'fall', shape: 'text', glyphs: ['❄', '❅', '❆'], colors: ['#ffffff', '#bae6fd', '#c7d2fe'], speed: 11, size: 15, extra: 'spin', earn: {badge: 'w26s4', season: true, hint: 'Өвлийн аянд 110 оноо цуглуулах'}},
 ];
 
 export const themeOf = (id: string | null | undefined) => (id ? (THEMES.find((t) => t.id === id) ?? null) : null);

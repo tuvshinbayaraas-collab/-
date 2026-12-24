@@ -7,13 +7,14 @@ import {liveOn, useLiveQuiz} from '../lib/liveQuiz';
 import {dueCount, useMistakes} from '../lib/mistakes';
 import {usePrefs} from '../lib/prefs';
 import {useWide} from '../lib/wide';
+import {AyanCard} from './Ayan';
 import ClassGoal from './ClassGoal';
 import ClassPolls from './ClassPolls';
 import Polls from './Polls';
 import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
 import {useSettings} from '../lib/settings';
-import {doneToday, liveStreak, useStats} from '../lib/stats';
+import {doneToday, liveStreak, rested, useStats} from '../lib/stats';
 import {dueLeft, nextTask, toDo, useTasksSeen, type Task} from '../lib/tasks';
 import {dayLabel, useNow} from '../lib/time';
 import {useTopics} from '../lib/topics';
@@ -121,6 +122,7 @@ export default function Today({uid, classId, examOn}: {uid: string; classId?: st
       {tasks && <TasksLine tasks={tasks} />}
 
       <DailyCard uid={uid} classId={classId} quiet={examOn || !!liveNow} />
+      {!examOn && <AyanCard uid={uid} classId={classId} />}
 
       {/* On a computer they're down the side of the page, with their names (Home). */}
       {!wide && <Shortcuts uid={uid} full={prefs.fullCards} />}
@@ -187,7 +189,7 @@ function DailyCard({uid, classId, quiet}: {uid: string; classId?: string; quiet?
               </span>
             )}
           </div>
-          <p className="type-sub mt-0.5">{done ? (goal ? 'Өнөөдөр хийсэн. Ангидаа 1 өдөр нэмсэн.' : 'Өнөөдөр хийсэн.') : goal ? 'Хийвэл ангидаа +1 өдөр' : 'Өдөр бүр хэдэн бодлого'}</p>
+          <p className="type-sub mt-0.5">{done ? (goal ? 'Өнөөдөр хийсэн. Ангидаа 1 өдөр нэмсэн.' : 'Өнөөдөр хийсэн.') : rested(stats) ? 'Өчигдөр амарсан. Өнөөдөр хийвэл цуваа үргэлжилнэ.' : goal ? 'Хийвэл ангидаа +1 өдөр' : 'Өдөр бүр хэдэн бодлого'}</p>
         </div>
         {!done && (
           <Link href="/daily" className={`btn press ml-auto ${main ? 'btn-main' : 'btn-quiet'}`}>
