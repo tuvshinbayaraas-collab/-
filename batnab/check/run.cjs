@@ -4,7 +4,7 @@
 //   npm run check -- --big   also both looks for both, 200% text, the database rules' main locks, the page counts
 //                            (lib/usage), the week's problem numbers (scripts/insights.mjs), the agent runner's start
 //                            of a request (scripts/agent.mjs) and a few flows (answer a
-//                            problem, the problem cards' equal choice columns and helper row, the notebook, the class goal,
+//                            problem, the problem cards' equal choice columns and helper row, the notebook and its hint before answering, the class goal,
 //                            the home page's one filled button, the number line on
 //                            /daily, the home page, the topics page and a topic before the
 //                            database answers (a topic's answers late: its map folded on a phone), change the profile and
@@ -551,10 +551,12 @@ async function cardsFlow(b, o) {
     }, names);
   const quietRow = (h) => h.every((x) => x && x.below && x.top === h[0].top && x.size === '12px' && x.bg === 'rgba(0, 0, 0, 0)');
   try {
-    await owner('PUT', 'topics/CHKC', {title: 'Картын сэдэв', published: true, order: now + 1, createdAt: now, problems: [{id: 'k1', kind: 'choice', k: true, text: 'Таван сонголт:', choices}]});
+    await owner('PUT', 'topics/CHKC', {title: 'Картын сэдэв', published: true, order: now + 1, createdAt: now, problems: [{id: 'k1', kind: 'choice', k: true, text: 'Таван сонголт:', choices, sol: 'Эхлээд хялбарчил. Дараа нь бод.'}]});
     await owner('PUT', 'topicKeys/CHKC', {k1: 'B'});
     await owner('PUT', 'keys/1A', 'ABCDE'.repeat(6));
     await owner('PUT', `mistakeTests/${A}/1A`, true);
+    // Answered wrong before (the student may read its key in the notebook).
+    await owner('PUT', `topicProgress/${A}/CHKC`, {k1: {a: 'A', at: now - 5 * DAY}});
     for (const [s, t, q] of [['p', 'CHKC', 'k1'], ['t', '1A', '0']]) await owner('PUT', `mistakes/${A}/${mid(s, t, q)}`, {s, t, q, box: 0, next: now - 1000, at: now - 5 * DAY});
     const p = await login(b, 'chk1', devices['Pixel 7'], 'dark');
     await p.goto(`${B}/mistakes`);
@@ -573,6 +575,32 @@ async function cardsFlow(b, o) {
     check('flow: cards: a test: choices equal, inside their buttons, never 4 + 1', seen.length === 4 && even(seen, 4), JSON.stringify(seen));
     const mine = await helpers(p, 'Таван сонголт', ['Яагаад алдсан бэ?', 'Тэмдэглэл нэмэх', 'Багшаас асуух']);
     check('flow: cards: the notebook: «Яагаад алдсан бэ?», «Тэмдэглэл», «Багшаас асуух» one quiet row in the card, under «Шалгах»', quietRow(mine), JSON.stringify(mine));
+    // «Сануулга» before answering: opened, a right answer keeps the box; not opened, it goes up.
+    const nbCard = (text) => p.locator('main ol > li', {hasText: text});
+    const hintButton = (text) => nbCard(text).getByRole('button', {name: 'Сануулга', exact: true});
+    const entry = (s, t, q) => owner('GET', `mistakes/${A}/${mid(s, t, q)}`);
+    const solve = async (text, nth) => {
+      await nbCard(text).locator('button[aria-pressed]').nth(nth).click();
+      await nbCard(text).getByRole('button', {name: /^Шалгах/}).click();
+    };
+    for (const [text, shown] of [['log', 'Тодорхойлолт'], ['Таван сонголт', 'Эхлээд хялбарчил.']]) {
+      await hintButton(text).click({timeout: 5000}).catch(() => {});
+      await sleep(500);
+      const t = await textOf(nbCard(text));
+      check(`flow: hint first: the notebook (${text}): «Сануулга» before answering shows the hint and one line, no more`, t.includes(shown) && t.includes('Сануулгатай зөв бодвол шат ахихгүй.') && !t.includes('Дараа нь бод.'), t);
+    }
+    await solve('log', 0);
+    await solve('Таван сонголт', 1);
+    const kept = await until(async () => [await entry('t', '1A', '0'), await entry('p', 'CHKC', 'k1')], (v) => v.every((m) => m?.next > now + DAY / 2));
+    check('flow: hint first: right after the hint: the box stays, back later, said so', kept.every((m) => m?.box === 0 && m.next > Date.now() && !m.done) && (await p.getByText(/^Сануулгатай тул шат ахисангүй\./).count()) === 2, JSON.stringify(kept) + ` said ${await p.getByText(/^Сануулгатай тул шат ахисангүй\./).count()} `);
+    await owner('PUT', `mistakes/${A}/${mid('t', '1A', '0')}`, {s: 't', t: '1A', q: '0', box: 0, next: now - 1000, at: now - 5 * DAY});
+    await p.goto(`${B}/mistakes`);
+    await nbCard('log').first().waitFor({timeout: 15000});
+    await sleep(1500);
+    await solve('log', 0);
+    const up1 = await until(() => entry('t', '1A', '0'), (m) => m?.box === 1);
+    check('flow: hint first: right without it: up a box', up1?.box === 1, JSON.stringify(up1));
+    await owner('DELETE', `topicProgress/${A}/CHKC`);
     await p.goto(`${B}/topics/CHKC`);
     await p.getByText('Таван сонголт').waitFor({timeout: 15000});
     await sleep(1500);
@@ -580,6 +608,7 @@ async function cardsFlow(b, o) {
     check('flow: cards: a topic: five choices equal, the lone last one no wider', even(top, 1) && /\+1$/.test(top[0].rows), JSON.stringify(top));
     const ask = await helpers(p, 'Таван сонголт', ['Багшаас асуух']);
     check('flow: cards: a topic: «Багшаас асуух» quiet, under «Шалгах»', quietRow(ask), JSON.stringify(ask));
+    check('flow: hint first: a topic page has no «Сануулга»', (await p.getByRole('button', {name: 'Сануулга', exact: true}).count()) === 0);
     const card = p.locator('main ol > li').first();
     await card.locator('button[aria-pressed]').nth(1).click();
     await card.getByRole('button', {name: 'Шалгах', exact: true}).click();
@@ -4243,6 +4272,16 @@ async function keptFlow(b, o) {
     const at = (x) => tops.findIndex((t) => t.startsWith(x));
     check('flow: kept: /topics: the one under way stands before those not begun, and those newest first', at('Хадгалах сэдэв 2') >= 0 && at('Хадгалах сэдэв 2') < at('Хадгалах сэдэв 9') && at('Хадгалах сэдэв 9') < at('Хадгалах сэдэв 8') && at('Хадгалах сэдэв 8') < at('Хадгалах сэдэв 1'), tops.join(' | '));
     await owner('DELETE', mine);
+    // Nothing answered yet: from the second time on, the list doesn't wait for the answers either.
+    const answers = `topicProgress/${o.A.localId}`;
+    const had = await owner('GET', answers);
+    await owner('DELETE', answers);
+    await s.goto(B + '/topics');
+    await until(() => shows(/Шинэ/), 12000);
+    await s.goto(B + '/topics');
+    const soon = await until(() => shows(/Хадгалах сэдэв 9/), 4000);
+    check('flow: kept: /topics: with nothing answered yet, the list is there before the answers too', soon && !(await shows(/Шинэ/)), await textOf(s.locator('main')));
+    if (had) await owner('PUT', answers, had);
     await s.goto(B + '/topics');
     await until(() => shows(/Хадгалах сэдэв 9/), 5000);
     await owner('PUT', 'topics/KP9new', {title: 'Шинээр нэмсэн сэдэв', published: true, order: 20, createdAt: 2, problems: []});

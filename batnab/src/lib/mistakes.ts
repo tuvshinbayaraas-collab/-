@@ -106,11 +106,16 @@ export async function addMistakes(items: {s: 'p' | 't'; t: string; q: string}[],
   }
 }
 
-/** After solving a notebook problem: up a box (or learned), or back to the start. Returns true when learned. */
-export async function reviewed(m: Mistake, right: boolean) {
+/** After solving a notebook problem: up a box (or learned), or back to the start. Right with the hint opened before
+ * answering (`hinted`): the box stays. Returns true when learned. */
+export async function reviewed(m: Mistake, right: boolean, hinted?: boolean) {
   const uid = auth.currentUser?.uid;
   if (!uid) return false;
   const path = `mistakes/${uid}/${m.id}`;
+  if (right && hinted) {
+    await update(ref(db, path), {next: serverNow() + (WAIT[m.box] || 1) * DAY});
+    return false;
+  }
   if (right && m.box >= LAST_BOX) {
     await update(ref(db, path), {done: serverNow()});
     return true;
