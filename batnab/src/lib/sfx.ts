@@ -67,6 +67,8 @@ export const sfx = {
   tick: () => play(() => tone(660, 0, 0.09, 'square', 0.025)),
   go: () => play(() => tone(990, 0, 0.18, 'square', 0.03)),
   right: () => play(() => (tone(880, 0, 0.08), tone(1320, 0.06, 0.1))),
+  /** A flag passed by the sled (games/SledScene), each a step higher. */
+  flag: (i: number) => play(() => (tone([784, 988, 1175][i] ?? 1175, 0, 0.1, 'triangle', 0.06), tone([1568, 1976, 2349][i] ?? 2349, 0.05, 0.16, 'sine', 0.03))),
   wrong: () =>
     play(() => {
       tone(180, 0, 0.22, 'sawtooth', 0.03);

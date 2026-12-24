@@ -1,4 +1,5 @@
 import {Suspense, useEffect} from 'react';
+import GamesClosed from '../components/GamesClosed';
 import Loading from '../components/Loading';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import {GAME, LOAD} from '../games/load';
@@ -7,7 +8,6 @@ import {dailyGame, gameOf, ubDay} from '../lib/games';
 import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
 import {useSettings} from '../lib/settings';
-import {GamesClosed} from './Games';
 
 /**
  * /games/{id}: one of the games (src/games), in its shell (the clock, the score, the week's board); /games/daily: the

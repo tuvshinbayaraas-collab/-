@@ -1,7 +1,7 @@
 import {useMemo} from 'react';
 import type {IceStage} from '../lib/ayan';
 import {building, bulbs, GLINTS, LAMPS, sculptures} from '../lib/iceFeast';
-import {H, W} from '../lib/winterScene';
+import {H, W} from '../lib/winterSky';
 
 const DRAW: Record<IceStage, () => string> = {soon: building, on: () => bulbs() + sculptures(), after: sculptures};
 /** The ice feast on the season's road (lib/iceFeast). `stage`: being built, all lit up, or only its sculptures left. */

@@ -7,6 +7,7 @@ import GiftOpen from '../components/GiftOpen';
 import Loading from '../components/Loading';
 import {InactiveNote, LockedNote} from '../components/Notices';
 import PalCard from '../components/Pal';
+import SledPicture from '../components/SledPicture';
 import WearButton from '../components/WearButton';
 import WinterRoad, {type Mate, type RoadHandle} from '../components/WinterRoad';
 import {CARDS, CHAPTERS, DAYS, daysTo, endsAt, factsOf, feastAhead, feastNow, FEASTS, firstQuests, freshLong, hasSet, iceStage, isDone, levelOf, nextStep, openGifts, PART, phase, POINTS, season, setOf, starsOf, startsAt, towardNext, useAyan, useMates, type Ayan, type Fact, type Feast, type Gives, type LongQuest, type Phase, type Quest} from '../lib/ayan';
@@ -336,6 +337,35 @@ function Long({p, quests}: {p: Phase; quests: LongQuest[]}) {
   );
 }
 
+/** «Чарга» (pages/Sled), the long quest with a picture: open before the season too. */
+function Sledding({q, me}: {q: LongQuest; me: Profile | null}) {
+  const n = starsOf(q);
+  const goal = q.steps[Math.min(2, n)];
+  return (
+    <section data-quest={q.id} data-done={n === 3 || undefined}>
+      <h2 className="type-section flex items-baseline justify-between gap-3">
+        Чарга <span className="type-sub font-normal">Од бүр +{POINTS.star}</span>
+      </h2>
+      <Link href={q.href} className="press mt-2 block overflow-hidden rounded-2xl bg-neutral-900 hover:bg-neutral-800">
+        <SledPicture me={me} />
+        <span className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3.5">
+          <span className="min-w-0 flex-1 basis-48">
+            <span className="block font-semibold leading-snug">Функцийн тоог тааруулж гурван тугаар бууна</span>
+            <span className="mt-2 flex items-center gap-3">
+              <span className="block h-2 min-w-12 flex-1 overflow-hidden rounded-full bg-neutral-800" aria-hidden>
+                <span className="block h-full rounded-full" style={{background: '#f59e0b', transform: `translateX(${(n === 3 ? 1 : q.now / goal) * 100 - 100}%)`}} />
+              </span>
+              <span className="shrink-0 text-xs font-medium tabular-nums text-neutral-400">{`${q.now}/${goal} уул`}</span>
+              <Stars n={n} />
+            </span>
+          </span>
+          <span className="btn btn-quiet">Тоглох</span>
+        </span>
+      </Link>
+    </section>
+  );
+}
+
 /** When it is over: what was done in it (only what there is of), and the picture of it to keep. */
 function Recap({facts, onPicture}: {facts: Fact[]; onPicture: () => void}) {
   return (
@@ -371,7 +401,7 @@ function Cards({uid, open, p, now}: {uid?: string; open: number; p: Phase; now: 
         </span>
       </h2>
       {(p === 'soon' || p === 'on') && (
-        <p className="type-sub mt-1 [text-wrap:pretty]">
+        <p className="type-sub mt-1">
           Дасгал хийсэн өдөр бүр нэг карт нээгдэнэ.{feast && ` ${feast.over} (${dotted(feast.first)}–${dotted(feast.last)}) хоёр карт, оноо хоёр дахин.`}
         </p>
       )}
@@ -440,6 +470,7 @@ function Season({uid, me, live, a, p, now}: {uid: string; me: Profile; live: boo
   const press = useCallback((i: number) => (a.gifts.includes(i) ? setOpening([i]) : setPicked({level: i})), [a.gifts, setPicked]);
   const quests = p === 'on' ? a.today : p === 'soon' ? firstQuests(games) : [];
   const facts = useMemo(() => factsOf(a.long, a.cards), [a.long, a.cards]);
+  const sled = a.long.find((q) => q.id === 'sled');
   const [picture, setPicture] = useState(false);
   const show = useCallback(() => setPicture(true), []);
   // (Before it begins, picking a friend is the one thing to do already.)
@@ -462,11 +493,12 @@ function Season({uid, me, live, a, p, now}: {uid: string; me: Profile; live: boo
         <div className="contents lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:block lg:space-y-6">
           {p === 'soon' && pal}
           {quests.length > 0 && <Today p={p} quests={quests} a={a} now={now} />}
+          {(p === 'soon' || p === 'on') && sled && <Sledding q={sled} me={me} />}
           {p !== 'soon' && p !== 'on' && a.level > 0 && facts.length > 0 && <Recap facts={facts} onPicture={show} />}
           {p !== 'soon' && pal}
           {(p === 'soon' || p === 'on') && (
             <div className="order-1">
-              <Long p={p} quests={a.long.filter((q) => q.id !== 'pal')} />
+              <Long p={p} quests={a.long.filter((q) => q.id !== 'pal' && q !== sled)} />
             </div>
           )}
         </div>
@@ -508,6 +540,8 @@ function Theirs({profile}: {profile: Profile | null}) {
   const {road, pick, setPicked, chapter, setChapter, part} = useRoad(points, 'on');
   const press = useCallback((i: number) => (waiting.includes(i) ? setOpening([i]) : setPicked({level: i})), [waiting, setPicked]);
   const [toured] = useState(() => seenAt('teacher'));
+  const long = freshLong(games, !!settings?.classGoal);
+  const sled = long.find((q) => q.id === 'sled');
   const all = useGoing();
   const mates = useMemo(() => (all ? byLevel(all.going) : undefined), [all]);
   return (
@@ -544,7 +578,8 @@ function Theirs({profile}: {profile: Profile | null}) {
         <div className="space-y-6 lg:col-start-1 lg:row-span-2 lg:row-start-1">
           <Students now={now} all={all} />
           <Today p="soon" quests={firstQuests(games)} a={null} now={now} />
-          <Long p="soon" quests={freshLong(games, !!settings?.classGoal)} />
+          {sled && <Sledding q={sled} me={profile} />}
+          <Long p="soon" quests={long.filter((q) => q !== sled)} />
         </div>
         <div className="lg:col-start-2">
           <Cards open={CARDS} p={p ?? 'soon'} now={now} />

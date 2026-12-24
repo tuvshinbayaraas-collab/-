@@ -1,0 +1,137 @@
+/* «Чарга» (games/SledScene). Only transform and opacity move; nothing does where reduced motion is asked for. */
+.sled-box {
+  touch-action: manipulation;
+}
+.sled-box text {
+  font: 700 12px/1 var(--font-sans, sans-serif);
+}
+.sled-axes text {
+  font-size: 11px;
+  font-weight: 600;
+  fill: #fff;
+  paint-order: stroke;
+  stroke: rgb(12 26 69 / 0.6);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+
+/* The function: the numbers that can be turned are blue (KaTeX writes the colour in; here it is the site's). */
+.sled-tex [style*='color:blue'] {
+  color: var(--color-blue-300) !important;
+}
+
+/* The flags: yellow, and green once passed. */
+.sled-dye {
+  fill: #fcd34d;
+  transition: fill 0.12s;
+}
+.sled-cloth {
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+}
+.sled-cloth text {
+  fill: #1e1b4b;
+  transition: fill 0.12s;
+}
+.sled-flag[data-on] .sled-dye {
+  fill: #15803d;
+}
+.sled-flag[data-on] .sled-cloth text {
+  fill: #fff;
+}
+.sled-off path {
+  fill: none;
+  stroke: #fecdd3;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+.sled-off rect {
+  fill: #be123c;
+}
+.sled-off text {
+  fill: #fff;
+}
+
+/* The sled: its runners' middle is the point that goes along the road. */
+.sled {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 50% 100%;
+}
+.sled[data-go] {
+  will-change: transform;
+}
+.sled-spray {
+  position: absolute;
+  left: 0;
+  bottom: 1px;
+  width: 4px;
+  height: 4px;
+  border-radius: 9999px;
+  background: #fff;
+  opacity: 0;
+  box-shadow:
+    -6px -3px #fff,
+    -12px -8px 0 -0.5px #fff,
+    -9px 1px 0 -0.5px #fff,
+    -17px -3px 0 -1px #fff;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sled-flag[data-on] .sled-cloth {
+    animation: sled-wave 0.42s var(--ease-out);
+  }
+  .sled[data-go] .sled-spray {
+    animation: sled-spray 0.32s linear infinite;
+  }
+  .sled[data-go] .sled-scarf {
+    animation: sled-scarf 0.26s ease-in-out infinite alternate;
+  }
+  .sled-back > * {
+    animation: sled-in 0.22s var(--ease-out);
+  }
+  .sled-off {
+    animation: sled-in 0.25s var(--ease-out);
+  }
+  .sled-star {
+    animation: sled-star 0.4s var(--ease-out) both;
+  }
+}
+@keyframes sled-wave {
+  35% {
+    transform: scale(1.22) skewY(-7deg);
+  }
+  70% {
+    transform: scale(0.97) skewY(3deg);
+  }
+}
+@keyframes sled-spray {
+  from {
+    opacity: 0.95;
+    transform: translate(4px, 0) scale(0.7);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-9px, -7px) scale(1.5);
+  }
+}
+@keyframes sled-scarf {
+  to {
+    transform: rotate(-9deg) scaleX(1.12);
+  }
+}
+@keyframes sled-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes sled-star {
+  from {
+    opacity: 0;
+    transform: scale(0.3) rotate(-30deg);
+  }
+  60% {
+    transform: scale(1.18);
+  }
+}
