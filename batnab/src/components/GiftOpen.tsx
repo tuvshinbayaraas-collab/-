@@ -1,7 +1,8 @@
-import {X} from 'lucide-react';
+import {Volume2, VolumeX, X} from 'lucide-react';
 import {useCallback, useEffect, useRef, useState, type CSSProperties} from 'react';
 import {isBig, PART, season} from '../lib/ayan';
 import type {Profile} from '../lib/session';
+import {setSoundOn, sfx, soundOn, unlock} from '../lib/sfx';
 import {GiftBox, LookCard} from './Gift';
 import {celebrate} from './Perfect';
 import WearButton from './WearButton';
@@ -36,12 +37,20 @@ export default function GiftOpen({levels, me, live, onOpen, onClose}: {levels: n
   noted.current = onOpen;
 
   useEffect(() => noted.current?.(level), [level]);
+  // Its sound, as what was in it comes out (the games' switch turns it off too).
+  const [sound, setSound] = useState(soundOn);
+  useEffect(unlock, []);
+  useEffect(() => {
+    if (phase !== 'box') sfx.gift(big);
+    // (Once for each gift.)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase === 'box', level]);
   useEffect(() => {
     if (phase !== 'box') return;
     const t = setTimeout(() => {
       setPhase('out');
       try {
-        navigator.vibrate?.(big ? [20, 40, 40] : 25);
+        if (soundOn()) navigator.vibrate?.(big ? [20, 40, 40] : 25);
       } catch {
         // (Not allowed here.)
       }
@@ -101,9 +110,14 @@ export default function GiftOpen({levels, me, live, onOpen, onClose}: {levels: n
       data-phase={phase}
       data-big={big || undefined}
     >
-      <button type="button" onClick={onClose} aria-label="Хаах" className="absolute right-3 top-3 z-10 flex h-11 w-11 items-center justify-center rounded-full" style={{background: 'rgba(255,255,255,0.12)', color: '#ffffff'}}>
-        <X size={22} />
-      </button>
+      <div className="absolute inset-x-3 top-3 z-10 flex justify-between" onClick={(e) => e.stopPropagation()}>
+        <button type="button" onClick={() => (setSoundOn(!sound), setSound(!sound))} aria-pressed={sound} aria-label="Дуу, чичиргээ" title={sound ? 'Дуу, чичиргээг унтраах' : 'Дуу, чичиргээг асаах'} className="go-corner">
+          {sound ? <Volume2 size={20} /> : <VolumeX size={20} />}
+        </button>
+        <button type="button" onClick={onClose} aria-label="Хаах" className="go-corner">
+          <X size={22} />
+        </button>
+      </div>
       <div key={level} className="go-in">
         <p className="go-level">Level {level + 1}</p>
         <div className="go-stage">

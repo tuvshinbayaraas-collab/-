@@ -6,6 +6,9 @@
 //                                student's own page (components/WorkSync), so nothing is lost whatever is taken down since.
 //   stats/{uid}/ayan/{season}g = the gifts opened, a bit for each level. A look is theirs once its gift is opened; when the
 //                                season is over, those of every level reached.
+//   ayanRoad/{season}/{class}/{uid} = where they are, for their class's road: the season's day they were last on the site
+//                                (0: the first) × 100 + their level. Their own page keeps it (components/WorkSync), and takes
+//                                it off while they hide their profile or stay off the boards; the class reads it.
 // Points: the day's practice (twice as many over New Year), two small quests a day, homework, and five long quests for the
 // whole season with three stars each, which can be done any day, so one who begins late still has time. All of it is worked
 // out from the days themselves: a quest done on a day counts for good, whether they looked here that day or not.
@@ -202,6 +205,11 @@ const longQuests = (d: Days, learned: number, games: boolean): LongQuest[] => [
   ...(games ? [{id: 'game', title: 'Өнөөдрийн сорилд тоглосон өдөр', now: d.played.size, steps: [3, 7, 12], href: '/games/daily'} as const] : []),
 ];
 
+// ---- the number cards ----
+/** «Тооны карт» 1–21 (lib/numberArt): the first is open from the start, then one more for each day practised, two over New Year. */
+export const CARDS = 21;
+const cardsOf = (practised: Iterable<number>) => Math.min(CARDS, [...practised].reduce((n, i) => n + dayPoints(i) / POINTS.day, 1));
+
 const NOTHING: Days = {practised: new Set(), solved: {}, topics: {}, words: {}, played: new Set()};
 /** The first day's and the long ones, nothing done yet: to show before it begins, and to the teacher. */
 export const firstQuests = (games: boolean) => questsOn(0, NOTHING, games);
@@ -213,7 +221,11 @@ const indexAt = (at: number) => (at >= startsAt && at < endsAt ? dayNo(at) - FIR
 /** Today in the season (-1 outside it). */
 export const todayIndex = (now = serverNow()) => indexAt(now);
 /** The date of the season's day `i`. */
-export const dateAt = (i: number) => dayKey(startsAt + i * DAY);
+const dateAt = (i: number) => dayKey(startsAt + i * DAY);
+/** The first and the last of the days that count twice, and whether they are still to come (or on). */
+export const twice = {from: dateAt(DOUBLE[0]), to: dateAt(DOUBLE[DOUBLE.length - 1])};
+export const twiceAhead = (now = serverNow()) => now < startsAt + (DOUBLE[DOUBLE.length - 1] + 1) * DAY;
+export const twiceNow = (now = serverNow()) => DOUBLE.includes(todayIndex(now));
 
 const inSeason = (day: string) => day >= season.from && day <= season.to;
 function solvedByDay(progress: Progress | null) {
@@ -249,8 +261,9 @@ export interface Ayan {
   /** The gifts opened, a bit each; and the levels (0: the first) reached whose gifts are not. */
   open: number;
   gifts: number[];
-  /** The days practised in the season. */
-  days: Set<string>;
+  /** The number cards opened, and those that today's practice opened. */
+  cards: number;
+  newCards: number[];
   /** Today's quests (none outside the season). */
   today: Quest[];
   long: LongQuest[];
@@ -296,6 +309,7 @@ function count(stats: Stats, x: {tasks: Task[] | null; byDay: ReturnType<typeof 
   points = Math.min(1000, Math.max(points, saved));
   const level = levelOf(points);
   const open = openBits({...stats.ayan, [season.id]: points}, now);
+  const cards = cardsOf(d.practised);
   return {
     points,
     saved,
@@ -303,7 +317,8 @@ function count(stats: Stats, x: {tasks: Task[] | null; byDay: ReturnType<typeof 
     level,
     open,
     gifts: Array.from({length: level}, (_, i) => i).filter((i) => !(open & (1 << i))),
-    days,
+    cards,
+    newCards: Array.from({length: CARDS}, (_, i) => i + 1).filter((n) => n <= cards && n > cardsOf([...d.practised].filter((i) => i !== today))),
     today: today < 0 ? [] : questsOn(today, d, x.games),
     long,
     tasks,
@@ -317,6 +332,25 @@ export function towardNext(points: number) {
   const from = k ? season.steps[k - 1].at : 0;
   return k >= season.steps.length ? 1 : (points - from) / (season.steps[k].at - from);
 }
+// ---- the class on the road ----
+const placePath = (cls: string, uid?: string) => `ayanRoad/${season.id}/${cls}${uid ? `/${uid}` : ''}`;
+/** A student's own place as their class has it (0: none; null while loading), and the one it should be. */
+export const useMyPlace = (uid: string, cls: string | undefined) => useLive(cls ? placePath(cls, uid) : null, (v) => Number(v) || 0);
+export const placeNow = (level: number, day = todayIndex()) => (day < 0 || !level ? 0 : day * 100 + level);
+export const keepPlace = (uid: string, cls: string, place: number) => set(ref(db, placePath(cls, uid)), place || null);
+/** Not on the site for this many days: off the road (so nobody is left standing at its start for all to see). */
+const AWAY = 6;
+/** Where one's classmates are: uid → level, only those on their way. */
+export function useMates(uid: string | undefined, cls: string | undefined): Record<string, number> | null {
+  const p = phase();
+  const all = useLive(uid && cls && (p === 'on' || p === 'over') ? placePath(cls) : null, (v) => (v ?? {}) as Record<string, unknown>);
+  return useMemo(() => {
+    if (!all) return null;
+    const today = Math.min(DAYS - 1, dayNo(serverNow()) - FIRST);
+    return Object.fromEntries(Object.entries(all).flatMap(([u, v]) => (typeof v === 'number' && u !== uid && today - Math.floor(v / 100) < AWAY ? [[u, v % 100]] : [])));
+  }, [all, uid]);
+}
+
 export const keepPoints = (uid: string, points: number) => set(ref(db, `stats/${uid}/ayan/${season.id}`), points);
 /** Notes the gifts opened: added to those there, so two phones at once lose nothing. */
 export const openGifts = (uid: string, levels: number[]) =>

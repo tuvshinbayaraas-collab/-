@@ -2,7 +2,7 @@ import {Check, ChevronLeft, ChevronRight} from 'lucide-react';
 import {memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref} from 'react';
 import {isBig, levelOf, PART, season, towardNext} from '../lib/ayan';
 import {shownName, type Profile} from '../lib/session';
-import {aurora, FAR, far, FRONT, front, ground, H, lantern, MID, mid, NODES, placeOf, roadTo, stars, W} from '../lib/winterScene';
+import {aurora, FAR, far, FRONT, front, ground, H, lantern, MID, mid, moon, NODES, placeOf, roadTo, stars, W} from '../lib/winterScene';
 import Avatar from './Avatar';
 import {GiftBox, RewardMini} from './Gift';
 import {ProfileEffect} from './ProfileCard';
@@ -23,6 +23,10 @@ const Sky = memo(function Sky() {
   const html = useMemo(stars, []);
   return <svg viewBox="0 0 1200 260" className="h-[260px] w-full min-w-[700px]" preserveAspectRatio="xMidYMin slice" aria-hidden dangerouslySetInnerHTML={{__html: html}} />;
 });
+const Moon = memo(function Moon() {
+  const html = useMemo(moon, []);
+  return <svg viewBox="0 0 148 148" width="148" height="148" aria-hidden dangerouslySetInnerHTML={{__html: html}} />;
+});
 const Aurora = memo(function Aurora() {
   const both = useMemo(() => [aurora(0), aurora(1)], []);
   return (
@@ -38,10 +42,28 @@ const Lanterns = memo(function Lanterns({lit}: {lit: number}) {
 });
 const WHOLE = roadTo(NODES.length);
 
+/** One of the class on the road. */
+export interface Mate {
+  uid: string;
+  name: string;
+  photo?: string | null;
+}
+/** Up to two faces stand on a level, and how many more there are. (`side`: moved over for the student's own picture.) */
+const Mates = ({all, side}: {all: Mate[]; side: number}) => (
+  <span className="wr-mates" style={{'--side': `${side}px`} as CSSProperties} aria-hidden>
+    {all.slice(0, 2).map((m) => (
+      <span key={m.uid} className="wr-mate">
+        <Avatar name={m.name} photo={m.photo} size={26} />
+      </span>
+    ))}
+    {all.length > 2 && <span className="wr-mate wr-more">+{all.length - 2}</span>}
+  </span>
+);
+
 export type NodeState = 'locked' | 'next' | 'gift' | 'open';
 const SAYS: Record<NodeState, string> = {locked: 'хүрээгүй', next: 'дараагийн бэлэг', gift: 'нээгээгүй бэлэг', open: 'нээсэн'};
 
-const Node = memo(function Node({i, state, on, tab, pop, me, onPick}: {i: number; state: NodeState; on: boolean; tab: boolean; pop: boolean; me?: Profile | null; onPick: (i: number) => void}) {
+const Node = memo(function Node({i, state, on, tab, pop, me, mates, side, onPick}: {i: number; state: NodeState; on: boolean; tab: boolean; pop: boolean; me?: Profile | null; mates?: Mate[]; side: number; onPick: (i: number) => void}) {
   const [x, y] = NODES[i];
   const big = isBig(i);
   const s = big ? 78 : 60;
@@ -55,7 +77,7 @@ const Node = memo(function Node({i, state, on, tab, pop, me, onPick}: {i: number
       data-step={i + 1}
       data-pop={pop || undefined}
       aria-current={on || undefined}
-      aria-label={`Level ${i + 1}: ${step.name}, ${SAYS[state]}`}
+      aria-label={`Level ${i + 1}: ${step.name}, ${SAYS[state]}${mates ? `. Энд ${mates.length} сурагч яваа` : ''}`}
       tabIndex={tab ? 0 : -1}
       onClick={() => onPick(i)}
     >
@@ -68,6 +90,7 @@ const Node = memo(function Node({i, state, on, tab, pop, me, onPick}: {i: number
       <span className="wr-no" aria-hidden>
         {i + 1}
       </span>
+      {mates && <Mates all={mates} side={side} />}
     </button>
   );
 });
@@ -127,6 +150,8 @@ export default function WinterRoad({
   onToured,
   hold,
   from,
+  mates,
+  party,
   children,
   ref,
 }: {
@@ -142,6 +167,10 @@ export default function WinterRoad({
   hold?: boolean;
   /** The points at the last visit. */
   from?: number;
+  /** The class on the road, by the level they are at (0: the first). */
+  mates?: Record<number, Mate[]>;
+  /** Fireworks in the sky (over New Year). */
+  party?: boolean;
   children?: ReactNode;
   ref?: Ref<RoadHandle>;
 }) {
@@ -151,6 +180,12 @@ export default function WinterRoad({
   // What is shown walks up to what is true.
   const [at, setAt] = useState(() => (from !== undefined && from < points && !still ? from : points));
   const level = levelOf(at);
+  // (Classmates on a level the student stands by make room for them.)
+  const [mine] = placeOf(level, towardNext(at));
+  const side = (i: number, n: number) => {
+    const [d, room] = [mine - NODES[i][0], [40, 50, 58][Math.min(3, n) - 1]];
+    return !me ? 0 : Math.round(d >= 0 ? Math.min(0, d - room) : Math.max(0, d + room));
+  };
   const state = (i: number): NodeState => (i < level ? (open & (1 << i) ? 'open' : 'gift') : i === level ? 'next' : 'locked');
 
   // ---- moving along ----
@@ -159,9 +194,10 @@ export default function WinterRoad({
     cancelAnimationFrame(ride.current);
     ride.current = 0;
   }, []);
-  const leftOf = (x: number) => {
-    const el = scroller.current!;
-    return Math.max(0, Math.min(W - el.clientWidth, x - el.clientWidth / 2));
+  // (On a narrow screen the top levels stand to the right of the title, not under it.)
+  const leftOf = ([x, y]: readonly [number, number]) => {
+    const w = scroller.current!.clientWidth;
+    return Math.max(0, Math.min(W - w, x - w / 2 - Math.max(0, Math.min(217, w * 0.64) - w / 2) * ramp(-y, -200, -148)));
   };
   // (The first time's tour, once begun or given up for the student's own way, isn't shown again.)
   const toured = useRef(!tour);
@@ -190,13 +226,13 @@ export default function WinterRoad({
     [still, stop, noTour],
   );
   useEffect(() => stop, [stop]);
-  const go = useCallback((i: number) => rideTo(leftOf(NODES[i][0]), 520), [rideTo]);
+  const go = useCallback((i: number) => rideTo(leftOf(NODES[i]), 520), [rideTo]);
   useImperativeHandle(ref, () => ({go}), [go]);
 
   // It opens where the student is; the first time, from the top back to the start.
   const shown = useRef(at);
   shown.current = at;
-  const here = () => leftOf(placeOf(levelOf(shown.current), towardNext(shown.current))[0]);
+  const here = () => leftOf(placeOf(levelOf(shown.current), towardNext(shown.current)));
   useLayoutEffect(() => {
     if (still) noTour();
     scroller.current!.scrollLeft = toured.current ? here() : W;
@@ -222,7 +258,7 @@ export default function WinterRoad({
         const p = Math.min(1, (t - t0) / ms);
         const v = a + (points - a) * (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
         setAt(p < 1 ? v : points);
-        el.scrollLeft = leftOf(placeOf(levelOf(v), towardNext(v))[0]);
+        el.scrollLeft = leftOf(placeOf(levelOf(v), towardNext(v)));
         if (p < 1) raf = requestAnimationFrame(step);
       };
       raf = requestAnimationFrame(step);
@@ -246,13 +282,14 @@ export default function WinterRoad({
     const c = Math.min(2, Math.floor(NODES.findIndex(([x]) => x > el.scrollLeft + w / 2 - 56) / PART + 0.001));
     const now = el.scrollLeft + w >= W - 4 || c < 0 ? 2 : c;
     if (now !== chapter.current) tell.current?.((chapter.current = now));
-    if (AUTO || still) return;
+    if (AUTO && !still) return;
     const p = el.scrollLeft / Math.max(1, W - w);
-    layers.current.forEach((l, i) => l && (l.style.transform = `translate3d(${(w - LENGTHS[i]) * p}px,0,0)`));
-    const [starry, night, dawn] = skies.current;
+    if (!still) layers.current.forEach((l, i) => l && (l.style.transform = `translate3d(${(w - LENGTHS[i]) * p}px,0,0)`));
+    const [starry, night, dawn, lune] = skies.current;
     if (starry) starry.style.opacity = `${1 - 0.82 * ramp(p, 0.66, 0.86)}`;
     if (night) night.style.opacity = `${ramp(p, 0.2, 0.38) * (1 - ramp(p, 0.62, 0.8))}`;
     if (dawn) dawn.style.opacity = `${ramp(p, 0.6, 0.85)}`;
+    if (lune) lune.style.opacity = `${1 - ramp(p, 0.52, 0.72)}`;
   }, [still]);
   useEffect(() => {
     const el = scroller.current!;
@@ -336,8 +373,16 @@ export default function WinterRoad({
       <div ref={(el) => void (skies.current[0] = el)} className="wr-sky wr-stars">
         <Sky />
       </div>
+      <div ref={(el) => void (skies.current[3] = el)} className="wr-moon">
+        <Moon />
+      </div>
       {/* (The sky a little darker behind the title.) */}
       <div className="wr-sky bg-gradient-to-b from-[#050a1f]/60 to-transparent to-35%" />
+      {party && (
+        <div className="wr-party">
+          <ProfileEffect id="fireworks" count={12} />
+        </div>
+      )}
       {!still && layer(0, 'far', far, <Aurora />)}
       {!still && layer(1, 'mid', mid)}
       <div ref={scroller} className="wr-scroll" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onWheel={grab} data-road-scroll>
@@ -347,6 +392,7 @@ export default function WinterRoad({
           <div className="absolute left-0 top-0">
             <Drawing of={ground} len={W} />
           </div>
+          <i className="wr-shade" aria-hidden />
           <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="pointer-events-none absolute left-0 top-0" aria-hidden>
             <g fill="none" strokeLinecap="round">
               <path d={WHOLE} stroke="#5d79c4" strokeWidth="15" opacity=".3" />
@@ -358,7 +404,7 @@ export default function WinterRoad({
           <Trail points={at} me={me} />
           <div ref={list} role="group" aria-label="Level-үүд" onKeyDown={keys}>
             {season.steps.map((s, i) => (
-              <Node key={s.key} i={i} state={state(i)} on={pick === i} tab={i === (pick < 0 ? Math.min(level, NODES.length - 1) : pick)} pop={i < level && i >= levelOf(from ?? points)} me={me} onPick={picked} />
+              <Node key={s.key} i={i} state={state(i)} on={pick === i} tab={i === (pick < 0 ? Math.min(level, NODES.length - 1) : pick)} pop={i < level && i >= levelOf(from ?? points)} me={me} mates={mates?.[i]} side={mates?.[i] ? side(i, mates[i].length) : 0} onPick={picked} />
             ))}
           </div>
           {still && layer(2, 'front', front)}

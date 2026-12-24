@@ -446,6 +446,20 @@ async function rules(o) {
   check('rules: season: a student keeps their own points, only more of them, up to 1000', got.join() === '200,200,401,401,401,401,401,401', got.join());
   const gifts = [await points(5, 'w26g'), await points(7, 'w26g'), await points(3, 'w26g'), await points(2 ** 24 - 1, 'w26g'), await points(2 ** 24, 'w26g'), await points(1.5, 'w26g'), await points(1, 'w26x'), await points(1, 'w26g', o.C.localId)];
   check('rules: season: the gifts opened: their own, only more of them, 24 at most', gifts.join() === '200,200,401,200,401,401,401,401', gifts.join());
+  // Where one is, for the class's road: by the points the database has, one's own, in one's own class; read by the class.
+  const road = (v, who = o.A.localId, cls = 'CA', of = 'w26') => put(`ayanRoad/${of}/${cls}/${who}`, v);
+  const placed = [await road(307), await road(308), await road(3), await road(300), await road(325), await road(2105), await road(305.5), await road('305'), await road(305, o.C.localId), await road(305, o.A.localId, 'CB'), await road(305, o.A.localId, 'CA', 'x26')];
+  check("rules: season: a student's place on the road: no further than their points, their own, in their own class", placed.join() === `200,401,200,${Array(8).fill(401)}`, placed.join());
+  const reads = async () => [await as(a, 'GET', 'ayanRoad/w26/CA'), await as(o.C.idToken, 'GET', 'ayanRoad/w26/CA'), await as(null, 'GET', 'ayanRoad/w26/CA'), await as(a, 'GET', 'ayanRoad/w26')].join();
+  const open = await reads();
+  const board = await owner('GET', 'settings/leaderboard');
+  await owner('PUT', 'settings/leaderboard', false);
+  const closed = await reads();
+  await (board === null ? owner('DELETE', 'settings/leaderboard') : owner('PUT', 'settings/leaderboard', board));
+  await owner('PUT', mine('prefs/profileHidden'), true);
+  const unseen = [await road(305), await as(a, 'DELETE', `ayanRoad/w26/CA/${o.A.localId}`)].join();
+  await owner('DELETE', mine('prefs/profileHidden'));
+  check('rules: season: the road is read by the class alone, not with the boards off; one who hides their profile only comes off it', open === '200,401,401,401' && closed === '401,401,401,401' && unseen === '401,200', `${open} | ${closed} | ${unseen}`);
   const rest = [await put(`stats/${o.A.localId}/rest`, '2026-12-27'), await put(`stats/${o.A.localId}/rest`, 'x'), await put(`stats/${o.C.localId}/rest`, '2026-12-27')];
   check("rules: streak: the day off is a date, one's own", rest.join() === '200,401,401', rest.join());
   await (stats === null ? owner('DELETE', `stats/${o.A.localId}`) : owner('PUT', `stats/${o.A.localId}`, stats));
@@ -5102,7 +5116,7 @@ async function introFlow(b, o) {
 // teacher. C++ under «Бусад», on a phone and a computer. And a topic: straight to the problem to do, then on to the next.
 // «Winter Pass» (lib/ayan) on other days (`batnab.ayan.from`: against the emulators only): its points from the work done,
 // kept; the home page's strip before, in and after it, nothing outside it; the gifts opened one after the other and noted,
-// put on and taken off again; the road and its parts; the note after a practice; the profile's locks; the teacher's try-out
+// put on and taken off again; the road and its parts, the class on it; the number cards; the note after a practice; the profile's locks; the teacher's try-out
 // (nothing written) and list. And the streak's one day off a week (lib/stats).
 async function ayanFlow(b, o) {
   const A = o.A.localId;
@@ -5110,7 +5124,7 @@ async function ayanFlow(b, o) {
   const nth = (n) => Math.floor((Date.now() + 8 * 3600e3) / DAY) + n;
   const from = (n) => ({'batnab.ayan.from': day(n)});
   const days = (...ns) => Object.fromEntries(ns.map((n) => [day(n), 5]));
-  const paths = [`stats/${A}`, `mistakes/${A}`, `users/${A}`, `people/${A}`, `pub/${A}`, `topicProgress/${A}`, `topicRounds/${A}`, `englishDays/${A}`, `gameTries/${A}`, 'classDays/CA', 'assignments'];
+  const paths = [`stats/${A}`, `mistakes/${A}`, `users/${A}`, `people/${A}`, `pub/${A}`, `topicProgress/${A}`, `topicRounds/${A}`, `englishDays/${A}`, `gameTries/${A}`, 'classDays/CA', 'assignments', 'classRoster/CA', 'ayanRoad', 'pub/chkm1'];
   const was = {};
   for (const x of paths) was[x] = await owner('GET', x);
   const phone = devices['Pixel 7'];
@@ -5119,6 +5133,7 @@ async function ayanFlow(b, o) {
     errs.push(...p.errs);
     await p.context().close();
   };
+  const place = (v) => until(() => owner('GET', `ayanRoad/w26/CA/${A}`), (x) => x === v, 12000);
   const kept = (n, of = 'w26') => until(() => owner('GET', `stats/${A}/ayan/${of}`), (v) => v === n, 12000);
   try {
     const now = Date.now();
@@ -5128,6 +5143,10 @@ async function ayanFlow(b, o) {
     await owner('PUT', `englishDays/${A}`, {[nth(-30)]: {n: 90}, [nth(0)]: {n: 25}});
     await owner('PUT', `gameTries/${A}`, {[nth(-30)]: {s: 5}, [nth(-1)]: {s: 12}});
     await owner('PATCH', `users/${A}`, {frame: 'aqua'});
+    // On the class's road: one on level 5 today, one not seen for eight days, one no longer in the class.
+    await owner('PUT', 'classRoster/CA', {[A]: 'Нэг Сурагч', chkm1: 'Зам Найз', chkm2: 'Хол Найз'});
+    await owner('PUT', 'ayanRoad', {w26: {CA: {chkm1: 905, chkm2: 102, chkm3: 904}}});
+    await owner('PUT', 'pub/chkm1', {photo: 'avatar:owl'});
     // Yesterday was missed, the week's day off: the streak stands, and goes on with today's practice.
     await owner('PUT', `stats/${A}`, {streak: 4, best: 9, last: day(-2), learned: 2, days: days(-30, -8, -7, -5, -4, -3, -2)});
     let p = await login(b, 'chk1', phone, 'dark', from(-9));
@@ -5149,6 +5168,11 @@ async function ayanFlow(b, o) {
     await gift.click({position: {x: 20, y: 300}});
     const said = await until(() => textOf(gift), (v) => /«Pine» frame/.test(v));
     check('flow: ayan: a gift opens by itself, and at once with a tap', firstOf === '1' && boxed === 'box' && (await gift.getAttribute('data-phase')) === 'done' && /Level 1 /.test(`${said} `), `${firstOf}; ${boxed}; ${said}`);
+    const hush = gift.getByRole('button', {name: 'Дуу, чичиргээ'});
+    await hush.click();
+    const quiet = [await hush.getAttribute('aria-pressed'), await p.evaluate(() => localStorage.getItem('batnab.game.sound'))];
+    await hush.click();
+    check("flow: ayan: a gift's sound goes off and on with the games' switch", quiet.join() === 'false,off' && (await hush.getAttribute('aria-pressed')) === 'true', quiet.join());
     await gift.getByRole('button', {name: 'Зүүх'}).click();
     const on = await until(() => owner('GET', `users/${A}/frame`), (v) => v === 'pine');
     await gift.getByRole('button', {name: 'Буцаах'}).click();
@@ -5189,6 +5213,30 @@ async function ayanFlow(b, o) {
     await p.keyboard.press('Home');
     const home = [await p.evaluate(() => document.activeElement?.dataset.step), await stage.getAttribute('data-stage')];
     check('flow: ayan: a part pressed takes the road there; the arrows and Home go along its levels', before > 1 && there > 0 && there < 1 && home.join() === '1,1', `${before} → ${there}; ${home}`);
+    // The class on the road: only those on their way; the level says who is there. One's own place is kept for theirs.
+    const faces = await until(() => p.locator('[data-step]').evaluateAll((all) => all.filter((x) => x.querySelector('.wr-mate')).map((x) => `${x.dataset.step}:${x.querySelectorAll('.wr-mate').length}`)), (v) => v.length > 0);
+    await p.locator('[data-step="5"]').evaluate((e) => e.click());
+    const here = p.locator('[data-here]');
+    const met = [await until(() => textOf(here), (v) => /Найз/.test(v)), await here.getByRole('link').getAttribute('href')];
+    check('flow: ayan: a classmate stands on their level, one long away does not; pressed, it says who is there', faces.join() === '5:1' && /^Энд яваа \S* ?Зам Найз$/.test(met[0]) && met[1] === '/u/chkm1', `${faces}; ${met.join('; ')}`);
+    const stood = await place(909);
+    await owner('PUT', `users/${A}/prefs/profileHidden`, true);
+    const off2 = await place(null);
+    await owner('DELETE', `users/${A}/prefs/profileHidden`);
+    check("flow: ayan: one's own place is kept for the class; hiding the profile takes it off, showing it puts it back", stood === 909 && off2 === null && (await place(909)) === 909, `${stood}; ${off2}`);
+    // The number cards: one from the start, one for each of the six days, one more on the two that count twice.
+    const cards = p.locator('[data-numbers]');
+    const nine = await until(() => cards.getAttribute('data-numbers', {timeout: 2000}).catch(() => ''), (v) => v === '9');
+    const fresh = await cards.getByRole('button', {name: /шинэ/}).count();
+    await cards.getByRole('button', {name: /^Тооны карт 8/}).click();
+    const eight = await until(() => textOf(p.locator('[role=dialog]')), (v) => /Фибоначчи/.test(v));
+    await p.keyboard.press('ArrowRight');
+    await p.keyboard.press('ArrowRight');
+    const ninth = await until(() => p.locator('[data-number-open]').getAttribute('data-number-open'), (v) => v === '9');
+    const further = await p.getByRole('button', {name: 'Дараагийн карт'}).count();
+    await p.keyboard.press('Escape');
+    await p.locator('[data-number-open]').waitFor({state: 'detached', timeout: 5000});
+    check('flow: ayan: a number card for each day practised: opened large, no further than those had, those looked at are no longer new', nine === '9' && fresh === 9 && /8\/21/.test(eight) && ninth === '9' && !further && (await cards.getByRole('button', {name: /шинэ/}).count()) === 7, `${nine}; ${fresh}; ${eight}; ${ninth}; ${further}`);
     // The quests: today's, and those of the whole season with their stars.
     const quests = await p.locator('[data-quest]').evaluateAll((all) => all.map((x) => `${x.dataset.quest}${x.dataset.done ? '+' : ''} ${x.innerText.replace(/\s+/g, ' ')}`));
     check("flow: ayan: today's quests and the season's, how far each is", quests.length === 9 && /^words\+/.test(quests[2]) && /^task .*Шалгах сэдэв/.test(quests[3]) && /6\/10/.test(quests[4]) && /1\/3/.test(quests[6]) && /25\/100/.test(quests[7]), quests.join(' | '));
@@ -5218,6 +5266,8 @@ async function ayanFlow(b, o) {
     const noted = [await until(() => note.getAttribute('data-ayan-note', {timeout: 2000}).catch(() => ''), (v) => v === '135', 15000), await textOf(note)];
     const stats = await until(() => owner('GET', `stats/${A}`), (v) => v?.last === day(0), 10000);
     check("flow: ayan: the day's practice says what it brought", noted[0] === '135' && /Winter Pass \+10 Level 11 боллоо\. Бэлгээ нээгээрэй\./.test(noted[1]), noted.join('; '));
+    const tenth = await until(() => textOf(p.locator('[data-number-new]')), (v) => /гар барихад/.test(v));
+    check("flow: ayan: the day's number card is there under it, with what the number is known for", /Тооны карт 10 5 хүн/.test(tenth), tenth);
     check('flow: streak: practised after the day off: one more, the day off written down', stats?.streak === 5 && stats?.rest === day(-1) && stats?.best === 9, JSON.stringify({...stats, days: undefined}));
     await note.getByRole('button').click();
     await p.locator('[data-gift-open="10"][data-phase="done"]').waitFor({timeout: 8000});
@@ -5233,6 +5283,19 @@ async function ayanFlow(b, o) {
     const after = await until(() => road.getAttribute('data-points', {timeout: 2000}).catch(() => null), (v) => v === '135', 15000);
     check('flow: ayan: homework taken down later: the points stay', after === '135', String(after));
     await closed(p);
+    // Over New Year: the strip and the road say that today counts twice, under fireworks.
+    const kept0 = await owner('GET', `stats/${A}`);
+    await owner('PUT', `stats/${A}`, {streak: 3, best: 9, last: day(-1), days: days(-3, -2, -1), ayan: {w26: 40, w26g: 0xfff}});
+    p = await login(b, 'chk1', phone, 'dark', from(-3));
+    await p.goto(`${B}/`);
+    const twice = await until(() => textOf(p.locator('[data-ayan]')), (v) => /дахин/.test(v), 15000);
+    await p.locator('[data-ayan]').click();
+    const party = p.locator('.wr-party [data-effect="fireworks"]');
+    await party.waitFor({state: 'attached', timeout: 15000});
+    const eve = [await textOf(p.locator('[data-ayan-left]')), await textOf(p.locator('[data-numbers]').locator('xpath=..'))];
+    check('flow: ayan: over New Year the day counts twice, and it says so', /Өнөөдөр оноо, карт хоёр дахин/.test(twice) && /Өнөөдөр оноо, карт хоёр дахин/.test(eve[0]) && /-нд хоёр карт, оноо хоёр дахин/.test(eve[1]), `${twice}; ${eve.join('; ')}`);
+    await closed(p);
+    await owner('PUT', `stats/${A}`, kept0);
     // A second day missed within the week: the streak is over.
     await owner('PATCH', `stats/${A}`, {streak: 5, last: day(-2), rest: day(-4)});
     await owner('PUT', `stats/${A}/ayan`, null);

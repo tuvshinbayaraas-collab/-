@@ -177,12 +177,14 @@ export function aurora(k: 0 | 1) {
   }
   return `${s}</g>`;
 }
-/** The mountains behind everything: the taiga's ridges under the moon, the ranges over the lake, the Altai with the sun
+/** The moon, in a box of 148: so far off that it stays where it is as the road goes by (winter.css). */
+export const moon = () =>
+  `<defs>${glow('wfo', '#dbe6ff', 0.75)}</defs>${circle(74, 74, 74, 'url(#wfo)')}${circle(74, 74, 19, '#fdfaf0')}${circle(68, 69, 3.6, '#e3dcc8')}${circle(80, 80, 2.6, '#e3dcc8')}${circle(77, 66, 1.8, '#e3dcc8')}`;
+/** The mountains behind everything: the taiga's ridges, the ranges over the lake, the Altai with the sun
  * coming up behind it. */
 export function far() {
   const r = seeded(11);
-  let s = `<defs>${glow('wfs', '#fff0c2')}${glow('wfo', '#dbe6ff', 0.75)}${grad('wf1', [[0, '#5f78c4'], [1, '#3d549f']])}${grad('wf2', [[0, '#3f5cae'], [1, '#2a4287']])}${grad('wfm', [[0, '#c4d6fb', 0], [1, '#c4d6fb', 0.5]])}${grad('wfd', [[0, '#ffd9c4', 0], [1, '#ffd9c4', 0.75]])}</defs>`;
-  s += circle(300, 118, 74, 'url(#wfo)') + circle(300, 118, 19, '#fdfaf0') + circle(294, 113, 3.6, '#e3dcc8') + circle(306, 124, 2.6, '#e3dcc8') + circle(303, 110, 1.8, '#e3dcc8');
+  let s = `<defs>${glow('wfs', '#fff0c2')}${grad('wf1', [[0, '#5f78c4'], [1, '#3d549f']])}${grad('wf2', [[0, '#3f5cae'], [1, '#2a4287']])}${grad('wfm', [[0, '#c4d6fb', 0], [1, '#c4d6fb', 0.5]])}${grad('wfd', [[0, '#ffd9c4', 0], [1, '#ffd9c4', 0.75]])}</defs>`;
   s += circle(1452, 122, 260, 'url(#wfs)') + circle(1452, 114, 30, '#fff8e1');
   s += drift([[-20, 236], [90, 196], [210, 226], [330, 186], [470, 226], [600, 262], [700, 330]], 'url(#wf1)');
   s += woods(-20, 640, (x) => 262 - 18 * Math.sin(x / 74) - 8 * Math.sin(x / 31) + (x > 520 ? (x - 520) * 0.5 : 0), 13, 'url(#wf2)', r);

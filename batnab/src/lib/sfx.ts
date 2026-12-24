@@ -73,6 +73,8 @@ export const sfx = {
       buzz(90);
     }),
   record: () => play(() => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.09, 0.16, 'triangle', 0.05))),
+  /** A gift opened (components/GiftOpen): a few soft bells going up. */
+  gift: (big: boolean) => play(() => (big ? [659, 784, 988, 1319, 1568, 1976] : [784, 988, 1319, 1568]).forEach((f, i) => (tone(f, i * 0.075, 0.55, 'sine', 0.04), tone(f * 2.76, i * 0.075, 0.22, 'sine', 0.008)))),
   end: () =>
     play(() => {
       tone(523, 0, 0.18, 'triangle');

@@ -464,6 +464,10 @@
   .ayan-art {
     animation: ayan-art 220ms ease-out;
   }
+  /* A number card turned over. */
+  .number-in {
+    animation: number-in 360ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
 }
 @keyframes gift-live {
   0%, 60%, 100% { transform: rotate(0); }
@@ -475,6 +479,9 @@
 }
 @keyframes ayan-art {
   from { opacity: 0; }
+}
+@keyframes number-in {
+  from { transform: perspective(600px) rotateY(-88deg); }
 }
 @keyframes ayan-fill {
   from { transform: translateX(var(--from)); }
