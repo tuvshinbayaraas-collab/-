@@ -27,9 +27,9 @@ const DAY = 86_400_000;
  * (lib/lead: started / done), so one who did it from a link straight to the topic or test isn't on the leader's
  * «not started» list; their own directory entry and picture for others (lib/people); the badges they have earned, and
  * the frames and banners those open. And what they sent without a connection and closed the app before it went
- * (lib/outbox): sent once the database is reachable again. From the teacher's pages: the topics' signatures. And for
- * the teacher's pages: whether this one's record has changed (lib/students), and nothing of the students left here
- * once it isn't a teacher's device.
+ * (lib/outbox): sent once the database is reachable again. From the teacher's pages: the topics' signatures, and that
+ * the account is signed in here (lib/signins). And for the teacher's pages: whether this one's record has changed
+ * (lib/students), and nothing of the students left here once it isn't a teacher's device.
  */
 export default function WorkSync() {
   const session = useSession();
@@ -47,6 +47,9 @@ export default function WorkSync() {
   const busy = /^\/(test|live|print)(\/|$)/.test(path);
   const teacher = session.live && session.admin;
   useEffect(() => (teacher ? keepTopicSigs() : undefined), [teacher]);
+  useEffect(() => {
+    if (teacher) void import('../lib/signins').then((m) => m.leaveSignIn()).catch(() => {});
+  }, [teacher]);
   const notTeacher = session.ready && (!session.user || (session.live && !session.admin));
   useEffect(() => {
     if (notTeacher) void forgetStudents().catch(() => {});

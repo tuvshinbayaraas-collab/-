@@ -8,6 +8,7 @@ import {useSettings, saveSetting, type Settings} from '../../lib/settings';
 import {TESTS} from '../../tests';
 import {untilReset} from '../../lib/week';
 import BackupSection from './Backup';
+import SignInsSection from './SignIns';
 import {download, resultsCsv, type AdminData} from './data';
 import Loading from '../../components/Loading';
 
@@ -97,6 +98,8 @@ export default function SettingsTab({data}: {data: AdminData}) {
 
       {error && <p className="rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-300">Хадгалж чадсангүй: {error}</p>}
       <SavedNote show={saved} />
+
+      <SignInsSection />
 
       <section className="rounded-2xl bg-neutral-900 p-5">
         <h2 className="font-semibold">Долоо хоног бүр шинээр эхлэх</h2>

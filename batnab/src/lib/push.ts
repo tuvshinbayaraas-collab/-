@@ -29,8 +29,8 @@ const store = {
   },
 };
 
-/** This device's key under the account (made once). */
-function device() {
+/** This device's key under the account (made once; lib/signins too). */
+export function device() {
   let d = store.get(DEVICE);
   if (!d || !/^[a-z0-9]{8,24}$/.test(d)) {
     d = Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => (b % 36).toString(36)).join('');

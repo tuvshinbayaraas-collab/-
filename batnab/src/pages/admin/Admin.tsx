@@ -9,6 +9,7 @@ import {useSession} from '../../lib/session';
 import {ClassBar, forClass} from './Classes';
 import {useAdminData} from './data';
 import {useClassWorkFix} from './classWork';
+import {NewDevice} from './SignIns';
 import Loading from '../../components/Loading';
 import {kickOnOpen} from '../../lib/pushKick';
 
@@ -109,6 +110,7 @@ export default function Admin({student, topic, report}: {student?: string; topic
           </Link>
         )}
       </div>
+      <NewDevice />
       <div className="print:hidden">{all && <ClassBar data={all} picked={picked} />}</div>
       <nav ref={nav} className="relative -mx-4 mt-3 flex overflow-x-auto border-b border-neutral-800 px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:gap-x-1 sm:px-0 print:hidden">
         {TABS.map((t) => {
