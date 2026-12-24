@@ -422,6 +422,16 @@ async function rules(o) {
   await owner('PUT', `people/${o.A.localId}`, {name: 'Нэгээ', cls: 'CA'});
   const theirs = (k) => `people/${o.A.localId}/${k}`;
   check('rules: showcase: the directory takes only what the profile has', (await put(theirs('pins'), 'b:first')) === 200 && (await put(theirs('goal'), '800')) === 200 && (await put(theirs('fav'), 'solid')) === 200 && (await put(theirs('pins'), 'b:perfect')) === 401 && (await put(theirs('goal'), '500')) === 401 && (await put(theirs('fav'), 'geo')) === 401 && (await put(theirs('goal'), '800', o.C.idToken)) === 401);
+  // A look in a student's own two colours (lib/own): just its form, for each of the four parts, and only their own.
+  const pair = 'c0ea5e9-a855f7';
+  const ownLooks = {theme: [pair], accent: [pair], frame: [`${pair}-double`], banner: [`${pair}-khee`]};
+  const refused = [];
+  for (const [k, vs] of Object.entries(ownLooks)) if ((await put(mine(k), vs[0])) !== 200) refused.push(`${k} ${vs[0]} not taken`);
+  const badLooks = {theme: [`${pair}-khee`, 'c0ea5e9', 'c0EA5E9-a855f7', 'c0ea5e9-a855f', '#0ea5e9', 'c0ea5e9-a855f7;x'], accent: [`${pair}-flow`, 'cred-blue'], frame: [pair, `${pair}-`, `${pair}-a`, `${pair}-toolongname`, `${pair}-x1`], banner: [pair, `${pair}-url(x)`, `${pair}-KHEE`]};
+  for (const [k, vs] of Object.entries(badLooks)) for (const v of vs) if ((await put(mine(k), v)) !== 401) refused.push(`${k} ${v} taken`);
+  if ((await put(`users/${o.C.localId}/theme`, pair)) !== 401) refused.push("another's taken");
+  if ((await put(theirs('theme'), pair)) !== 200 || (await put(theirs('theme'), 'cffffff-000000')) !== 401) refused.push('the directory');
+  check("rules: own colours: just their form (two colours, a pattern or a ring where one belongs), one's own only, in the directory only what the profile has", !refused.length, refused.join(', '));
   // A season's looks and points, the streak's day off, the evening reminder's switch (lib/ayan, lib/stats, scripts/remind.mjs).
   const looks = {frame: 'frost', banner: 'winter', theme: 'ice', effect: 'flakes', mood: 'snow', title: 'w26s5', 'prefs/remindOff': true};
   const said = [];
@@ -2894,7 +2904,8 @@ async function profileFlow(b, o) {
     return {at320, at200};
   };
   // The lowest contrast of an element's colour (the chevron is drawn in it too) against the card behind it. The card is a gradient
-  // of the profile colour's two ends: each is painted, then the tints between the card and the element over it.
+  // of the profile's colours (its first layer; the second is the edge): each is painted, then the tints between the card and the
+  // element over it.
   const inkOn = (loc) =>
     loc.first().evaluate((el) => {
       const cv = document.createElement('canvas').getContext('2d', {willReadFrequently: true});
@@ -2906,7 +2917,7 @@ async function profileFlow(b, o) {
       const lum = ([r, g, b]) => [r, g, b].map((v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((t, v, i) => t + v * [0.2126, 0.7152, 0.0722][i], 0);
       const card = el.closest('[data-profile-theme]');
       const style = getComputedStyle(card);
-      const stops = style.backgroundImage.match(/rgba?\([^)]*\)/g) ?? [style.backgroundColor];
+      const stops = (style.backgroundImage.split('linear-gradient')[1] ?? '').match(/rgba?\([^)]*\)/g) ?? [style.backgroundColor];
       const chain = [];
       for (let e = el; e && e !== card; e = e.parentElement) chain.unshift(getComputedStyle(e).backgroundColor);
       const ratios = stops.map((s) => {
@@ -3284,8 +3295,8 @@ async function profileEditFlow(b, o) {
     check('flow: profile edit: five rows, each 44 to 62px tall', rows.length === 5 && rows.every((h) => h >= 43.5 && h <= 62), rows.join(', '));
     check('flow: profile edit: the «Миний тухай» row says what is written there', /Шалгах бичвэр\./.test(aboutRow), aboutRow);
     check(
-      'flow: profile edit: the tiles «Бэлэн загвар», «Frame», «Banner», «Нэрийн өнгө», «Картын өнгө», each empty one a dashed space and «Нэмэх», read as «…: Нэмэх»',
-      tiles.map((t) => t.tile).join() === 'Бэлэн загвар,Frame,Banner,Нэрийн өнгө,Картын өнгө,Showcase' && tiles.slice(1, 5).every((t) => t.dashed && t.text === `${t.tile} Нэмэх` && t.says === `${t.tile}: Нэмэх`),
+      'flow: profile edit: the tiles «Бэлэн загвар», «Өөрийн өнгө», «Frame», «Banner», «Нэрийн өнгө», «Картын өнгө», each empty one a dashed space and «Нэмэх», read as «…: Нэмэх»',
+      tiles.map((t) => t.tile).join() === 'Бэлэн загвар,Өөрийн өнгө,Frame,Banner,Нэрийн өнгө,Картын өнгө,Showcase' && tiles.slice(2, 6).every((t) => t.dashed && t.text === `${t.tile} Нэмэх` && t.says === `${t.tile}: Нэмэх`),
       JSON.stringify(tiles),
     );
     check('flow: profile edit: «Showcase» has four places', slots === 4, `${slots}`);
@@ -3324,6 +3335,7 @@ async function profileEditFlow(b, o) {
     const seen = {'batnab.medalsSeen': JSON.stringify({[A]: rich.seen})};
     const SHEETS = [
       ['Nickname', 'Nickname'],
+      ['Өөрийн өнгө', 'Өөрийн өнгө'],
       ['Frame', 'Frame'],
       ['Banner', 'Banner'],
       ['Нэрийн өнгө', 'Нэрийн өнгө, тэмдэг, цол'],
@@ -3853,6 +3865,311 @@ async function profileMoreFlow(b, o) {
     for (const pg of pages) await pg.context().close().catch(() => {});
     for (const [x, v] of Object.entries(was)) await (v === null ? owner('DELETE', x) : owner('PUT', x, v));
   }
+}
+
+// «Өөрийн өнгө» (components/ColorMaker): two colours of one's own over the whole profile. A pair to start from, the ready
+// pairs, the sliders by hand and by keyboard, the code, one colour alone, the dice, the parts it goes on, the banner's
+// patterns and the rings; saved, seen by a classmate, taken back; the «Өөрийн» side of the other sheets; the colours of the
+// student's own picture; an earned frame kept; every tap 44px, no sideways scroll, no axe problem, both looks. And, over
+// hundreds of pairs, every text on such a card and every such name read (lib/own).
+async function ownColorsFlow(b, o) {
+  const [A, C] = [o.A.localId, o.C.localId];
+  const phone = devices['Pixel 7'];
+  const PATHS = [`users/${A}`, `people/${A}`, `pub/${A}`, `medals/${A}`];
+  const was = {};
+  for (const x of PATHS) was[x] = await owner('GET', x);
+  const pages = [];
+  const open = async (user, look, url, local = {}) => {
+    const pg = await login(b, user, phone, look, local);
+    pages.push(pg);
+    await pg.goto(`${B}${url}`);
+    await pg.locator('main h1').waitFor({timeout: 15000});
+    await sleep(1500);
+    return pg;
+  };
+  const LOOKS = ['theme', 'banner', 'frame', 'accent'];
+  const four = (v) => LOOKS.map((k) => v?.[k] ?? '-').join(' ');
+  try {
+    await owner('PATCH', `users/${A}`, {theme: null, banner: null, frame: null, accent: null, effect: null, photo: null});
+    const pg = await open('chk1', 'dark', '/profile?edit=1');
+    const d = pg.locator('[role=dialog]');
+    const save = d.getByRole('button', {name: 'Хадгалах'});
+    const sheet = async (tile) => {
+      await pg.locator(`[data-tile="${tile}"]`).click();
+      await d.waitFor();
+      await sleep(500);
+    };
+    // What the profile on top of the sheet wears now.
+    const worn = () =>
+      pg.evaluate(() => {
+        const top = document.querySelector('[role=dialog] [data-color-preview]');
+        return {theme: top.querySelector('[data-profile-theme]').dataset.profileTheme, banner: top.querySelector('[data-banner]')?.dataset.banner, frame: top.querySelector('[data-frame]')?.dataset.frame ?? '', name: !!top.querySelector('.accent-two, .accent-name')};
+      });
+    const wells = () => d.locator('[data-well]').evaluateAll((els) => els.map((e) => getComputedStyle(e).backgroundColor).join(' '));
+    await sheet('Өөрийн өнгө');
+    const first = await worn();
+    const on = await d.locator('[data-pair][aria-pressed=true]').count();
+    check('flow: own colours: opens with a pair on, on the card, the banner, the frame and the name at once, ready to save', /^c[0-9a-f]{6}-[0-9a-f]{6}$/.test(first.theme) && first.banner === `${first.theme}-glow` && first.frame === `${first.theme}-flow` && first.name && on === 1 && (await save.getAttribute('aria-disabled')) === null, `${JSON.stringify(first)}; ${on} on`);
+    await d.locator('[data-pair="34d399-0ea5e9"]').click();
+    const picked = await worn();
+    check('flow: own colours: a ready pair: all four follow at once', picked.theme === 'c34d399-0ea5e9' && picked.banner === 'c34d399-0ea5e9-glow' && picked.frame === 'c34d399-0ea5e9-flow', JSON.stringify(picked));
+    // The sliders by keyboard: each says what it is on; the second well is another colour.
+    const hue = d.getByRole('slider', {name: 'Өнгө'});
+    await hue.focus();
+    const said = await hue.getAttribute('aria-valuetext');
+    for (let i = 0; i < 3; i++) await pg.keyboard.press('ArrowRight');
+    await pg.keyboard.press('PageUp');
+    const [moved, saidNow] = [await worn(), await hue.getAttribute('aria-valuetext')];
+    await d.getByRole('slider', {name: 'Гэрэл'}).focus();
+    await pg.keyboard.press('PageDown');
+    const darker = await worn();
+    check('flow: own colours: the sliders move the first colour by keyboard and say its name, the second stays', moved.theme !== picked.theme && moved.theme.endsWith('-0ea5e9') && !!said && !!saidNow && darker.theme !== moved.theme && darker.theme.endsWith('-0ea5e9'), `${said} → ${saidNow}; ${moved.theme}; ${darker.theme}`);
+    // The code: a wrong one says so and changes nothing, a short one goes in with Enter.
+    const code = d.locator('[data-code]');
+    await code.fill('#zz');
+    const wrong = await textOf(d.locator('[data-color-panel]'));
+    const kept = (await worn()).theme;
+    await code.fill('#f0a');
+    await code.press('Enter');
+    const short = (await worn()).theme;
+    await d.locator('[data-well="2"]').click();
+    await code.fill('#facc15');
+    const long = (await worn()).theme;
+    check('flow: own colours: the code: a wrong one says how it is written and changes nothing; «#f0a» with Enter, six digits at once, on the colour picked', /6 орон: 0–9, a–f/.test(wrong) && kept === darker.theme && short === 'cff00aa-0ea5e9' && long === 'cff00aa-facc15', `${kept}; ${short}; ${long}`);
+    // One colour alone, and a second again; the dice.
+    await d.locator('[data-one-color]').click();
+    const one = await worn();
+    const oneWell = await wells();
+    await d.locator('[data-add-color]').click();
+    const two = await worn();
+    await d.locator('[data-dice]').click();
+    const chance = await worn();
+    check('flow: own colours: one colour alone, then two again; the dice gives another pair', one.theme === 'cff00aa-ff00aa' && oneWell === 'rgb(255, 0, 170)' && two.theme.startsWith('cff00aa-') && two.theme !== one.theme && chance.theme !== two.theme, `${one.theme}; ${two.theme}; ${chance.theme}`);
+    // The parts, a pattern and a ring.
+    await d.locator('[data-pair="38bdf8-6366f1"]').click();
+    await d.locator('[data-part=accent]').click();
+    await d.locator('[data-patterns] [data-style=steppe]').click();
+    await d.locator('[data-rings] [data-style=double]').click();
+    const made = await worn();
+    const [patterns, rings] = [await d.locator('[data-patterns] button').count(), await d.locator('[data-rings] button').count()];
+    check('flow: own colours: «Нэр» switched off leaves the name as it was; 16 patterns, 6 rings, the picked ones on', made.banner === 'c38bdf8-6366f1-steppe' && made.frame === 'c38bdf8-6366f1-double' && !made.name && patterns === 16 && rings === 6, `${JSON.stringify(made)}; ${patterns}; ${rings}`);
+    // Nothing switched on: it says what to do and stays.
+    for (const k of ['theme', 'banner', 'frame']) await d.locator(`[data-part=${k}]`).click();
+    await save.click();
+    const nothing = await textOf(d.getByRole('alert'));
+    for (const k of ['theme', 'banner', 'frame']) await d.locator(`[data-part=${k}]`).click();
+    check('flow: own colours: no part switched on: «Хадгалах» says what to pick and stays', /Юунд тавихаа сонго/.test(nothing) && (await d.count()) === 1, nothing);
+    const taps = await smallTaps(pg, '[role=dialog]');
+    const side = await sidewaysOf(pg);
+    const axe = await axeOf(pg);
+    check('flow: own colours: no tap under 44px, no sideways scroll at 320px or 200% text, no serious axe problem (dark)', !taps.length && side.w320 <= 1 && side.w200 <= 1 && !axe.length, `${taps.slice(0, 6).join(', ')} ${JSON.stringify(side)} ${axe.join(' | ')}`);
+    // At 200% text what is on top goes by with the rest (it would cover the sheet); at the usual size it stays in sight.
+    const stays = () =>
+      pg.evaluate(async () => {
+        const panel = document.querySelector('[role=dialog] .sheet-in');
+        const [a, z] = [document.querySelector('.sheet-top'), document.querySelector('.sheet-foot')];
+        panel.scrollTo(0, 300);
+        await new Promise((r) => setTimeout(r, 200));
+        const [p, x, y] = [panel, a, z].map((e) => e.getBoundingClientRect());
+        panel.scrollTo(0, 0);
+        return {top: Math.round(x.top - p.top), foot: Math.round(p.bottom - y.bottom)};
+      });
+    const usual = await stays();
+    await pg.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+    await sleep(400);
+    const large = await stays();
+    await pg.evaluate(() => (document.documentElement.style.fontSize = ''));
+    await sleep(300);
+    check('flow: own colours: the profile stays on top and «Хадгалах» at the bottom while the rest scrolls; not at 200% text', usual.top === 0 && Math.abs(usual.foot) <= 1 && large.top < 0, JSON.stringify({usual, large}));
+    await save.click();
+    await d.waitFor({state: 'detached', timeout: 8000}).catch(() => {});
+    const want = 'c38bdf8-6366f1 c38bdf8-6366f1-steppe c38bdf8-6366f1-double -';
+    const mine = four(await until(() => owner('GET', `users/${A}`), (v) => !!v?.theme, 8000));
+    const theirs = four(await until(() => owner('GET', `people/${A}`), (v) => !!v?.theme, 8000));
+    const undo = pg.locator('[data-profile-undo]');
+    check('flow: own colours: saved for the profile and the directory, with «Буцаах», the focus back on the tile', mine === want && theirs === want && /Өөрийн өнгө хадгаллаа\./.test(await textOf(undo)) && (await pg.evaluate(() => document.activeElement?.dataset.tile)) === 'Өөрийн өнгө', `${mine}; ${theirs}; ${await textOf(undo)}`);
+    // A classmate sees it: the card's edge and colours, the banner, the ring.
+    const mate = await open('chk2', 'light', `/u/${A}`);
+    const seen = await mate.evaluate(() => {
+      const card = document.querySelector('main [data-profile-theme]');
+      const s = getComputedStyle(card);
+      return {theme: card.dataset.profileTheme, layers: s.backgroundImage.split('linear-gradient').length - 1, edge: s.borderTopWidth, banner: card.querySelector('[data-banner]')?.dataset.banner, frame: card.querySelector('[data-frame]')?.dataset.frame};
+    });
+    const mateAxe = await axeOf(mate);
+    check('flow: own colours: a classmate sees them on the profile (light), no serious axe problem', seen.theme === 'c38bdf8-6366f1' && seen.layers === 2 && seen.edge === '2px' && seen.banner === 'c38bdf8-6366f1-steppe' && seen.frame === 'c38bdf8-6366f1-double' && !mateAxe.length, `${JSON.stringify(seen)} ${mateAxe.join(' | ')}`);
+    await undo.getByRole('button', {name: /Буцаах/}).click();
+    const back = four(await until(() => owner('GET', `users/${A}`), (v) => !v?.theme, 8000));
+    check('flow: own colours: «Буцаах» takes all of it off', back === '- - - -', back);
+    // Opened again: the last pair is offered; with a picture of their own, its colours too.
+    const png = await pg.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 64;
+      const x = c.getContext('2d');
+      x.fillStyle = '#1d4ed8';
+      x.fillRect(0, 0, 64, 40);
+      x.fillStyle = '#f97316';
+      x.fillRect(0, 40, 64, 24);
+      return c.toDataURL('image/png');
+    });
+    await owner('PUT', `users/${A}/photo`, png);
+    await sleep(600);
+    await sheet('Өөрийн өнгө');
+    const recent = await d.locator('[data-recent] [data-pair]').evaluateAll((els) => els.map((e) => e.dataset.pair));
+    const from = await until(() => d.locator('[data-from-photo] [data-pair]').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label'))), (v) => v.length > 0, 5000);
+    check("flow: own colours: opened again, the last pair and the picture's own colours are offered", recent[0] === '38bdf8-6366f1' && from?.length === 1 && /Хөх|Цэнхэр/.test(from[0]) && /Улбар шар/.test(from[0]), `${recent.join()}; ${JSON.stringify(from)}`);
+    await pg.keyboard.press('Escape');
+    await d.waitFor({state: 'detached', timeout: 4000}).catch(() => {});
+
+    // The other sheets' «Өөрийн» side: by the arrow keys, and back to what was picked before.
+    await sheet('Frame');
+    await d.getByRole('tab', {name: 'Энгийн'}).focus();
+    await pg.keyboard.press('ArrowLeft');
+    const tab = await pg.evaluate(() => ({on: document.querySelector('[role=dialog] [role=tab][aria-selected=true]')?.innerText, focus: document.activeElement?.innerText, frame: document.querySelector('[role=dialog] .sheet-top [data-frame]')?.dataset.frame, rings: document.querySelectorAll('[role=dialog] [data-rings] button').length}));
+    await d.locator('[data-pair="facc15-f97316"]').click();
+    await d.locator('[data-rings] [data-style=neon]').click();
+    await save.click();
+    await d.waitFor({state: 'detached', timeout: 8000}).catch(() => {});
+    const frame = await until(() => owner('GET', `pub/${A}/frame`), (v) => !!v, 8000);
+    check('flow: own colours: «Өөрийн» of the frames, by the arrow keys; saved, on the board too', tab.on === 'Өөрийн' && tab.focus === 'Өөрийн' && /^c[0-9a-f]{6}-[0-9a-f]{6}-flow$/.test(tab.frame) && tab.rings === 6 && frame === 'cfacc15-f97316-neon', `${JSON.stringify(tab)}; ${frame}`);
+    await sheet('Картын өнгө');
+    const themeNow = () => pg.evaluate(() => document.querySelector('[role=dialog] [data-style-preview] [data-profile-theme]').dataset.profileTheme);
+    await d.getByRole('button', {name: 'Ocean', exact: true}).click();
+    await d.getByRole('tab', {name: 'Өөрийн'}).click();
+    const ownCard = await themeNow();
+    await d.getByRole('tab', {name: 'Бэлэн'}).click();
+    const ready = await themeNow();
+    await d.getByRole('tab', {name: 'Өөрийн'}).click();
+    const again = await themeNow();
+    check("flow: own colours: the card's «Өөрийн» starts from the colours worn, «Бэлэн» gives back the one picked before", ownCard === 'cfacc15-f97316' && ready === 'ocean' && again === ownCard, `${ownCard}; ${ready}; ${again}`);
+    await pg.keyboard.press('Escape');
+    await d.waitFor({state: 'detached', timeout: 4000}).catch(() => {});
+    await sheet('Нэрийн өнгө');
+    await d.getByRole('tab', {name: 'Өөрийн'}).click();
+    const nameTaps = await smallTaps(pg, '[role=dialog]');
+    await save.click();
+    await d.waitFor({state: 'detached', timeout: 8000}).catch(() => {});
+    const accent = await until(() => owner('GET', `people/${A}/accent`), (v) => !!v, 8000);
+    // In the class's list the letters are painted in the two colours.
+    await mate.goto(`${B}/people`);
+    await mate.getByText(/^Бүгд \(/).first().click();
+    const painted = await until(() => mate.locator('.accent-two').first().evaluate((e) => getComputedStyle(e).backgroundClip, undefined, {timeout: 1500}).catch(() => ''), (v) => v === 'text', 8000);
+    check("flow: own colours: the name's own colours: saved, painted in the students' list", accent === 'cfacc15-f97316' && painted === 'text' && !nameTaps.length, `${accent}; ${painted}; ${nameTaps.join(', ')}`);
+
+    // An earned frame stays on until «Frame» is switched on.
+    await owner('PUT', `medals/${A}/1700000000000_1A`, {test: '1A', place: 1});
+    await owner('PATCH', `users/${A}`, {frame: 'gold', theme: null, banner: null, accent: null});
+    const lit = await open('chk1', 'light', '/profile?edit=1', {'batnab.medalsSeen': JSON.stringify({[A]: ['1700000000000_1A']})});
+    const ld = lit.locator('[role=dialog]');
+    await lit.locator('[data-tile="Өөрийн өнгө"]').click();
+    await ld.waitFor();
+    await sleep(600);
+    const parts = await ld.locator('[data-part]').evaluateAll((els) => els.map((e) => `${e.dataset.part}:${e.getAttribute('aria-pressed')}`).join());
+    const goldOn = await ld.locator('[data-color-preview] [data-frame]').getAttribute('data-frame');
+    const [litTaps, litAxe] = [await smallTaps(lit, '[role=dialog]'), await axeOf(lit)];
+    check('flow: own colours: an earned frame stays on until «Frame» is switched on; the light look: no tap under 44px, no serious axe problem', parts === 'theme:true,banner:true,accent:true,frame:false' && goldOn === 'gold' && !litTaps.length && !litAxe.length, `${parts}; ${goldOn}; ${litTaps.join(', ')} ${litAxe.join(' | ')}`);
+
+    // Every text on such a card, and such a name on it and in a list, over hundreds of pairs, the sharpest among them.
+    const worst = await pg.evaluate(ownColorContrast, 240);
+    const poor = Object.entries(worst.min).filter(([k, [v]]) => v < (/name on its card/.test(k) ? 4 : 4.5));
+    check(`flow: own colours: over ${worst.pairs} pairs every text on the card reads (4.5:1; the big name 4:1), the name in a list too (4.5:1), both looks`, worst.pairs > 400 && !poor.length, poor.map(([k, v]) => `${k} ${v.join(' ')}`).join('; '));
+    check('flow: own colours: no page errors', ![pg, mate, lit].some((x) => x.errs.length), [pg, mate, lit].flatMap((x) => x.errs).join(' | '));
+  } finally {
+    for (const pg of pages) await pg.context().close().catch(() => {});
+    for (const [x, v] of Object.entries(was)) await (v === null ? owner('DELETE', x) : owner('PUT', x, v));
+  }
+}
+// The page and an open sheet wider than the screen (0: fits), at 320px and at 390px with 200% text; put back after.
+async function sidewaysOf(pg) {
+  const vp = pg.viewportSize();
+  const over = () =>
+    pg.evaluate(() => {
+      const d = document.documentElement;
+      const panel = document.querySelector('[role=dialog] .sheet-in');
+      return Math.max(d.scrollWidth - d.clientWidth, panel ? panel.scrollWidth - panel.clientWidth : 0);
+    });
+  await pg.setViewportSize({width: 320, height: 640});
+  await sleep(400);
+  const w320 = await over();
+  await pg.setViewportSize({width: 390, height: 664});
+  await pg.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+  await sleep(500);
+  const w200 = await over();
+  await pg.evaluate(() => (document.documentElement.style.fontSize = ''));
+  await pg.setViewportSize(vp);
+  await sleep(300);
+  return {w320, w200};
+}
+async function axeOf(pg) {
+  await pg.addScriptTag({content: AXE}).catch(() => {});
+  return pg.evaluate(async () => (await window.axe.run(document, {runOnly: {type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']}, resultTypes: ['violations']})).violations.filter((v) => /serious|critical/.test(v.impact)).map((v) => `${v.id} ${v.nodes[0].target.join(' ')}`));
+}
+/** In the page: the least contrast of each kind of text on a card in own colours (and of the name), over many pairs. */
+async function ownColorContrast(n) {
+  const own = await import('/src/lib/own.ts');
+  const {themeVars} = await import('/src/components/ProfileCard.tsx');
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 1;
+  const g = canvas.getContext('2d', {willReadFrequently: true});
+  const rgb = (color, under) => {
+    g.clearRect(0, 0, 1, 1);
+    for (const c of under ? [`rgb(${under.map(Math.round).join(',')})`, color] : [color]) {
+      g.fillStyle = c;
+      g.fillRect(0, 0, 1, 1);
+    }
+    return [...g.getImageData(0, 0, 1, 1).data].slice(0, 3);
+  };
+  const lum = (x) => {
+    const [r, gr, bl] = x.map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * gr + 0.0722 * bl;
+  };
+  const ratio = (x, y) => {
+    const [a, d] = [lum(x), lum(y)].sort((q, w) => w - q);
+    return (a + 0.05) / (d + 0.05);
+  };
+  let seed = 7;
+  const hex = () => Math.floor(((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff) * 16777216).toString(16).padStart(6, '0');
+  const sharp = ['000000', 'ffffff', 'ff0000', '00ff00', '0000ff', 'ffff00', 'ff00ff', '00ffff', '808080', '7f7f00', '3f0000', 'ffff80', '000080'];
+  const pairs = [...own.PAIRS, ...sharp.flatMap((x) => sharp.map((y) => [x, y])), ...Array.from({length: n}, () => [hex(), hex()]), ...Array.from({length: 40}, () => own.randomPair())];
+  const min = {};
+  const note = (k, v, pair) => {
+    if (!min[k] || v < min[k][0]) min[k] = [+v.toFixed(2), pair.join('-')];
+  };
+  const host = document.body.appendChild(document.createElement('div'));
+  const lookWas = document.documentElement.dataset.theme;
+  const TEXTS = ['neutral-50', 'neutral-200', 'neutral-300', 'neutral-400', 'neutral-500', 'blue-300', 'blue-400', 'amber-300', 'orange-400', 'green-400'];
+  for (const look of ['dark', 'light']) {
+    if (look === 'light') document.documentElement.dataset.theme = 'light';
+    else delete document.documentElement.dataset.theme;
+    const page = look === 'dark' ? [23, 23, 23] : [255, 255, 255];
+    for (const pair of pairs) {
+      const id = own.ownId(...pair);
+      const el = host.appendChild(document.createElement('div'));
+      el.className = 'profile-theme';
+      for (const [k, x] of Object.entries(themeVars(id))) el.style.setProperty(k, x);
+      el.innerHTML = `<i class="on-card"></i>${TEXTS.map((t) => `<i style="color:var(--color-${t})"></i>`).join('')}`;
+      const s = getComputedStyle(el);
+      const [a, m, z] = ['--card-1', '--card-2', '--card-3'].map((k) => rgb(s.getPropertyValue(k)));
+      const mix = (x, y) => x.map((v, i) => (v + y[i]) / 2);
+      const grounds = [a, mix(a, m), m, mix(m, z), z];
+      const panel = getComputedStyle(el.children[0]).backgroundColor;
+      const least = (color, list) => Math.min(...list.map((q) => ratio(rgb(color), q)));
+      TEXTS.forEach((t, i) => {
+        const color = getComputedStyle(el.children[i + 1]).color;
+        note(`${look} ${t}`, least(color, grounds), pair);
+        note(`${look} ${t} on a panel`, least(color, grounds.map((q) => rgb(panel, q))), pair);
+      });
+      const accent = own.pairAccent(id);
+      for (const color of look === 'dark' ? (accent.stops ?? [accent.color]) : (accent.lightStops ?? [accent.light])) {
+        note(`${look} name on its card`, least(color, grounds), pair);
+        note(`${look} name in a list`, ratio(rgb(color), page), pair);
+      }
+      el.remove();
+    }
+  }
+  host.remove();
+  if (lookWas) document.documentElement.dataset.theme = lookWas;
+  else delete document.documentElement.dataset.theme;
+  return {pairs: pairs.length, min};
 }
 
 // ---- the problem bank (made up): «Алгебр» with 25 problems and «Тэгшитгэл» inside it, «ЭЕШ 2025» with two variants in it (the table).
@@ -5977,6 +6294,7 @@ async function main() {
         [1, () => profileFlow(b, o)],
         [2, () => profileEditFlow(b, o)],
         [2, () => profileMoreFlow(b, o)],
+        [1, () => ownColorsFlow(b, o)],
         [2, () => accountFlow(b, o)],
         [2, () => passwordFlow(b, o)],
         [1, () => bankFlow(b, o)],
@@ -6015,4 +6333,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {flows, smallTaps, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, playFlow, englishFlow, parentsFlow, teacherPhoneFlow, narrowFlow, profileFlow, profileEditFlow, profileMoreFlow, accountFlow, passwordFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, ayanFlow, reminders, rules, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up, mathFlow};
+module.exports = {flows, smallTaps, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, playFlow, englishFlow, parentsFlow, teacherPhoneFlow, narrowFlow, profileFlow, profileEditFlow, profileMoreFlow, ownColorsFlow, accountFlow, passwordFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, ayanFlow, reminders, rules, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up, mathFlow};

@@ -91,15 +91,15 @@
         },
         "frame": {
           ".write": "auth != null && auth.uid === $uid && data.parent().child('username').exists() && data.parent().child('disabled').val() !== true",
-          ".validate": "newData.isString() && newData.val().matches(/^(sky|mint|violet|rose|amber|white|dawn|aqua|fire|perfect|master|rainbow|gold|galaxy|snow|frost|lead)$/) && (newData.val() !== 'lead' || newData.parent().child('lead').val() === true) && (newData.val() !== 'gold' || root.child('medals').child($uid).exists() || root.child('gameMedals').child($uid).exists() || root.child('englishMedals').child($uid).exists())"
+          ".validate": "newData.isString() && newData.val().matches(/^(sky|mint|violet|rose|amber|white|dawn|aqua|fire|perfect|master|rainbow|gold|galaxy|snow|frost|lead|c[0-9a-f]{6}-[0-9a-f]{6}-[a-z]{2,8})$/) && (newData.val() !== 'lead' || newData.parent().child('lead').val() === true) && (newData.val() !== 'gold' || root.child('medals').child($uid).exists() || root.child('gameMedals').child($uid).exists() || root.child('englishMedals').child($uid).exists())"
         },
         "banner": {
           ".write": "auth != null && auth.uid === $uid && data.parent().child('username').exists() && data.parent().child('disabled').val() !== true",
-          ".validate": "newData.isString() && newData.val().matches(/^(dusk|sea|forest|sunset|night|notebook|flame|formulas|aurora|gold|stars|winter|lead)$/) && (newData.val() !== 'lead' || newData.parent().child('lead').val() === true) && (newData.val() !== 'gold' || root.child('medals').child($uid).exists() || root.child('gameMedals').child($uid).exists() || root.child('englishMedals').child($uid).exists())"
+          ".validate": "newData.isString() && newData.val().matches(/^(dusk|sea|forest|sunset|night|notebook|flame|formulas|aurora|gold|stars|winter|lead|c[0-9a-f]{6}-[0-9a-f]{6}-[a-z]{2,8})$/) && (newData.val() !== 'lead' || newData.parent().child('lead').val() === true) && (newData.val() !== 'gold' || root.child('medals').child($uid).exists() || root.child('gameMedals').child($uid).exists() || root.child('englishMedals').child($uid).exists())"
         },
         "accent": {
           ".write": "auth != null && auth.uid === $uid && data.parent().child('username').exists() && data.parent().child('disabled').val() !== true",
-          ".validate": "newData.isString() && newData.val().matches(/^(sky|mint|violet|rose|amber|orange|red|teal)$/)"
+          ".validate": "newData.isString() && newData.val().matches(/^(sky|mint|violet|rose|amber|orange|red|teal|c[0-9a-f]{6}-[0-9a-f]{6})$/)"
         },
         "mood": {
           ".write": "auth != null && auth.uid === $uid && data.parent().child('username').exists() && data.parent().child('disabled').val() !== true",
@@ -111,7 +111,7 @@
         },
         "theme": {
           ".write": "auth != null && auth.uid === $uid && data.parent().child('username').exists() && data.parent().child('disabled').val() !== true",
-          ".validate": "newData.isString() && newData.val().matches(/^(night|ocean|forest|sunset|fire|candy|mint|galaxy|berry|mono|gold|ice)$/) && (newData.val() !== 'gold' || root.child('medals').child($uid).exists() || root.child('gameMedals').child($uid).exists() || root.child('englishMedals').child($uid).exists())"
+          ".validate": "newData.isString() && newData.val().matches(/^(night|ocean|forest|sunset|fire|candy|mint|galaxy|berry|mono|gold|ice|c[0-9a-f]{6}-[0-9a-f]{6})$/) && (newData.val() !== 'gold' || root.child('medals').child($uid).exists() || root.child('gameMedals').child($uid).exists() || root.child('englishMedals').child($uid).exists())"
         },
         "effect": {
           ".write": "auth != null && auth.uid === $uid && data.parent().child('username').exists() && data.parent().child('disabled').val() !== true",

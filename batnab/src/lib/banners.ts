@@ -1,6 +1,8 @@
 // A banner across the top of the student's profile (users/{uid}/banner; people/{uid}/banner for others, lib/people),
 // behind their picture. Like the frames (lib/frames): the plain ones anyone may take, the special ones open with a badge
 // (lib/stats), a medal (a test's or a game's) or being a class leader; the rules check the medal and the class leader.
+// An id that starts with «c» is the student's own: two colours under a pattern (lib/own).
+import {pairBanner} from './own';
 
 export interface Banner {
   id: string;
@@ -110,7 +112,7 @@ export function bannerParts(b: Banner): {base: string; moving?: string} {
   return {base: rest.join(', '), moving: first.slice(0, end)};
 }
 
-export const bannerOf = (id: string | null | undefined) => (id ? (BANNERS.find((b) => b.id === id) ?? null) : null);
+export const bannerOf = (id: string | null | undefined): Banner | null => (id ? (BANNERS.find((b) => b.id === id) ?? pairBanner(id)) : null);
 
 /** The banner without one picked: a quiet one (its colours from the look, index.css). */
 export const NO_BANNER = 'var(--banner-none)';

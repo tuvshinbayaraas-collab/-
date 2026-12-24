@@ -1,7 +1,9 @@
 // A profile's own colours and an effect over it, as on Discord: the card under the banner goes from one colour at the
 // top to another at the bottom (users/{uid}/theme), and small things drift over it (users/{uid}/effect). Others see
 // them from people/{uid} (lib/people). Like the frames and banners (lib/frames, lib/banners): most are open to all, the
-// special ones open with a badge (lib/stats); the rules check the medal.
+// special ones open with a badge (lib/stats); the rules check the medal. An id that starts with «c» is a student's own
+// two colours (lib/own).
+import {cardOf, pairTheme, type Card} from './own';
 
 export interface Earn {
   badge: string;
@@ -10,29 +12,26 @@ export interface Earn {
   hint: string;
 }
 
-export interface Theme {
+export interface Theme extends Card {
   id: string;
   name: string;
-  /** Top and bottom on the dark look: deep enough for the site's grey text (4.5:1 or more). */
-  dark: [string, string];
-  /** The same on the light look: pale enough for its dark text. */
-  light: [string, string];
   earn?: Earn;
 }
 
+// Each is made from two colours as a student's own are (lib/own): the darker the ones here, the darker the card.
 export const THEMES: Theme[] = [
-  {id: 'night', name: 'Night', dark: ['#1e1b4b', '#2e1065'], light: ['#e0e7ff', '#ede9fe']},
-  {id: 'ocean', name: 'Ocean', dark: ['#062a42', '#172554'], light: ['#e0f2fe', '#dbeafe']},
-  {id: 'forest', name: 'Forest', dark: ['#052e16', '#022c22'], light: ['#dcfce7', '#d1fae5']},
-  {id: 'sunset', name: 'Sunset', dark: ['#500724', '#431407'], light: ['#fce7f3', '#ffedd5']},
-  {id: 'fire', name: 'Fire', dark: ['#450a0a', '#431407'], light: ['#fee2e2', '#ffedd5']},
-  {id: 'candy', name: 'Candy', dark: ['#500724', '#2e1065'], light: ['#fce7f3', '#ede9fe']},
-  {id: 'mint', name: 'Mint', dark: ['#042f2e', '#062a42'], light: ['#ccfbf1', '#e0f2fe']},
-  {id: 'galaxy', name: 'Galaxy', dark: ['#2e1065', '#062b38'], light: ['#ede9fe', '#cffafe']},
-  {id: 'berry', name: 'Berry', dark: ['#4a044e', '#1e1b4b'], light: ['#fae8ff', '#e0e7ff']},
-  {id: 'mono', name: 'Mono', dark: ['#262626', '#0a0a0a'], light: ['#f5f5f5', '#e5e5e5']},
-  {id: 'gold', name: 'Gold', dark: ['#422006', '#451a03'], light: ['#fef9c3', '#fef3c7'], earn: {badge: 'medal', hint: 'Тест эсвэл тоглоомоос медаль авах'}},
-  {id: 'ice', name: 'Ice', dark: ['#0c2a4d', '#1e1b4b'], light: ['#e0f2fe', '#eef2ff'], earn: {badge: 'w26s4', season: true, hint: 'Winter Pass-д 110 оноо цуглуулах'}},
+  {id: 'night', name: 'Night', ...cardOf('2b2a72', '3c1a78')},
+  {id: 'ocean', name: 'Ocean', ...cardOf('0284c7', '1d4ed8')},
+  {id: 'forest', name: 'Forest', ...cardOf('16a34a', '0f766e')},
+  {id: 'sunset', name: 'Sunset', ...cardOf('db2777', 'f97316')},
+  {id: 'fire', name: 'Fire', ...cardOf('dc2626', 'f59e0b')},
+  {id: 'candy', name: 'Candy', ...cardOf('ec4899', '8b5cf6')},
+  {id: 'mint', name: 'Mint', ...cardOf('14b8a6', '0ea5e9')},
+  {id: 'galaxy', name: 'Galaxy', ...cardOf('7c3aed', '06b6d4')},
+  {id: 'berry', name: 'Berry', ...cardOf('c026d3', '4f46e5')},
+  {id: 'mono', name: 'Mono', ...cardOf('404040', '171717')},
+  {id: 'gold', name: 'Gold', ...cardOf('facc15', 'd97706'), earn: {badge: 'medal', hint: 'Тест эсвэл тоглоомоос медаль авах'}},
+  {id: 'ice', name: 'Ice', ...cardOf('38bdf8', 'a5b4fc'), earn: {badge: 'w26s4', season: true, hint: 'Winter Pass-д 110 оноо цуглуулах'}},
 ];
 
 export interface Effect {
@@ -67,7 +66,7 @@ export const EFFECTS: Effect[] = [
   {id: 'flakes', name: 'Snowflakes', motion: 'fall', shape: 'text', glyphs: ['❄', '❅', '❆'], colors: ['#ffffff', '#bae6fd', '#c7d2fe'], speed: 11, size: 15, extra: 'spin', earn: {badge: 'w26s4', season: true, hint: 'Winter Pass-д 110 оноо цуглуулах'}},
 ];
 
-export const themeOf = (id: string | null | undefined) => (id ? (THEMES.find((t) => t.id === id) ?? null) : null);
+export const themeOf = (id: string | null | undefined): Theme | null => (id ? (THEMES.find((t) => t.id === id) ?? pairTheme(id)) : null);
 export const effectOf = (id: string | null | undefined) => (id ? (EFFECTS.find((e) => e.id === id) ?? null) : null);
 
 /** Open to the student: a plain one always, a special one once its badge (ids) is theirs. */

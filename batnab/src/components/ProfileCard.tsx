@@ -1,10 +1,11 @@
 import type {CSSProperties, ReactNode} from 'react';
 import {effectOf, themeOf, type Effect} from '../lib/themes';
 
-/** The colours a theme puts on its card (index.css .profile-theme): top and bottom, on the dark and the light look. */
+/** The colours a theme puts on its card (index.css .profile-theme): from top to bottom, on the dark look and on the light
+ * one, and its edge. */
 export const themeVars = (id: string | null | undefined): CSSProperties | undefined => {
   const t = themeOf(id);
-  return t ? ({'--t1': t.dark[0], '--t2': t.dark[1], '--t1l': t.light[0], '--t2l': t.light[1]} as CSSProperties) : undefined;
+  return t ? (Object.fromEntries((['dark', 'light', 'edge'] as const).flatMap((k) => t[k].map((c, i) => [`--${k}-${i + 1}`, c]))) as CSSProperties) : undefined;
 };
 
 /**
