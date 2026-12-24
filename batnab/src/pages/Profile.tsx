@@ -32,7 +32,8 @@ import Track from '../components/Track';
 import {saveBanner, saveFrame, saveLooks, saveNickname, savePhoto, saveShown, saveStyle} from '../lib/accounts';
 import {ACCENTS, MOODS, titleOf} from '../lib/looks';
 import {EFFECTS, effectOf, isOpenTo, THEMES, themeOf, type Effect, type Theme} from '../lib/themes';
-import {BADGES} from '../lib/stats';
+import {offered} from '../lib/ayan';
+import {ALL_BADGES} from '../lib/stats';
 import {BANNERS, bannerOf, type Banner} from '../lib/banners';
 import {FRAMES, frameOf, isOpen, type Frame} from '../lib/frames';
 import {useClasses} from '../lib/classes';
@@ -827,7 +828,7 @@ function FrameSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
 
       <div className="mt-3 grid grid-cols-3 gap-2">
         {/* «Хүрээгүй» on both tabs: a frame is taken off from wherever one looks. */}
-        {[option(null), ...FRAMES.filter((f) => (tab === 'plain' ? !f.earn : !!f.earn)).map(option)]}
+        {[option(null), ...FRAMES.filter((f) => (tab === 'plain' ? !f.earn : !!f.earn && (offered(f, got) || f.id === now))).map(option)]}
       </div>
       {why?.earn && !open(why) && <Why known={!!earned} what={`«${why.name}» хүрээ`} hint={why.earn.hint} />}
 
@@ -963,7 +964,7 @@ function BannerSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pr
       </div>
 
       <div className="mt-3 grid grid-cols-2 gap-2">
-        {[option(null), ...BANNERS.filter((b) => (tab === 'plain' ? !b.earn : !!b.earn)).map(option)]}
+        {[option(null), ...BANNERS.filter((b) => (tab === 'plain' ? !b.earn : !!b.earn && (offered(b, got) || b.id === now))).map(option)]}
       </div>
       {why?.earn && !open(why) && <Why known={!!earned} what={`«${why.name}» баннер`} hint={why.earn.hint} />}
       {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
@@ -1072,7 +1073,7 @@ function StyleSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
           {label('Энгийн', false)}
           {!theme && tick}
         </button>
-        {THEMES.map((t) => {
+        {THEMES.filter((t) => !t.earn || offered(t, got) || t.id === nowTheme).map((t) => {
           const shut = !!earned && !isOpenTo(t, got);
           const on = theme === t.id;
           return (
@@ -1099,7 +1100,7 @@ function StyleSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
           {label('Эффектгүй', false)}
           {!effect && tick}
         </button>
-        {EFFECTS.map((e) => {
+        {EFFECTS.filter((e) => !e.earn || offered(e, got) || e.id === nowEffect).map((e) => {
           const shut = !!earned && !isOpenTo(e, got);
           const on = effect === e.id;
           return (
@@ -1138,7 +1139,7 @@ function LooksSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
   const [error, setError] = useState('');
   const name = shownName(profile);
   // (A medal's title once the medal is given: the rules check it.)
-  const titles = BADGES.filter((b) => earned?.open.has(b.id));
+  const titles = ALL_BADGES.filter((b) => earned?.open.has(b.id));
   const was = {accent: profile.accent ?? null, mood: profile.mood ?? null, title: profile.title ?? null};
   const same = accent === was.accent && mood === was.mood && title === was.title;
   const named = (l: {accent: string | null; mood: string | null; title: string | null}) =>
@@ -1216,7 +1217,8 @@ function LooksSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
         <button type="button" onClick={() => setMood(null)} aria-pressed={!mood} className={chip(!mood)}>
           Тэмдэггүй
         </button>
-        {MOODS.map((m) => (
+        {/* (A season's sign only once it is opened, or worn.) */}
+        {MOODS.filter((m) => !m.earn || earned?.open.has(m.earn.badge) || m.id === profile.mood).map((m) => (
           <button
             key={m.id}
             type="button"

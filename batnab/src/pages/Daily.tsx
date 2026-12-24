@@ -1,6 +1,7 @@
 import {ChevronDown, Flame} from 'lucide-react';
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {loadKatex} from '../components/katexLoad';
+import {AyanNote} from '../components/Ayan';
 import {ClassGoalNote} from '../components/ClassGoal';
 import NextUp from '../components/NextUp';
 import PageHeader from '../components/PageHeader';
@@ -13,7 +14,7 @@ import {useKeys} from '../lib/keys';
 import {addMistakes, isDue, useMistakes} from '../lib/mistakes';
 import {Link} from '../lib/router';
 import {isStudent, useSession} from '../lib/session';
-import {dayKey, doneToday, liveStreak, practised, useStats} from '../lib/stats';
+import {dayKey, doneToday, liveStreak, nextRest, practised, rested, useStats} from '../lib/stats';
 import {forClassOf, problemNo, useProgress, useTopics, verdict} from '../lib/topics';
 import Loading from '../components/Loading';
 
@@ -154,8 +155,12 @@ export default function Daily() {
         }
       />
       {total > 0 && <Track value={doneCount} total={total} tone="orange" label="Өнөөдрийн дасгалын явц" />}
-      {best && stats && <p className="mt-2 text-sm text-neutral-300">Хамгийн их: {stats.best ?? 0} өдөр</p>}
-      {total > 0 && doneCount === 0 && <p className="type-sub mt-2">Өнөөдөр {total} бодлого. Дуусгавал цуваа нэмэгдэнэ.</p>}
+      {best && stats && (
+        <p className="mt-2 text-sm text-neutral-300">
+          Хамгийн их: {stats.best ?? 0} өдөр. Долоо хоногт нэг өдөр алгасахад цуваа тасрахгүй{nextRest(stats) ? ` (дараагийнх: ${nextRest(stats)!.slice(5).replace('-', '.')})` : ''}.
+        </p>
+      )}
+      {total > 0 && doneCount === 0 && <p className="type-sub mt-2">{rested(stats) ? 'Өчигдөр амарсан. ' : ''}Өнөөдөр {total} бодлого. Дуусгавал цуваа нэмэгдэнэ.</p>}
 
       {!ready ? (
         <Loading small what="Бодлогуудыг ачаалж байна…" />
@@ -217,6 +222,7 @@ export default function Daily() {
               <ResultCard perfect="exam" id={`daily-${uid}-${day}`}>
                 <p className="text-lg font-bold">Өнөөдрийн дасгал дууслаа. Маргааш дахиад ирээрэй.</p>
                 <ClassGoalNote uid={uid} cls={session.profile?.class} />
+                <AyanNote uid={uid} classId={session.profile?.class} day />
               </ResultCard>
               <NextUp uid={uid} not="/daily" />
             </div>

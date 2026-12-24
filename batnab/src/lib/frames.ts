@@ -7,8 +7,8 @@ export interface Frame {
   name: string;
   /** The ring's paint (a colour or a gradient). */
   bg: string;
-  /** What opens it: a badge's id (lib/stats), or being a class leader. */
-  earn?: {badge?: string; lead?: true; hint: string};
+  /** What opens it: a badge's id (lib/stats), a step of a season (lib/ayan; `season`: only then), or being a class leader. */
+  earn?: {badge?: string; lead?: true; season?: true; hint: string};
 }
 
 export const FRAMES: Frame[] = [
@@ -27,6 +27,8 @@ export const FRAMES: Frame[] = [
   {id: 'rainbow', name: 'Солонго', bg: 'conic-gradient(#ef4444, #f97316, #facc15, #22c55e, #3b82f6, #8b5cf6, #ef4444)', earn: {badge: 'topics5', hint: '5 сэдвийг бүрэн бодох'}},
   {id: 'gold', name: 'Алтан', bg: 'linear-gradient(135deg, #fde68a, #d97706, #fef3c7)', earn: {badge: 'medal', hint: 'Тест эсвэл тоглоомоос медаль авах'}},
   {id: 'galaxy', name: 'Одот', bg: 'linear-gradient(135deg, #a78bfa, #6366f1, #f0abfc)', earn: {badge: 'streak30', hint: '30 өдөр дараалан өдрийн дасгал хийх'}},
+  {id: 'snow', name: 'Цас', bg: 'linear-gradient(160deg, #ffffff, #bae6fd 45%, #60a5fa)', earn: {badge: 'w26s2', season: true, hint: 'Өвлийн аянд 40 оноо цуглуулах'}},
+  {id: 'frost', name: 'Мөсөн титэм', bg: 'conic-gradient(from 20deg, #e0f2fe, #38bdf8, #818cf8, #e0f2fe, #22d3ee, #6366f1, #e0f2fe)', earn: {badge: 'w26s5', season: true, hint: 'Өвлийн аянд 150 оноо цуглуулах'}},
   {id: 'lead', name: 'Ангийн дарга', bg: 'linear-gradient(135deg, #5eead4, #0f766e)', earn: {lead: true, hint: 'Багш таныг ангийн дарга болгоход'}},
 ];
 

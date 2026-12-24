@@ -36,7 +36,11 @@
 //                            opening a folder, the teacher's preview, an answer and the daily streak written only once the session is live;
 //                            at 320px with 200% text the main student pages don't scroll sideways at all;
 //                            the student's questions (/questions): problems folded, freshest answer first, nothing written before live;
+//                            the streak's one day off a week, «Өвлийн аян» (/ayan) before, in and after its days: the points
+//                            counted and kept, a reward put on, the home card, the teacher's list; the phones'
+//                            notifications (scripts/push.mjs) and the evening's reminder (scripts/remind.mjs): to whom and which line;
 //                            notes the student's buttons under 44px (not a failure: the list to work down).
+//   CHECK_SEASON=1 …         the same with «Өвлийн аян» on (it began yesterday), whatever the day is.
 // Needs firebase-tools (npx fetches it) and Playwright with its Chromium. Exit code 1 when anything failed.
 const {spawn, execSync} = require('child_process');
 const fs = require('fs');
@@ -169,21 +173,24 @@ const AXE = (() => {
 })();
 
 // `local`: what this phone already keeps (localStorage key → text), set at every page load, before the site's code runs.
+// CHECK_SEASON=1: every page as while «Өвлийн аян» is on (lib/ayan), whatever the day is: it began yesterday.
+const SEASON_FROM = process.env.CHECK_SEASON ? new Date(Date.now() + 8 * 3600e3 - 86_400_000).toISOString().slice(0, 10) : null;
 async function login(b, user, device, theme, local = {}) {
   const ctx = await b.newContext({...device, colorScheme: theme});
   const page = await ctx.newPage();
   page.errs = [];
   page.on('pageerror', (e) => page.errs.push(e.message));
   page.on('dialog', (d) => d.accept());
-  await page.addInitScript(({t, local}) => {
+  await page.addInitScript(({t, local, season}) => {
     localStorage.setItem('batnab.theme', t);
     for (const k of ['guest', 'student', 'teacher']) localStorage.setItem('batnab.guide.hidden.' + k, '1');
     localStorage.setItem('batnab.push.asked', '1');
     localStorage.setItem('batnab.push.hide', '1');
+    if (season) localStorage.setItem('batnab.ayan.from', season);
     for (const [k, v] of Object.entries(local)) localStorage.setItem(k, v);
     // The phone's first tap asks for the whole screen, which a resized window refuses (`local`: 'check.full' keeps it).
     if (!localStorage.getItem('check.full')) Element.prototype.requestFullscreen = undefined;
-  }, {t: theme, local});
+  }, {t: theme, local, season: SEASON_FROM});
   await page.goto(`${B}/login`);
   await page.fill('input[autocomplete=username]', user);
   await page.fill('input[type=password]', PASS);
@@ -356,6 +363,7 @@ const STUDENT = (o) => [
   '/topics/CHK',
   '/daily',
   '/tasks',
+  '/ayan',
   '/mistakes',
   '/results',
   '/leaderboard',
@@ -379,7 +387,7 @@ const STUDENT = (o) => [
   '/credits',
 ];
 const TABS = ['overview', 'exams', 'students', 'topics', 'bank', 'video', 'lessons', 'code', 'tasks', 'questions', 'keys', 'agent', 'settings'];
-const TEACHER = (o) => [...TABS.map((t) => `/admin?tab=${t}`), `/admin/student/${o.A.localId}`, '/admin/topic/CHK', '/admin/report', '/admin/report?view=tasks', '/admin/report?task=chkA', '/admin/report?view=parents', '/admin/report?view=screen', '/admin/report?view=parents&s=all', '/topics', '/topics/CHK', '/profile', '/people', '/settings', '/eej'];
+const TEACHER = (o) => [...TABS.map((t) => `/admin?tab=${t}`), `/admin/student/${o.A.localId}`, '/admin/topic/CHK', '/ayan', '/admin/report', '/admin/report?view=tasks', '/admin/report?task=chkA', '/admin/report?view=parents', '/admin/report?view=screen', '/admin/report?view=parents&s=all', '/topics', '/topics/CHK', '/profile', '/people', '/settings', '/eej'];
 
 async function rules(o) {
   const a = o.A.idToken;
@@ -408,6 +416,19 @@ async function rules(o) {
   await owner('PUT', `people/${o.A.localId}`, {name: 'Нэгээ', cls: 'CA'});
   const theirs = (k) => `people/${o.A.localId}/${k}`;
   check('rules: showcase: the directory takes only what the profile has', (await put(theirs('pins'), 'b:first')) === 200 && (await put(theirs('goal'), '800')) === 200 && (await put(theirs('fav'), 'solid')) === 200 && (await put(theirs('pins'), 'b:perfect')) === 401 && (await put(theirs('goal'), '500')) === 401 && (await put(theirs('fav'), 'geo')) === 401 && (await put(theirs('goal'), '800', o.C.idToken)) === 401);
+  // A season's looks and points, the streak's day off, the evening reminder's switch (lib/ayan, lib/stats, scripts/remind.mjs).
+  const looks = {frame: 'frost', banner: 'winter', theme: 'ice', effect: 'flakes', mood: 'snow', title: 'w26s5', 'prefs/remindOff': true};
+  const said = [];
+  for (const [k, v] of Object.entries(looks)) said.push((await put(mine(k), v)) === 200);
+  check('rules: season: its looks and the reminder switch are taken', said.every(Boolean), said.join());
+  const stats = await owner('GET', `stats/${o.A.localId}`);
+  await owner('DELETE', `stats/${o.A.localId}/ayan`);
+  const points = (v, of = 'w26', who = o.A.localId) => put(`stats/${who}/ayan/${of}`, v);
+  const got = [await points(40), await points(85), await points(80), await points(1001), await points(90.5), await points('99'), await points(10, 'w99'), await points(10, 'w26', o.C.localId)];
+  check('rules: season: a student keeps their own points, only more of them, up to 1000', got.join() === '200,200,401,401,401,401,401,401', got.join());
+  const rest = [await put(`stats/${o.A.localId}/rest`, '2026-12-27'), await put(`stats/${o.A.localId}/rest`, 'x'), await put(`stats/${o.C.localId}/rest`, '2026-12-27')];
+  check("rules: streak: the day off is a date, one's own", rest.join() === '200,401,401', rest.join());
+  await (stats === null ? owner('DELETE', `stats/${o.A.localId}`) : owner('PUT', `stats/${o.A.localId}`, stats));
   await owner('PUT', mine('disabled'), true);
   const shut = [await put(mine('pins'), 'b:perfect'), await put(mine('goal'), '500'), await put(mine('fav'), 'geo')];
   await owner('DELETE', mine('disabled'));
@@ -3959,7 +3980,8 @@ async function bankFlow(b, o) {
     await streak.goto(`${B}/bank`);
     await until(() => streak.locator('[data-daily-card]').getAttribute('data-daily-card', {timeout: 1000}).catch(() => ''), (v) => v === '10/10', 6000);
     await sleep(3000);
-    const statsWrites = () => sent2.filter((m) => m.a !== 'q' && new RegExp(`stats/${C}`).test(`${m.p},${m.keys}`));
+    // (The season's points, while there is one, are a write of their own: lib/ayan keepPoints.)
+    const statsWrites = () => sent2.filter((m) => m.a !== 'q' && !/\/ayan\//.test(m.p) && new RegExp(`stats/${C}`).test(`${m.p},${m.keys}`));
     const before = statsWrites().length;
     const countedEarly = await owner('GET', `stats/${C}/last`);
     check('flow: bank: all ten done: the day is not counted for the streak before the session is live', held2.size > 0 && before === 0 && countedEarly === yesterday, `${before} writes; last ${countedEarly}`);
@@ -4569,6 +4591,110 @@ async function introFlow(b, o) {
 // The assignments: one line on the home page (never the whole list), a number in the menu, «Даалгавар» (/tasks) with a line
 // each and «Дэлгэрэнгүй» for more (kept). A test done before the weekly reset still counts as done, for the student and the
 // teacher. C++ under «Бусад», on a phone and a computer. And a topic: straight to the problem to do, then on to the next.
+// «Өвлийн аян» (lib/ayan) on other days (`batnab.ayan.from`: against the emulators only): its points from the work done,
+// kept; its rewards opened and put on; the home page's card before, in and after it, nothing outside it; the teacher's
+// list. And the streak's one day off a week (lib/stats).
+async function ayanFlow(b, o) {
+  const A = o.A.localId;
+  const day = (n) => new Date(Date.now() + 8 * 3600e3 + n * DAY).toISOString().slice(0, 10);
+  const from = (n) => ({'batnab.ayan.from': day(n)});
+  const days = (...ns) => Object.fromEntries(ns.map((n) => [day(n), 5]));
+  const paths = [`stats/${A}`, `mistakes/${A}`, `users/${A}`, `people/${A}`, `pub/${A}`, `topicProgress/${A}`, `topicRounds/${A}`, 'classDays/CA', 'assignments'];
+  const was = {};
+  for (const x of paths) was[x] = await owner('GET', x);
+  const phone = devices['Pixel 7'];
+  const errs = [];
+  const closed = async (p) => {
+    errs.push(...p.errs);
+    await p.context().close();
+  };
+  try {
+    const now = Date.now();
+    await owner('PUT', 'assignments', {chkA: {kind: 'topic', ref: 'CHK', due: now + DAY, createdAt: now - 3 * DAY, classes: {CA: true}}});
+    await owner('PUT', `topicProgress/${A}/CHK`, {c1: {a: '4', at: now - DAY}});
+    await owner('PUT', `mistakes/${A}`, {pchk1: {s: 'p', t: 'CHK', q: 'c1', box: 3, next: now, at: now - 5 * DAY, done: now - DAY}, pchk2: {s: 'p', t: 'CHK', q: 'c2', box: 3, next: now, at: now - 40 * DAY, done: now - 30 * DAY}});
+    // Yesterday was missed, the week's day off: the streak stands, and goes on with today's practice.
+    await owner('PUT', `stats/${A}`, {streak: 4, best: 9, last: day(-2), learned: 2, days: days(-30, -8, -7, -5, -4, -3, -2)});
+    let p = await login(b, 'chk1', phone, 'dark', from(-9));
+    await p.goto(`${B}/`);
+    const card = p.locator('[data-ayan]');
+    await card.waitFor({timeout: 15000});
+    const shown = await until(() => card.getAttribute('data-points'), (v) => v === '65');
+    const box = await card.boundingBox();
+    check('flow: ayan: the home page counts the days practised and the mistakes learned in it, in one low card', shown === '65' && box.height < 110 && /Дараагийн шагнал хүртэл 10/.test(await textOf(card)), `${shown}; ${box.height}; ${await textOf(card)}`);
+    const today = await textOf(p.locator('[data-today]'));
+    check('flow: streak: a day missed in the week is a day off: it stands, and the card says so', /Цуваа 4/.test(today) && /Өчигдөр амарсан/.test(today), today);
+    const kept = await until(() => owner('GET', `stats/${A}/ayan/w26`), (v) => v === 65, 12000);
+    check('flow: ayan: the points are kept', kept === 65, String(kept));
+    // The homework done: its points; the reward they open can be put on from the page.
+    await owner('PUT', `topicProgress/${A}/CHK`, {c1: {a: '4', at: now - DAY}, c2: {a: 'A', at: now - 5000}, c3: {a: 'B', at: now - 4000}});
+    await p.goto(`${B}/ayan`);
+    const road = p.locator('[data-road]');
+    await until(() => road.getAttribute('data-road', {timeout: 2000}).catch(() => null), (v) => v === '3', 15000);
+    const reward = p.locator('[data-reward]');
+    const first = await reward.getAttribute('data-reward');
+    check('flow: ayan: homework done counts; the page shows the next reward first', (await road.getAttribute('data-road')) === '3' && /80 оноо/.test(await textOf(p.locator('main header'))) && first === '110' && /30 дутуу/.test(await textOf(reward)), `${await textOf(p.locator('main header'))}; ${first}; ${await textOf(reward)}`);
+    const shut = await reward.getByRole('button', {name: 'Зүүх'}).count();
+    await p.locator('[data-step="40"]').click();
+    await reward.getByRole('button', {name: 'Зүүх'}).click();
+    const worn = await until(() => textOf(reward), (v) => /Профайлд байна/.test(v));
+    check('flow: ayan: a reward opened is put on with one press, one not opened has no button', !shut && /Профайлд байна/.test(worn) && (await owner('GET', `users/${A}/frame`)) === 'snow', `${shut}; ${worn}`);
+    await until(() => owner('GET', `stats/${A}/ayan/w26`), (v) => v === 80, 12000);
+    // The day's practice: the note under it; the streak goes on, the day off is written down.
+    await p.evaluate(([k, v]) => localStorage.setItem(k, v), [`batnab.daily.${A}.${day(0)}`, JSON.stringify({items: ['a:CHK/c1'], done: []})]);
+    await p.goto(`${B}/daily`);
+    const one = p.locator('main ol > li').first();
+    await one.locator('form button', {hasText: '4'}).click();
+    await one.getByRole('button', {name: 'Шалгах', exact: true}).click();
+    const note = p.locator('[data-ayan-note]');
+    const noted = await until(() => textOf(note), (v) => /90/.test(v), 15000);
+    const stats = await until(() => owner('GET', `stats/${A}`), (v) => v?.last === day(0), 10000);
+    check('flow: ayan: the day\'s practice says what it brought', /Өвлийн аян \+10, нийт 90 оноо/.test(noted), noted);
+    check('flow: streak: practised after the day off: one more, the day off written down', stats?.streak === 5 && stats?.rest === day(-1) && stats?.best === 9, JSON.stringify({...stats, days: undefined}));
+    // Something taken down since doesn't take the points back.
+    await until(() => owner('GET', `stats/${A}/ayan/w26`), (v) => v === 90, 12000);
+    await owner('DELETE', 'assignments/chkA');
+    await owner('DELETE', `mistakes/${A}`);
+    await p.goto(`${B}/ayan`);
+    await sleep(1500);
+    const after = await textOf(p.locator('main header'));
+    check('flow: ayan: homework taken down later: the points stay', /90 оноо/.test(after), after);
+    await closed(p);
+    // A second day missed within the week: the streak is over.
+    await owner('PATCH', `stats/${A}`, {streak: 5, last: day(-2), rest: day(-4)});
+    p = await login(b, 'chk1', phone, 'light', from(3));
+    await p.goto(`${B}/`);
+    await p.locator('[data-ayan="soon"]').waitFor({timeout: 15000});
+    await sleep(800);
+    const [soon, broken] = [await textOf(p.locator('[data-ayan]')), await textOf(p.locator('[data-today]'))];
+    check('flow: ayan: the week before it: when it begins', /3 өдрийн дараа эхэлнэ/.test(soon), soon);
+    check('flow: streak: a second day missed within the week ends it', !/Цуваа|амарсан/.test(broken), broken);
+    await closed(p);
+    // Long over: nothing on the home page; the reward had stays to pick, those not had are not offered.
+    p = await login(b, 'chk1', phone, 'dark', from(-60));
+    await p.goto(`${B}/`);
+    await p.locator('[data-home-tests]').waitFor({timeout: 15000});
+    await sleep(800);
+    const gone = await p.locator('[data-ayan]').count();
+    await p.goto(`${B}/profile?edit=1`);
+    await p.locator('main button', {hasText: 'Хүрээ'}).first().click();
+    await p.getByRole('tab', {name: 'Тусгай'}).click();
+    const frames = await until(() => textOf(p.locator('[role=dialog]')), (v) => /Галт/.test(v));
+    check('flow: ayan: over: no card; the frame had is still theirs, the one not had is not offered', !gone && /Цас/.test(frames) && !/Мөсөн титэм/.test(frames), `${gone}; ${frames.slice(0, 300)}`);
+    await closed(p);
+    // The teacher: a line on the dashboard, and who is how far.
+    const t = await login(b, 'chkt', {viewport: {width: 1280, height: 900}}, 'light', from(-9));
+    await t.goto(`${B}/admin`);
+    await t.locator('[data-ayan-line="on"]').click();
+    const list = await until(() => textOf(t.locator('main')), (v) => /90 оноо/.test(v), 15000);
+    check('flow: ayan: the teacher sees who is how far', /Нэг Сурагч 11_1, \d+ өдөр/.test(list) && /90 оноо/.test(list) && /1 нь явж байна/.test(list), list.slice(0, 400));
+    await closed(t);
+    check('flow: ayan: no errors on the page', !errs.length, errs.join(' | '));
+  } finally {
+    for (const [x, v] of Object.entries(was)) await (v === null ? owner('DELETE', x) : owner('PUT', x, v));
+  }
+}
+
 async function tasksFlow(b, o) {
   const now = Date.now();
   const WEEK = 7 * DAY;
@@ -5169,6 +5295,97 @@ async function insights() {
   }
 }
 
+// The phones' notifications (scripts/push.mjs) and the evening's reminder (scripts/remind.mjs), on an evening of the
+// season, for made-up students: to whom, which line, once an evening, fewer to those who don't come. (Against the
+// emulators what would go is written to pushLog.)
+async function reminders() {
+  process.env.FIREBASE_DATABASE_EMULATOR_HOST = '127.0.0.1:9000';
+  const {initializeApp, getApps} = require('firebase-admin/app');
+  const {getDatabase} = require('firebase-admin/database');
+  const app = getApps().find((x) => x.name === 'check') ?? initializeApp({projectId: 'rgtbn-bb94f', databaseURL: `${DB}?${NS}`}, 'check');
+  const db = getDatabase(app);
+  const {homework, sendPushes} = await import('../scripts/push.mjs');
+  const {remind} = await import('../scripts/remind.mjs');
+  const evening = (d) => Date.parse(`${d}T19:00:00+08:00`);
+  const now = evening('2027-01-05');
+  const day = (n) => new Date(now + 8 * 3600e3 + n * DAY).toISOString().slice(0, 10);
+  const days = (...ns) => Object.fromEntries(ns.map((n) => [day(n), 5]));
+  // Each: stats, what else is theirs, and the line expected (null: none).
+  const who = {
+    chkr1: {user: {class: 'CR'}, line: /^Даалгавар дуусаагүй байна: Шалгах гэрийн даалгавар, маргааш 21:00 хүртэл\.$/},
+    chkr2: {stats: {streak: 5, last: day(-1), rest: day(-4), days: days(-1)}, line: /^Цуваа 5 өдөр болсон\. Өнөөдөр 5 бодлого хийвэл тасрахгүй\.$/},
+    chkr3: {stats: {streak: 5, last: day(-2), days: days(-2)}, line: /^Цуваа 5 өдөр болсон/},
+    chkr4: {stats: {streak: 5, last: day(-1), days: days(-3, -2, -1)}, line: /^Өвлийн аян: өнөөдрийн дасгалаа хийвэл «Цас» хүрээ нээгдэнэ\.$/},
+    chkr5: {line: /^Өвлийн аян: өнөөдрийн дасгалаа хийвэл ❄️ тэмдэг нээгдэнэ\.$/},
+    chkr6: {stats: {streak: 9, last: day(-9), ayan: {w26: 80}}, line: /^Өвлийн аян: «Мөс» өнгө, «Цасан ширхэг» эффект хүртэл 30 оноо дутуу\. Өдрийн дасгал 10 оноо\.$/},
+    chkr7: {stats: {streak: 5, last: day(0), days: days(0)}, line: null}, // practised today
+    chkr8: {timeOn: {pX: {all: 60, at: now - 3600e3}}, line: null}, // at a topic today
+    chkr9: {line: null}, // signed in today
+    chkr10: {user: {prefs: {remindOff: true}}, line: null},
+    chkr11: {user: {disabled: true}, line: null},
+    chkr12: {remind: {at: now - 2 * DAY, n: 3}, line: null}, // three evenings already: a week's rest
+    chkr13: {remind: {at: now - 7 * DAY, n: 3}, line: /./},
+    chkr14: {remind: {at: now - 30 * DAY, n: 6}, line: null}, // six: no more
+    chkr15: {remind: {at: now - 9 * DAY, n: 6}, stats: {streak: 1, last: day(-5)}, line: /./}, // came since
+    chkr16: {line: null}, // told something else an hour ago
+    chkr17: {admin: true, line: null},
+  };
+  const kept = {};
+  for (const x of ['assignments', 'pushTokens', 'pushState', 'pushLog', 'history/chkr1']) kept[x] = await owner('GET', x);
+  const each = (path) => Object.keys(who).map((u) => [path(u), null]);
+  const clear = () => owner('PATCH', '', Object.fromEntries([...each((u) => `users/${u}`), ...each((u) => `stats/${u}`), ...each((u) => `timeOn/${u}`), ['admins/chkr17', null], ['topics/CHKR', null], ['topicSigs', null], ...each((u) => `fresh/${u}`)]));
+  try {
+    const put = {};
+    for (const [u, w] of Object.entries(who)) {
+      put[`users/${u}`] = {username: u, name: 'Шалгах', ...w.user};
+      if (w.stats) put[`stats/${u}`] = w.stats;
+      if (w.timeOn) put[`timeOn/${u}`] = w.timeOn;
+    }
+    await owner('PATCH', '', {
+      ...put,
+      'admins/chkr17': true,
+      'topics/CHKR': {title: 'Шалгах гэрийн даалгавар', published: true, order: 1, createdAt: 1, classes: {CR: true}, problems: [{id: 'q0', kind: 'choice', text: '1', choices: ['1', '2'], k: true}]},
+      assignments: {
+        chkT: {kind: 'test', ref: '1A', due: now + 0.5 * DAY, createdAt: now - 5 * DAY, classes: {CR: true}},
+        chkH: {kind: 'topic', ref: 'CHKR', due: evening('2027-01-06') + 2 * 3600e3, createdAt: now - 2 * DAY, classes: {CR: true}},
+      },
+      // (The test was done the week before Saturday's reset: only the history knows.)
+      'history/chkr1': {[Date.parse('2027-01-02T00:00:00+08:00') - 7 * DAY]: {'1A': {score: 1, total: 30, n: 1}}},
+      pushTokens: Object.fromEntries(Object.keys(who).map((u) => [u, {d1: {t: `t-${u}`, at: now - 40 * DAY}, ...(u === 'chkr2' ? {d2: {t: 't2', at: now - DAY}} : {})}])),
+      pushState: {remind: Object.fromEntries(Object.entries(who).filter(([, w]) => w.remind).map(([u, w]) => [u, w.remind]))},
+      pushLog: null,
+    });
+    const work = await homework(db, now);
+    check('push: homework: a test done before the weekly reset counts as done, a topic not finished does not', (await work.done('chkr1', work.live.find((a) => a.id === 'chkT'))) === true && (await work.done('chkr1', work.live.find((a) => a.id === 'chkH'))) === false);
+    const opts = {now, dry: true, seen: async () => ({chkr9: now - 2 * 3600e3, chkr1: now - 3 * DAY}), told: new Set(['chkr16'])};
+    const r = await remind(db, opts);
+    const log = (await owner('GET', 'pushLog')) ?? {};
+    const lines = (u) => Object.values(log[u] ?? {}).map((m) => m.body);
+    const wrong = Object.entries(who).filter(([u, w]) => (w.line ? lines(u).length !== 1 || !w.line.test(lines(u)[0]) : lines(u).length));
+    check('reminder: one line each to those who did not come, the right one; none to the rest', !wrong.length, wrong.map(([u]) => `${u}: ${JSON.stringify(lines(u))}`).join('; '));
+    const one = Object.values(log.chkr1 ?? {})[0];
+    check('reminder: it leads where the work is, to every device, not after midnight', one?.href === '/topics/CHKR' && one.ttl === 5 * 3600 && Object.values(log.chkr2 ?? {})[0]?.n === 2 && Object.values(log.chkr2 ?? {})[0]?.href === '/daily' && r.reminded === 8, JSON.stringify([one, r]));
+    const state = (await owner('GET', 'pushState')) ?? {};
+    check('reminder: counted: once more, or from one again for those who came', state.reminded === '2027-01-05' && state.remind?.chkr13?.n === 4 && state.remind?.chkr15?.n === 1 && state.remind?.chkr5?.n === 1 && state.remind?.chkr14?.n === 6, JSON.stringify(state));
+    const again = await remind(db, opts);
+    const eve = await remind(db, {...opts, now: evening('2026-12-31')});
+    check("reminder: once an evening, none on New Year's Eve", !!again.skipped && !!eve.skipped && JSON.stringify((await owner('GET', 'pushLog')) ?? {}) === JSON.stringify(log), JSON.stringify([again, eve]));
+    // What is new goes by the usual way, once, and says to whom.
+    await owner('PUT', 'announcements/chkr', {text: 'Шалгах мэдээ', at: Date.now(), classes: {CR: true}});
+    await owner('DELETE', 'pushState/last');
+    const p1 = await sendPushes(db, {dry: true});
+    await owner('DELETE', 'pushState/last');
+    const p2 = await sendPushes(db, {dry: true});
+    const news = async (u) => Object.values((await owner('GET', `pushLog/${u}`)) ?? {}).filter((m) => /Шалгах мэдээ/.test(m.body)).length;
+    const [theirs, others] = [await news('chkr1'), await news('chkr5')];
+    check('push: the teacher\'s news goes once, to the class', theirs === 1 && others === 0 && p1.to.includes('chkr1') && !p2.to.length, JSON.stringify([theirs, others, p1.to, p2.to]));
+  } finally {
+    await clear();
+    await owner('DELETE', 'announcements/chkr');
+    for (const [x, v] of Object.entries(kept)) await (v === null ? owner('DELETE', x) : owner('PUT', x, v));
+  }
+}
+
 // KaTeX (components/katexLoad) is downloaded only for a text with $math$: not on pages without any; a problem reads as
 // plain text and placeholders while it is on its way, and as its source if it never comes (no reload, answers kept), and
 // is typeset once it can be; a math game doesn't start, and takes no daily try or second tap, before it is here.
@@ -5221,7 +5438,7 @@ async function mathFlow(b, o) {
     await k.release();
     await a.locator('main .katex').first().waitFor({timeout: 8000}).catch(() => {});
     const fonts = await until(() => a.evaluate(() => [...document.fonts].filter((f) => /^KaTeX/.test(f.family) && f.status === 'loaded').length), (v) => v > 0, 5000);
-    check('flow: math: KaTeX on its way: plain text and placeholders, no source; then the formulas, in KaTeX\'s fonts', /Нэгдүгээр/.test(waiting) && !SOURCE.test(waiting) && n > 0 && none === 0 && (await formulas(a)) > 0 && (await holder.count()) === 0 && fonts > 0, JSON.stringify({n, none, fonts, waiting: waiting.slice(0, 200)}));
+    check('flow: math: KaTeX on its way: plain text and placeholders, no source; then the formulas, in KaTeX\'s fonts', /Нэгдүгээр|Хоёрдугаар/.test(waiting) && !SOURCE.test(waiting) && n > 0 && none === 0 && (await formulas(a)) > 0 && (await holder.count()) === 0 && fonts > 0, JSON.stringify({n, none, fonts, waiting: waiting.slice(0, 200)}));
 
     k = await block(a, 'abort');
     await a.goto(`${B}/test/1A`);
@@ -5328,6 +5545,7 @@ async function main() {
       await usage();
       await insights();
       await agentClaim();
+      await reminders();
       await flows(b, o);
       await cardsFlow(b, o);
       await resultsFlow(b, o);
@@ -5345,6 +5563,7 @@ async function main() {
       await booksFlow(b, o);
       await introFlow(b, o);
       await tasksFlow(b, o);
+      await ayanFlow(b, o);
       await parentsFlow(b, o);
       await teacherPhoneFlow(b, o);
       await keptFlow(b, o);
@@ -5370,4 +5589,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {flows, smallTaps, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, playFlow, englishFlow, parentsFlow, teacherPhoneFlow, narrowFlow, profileFlow, profileEditFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up, mathFlow};
+module.exports = {flows, smallTaps, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, playFlow, englishFlow, parentsFlow, teacherPhoneFlow, narrowFlow, profileFlow, profileEditFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, ayanFlow, reminders, rules, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up, mathFlow};

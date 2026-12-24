@@ -8,6 +8,7 @@ import {useHistory} from '../lib/history';
 import {useMedals} from '../lib/medals';
 import {useLive} from '../lib/live';
 import {useMyResults, type Result} from '../lib/results';
+import {openedKeys} from '../lib/ayan';
 import {badges, MEDAL_BADGES, useStats, type BadgeFacts} from '../lib/stats';
 import {readKey, useMarks, useProgress, useTopics, verdict} from '../lib/topics';
 import {testInfo} from '../tests';
@@ -67,6 +68,7 @@ export function useBadgeFacts(uid: string | undefined, results: Result[] | null,
     essays: {w50: essays.w50?.status === 'ok', w250: essays.w250?.status === 'ok', w1000: essays.w1000?.status === 'ok'},
     wordMedals: (medals ?? []).filter((m) => m.english).length,
     wordGold: (medals ?? []).some((m) => m.english && m.place === 1),
+    season: openedKeys(stats.ayan),
   };
 }
 
@@ -74,7 +76,8 @@ export function useBadgeFacts(uid: string | undefined, results: Result[] | null,
  * The signed-in student's badges, as ids: `all` every one earned (shown, and published on their profile), `open` the
  * ones that count for a title or for opening a frame or banner — «medal» only once a medal (a test's, a game's or an
  * English season's) is awarded to them, the English season ones once such a medal is, as the rules check that (a
- * finished week's medal can show before the teacher's page has awarded it). Null while loading.
+ * finished week's medal can show before the teacher's page has awarded it) — and the steps of a season (lib/ayan).
+ * Null while loading.
  */
 export function useEarned(uid: string | undefined): {all: string[]; open: Set<string>} | null {
   const results = useMyResults();
@@ -91,12 +94,13 @@ export function useEarned(uid: string | undefined): {all: string[]; open: Set<st
         .flatMap((b) => (b.earned ? [b.id] : []))
         .join(',')
     : null;
+  const season = facts?.season.join(',') ?? '';
   return useMemo(() => {
     if (sig === null || loading) return null;
     const all = sig ? sig.split(',') : [];
     const given = {any, english};
-    return {all, open: new Set(all.filter((id) => !(id in MEDAL_BADGES) || given[MEDAL_BADGES[id as keyof typeof MEDAL_BADGES]]))};
-  }, [sig, loading, any, english]);
+    return {all, open: new Set([...all.filter((id) => !(id in MEDAL_BADGES) || given[MEDAL_BADGES[id as keyof typeof MEDAL_BADGES]]), ...(season ? season.split(',') : [])])};
+  }, [sig, loading, any, english, season]);
 }
 
 const OPEN_KEY = 'batnab.badges.open';

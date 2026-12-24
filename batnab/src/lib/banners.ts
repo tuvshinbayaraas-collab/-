@@ -9,8 +9,8 @@ export interface Banner {
   bg: string;
   /** How it moves, where motion is welcome (index.css): its first layer drifts or shines, or the whole glows. */
   fx?: 'drift' | 'shine' | 'glow';
-  /** What opens it: a badge's id (lib/stats), or being a class leader. */
-  earn?: {badge?: string; lead?: true; hint: string};
+  /** What opens it: a badge's id (lib/stats), a step of a season (lib/ayan; `season`: only then), or being a class leader. */
+  earn?: {badge?: string; lead?: true; season?: true; hint: string};
 }
 
 /** A small SVG as a CSS image. */
@@ -36,6 +36,18 @@ const SUN = scene(`<circle cx='200' cy='78' r='34' fill='rgba(255,236,170,0.85)'
 const MOON = scene(`<circle cx='318' cy='30' r='15' fill='rgba(254,249,195,0.9)'/><circle cx='311' cy='26' r='13' fill='rgb(22,24,60)'/><g fill='white'><circle cx='40' cy='20' r='1.6' opacity='.8'/><circle cx='110' cy='44' r='1.2' opacity='.6'/><circle cx='180' cy='16' r='1.5' opacity='.7'/><circle cx='250' cy='52' r='1.1' opacity='.5'/><circle cx='372' cy='62' r='1.3' opacity='.6'/></g>`);
 const EMBERS = svg(`<g fill='rgba(253,224,71,0.8)'><circle cx='14' cy='60' r='1.6'/><circle cx='52' cy='24' r='1.1'/><circle cx='88' cy='70' r='1.3'/><circle cx='126' cy='36' r='1'/><circle cx='150' cy='66' r='1.5'/></g>`, 160, 80);
 
+const SNOW = svg(`<g fill='white'><circle cx='16' cy='12' r='1.6' opacity='.9'/><circle cx='54' cy='40' r='1.1' opacity='.7'/><circle cx='92' cy='18' r='1.4' opacity='.8'/><circle cx='128' cy='54' r='1.7' opacity='.85'/><circle cx='36' cy='66' r='1' opacity='.6'/><circle cx='150' cy='26' r='1' opacity='.6'/><circle cx='78' cy='72' r='1.3' opacity='.75'/></g>`, 160, 80);
+// A moonlit winter night: far peaks, snowy hills, spruces and a ger with its light on.
+const spruce = (x: number, y: number, h: number) =>
+  `<path d='M${x} ${y - h} l${h * 0.3} ${h} h${-h * 0.6}Z' fill='#17306b'/><path d='M${x} ${y - h} l${h * 0.14} ${h * 0.46} l${-h * 0.09} ${-h * 0.08} l${-h * 0.05} ${h * 0.12} l${-h * 0.05} ${-h * 0.12} l${-h * 0.09} ${h * 0.08}Z' fill='#e0ecff'/>`;
+const WINTER = scene(
+  `<circle cx='316' cy='22' r='11' fill='#f8fafc' opacity='.95'/><circle cx='316' cy='22' r='19' fill='#f8fafc' opacity='.12'/>` +
+    `<path d='M0 78 L46 40 L78 62 L128 24 L176 60 L214 38 L262 66 L306 42 L352 70 L400 48 V100 H0Z' fill='#2f4c91'/><path d='M46 40 l11 8 l-7 2 l-6 -3 l-9 3Z M128 24 l15 11 l-8 2 l-7 -4 l-8 5 l-6 -3Z M214 38 l11 7 l-8 2 l-9 -1Z M306 42 l10 8 l-8 1 l-10 0Z' fill='#e8f1ff'/>` +
+    `<path d='M0 88 Q70 66 150 82 T300 80 T400 74 V100 H0Z' fill='#9db9e6'/><path d='M0 96 Q110 80 220 92 T400 86 V100 H0Z' fill='#e6effc'/>` +
+    spruce(26, 90, 26) + spruce(44, 92, 18) + spruce(352, 88, 28) + spruce(374, 90, 20) + spruce(336, 90, 15) +
+    `<path d='M250 90 q0 -5 3 -6 q9 -6 18 0 q3 1 3 6Z' fill='#f8fafc'/><path d='M250.6 86.4 H273.4' stroke='#f59e0b' stroke-width='1.1'/><rect x='259.6' y='85' width='5' height='5' fill='#fbbf24'/>`,
+);
+
 const GRID = 'repeating-linear-gradient(0deg, rgba(255,255,255,0.08) 0 1px, transparent 1px 18px), repeating-linear-gradient(90deg, rgba(255,255,255,0.08) 0 1px, transparent 1px 18px)';
 const STRIPES = 'repeating-linear-gradient(135deg, rgba(255,255,255,0.07) 0 10px, transparent 10px 20px)';
 
@@ -51,6 +63,7 @@ export const BANNERS: Banner[] = [
   {id: 'aurora', name: 'Туяа', fx: 'glow', bg: 'radial-gradient(ellipse at 20% 0%, #22d3ee 0, transparent 55%), radial-gradient(ellipse at 80% 100%, #a855f7 0, transparent 60%), linear-gradient(135deg, #064e3b, #1e1b4b)', earn: {badge: 'topics5', hint: '5 сэдвийг бүрэн бодох'}},
   {id: 'gold', name: 'Алтан', fx: 'shine', bg: 'linear-gradient(115deg, transparent 40%, rgba(255,255,255,0.4) 50%, transparent 60%) 160% 0 / 220% 100% no-repeat, linear-gradient(135deg, #92400e, #f59e0b, #fde68a)', earn: {badge: 'medal', hint: 'Тест эсвэл тоглоомоос медаль авах'}},
   {id: 'stars', name: 'Од эрхэс', fx: 'drift', bg: `${STARS}, radial-gradient(ellipse at 70% 30%, #4c1d95 0, transparent 60%), linear-gradient(135deg, #020617, #1e1b4b)`, earn: {badge: 'streak30', hint: '30 өдөр дараалан өдрийн дасгал хийх'}},
+  {id: 'winter', name: 'Өвлийн шөнө', fx: 'drift', bg: `${SNOW}, ${WINTER}, linear-gradient(180deg, #0a1330, #1d3a7c 62%, #5b7fc0)`, earn: {badge: 'w26s3', season: true, hint: 'Өвлийн аянд 75 оноо цуглуулах'}},
   {id: 'lead', name: 'Ангийн дарга', bg: `${STRIPES}, linear-gradient(135deg, #134e4a, #0d9488)`, earn: {lead: true, hint: 'Багш таныг ангийн дарга болгоход'}},
 ];
 

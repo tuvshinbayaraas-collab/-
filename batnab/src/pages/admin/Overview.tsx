@@ -1,6 +1,7 @@
 import {AlertTriangle, ArrowLeft, CalendarClock, Check, ChevronDown, ChevronLeft, ChevronRight, KeyRound, UserX} from 'lucide-react';
 import {useRef, useState, type ReactNode} from 'react';
 import Avatar from '../../components/Avatar';
+import {AyanLine} from '../../components/Ayan';
 import MathText from '../../components/MathText';
 import {formatDuration} from '../../lib/attempt';
 import {countLearnDone, useAllLearnDone, useLearnIndex} from '../../lib/learn';
@@ -125,6 +126,7 @@ export default function Overview({data, test}: {data: AdminData; test?: string})
       <NowList data={data} />
 
       <ClassGoals />
+      <AyanLine />
 
       {/* The week's tests: the numbers and a tile for each one taken; the rest by name, in a line. */}
       <section className="space-y-3" data-tests-taken={taken.length}>

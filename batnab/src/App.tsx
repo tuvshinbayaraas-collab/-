@@ -32,6 +32,7 @@ const Admin = lazy(() => import('./pages/admin/Admin'));
 const Credits = lazy(() => import('./pages/Credits'));
 const Intro = lazy(() => import('./pages/Intro'));
 const Tasks = lazy(() => import('./pages/Tasks'));
+const Ayan = lazy(() => import('./pages/Ayan'));
 /**
  * The credits page is tiny: it comes down in the background, so the footer link opens it at once. Once it's here it's
  * shown straight away (a lazy page would still show "Ачаалж байна…" for a moment).
@@ -121,6 +122,7 @@ export default function App() {
   else if (path === '/people') page = <People />;
   else if (path === '/topics') page = <Topics />;
   else if (path === '/tasks') page = <Tasks />;
+  else if (path === '/ayan') page = <Ayan />;
   else if (path === '/bank') page = <Bank />;
   else if (path === '/videos') page = <Videos />;
   else if (path === '/promo') page = <Promo />;

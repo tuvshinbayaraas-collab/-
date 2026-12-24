@@ -6,6 +6,7 @@
 // note's time — it comes back only if it changes, as a newer check of the same answer); both follow the account.
 import {ref, serverTimestamp, update} from 'firebase/database';
 import {useEffect, useState} from 'react';
+import {phase, season, startNote} from './ayan';
 import {assignmentFor, assignmentState, assignmentTitle, useTaskHistory} from './tasks';
 import {testInfo} from '../tests';
 import {useAllQuestions, useAnnouncements, useAssignments, useMyQuestions} from './classroom';
@@ -28,7 +29,7 @@ import {clock, dayLabel, serverNow, useNow} from './time';
 import {problemNo, useAllMarks, useAllProgress, useAllTopicKeys, useMarks, useProgress, useTopics, verdict} from './topics';
 import {useAllUsers} from './students';
 
-export type NoteKind = 'task' | 'due' | 'news' | 'exam' | 'mark' | 'reply' | 'medal' | 'live' | 'question' | 'check' | 'unlock' | 'duel';
+export type NoteKind = 'task' | 'due' | 'news' | 'exam' | 'mark' | 'reply' | 'medal' | 'live' | 'question' | 'check' | 'unlock' | 'duel' | 'season';
 
 export interface Note {
   id: string;
@@ -168,6 +169,8 @@ function useStudentNotes(uid: string | undefined, classId: string | undefined, o
     const what = opened(g.keys);
     if (what.length) notes.push({id: `ul:${g.keys.join('+')}`, kind: 'unlock', at: g.at, text: `Шинэ зүйл нээгдлээ: ${what.join(', ')}`, href: '/profile?edit=1'});
   }
+  // The season begins (lib/ayan): that morning.
+  if (phase(now) === 'on') notes.push({id: `ay:${season.id}`, kind: 'season', at: startNote.at, text: startNote.text, href: '/ayan'});
   for (const m of medals ?? [])
     notes.push({
       id: `md:${m.key}`,

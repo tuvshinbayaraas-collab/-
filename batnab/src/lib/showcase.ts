@@ -3,7 +3,7 @@
 // they aim for (goal), and «Дуртай сэдэв» (fav). people/{uid} carries the same three (lib/people).
 import {SKILLS, type Skill} from '../tests/skills';
 import type {Medal} from './leaderboard';
-import {BADGES} from './stats';
+import {ALL_BADGES} from './stats';
 
 export const PINS_MAX = 4;
 export const GOALS = ['500', '600', '700', '750', '800'] as const;
@@ -12,7 +12,7 @@ export const GOALS = ['500', '600', '700', '750', '800'] as const;
 export const goalText = (goal?: string) => (goal && (GOALS as readonly string[]).includes(goal) ? (goal === '800' ? goal : `${goal}+`) : undefined);
 export const favText = (fav?: string) => (fav && Object.prototype.hasOwnProperty.call(SKILLS, fav) ? SKILLS[fav as Skill] : undefined);
 
-type Badge = (typeof BADGES)[number];
+type Badge = (typeof ALL_BADGES)[number];
 /** A medal or a badge they have: its key is how `pins` names it, `m:<medal key>` or `b:<badge id>`. */
 export type Pin = {key: string; medal: Medal; badge?: undefined} | {key: string; badge: Badge; medal?: undefined};
 
@@ -21,7 +21,7 @@ export const pinsOf = (pins?: string) => [...new Set((pins ?? '').split(',').fil
 /** All there is to pick from: the medals (as given, newest first), then the badges earned (`ids`). */
 export function pinnable(medals: Medal[], ids: string[]): Pin[] {
   const have = new Set(ids);
-  return [...medals.map((m): Pin => ({key: `m:${m.key}`, medal: m})), ...BADGES.filter((b) => have.has(b.id)).map((b): Pin => ({key: `b:${b.id}`, badge: b}))];
+  return [...medals.map((m): Pin => ({key: `m:${m.key}`, medal: m})), ...ALL_BADGES.filter((b) => have.has(b.id)).map((b): Pin => ({key: `b:${b.id}`, badge: b}))];
 }
 
 /**

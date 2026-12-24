@@ -344,7 +344,7 @@
 .pe-glow {
   filter: drop-shadow(0 0 3px currentColor);
 }
-:root[data-theme='light'] .pe-g {
+:root[data-theme='light'] :not(.pe-night) > .pe .pe-g {
   opacity: 0.9;
   filter: brightness(0.72) saturate(1.5);
 }

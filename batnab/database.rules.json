@@ -91,11 +91,11 @@
         },
         "frame": {
           ".write": "auth != null && auth.uid === $uid && data.parent().child('username').exists() && data.parent().child('disabled').val() !== true",
-          ".validate": "newData.isString() && newData.val().matches(/^(sky|mint|violet|rose|amber|white|dawn|aqua|fire|perfect|master|rainbow|gold|galaxy|lead)$/) && (newData.val() !== 'lead' || newData.parent().child('lead').val() === true) && (newData.val() !== 'gold' || root.child('medals').child($uid).exists() || root.child('gameMedals').child($uid).exists() || root.child('englishMedals').child($uid).exists())"
+          ".validate": "newData.isString() && newData.val().matches(/^(sky|mint|violet|rose|amber|white|dawn|aqua|fire|perfect|master|rainbow|gold|galaxy|snow|frost|lead)$/) && (newData.val() !== 'lead' || newData.parent().child('lead').val() === true) && (newData.val() !== 'gold' || root.child('medals').child($uid).exists() || root.child('gameMedals').child($uid).exists() || root.child('englishMedals').child($uid).exists())"
         },
         "banner": {
           ".write": "auth != null && auth.uid === $uid && data.parent().child('username').exists() && data.parent().child('disabled').val() !== true",
-          ".validate": "newData.isString() && newData.val().matches(/^(dusk|sea|forest|sunset|night|notebook|flame|formulas|aurora|gold|stars|lead)$/) && (newData.val() !== 'lead' || newData.parent().child('lead').val() === true) && (newData.val() !== 'gold' || root.child('medals').child($uid).exists() || root.child('gameMedals').child($uid).exists() || root.child('englishMedals').child($uid).exists())"
+          ".validate": "newData.isString() && newData.val().matches(/^(dusk|sea|forest|sunset|night|notebook|flame|formulas|aurora|gold|stars|winter|lead)$/) && (newData.val() !== 'lead' || newData.parent().child('lead').val() === true) && (newData.val() !== 'gold' || root.child('medals').child($uid).exists() || root.child('gameMedals').child($uid).exists() || root.child('englishMedals').child($uid).exists())"
         },
         "accent": {
           ".write": "auth != null && auth.uid === $uid && data.parent().child('username').exists() && data.parent().child('disabled').val() !== true",
@@ -111,11 +111,11 @@
         },
         "theme": {
           ".write": "auth != null && auth.uid === $uid && data.parent().child('username').exists() && data.parent().child('disabled').val() !== true",
-          ".validate": "newData.isString() && newData.val().matches(/^(night|ocean|forest|sunset|fire|candy|mint|galaxy|berry|mono|gold)$/) && (newData.val() !== 'gold' || root.child('medals').child($uid).exists() || root.child('gameMedals').child($uid).exists() || root.child('englishMedals').child($uid).exists())"
+          ".validate": "newData.isString() && newData.val().matches(/^(night|ocean|forest|sunset|fire|candy|mint|galaxy|berry|mono|gold|ice)$/) && (newData.val() !== 'gold' || root.child('medals').child($uid).exists() || root.child('gameMedals').child($uid).exists() || root.child('englishMedals').child($uid).exists())"
         },
         "effect": {
           ".write": "auth != null && auth.uid === $uid && data.parent().child('username').exists() && data.parent().child('disabled').val() !== true",
-          ".validate": "newData.isString() && newData.val().matches(/^(snow|stars|bubbles|hearts|math|embers|confetti|comets|gold)$/) && (newData.val() !== 'gold' || root.child('medals').child($uid).exists() || root.child('gameMedals').child($uid).exists() || root.child('englishMedals').child($uid).exists())"
+          ".validate": "newData.isString() && newData.val().matches(/^(snow|stars|bubbles|hearts|math|embers|confetti|comets|gold|flakes)$/) && (newData.val() !== 'gold' || root.child('medals').child($uid).exists() || root.child('gameMedals').child($uid).exists() || root.child('englishMedals').child($uid).exists())"
         },
         "about": {
           ".write": "auth != null && auth.uid === $uid && data.parent().child('username').exists() && data.parent().child('disabled').val() !== true",
@@ -177,6 +177,9 @@
             ".validate": "newData.isBoolean()"
           },
           "buddyTopicOff": {
+            ".validate": "newData.isBoolean()"
+          },
+          "remindOff": {
             ".validate": "newData.isBoolean()"
           },
           "unlocked": {
@@ -1306,6 +1309,14 @@
         },
         "last": {
           ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
+        },
+        "rest": {
+          ".validate": "newData.isString() && newData.val().matches(/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/)"
+        },
+        "ayan": {
+          "$season": {
+            ".validate": "$season.matches(/^w26$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= 1000 && newData.val() % 1 === 0 && (!data.exists() || newData.val() >= data.val())"
+          }
         },
         "learned": {
           ".validate": "newData.isNumber() && newData.val() >= 0"

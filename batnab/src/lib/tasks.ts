@@ -74,6 +74,8 @@ export interface Task {
   late: boolean;
   /** Not done, and its time is over. */
   over: boolean;
+  /** When it was done (null: not yet, or only the week is known). */
+  at?: number | null;
   /** A topic's problems answered, of all. */
   count: number;
   total: number;

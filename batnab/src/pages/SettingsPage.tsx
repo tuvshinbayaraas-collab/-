@@ -1,4 +1,4 @@
-import {Bell, BellOff, ChevronRight, CircleHelp, Clock, Forward, LayoutList, Medal, Monitor, Moon, Move, PanelTop, Settings2, Smile, Sun, Trophy, Type, UserRound} from 'lucide-react';
+import {AlarmClock, Bell, BellOff, ChevronRight, CircleHelp, Clock, Forward, LayoutList, Medal, Monitor, Moon, Move, PanelTop, Settings2, Smile, Sun, Trophy, Type, UserRound} from 'lucide-react';
 import {useState, type ReactNode} from 'react';
 import {useGuideRole} from '../components/Guide';
 import {InactiveNote, LockedNote} from '../components/Notices';
@@ -186,7 +186,9 @@ export default function SettingsPage() {
           )}
       </Group>
 
-      <PushGroup />
+      <PushGroup>
+        {!session.admin && toggle('remindOff', 'amber', <AlarmClock size={18} />, 'Оройн сануулга', 'Тэр өдөр сайтад ороогүй бол 19 цагт нэг удаа ирнэ.', true)}
+      </PushGroup>
 
       {guideRole && (
         <Group title="Тусламж">
@@ -214,8 +216,8 @@ export default function SettingsPage() {
   );
 }
 
-/** Notifications on this device: on or off (turned on here), and the line at the top of the site that asks for them. */
-function PushGroup() {
+/** Notifications on this device: on or off (turned on here), and the line at the top of the site that asks for them. `children`: what only matters while they are on. */
+function PushGroup({children}: {children?: ReactNode}) {
   const support = pushSupport();
   const [state, setState] = useState(() => (typeof Notification === 'function' ? Notification.permission : 'default'));
   const [busy, setBusy] = useState(false);
@@ -252,6 +254,7 @@ function PushGroup() {
             )
           ))}
       </div>
+      {on && children}
       {!on && (
         <Switch on={!hidden} onChange={(v) => hidePushBar(!v)} className="px-4 py-4">
           <Icon tone="blue">

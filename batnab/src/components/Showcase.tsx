@@ -3,7 +3,7 @@ import {useState} from 'react';
 import {medalName, type Medal} from '../lib/leaderboard';
 import {medalFor} from '../lib/medals';
 import {favText, goalText, pinnable, showcased, type Pin} from '../lib/showcase';
-import {BADGES} from '../lib/stats';
+import {ALL_BADGES, BADGES} from '../lib/stats';
 import {TitleChip} from './Looks';
 import {Art, testTitle} from './MedalBadge';
 import MedalCase, {MedalCard} from './MedalCase';
@@ -53,7 +53,7 @@ export const PIN_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(max(3.5rem,calc
 function BadgeList({ids}: {ids: string[]}) {
   return (
     <ul className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(min(100%,max(5.5rem,calc(25%-0.375rem))),1fr))] gap-2" data-badge-list>
-      {BADGES.filter((b) => ids.includes(b.id)).map((b) => (
+      {ALL_BADGES.filter((b) => ids.includes(b.id)).map((b) => (
         <li key={b.id} className="on-card flex flex-col items-center rounded-xl px-2 py-3 text-center" title={b.hint}>
           <span className="text-2xl" aria-hidden>
             {b.icon}
@@ -82,7 +82,9 @@ export default function Achievements({pins, medals, badges, withMedals, withBadg
       </div>
     );
   const {list} = showcased(pins, pinnable(medals, badges));
-  const earned = BADGES.filter((b) => badges.includes(b.id)).length;
+  const earned = ALL_BADGES.filter((b) => badges.includes(b.id)).length;
+  // (A season's own counts only for those who have it.)
+  const of = BADGES.length + earned - BADGES.filter((b) => badges.includes(b.id)).length;
   const total = medals.length + earned;
   if (!total) return mine ? <p className="mt-4 text-sm text-neutral-300">Тест өгч, өдөр бүр дасгал хийж анхныхаа амжилтыг ав</p> : null;
   return (
@@ -113,7 +115,7 @@ export default function Achievements({pins, medals, badges, withMedals, withBadg
               <h3 className="font-semibold">
                 Амжилтууд{' '}
                 <span className="text-sm font-normal text-neutral-300">
-                  {earned}/{BADGES.length}
+                  {earned}/{of}
                 </span>
               </h3>
               {earned ? <BadgeList ids={badges} /> : <p className="mt-1 text-sm text-neutral-400">Одоогоор амжилт алга.</p>}
