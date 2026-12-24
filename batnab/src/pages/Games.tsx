@@ -134,11 +134,12 @@ function Tile({game}: {game: GameInfo}) {
         <span className="min-w-0 flex-1 basis-32">
           <span className="block text-base font-bold leading-snug text-neutral-50">{game.title}</span>
           <span className="block text-sm leading-snug text-neutral-300">{game.short}</span>
+          {/* (Nobody has played it: nothing to say.) */}
           <span className="mt-0.5 block text-xs leading-snug text-neutral-300">
             {board === null || (best === null && !session.admin) ? (
               <Pulse className="h-3.5 w-40 max-w-full" />
             ) : !lead ? (
-              `${mine ? `Миний оноо: ${mine} · ` : ''}${myClass ? 'Ангиас чинь тоглосон хүн алга' : 'Энэ 14 хоногт тоглосон хүн алга'}`
+              mine > 0 && `Миний оноо: ${mine}`
             ) : place?.place === 1 ? (
               `Миний оноо: ${mine} · ${place.others ? 'Ангидаа тэргүүлж байна' : 'Ангиасаа ганцаараа тоглосон'}`
             ) : (

@@ -2655,11 +2655,11 @@ async function gamesFlow(b, o) {
       `${card} ## ${streak} ## ${tallyText}`,
     );
     check(
-      'flow: games: each game shows the student\'s best, their place in the class and who leads it (and «тоглосон хүн алга» when no one played)',
+      'flow: games: each game shows the student\'s best, their place in the class and who leads it (nothing when no one played)',
       /Миний оноо: 340 · Ангидаа 2-р байр · Тэргүүлэгч: Дорж \(410\)/.test(g.sprint) &&
         /Миний оноо: 90 · Ангидаа 2-р байр · Тэргүүлэгч: Дорж \(120\)/.test(g.g24) &&
         /Тэргүүлэгч: Сарнай \(60\)/.test(g.graph) && !/Миний оноо|Энэ 14 хоногт:/.test(g.graph) &&
-        /тоглосон хүн алга/.test(g.tf) && /тоглосон хүн алга/.test(g.ees) && /үлдлээ/.test(medals) && /\d/.test(medals),
+        !!g.tf && !!g.ees && !/алга|Тэргүүлэгч|Миний оноо|байр/.test(g.tf + g.ees) && /үлдлээ/.test(medals) && /\d/.test(medals),
       JSON.stringify({...g, medals}),
     );
     // The duels: the two going (one with the long name) show, the last results are in a shut fold with a chevron.
@@ -5237,6 +5237,14 @@ async function ayanFlow(b, o) {
     await p.keyboard.press('Escape');
     await p.locator('[data-number-open]').waitFor({state: 'detached', timeout: 5000});
     check('flow: ayan: a number card for each day practised: opened large, no further than those had, those looked at are no longer new', nine === '9' && fresh === 9 && /8\/21/.test(eight) && ninth === '9' && !further && (await cards.getByRole('button', {name: /шинэ/}).count()) === 7, `${nine}; ${fresh}; ${eight}; ${ninth}; ${further}`);
+    // The road as a picture to keep: made on the phone, as large as it says.
+    await p.getByRole('button', {name: 'Замаа зураг болгох'}).click();
+    const shot = p.locator('[data-road-picture="made"] img');
+    await shot.waitFor({timeout: 15000});
+    const [size, alt, file] = [await shot.evaluate((e) => `${e.naturalWidth}×${e.naturalHeight}`), await shot.getAttribute('alt'), await p.getByRole('link', {name: 'Хадгалах'}).getAttribute('download')];
+    check("flow: ayan: one's place on the road as a picture to keep, with what was done", size === '1080×1350' && /^Winter Pass, level 9, 6 өдөр, .*25 англи үг, 9 Тооны карт$/.test(alt) && file === 'winter-pass.jpg', `${size}; ${alt}; ${file}`);
+    await p.keyboard.press('Escape');
+    await shot.waitFor({state: 'detached', timeout: 5000});
     // The quests: today's, and those of the whole season with their stars.
     const quests = await p.locator('[data-quest]').evaluateAll((all) => all.map((x) => `${x.dataset.quest}${x.dataset.done ? '+' : ''} ${x.innerText.replace(/\s+/g, ' ')}`));
     check("flow: ayan: today's quests and the season's, how far each is", quests.length === 9 && /^words\+/.test(quests[2]) && /^task .*Шалгах сэдэв/.test(quests[3]) && /6\/10/.test(quests[4]) && /1\/3/.test(quests[6]) && /25\/100/.test(quests[7]), quests.join(' | '));
@@ -5319,6 +5327,16 @@ async function ayanFlow(b, o) {
     await scroll.waitFor({timeout: 15000});
     await sleep(300);
     check('flow: ayan: the road is shown whole only the first time', (await scroll.evaluate((e) => e.scrollLeft)) < 40);
+    await closed(p);
+    // Just over: what was done in it, and the picture of it.
+    await owner('PATCH', `stats/${A}`, {days: days(-20, -19, -15, -9), ayan: {w26: 120, w26g: 1023}});
+    p = await login(b, 'chk1', phone, 'dark', from(-23));
+    await p.goto(`${B}/ayan`);
+    const recap = p.locator('[data-recap]');
+    const said2 = await until(() => textOf(recap), (v) => /өдөр/.test(v), 15000);
+    await recap.getByRole('button', {name: 'Зураг болгох'}).click();
+    await p.locator('[data-road-picture="made"]').waitFor({timeout: 15000});
+    check('flow: ayan: just over: what was done in it, only what there is of, and its picture', /^Чиний өвөл 4 өдөр/.test(said2) && !/(^| )0 /.test(said2) && !(await p.locator('[data-quest]').count()), said2);
     await closed(p);
     // Long over: nothing on the home page; what was reached is theirs (opened or not), what wasn't is not offered.
     await owner('PUT', `stats/${A}/ayan`, {w26: 120, w26g: 3});
