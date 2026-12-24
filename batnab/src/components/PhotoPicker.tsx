@@ -9,10 +9,10 @@ import Avatar from './Avatar';
 import {Why} from './ProfileParts';
 import Sheet from './Sheet';
 
-const primary = 'min-h-11 rounded-full bg-blue-500 py-2.5 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50';
+const primary = 'btn btn-main press';
 // «Хадгалах» with nothing to save yet, or the database not answered yet: quiet, and pressed it says why.
 const quiet = 'min-h-11 rounded-full bg-neutral-800 py-2.5 text-sm font-semibold text-neutral-400';
-const secondary = 'flex min-h-11 items-center justify-center gap-2 rounded-full bg-neutral-800 px-4 py-2.5 text-sm font-semibold hover:bg-neutral-700 disabled:opacity-50';
+const secondary = 'btn btn-quiet press';
 const SAME = 'Зураг солиогүй байна.';
 
 const saveError = (e: unknown) => (/permission/i.test((e as Error)?.message ?? '') ? 'Хадгалж чадсангүй. Эрх хүрэхгүй байна.' : authError(e));
@@ -182,7 +182,7 @@ export default function PhotoPicker({name, photo, frame, earned, wait, onSave, o
       {drawn.length > 0 && (
         <>
           <p className="mt-5 text-sm font-medium text-neutral-300">{season.name}</p>
-          <div className="mt-2 flex flex-wrap gap-3" role="group" aria-label={`${season.name}-ийн зураг`}>
+          <div className="mt-2 grid grid-cols-3 justify-items-center gap-3 sm:grid-cols-6 sm:gap-2" role="group" aria-label={`${season.name}-ийн зураг`}>
             {drawn.map(([id, a]) => {
               const on = choice === avatarId(id);
               const shut = !earned?.open.has(a.earn!.badge) && photo !== avatarId(id);
