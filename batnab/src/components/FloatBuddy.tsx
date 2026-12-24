@@ -310,7 +310,7 @@ export default function FloatBuddy({brain, said, onSay, wear}: {brain: Brain; sa
         <Buddy mood={mood} size={SIZE} play={asleep ? -1 : shown?.n} wear={wear} />
       </button>
       <span id={help} className="sr-only">
-        Удаан дараад зөөнө. Гарын сумаар ч зөөж болно.
+        Удаан дараад эсвэл гарын сумаар зөөнө.
       </span>
       {text && (
         <p

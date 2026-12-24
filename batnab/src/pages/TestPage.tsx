@@ -54,12 +54,12 @@ export default function TestPage({id}: {id: string}) {
   const mode: Mode | null = session.admin ? 'preview' : isStudent(session) ? 'student' : !session.user && settings.trial === id ? 'trial' : null;
   if (!mode) {
     if (session.user) return <InactiveNote blocked={!!session.profile?.disabled} />;
-    return <LockedNote title={`${info.title}-ийг өгөхийн тулд нэвтэрнэ үү`} trial={settings.trial || undefined} />;
+    return <LockedNote trial={settings.trial || undefined} />;
   }
 
   // A test scheduled as an exam is closed until it starts, taken once while it runs, and shows its result afterwards.
   const state = exam ? examState(exam, now) : null;
-  if (exam && state !== 'ended' && mode === 'trial') return <CenterNote title="Энэ тест одоогоор шалгалтаар товлогдсон байна" />;
+  if (exam && state !== 'ended' && mode === 'trial') return <CenterNote title="Энэ тестээр шалгалт авна" />;
   if (exam && mode === 'student') {
     if (examAnswer === undefined) return <Loading what="Шалгалтыг ачаалж байна…" />;
     if (state === 'upcoming') return <ExamWait id={id} exam={exam} now={now} />;
@@ -267,7 +267,7 @@ function Runner(props: {
 
   if (blocked)
     return (
-      <CenterNote title="Та энэ тестийг өгсөн байна">
+      <CenterNote title="Энэ тестийг өгсөн байна">
         <p>Багш дахин өгөхийг хаасан байна.</p>
         {taken && (
           <Link href={`/review/${taken.test}/${taken.id}`} className="hit mt-4 inline-block text-blue-400 hover:underline">
@@ -279,7 +279,7 @@ function Runner(props: {
   if (failed)
     return (
       <CenterNote title="Тестийг ачаалж чадсангүй">
-        <p className="text-neutral-400">Интернэтээ шалгаад дахин оролдоно уу. Бөглөсөн хариултууд хадгалагдсан байгаа.</p>
+        <p className="text-neutral-400">Интернэтээ шалгаад дахин оролдоорой. Бөглөсөн хариулт чинь хадгалаатай байгаа.</p>
         <button onClick={() => location.reload()} className="mt-4 min-h-[44px] rounded-full bg-blue-500 px-5 py-2 font-semibold text-black hover:bg-blue-400">
           Дахин оролдох
         </button>
@@ -411,18 +411,18 @@ function Runner(props: {
             ) : (
               <div>
                 <p className="text-neutral-400">Хариултыг хадгалж байна…</p>
-                {!connected && <p className="mt-1 text-sm text-amber-300">Сервертэй холболт тасарлаа. Хариулт хадгалагдсан, холбогдмогц илгээгдэнэ.</p>}
+                {!connected && <p className="mt-1 text-sm text-amber-300">Холболт тасарлаа. Хариулт хадгалаатай, холбогдохоор илгээнэ.</p>}
               </div>
             )
           ) : key === undefined ? (
             <p className="text-neutral-400">Дүнг тооцож байна…</p>
           ) : !g && mode !== 'student' ? (
-            <p className="text-neutral-400">Багш энэ тестийн зөв хариултыг оруулаагүй байна.</p>
+            <p className="text-neutral-400">Багш түлхүүрээ оруулаагүй байна.</p>
           ) : !g ? (
             <div>
               <p className="font-semibold">Хариултууд хадгалагдлаа.</p>
               <p className="mt-1 text-sm text-neutral-400">
-                Багш энэ тестийн зөв хариултыг оруулаагүй байна. Оруулсны дараа дүн{' '}
+                Багш түлхүүрээ оруулахаар дүн{' '}
                 <Link href="/results" className="hit text-blue-400 hover:underline">
                   Миний дүнгүүд
                 </Link>{' '}
@@ -434,13 +434,13 @@ function Runner(props: {
               {perfect && <PerfectTitle kind="test" />}
               {perfect ? (
                 <p className={`mt-1 text-5xl font-extrabold ${perfectText('test')}`}>
-                  <span className="sr-only">Таны оноо </span>
+                  <span className="sr-only">Миний оноо </span>
                   {g.score} <span className="text-3xl">/ {g.total}</span>
                   <span className="ml-3 text-2xl">{percent(g)}%</span>
                 </p>
               ) : (
                 <p className="text-4xl font-bold">
-                  <span className="sr-only">Таны оноо </span>
+                  <span className="sr-only">Миний оноо </span>
                   {/* The rolling digits (RollUp) carry empty room above and below; taken back so the line is as tall as its text. */}
                   <span className="-my-2.5 inline-block align-baseline">
                     <RollUp to={g.score} />
@@ -475,7 +475,7 @@ function Runner(props: {
                   </>
                 )}
               </p>
-              {g.total < g.count && <p className="mt-1 text-sm text-amber-300">{g.count - g.total} бодлогын зөв хариултыг багш оруулаагүй тул тооцоогүй.</p>}
+              {g.total < g.count && <p className="mt-1 text-sm text-amber-300">{g.count - g.total} бодлогын түлхүүр алга, тооцоогүй.</p>}
               {missed.length > 0 && (
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                   <p className="min-w-0 flex-[1_1_7rem] text-sm font-medium text-red-300">{missed.length} бодлого дээр алдсан</p>
@@ -507,7 +507,7 @@ function Runner(props: {
           )}
           {mode === 'trial' && (
             <div className="mt-4 border-t border-neutral-800 pt-4">
-              <p className="text-sm text-neutral-400">Бусад тестийг өгч, дүнгээ хадгалах бол багшаасаа нэвтрэх нэр, нууц үг аваарай.</p>
+              <p className="text-sm text-neutral-400">Дүнгээ хадгалах бол багшаасаа нэвтрэх нэр, нууц үг аваарай.</p>
               <div className="mt-3">
                 <LoginButton next="/" />
               </div>

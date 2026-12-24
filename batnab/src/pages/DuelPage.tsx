@@ -48,13 +48,13 @@ export default function DuelPage({id}: {id: string}) {
   useEffect(() => {
     if (game) LOAD[game.id]().catch(() => {});
   }, [game]);
-  if (session.ready && !session.user) return <LockedNote text="Тоглоом тоглохын тулд нэвтэрнэ үү." />;
+  if (session.ready && !session.user) return <LockedNote />;
   if (session.ready && !allowed) return <InactiveNote blocked={!!session.profile?.disabled} />;
   if (!allowed || !settings || d === null) return <Loading />;
   if (!settings.games && !admin) return <GamesClosed />;
   if (!d || !game || !uid)
     return (
-      <CenterNote title="Тулаан олдсонгүй">
+      <CenterNote title="Duel олдсонгүй">
         <Link href="/games" className="text-blue-400 hover:underline">
           Тоглоомууд
         </Link>
@@ -115,7 +115,7 @@ function Intro({d, me, name, now}: {d: Duel; me: string; name: Name; now: number
           type="button"
           disabled={busy}
           onClick={() => {
-            if (!confirm(me === d.b ? 'Урилгаас татгалзах уу?' : 'Тулааныг цуцлах уу?')) return;
+            if (!confirm(me === d.b ? 'Урилгаас татгалзах уу?' : 'Duel-ийг цуцлах уу?')) return;
             setBusy(true);
             refuse(d.id)
               .catch((e) => alert((e as Error).message))
@@ -173,7 +173,7 @@ function Standing({d, me, name, now}: {d: Duel; me: string | null; name: Name; n
   const head =
     st.outcome === 'win'
       ? me
-        ? 'Та яллаа!'
+        ? 'Чи яллаа!'
         : `${name(first)} яллаа`
       : st.outcome === 'lose'
         ? `${rivalName} яллаа`
@@ -190,7 +190,7 @@ function Standing({d, me, name, now}: {d: Duel; me: string | null; name: Name; n
   const wait =
     !st.outcome && me && myGo
       ? goEnd(myGo, now) === undefined
-        ? 'Таны оноо удахгүй тоологдоно.'
+        ? 'Оноо чинь удахгүй тоологдоно.'
         : d.p[other]
           ? `${rivalName} тоглож байна.`
           : `${rivalName} тоглоогүй, ${until(d.at + DUEL_OPEN, now)} үлдлээ.`
@@ -203,7 +203,7 @@ function Standing({d, me, name, now}: {d: Duel; me: string | null; name: Name; n
           {head}
         </p>
       )}
-      {st.forfeit && <p className="text-sm text-neutral-400">{st.outcome === 'win' ? `${rivalName} тоглоогүй.` : 'Та тоглоогүй.'}</p>}
+      {st.forfeit && <p className="text-sm text-neutral-400">{st.outcome === 'win' ? `${rivalName} тоглоогүй.` : 'Чи тоглоогүй.'}</p>}
       {wait && (
         <p className="text-sm text-neutral-300" data-duel-wait>
           {wait}
@@ -235,7 +235,7 @@ function DuelView({d, me, name, now}: {d: Duel; me: string | null; name: Name; n
         <ArrowLeft size={16} /> Тоглоомууд
       </Link>
       <section className="card mt-3 text-center">
-        <p className="type-sub">Тулаан</p>
+        <p className="type-sub">Duel</p>
         <h1 className="type-title mt-0.5">
           <GameIcon game={game.id} size={24} className="mr-1.5 inline-block align-[-0.15em] text-blue-300" />
           {game.title}

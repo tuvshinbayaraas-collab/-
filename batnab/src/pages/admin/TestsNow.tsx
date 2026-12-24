@@ -73,12 +73,12 @@ export default function TestsNow({data}: {data: AdminData}) {
                     <StudentName student={byUid.get(x.uid)!} sub={`${testInfo(x.test)!.title} • ${x.n}/${x.total} хариулсан • ${formatDuration(took(x))}`} />
                   </Link>
                   {x.out > 0 && (
-                    <span className="rounded-full bg-red-500/20 px-2 py-0.5 text-xs font-semibold text-red-300" title="Тестийн хуудаснаас гарсан. Өөр апп руу шилжсэн эсвэл хуудсаа хаасан.">
+                    <span className="rounded-full bg-red-500/20 px-2 py-0.5 text-xs font-semibold text-red-300" title="Өөр апп руу шилжсэн эсвэл хуудсаа хаасан.">
                       Одоо гадуур · {formatDuration(Math.max(0, now - x.out) / 1000)}
                     </span>
                   )}
                   {x.leaves > 0 ? (
-                    <span className="flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-300" title="Тест өгөх үеэр хуудаснаас гарсан тоо, нийт хугацаа. Сурагчид харагдахгүй.">
+                    <span className="flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-300" title="Хуудаснаас гарсан тоо, нийт хугацаа.">
                       <AlertTriangle size={12} className="shrink-0" /> {x.leaves} удаа гарсан{away >= 1000 ? ` · ${formatDuration(away / 1000)}` : ''}
                     </span>
                   ) : (
@@ -91,7 +91,7 @@ export default function TestsNow({data}: {data: AdminData}) {
           {stopped.length > 0 && (
             <div className={`rounded-2xl border border-dashed border-neutral-700 px-4 py-2.5 ${rows.length ? 'mt-2' : ''}`}>
               <p className="flex items-center gap-1.5 text-xs font-semibold text-neutral-400">
-                <CircleSlash size={13} className="shrink-0" /> Бодохоо больсон, 30 минутаас удаан гарсан. Хагас цагийн дараа эндээс алга болно
+                <CircleSlash size={13} className="shrink-0" /> 30 минутаас удаан гарсан
               </p>
               <ul className="mt-1.5 space-y-1 text-sm">
                 {stopped.map((x) => (
@@ -107,7 +107,7 @@ export default function TestsNow({data}: {data: AdminData}) {
               </ul>
             </div>
           )}
-          <p className="mt-1.5 text-xs text-neutral-500">Хуудаснаас гарсныг сурагчид харуулахгүйгээр тоолно. Дуусгасны дараа дүнгийн хамт харагдана.</p>
+          <p className="mt-1.5 text-xs text-neutral-500">Сурагчид энэ харагдахгүй.</p>
         </>
       )}
     </section>

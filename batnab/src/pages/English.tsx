@@ -126,7 +126,7 @@ export default function English() {
   const days = useDays(uid);
   const own = useStats(uid);
   if (!session.ready) return <Loading />;
-  if (!session.user) return <LockedNote text="Англи үгээ тэмдэглэж, quiz хийхийн тулд нэвтэрнэ үү." />;
+  if (!session.user) return <LockedNote />;
   if (!admin && (!session.profile || session.profile.disabled)) return <InactiveNote blocked={!!session.profile?.disabled} />;
   if ((!admin && !mine) || !cls || !learn || !days || !own || !uid) return <Loading />;
   const sets = [...(mine ?? []), ...cls];
@@ -234,7 +234,7 @@ function Play({uid, q, sets, learn, aims, back}: {uid: string; q: URLSearchParam
   if (failed)
     return (
       <CenterNote title="Үгсийг ачаалж чадсангүй">
-        <p>Интернэтээ шалгаад дахин оролдоно уу.</p>
+        <p>Интернэтээ шалгаад дахин оролдоорой.</p>
         <Link href={back} className="mt-3 inline-block text-blue-400 hover:underline">
           Буцах
         </Link>
@@ -519,7 +519,7 @@ function EssayCard({uid, learned}: {uid: string; learned: number}) {
         ✍️
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block font-semibold">«{level.name}» цол: зохион бичлэг</span>
+        <span className="block font-semibold">«{level.name}» цол: essay</span>
         <span className="block text-sm text-neutral-300">
           {level.at} үг сурлаа · {state}
         </span>
@@ -575,7 +575,7 @@ function AiPractice({uid, sets, learn, onClose}: {uid: string; sets: WordSet[]; 
     }
   };
   return (
-    <Sheet title="AI-тай дасгал" sub="Доорх бичвэрийг хуулаад Claude эсвэл өөр AI чатад буулгана." onClose={onClose}>
+    <Sheet title="AI-тай дасгал" sub="Доорхыг хуулаад AI чатад буулгана." onClose={onClose}>
       <div className="space-y-3 pb-2" data-ai>
         <div className="flex flex-wrap gap-1.5">
           {(
@@ -600,11 +600,11 @@ function AiPractice({uid, sets, learn, onClose}: {uid: string; sets: WordSet[]; 
         {words === null ? (
           <p className="text-sm text-neutral-400">Үгсийг ачаалж байна…</p>
         ) : !words.length ? (
-          <p className="text-sm text-neutral-400">Эхлээд хэдэн үг давтаарай. Давтаж буй үгсээр чинь дасгал бэлдэнэ.</p>
+          <p className="text-sm text-neutral-400">Эхлээд хэдэн үг давтаарай. Дасгалыг тэдгээрээс чинь бэлдэнэ.</p>
         ) : (
           <>
             <p className="text-xs text-neutral-400">
-              {words.length} үг, хамгийн их алдсан болон одоо сурч буй үгс чинь. Түвшин ойролцоогоор {levelFor(t.learned)}.
+              {words.length} үг: их алдсан, одоо сурч байгаа. Түвшин ойролцоогоор {levelFor(t.learned)}.
             </p>
             <textarea ref={box} readOnly value={prompt} rows={9} aria-label="AI-д өгөх бичвэр" className="w-full rounded-xl bg-neutral-950 px-3 py-2 font-mono text-xs leading-relaxed outline-none ring-1 ring-neutral-800" data-ai-prompt />
             <div className="flex flex-wrap items-center gap-2">
@@ -615,7 +615,7 @@ function AiPractice({uid, sets, learn, onClose}: {uid: string; sets: WordSet[]; 
                 Claude нээх <ExternalLink size={12} className="opacity-70" />
               </a>
             </div>
-            {copied === 'no' && <p className="text-xs text-amber-300">Хуулж чадсангүй. Бичвэрийг сонгосон, удаан дараад хуулна уу.</p>}
+            {copied === 'no' && <p className="text-xs text-amber-300">Хуулж чадсангүй. Сонгосон бичвэр дээр удаан дараад хуулаарай.</p>}
           </>
         )}
       </div>
@@ -650,7 +650,7 @@ function Notes({uid, admin, mine, cls, learn, words}: {uid: string; admin: boole
           <summary className="flex cursor-pointer list-none items-center gap-2 text-sm text-neutral-400 hover:text-neutral-200">
             <Archive size={16} /> Архив ({mine.filter((s) => s.archived).length}) <ChevronRight size={14} className="transition-transform group-open:rotate-90" />
           </summary>
-          <p className="mb-2 mt-1 text-xs text-neutral-500">Эндхийн үгс давталтад орсоор байна, шинэ үг нь гарахгүй.</p>
+          <p className="mb-2 mt-1 text-xs text-neutral-500">Давталт үргэлжилнэ, шинэ үг нь гарахгүй.</p>
           <SetList title="Архивласан" sets={mine.filter((s) => s.archived)} learn={learn} day={day} empty="" />
         </details>
       )}
@@ -679,7 +679,7 @@ function ExportAll({uid, sets, learn}: {uid: string; sets: WordSet[]; learn: Lea
       <button type="button" disabled={busy} onClick={go} className="flex items-center gap-1.5 rounded-full px-2.5 py-1 text-sm text-neutral-400 hover:bg-neutral-800 disabled:opacity-60" data-export>
         <Download size={15} /> {busy ? 'Бэлдэж байна…' : 'Бүх үгээ татаж авах (Excel)'}
       </button>
-      {err && <p className="px-2.5 text-sm text-red-400">Татаж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.</p>}
+      {err && <p className="px-2.5 text-sm text-red-400">Татаж чадсангүй. Интернэтээ шалгаад дахин оролдоорой.</p>}
     </div>
   );
 }
@@ -723,7 +723,7 @@ function WordSearch({uid, sets, learn}: {uid: string; sets: WordSet[]; learn: Le
       {t && (
         <ul className="divide-y divide-neutral-800 overflow-hidden rounded-2xl bg-neutral-900" data-found>
           {!words && !err && <li className="px-4 py-3 text-sm text-neutral-400">Хайж байна…</li>}
-          {err && <li className="px-4 py-3 text-sm text-red-400">Хайж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.</li>}
+          {err && <li className="px-4 py-3 text-sm text-red-400">Хайж чадсангүй. Интернэтээ шалгаад дахин оролдоорой.</li>}
           {found.slice(0, 30).map((w) => (
             <li key={w.set + w.id}>
               <Link href={setHref(w.set)} className="flex items-center gap-3 px-4 py-2.5 hover:bg-neutral-800">
@@ -752,11 +752,11 @@ function AimsSheet({uid, name, aims, onClose}: {uid: string; name: string; aims:
     onClose();
   };
   return (
-    <Sheet title="Өдрийн зорилго" sub="Өдөр бүр бага багаар давтах нь хамгийн сайн." onClose={onClose}>
+    <Sheet title="Өдрийн зорилго" sub="Өдөрт цөөнийг, гэхдээ өдөр бүр." onClose={onClose}>
       <div className="space-y-4" data-aims>
         <Chips label="Өдөрт хэдэн хариулт" items={[...GOALS].sort((a, b) => a - b).map((g) => [g, String(g)] as [number, string])} value={goal} onChange={setGoal} />
         <Chips label="Өдөрт хэдэн шинэ үг эхлэх" items={[...FRESH].sort((a, b) => a - b).map((g) => [g, String(g)] as [number, string])} value={fresh} onChange={setFresh} />
-        <p className="text-xs text-neutral-500">Шинэ үг олон авбал дараа нь давтах үг их болно. 10-аас эхлээрэй.</p>
+        <p className="text-xs text-neutral-500">Шинэ үг олон авбал давтлага нь их болно. 10-аас эхлээрэй.</p>
         <button type="button" onClick={save} className="w-full rounded-full bg-sky-500 py-2.5 font-semibold text-black hover:bg-sky-400" data-aims-save>
           Хадгалах
         </button>
@@ -852,9 +852,9 @@ function Board({uid, admin, mine, days}: {uid: string; admin: boolean; mine: Wor
         <details className="mt-2 text-sm" data-board-rules>
           <summary className="min-h-11 cursor-pointer py-3 text-sky-300 hover:text-sky-200">Дүрэм</summary>
           <ul className="mt-2 space-y-1 text-neutral-400">
-            <li>• Энэ улиралд «Сурсан» болсон үг бүр 1 оноо.</li>
-            <li>• 3 сарын эцэст эхний гурав медаль авна.</li>
-            <li>• Өөрийн тэмдэглэлдээ үг нэмсэн хүн л оролцоно.</li>
+            <li>• Сурсан үг бүр 1 оноо.</li>
+            <li>• Улирлын эцэст эхний гурав медаль авна.</li>
+            <li>• Өөрийн тэмдэглэлтэй хүн оролцоно.</li>
           </ul>
         </details>
       </section>
@@ -862,18 +862,18 @@ function Board({uid, admin, mine, days}: {uid: string; admin: boolean; mine: Wor
       {!admin &&
         (!own ? (
           <section className="rounded-2xl border border-dashed border-sky-500/40 p-4 text-center" data-board-join>
-            <p className="font-semibold">Тэмцээнд орохын тулд өөрийн тэмдэглэлд үг нэмээрэй</p>
+            <p className="font-semibold">Тэмцээнд орох бол өөрийн тэмдэглэлд үг нэмээрэй</p>
             <Link href="/english?tab=notes" className="mt-3 inline-flex min-h-11 items-center gap-2 rounded-full bg-sky-500 px-4 py-2 text-sm font-semibold text-black hover:bg-sky-400">
               <Plus size={16} /> Тэмдэглэл рүү
             </Link>
           </section>
         ) : takenOff ? (
           <section className="rounded-2xl bg-neutral-900 p-4 text-sm text-neutral-300" data-board-out>
-            Багш таныг энэ улирлын самбараас хассан.
+            Багш энэ улирлын самбараас хассан.
           </section>
         ) : off ? (
           <section className="rounded-2xl bg-neutral-900 p-4 text-sm text-neutral-300" data-board-off>
-            Та «Оноогоо leaderboard-д харуулах»-ыг унтраасан тул самбарт гарахгүй.{' '}
+            Оноогоо нуусан тул самбарт гарахгүй.{' '}
             {settings?.leaderboard && (
               <Link href="/settings" className="text-sky-300 hover:underline">
                 Тохиргоо
@@ -1014,7 +1014,7 @@ function TeacherTable({uid}: {uid: string}) {
               <th className="px-3 py-2 font-medium">Анги</th>
               <th className="px-3 py-2 text-right font-medium">Үг</th>
               <th className="px-3 py-2 text-right font-medium">Сурсан</th>
-              <th className="px-3 py-2 text-right font-medium">Цуваа</th>
+              <th className="px-3 py-2 text-right font-medium">Streak</th>
               <th className="px-3 py-2 font-medium">Сүүлд</th>
             </tr>
           </thead>
@@ -1050,11 +1050,11 @@ function SetList({title, sets, learn, day, admin, add, empty}: {title: string; s
     setErr('');
     try {
       const {id, saved} = add(name);
-      saved.catch(() => setErr('Үүсгэж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.'));
+      saved.catch(() => setErr('Үүсгэж чадсангүй. Интернэтээ шалгаад дахин оролдоорой.'));
       setName('');
       navigate(setHref(id));
     } catch {
-      setErr('Үүсгэж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.');
+      setErr('Үүсгэж чадсангүй. Интернэтээ шалгаад дахин оролдоорой.');
     } finally {
       setBusy(false);
     }
@@ -1169,7 +1169,7 @@ function SetView({uid, admin, set: s, sets, learn}: {uid: string; admin: boolean
     return f().then(
       () => true,
       () => {
-        setErr('Хадгалж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.');
+        setErr('Хадгалж чадсангүй. Интернэтээ шалгаад дахин оролдоорой.');
         return false;
       },
     );
@@ -1227,7 +1227,7 @@ function SetView({uid, admin, set: s, sets, learn}: {uid: string; admin: boolean
           <Switch on={s.published} onChange={(on) => act(() => publishSet(s.id, on))} className="px-4 py-3">
             <span className="min-w-0 flex-1">
               <span className="block font-medium">Сурагчдад нийтлэх</span>
-              <span className="block text-sm text-neutral-400">{s.published ? 'Сурагчид харж, quiz хийнэ.' : 'Одоогоор зөвхөн та харна.'}</span>
+              <span className="block text-sm text-neutral-400">{s.published ? 'Сурагчид харж, quiz хийнэ.' : 'Одоогоор зөвхөн багш харна.'}</span>
             </span>
           </Switch>
         </div>
@@ -1459,7 +1459,7 @@ function AddWord({words, onAdd, focus}: {words: Word[]; onAdd: (w: {en: string; 
   }, []);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!en.trim() || !mn.trim()) return setNote(!en.trim() ? 'Англи үгээ бичнэ үү.' : 'Монгол утгыг нь бичнэ үү.');
+    if (!en.trim() || !mn.trim()) return setNote(!en.trim() ? 'Англи үгээ бичээрэй.' : 'Монгол утгыг нь бичээрэй.');
     if (!/[A-Za-z]/.test(en)) return setNote('Англи үгийг латин үсгээр бичнэ.');
     if (words.some((w) => norm(w.en) === norm(en))) return setNote(`«${tidy(en)}» энэ тэмдэглэлд аль хэдийн байна.`);
     if (words.length >= MAX_WORDS) return setNote(`Нэг тэмдэглэлд ${MAX_WORDS} хүртэл үг. Шинэ тэмдэглэл үүсгээрэй.`);
@@ -1900,7 +1900,7 @@ function Quiz({uid, everyWord, learn, mode, back, next, today: isToday}: {uid: s
   if (!qs.length)
     return (
       <CenterNote title={isToday ? 'Өнөөдрийн давталт дууссан' : 'Асуух үг алга'} icon={<Check size={36} />}>
-        <p>{isToday ? 'Давтах ёстой үгээ бүгдийг давтлаа. Маргааш дахин ороорой.' : 'Сонгосон тэмдэглэлд одоогоор асуух үг алга.'}</p>
+        <p>{isToday ? 'Өнөөдрийн үгээ бүгдийг давтлаа.' : 'Сонгосон тэмдэглэлд асуух үг алга.'}</p>
         <Link href={back} className="mt-3 inline-block text-blue-400 hover:underline">
           Буцах
         </Link>
@@ -1978,7 +1978,7 @@ function Quiz({uid, everyWord, learn, mode, back, next, today: isToday}: {uid: s
               </b>{' '}
               — {w.mn}
             </p>
-            <div role="group" aria-label="Таны өгүүлбэр" className="flex min-h-12 w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-dashed border-neutral-700 p-2" data-order-placed>
+            <div role="group" aria-label="Чиний өгүүлбэр" className="flex min-h-12 w-full flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-dashed border-neutral-700 p-2" data-order-placed>
               {placed.map((k) => (
                 <button
                   key={k}
@@ -2041,7 +2041,7 @@ function Quiz({uid, everyWord, learn, mode, back, next, today: isToday}: {uid: s
           )}
           {empty && (
             <p role="status" className="w-full text-sm text-amber-300">
-              Хариугаа бичнэ үү.
+              Хариугаа бичээрэй.
             </p>
           )}
         </form>
@@ -2301,7 +2301,7 @@ function Progress({sets, learn, days}: {sets: WordSet[]; learn: Learn; days: Day
   const tiles: [string, string | number, string?][] = [
     ['Сурсан', t.learned, `${t.words} үгээс`],
     ['Цээжилсэн', t.mastered, 'хагас жил санасан'],
-    ['Цуваа', run, `дээд нь ${best} өдөр`],
+    ['Streak', run, `дээд нь ${best} өдөр`],
     ['Зөв', `${acc}%`, `${t.answers} хариулт`],
   ];
   return (

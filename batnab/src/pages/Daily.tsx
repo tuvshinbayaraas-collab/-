@@ -128,8 +128,8 @@ export default function Daily() {
   }, [finished, session.live, stats, saved]);
 
   if (!session.ready) return <Loading />;
-  if (!session.user) return <LockedNote text="Өдрийн дасгал хийхийн тулд нэвтэрнэ үү." />;
-  if (!uid) return session.admin ? <p className="py-24 text-center text-neutral-400">Өдрийн дасгал сурагчдад зориулагдсан.</p> : <InactiveNote blocked={!!session.profile?.disabled} />;
+  if (!session.user) return <LockedNote />;
+  if (!uid) return session.admin ? <p className="py-24 text-center text-neutral-400">Энэ хуудас сурагчдынх.</p> : <InactiveNote blocked={!!session.profile?.disabled} />;
   const ready = !!saved && !!topics && !!mistakes && !!progress;
   const streak = liveStreak(stats);
   const total = saved?.items.length ?? 0;
@@ -142,7 +142,7 @@ export default function Daily() {
         side={
           <>
             {stats && (
-              <button type="button" onClick={() => setBest((v) => !v)} aria-expanded={best} aria-label={`Цуваа ${streak} өдөр. Дэлгэрэнгүй`} className="hit flex items-center gap-1 text-xl font-bold tabular-nums text-orange-300">
+              <button type="button" onClick={() => setBest((v) => !v)} aria-expanded={best} aria-label={`Streak ${streak} өдөр. Дэлгэрэнгүй`} className="hit flex items-center gap-1 text-xl font-bold tabular-nums text-orange-300">
                 <Flame size={20} /> {streak}
               </button>
             )}
@@ -157,16 +157,16 @@ export default function Daily() {
       {total > 0 && <Track value={doneCount} total={total} tone="orange" label="Өнөөдрийн дасгалын явц" />}
       {best && stats && (
         <p className="mt-2 text-sm text-neutral-300">
-          Хамгийн их: {stats.best ?? 0} өдөр. Долоо хоногт нэг өдөр алгасахад цуваа тасрахгүй{nextRest(stats) ? ` (дараагийнх: ${nextRest(stats)!.slice(5).replace('-', '.')})` : ''}.
+          Хамгийн урт нь {stats.best ?? 0} өдөр. Долоо хоногт нэг өдөр амарч болно{nextRest(stats) ? ` (дараагийнх ${nextRest(stats)!.slice(5).replace('-', '.')})` : ''}.
         </p>
       )}
-      {total > 0 && doneCount === 0 && <p className="type-sub mt-2">{rested(stats) ? 'Өчигдөр амарсан. ' : ''}Өнөөдөр {total} бодлого. Дуусгавал цуваа нэмэгдэнэ.</p>}
+      {total > 0 && doneCount === 0 && <p className="type-sub mt-2">{rested(stats) ? 'Өчигдөр амарсан. ' : ''}Өнөөдөр {total} бодлого.</p>}
 
       {!ready ? (
         <Loading small what="Бодлогуудыг ачаалж байна…" />
       ) : !saved.items.length ? (
         <div className="card mt-4 py-8 text-center text-neutral-400">
-          Өнөөдөр дасгал алга. Сэдэв нээгдээгүй, алдааны дэвтэр хоосон.{' '}
+          Өнөөдөр дасгал алга.{' '}
           <Link href="/" className="hit text-blue-400 hover:underline">
             Тест өгөх
           </Link>
@@ -220,7 +220,7 @@ export default function Daily() {
           {finished ? (
             <div className="mt-4 space-y-3" data-daily-end>
               <ResultCard perfect="exam" id={`daily-${uid}-${day}`}>
-                <p className="text-lg font-bold">Өнөөдрийн дасгал дууслаа. Маргааш дахиад ирээрэй.</p>
+                <p className="text-lg font-bold">Өнөөдрийнх дууслаа. Маргааш шинэ нь гарна.</p>
                 <ClassGoalNote uid={uid} cls={session.profile?.class} />
                 <AyanNote uid={uid} classId={session.profile?.class} day />
               </ResultCard>

@@ -176,7 +176,7 @@ achieve|хүрэх, амжилт гаргах|You can achieve your goals with ha
   },
   {
     id: 'linking',
-    title: 'Холбох үг (зохион бичлэгт)',
+    title: 'Холбох үг (essay-д)',
     words: `firstly|нэгдүгээрт|Firstly, I want to talk about my school.
 secondly|хоёрдугаарт|Secondly, sport keeps us healthy.
 finally|эцэст нь|Finally, we should help each other.
@@ -1040,7 +1040,7 @@ cut down on|багасгах|I'm cutting down on sugar.`,
   },
   {
     id: 'academic',
-    title: 'Эрдмийн үг (ЭЕШ, зохион бичлэг)',
+    title: 'Эрдмийн үг (ЭЕШ, essay)',
     words: `interpret|тайлбарлах|How do you interpret this graph?
 compare|харьцуулах|Compare city life with country life.
 contrast|эсрэгцүүлэх|Contrast the two opinions.

@@ -50,7 +50,7 @@ export default function OcrDialog({image, actions, onClose}: {image: string | Bl
   };
 
   return (
-    <Sheet title="Зургаас бичвэр гаргах" sub="Зураг дээрх бичвэрийг уншаад засах боломжтой бичвэр болгоно." onClose={onClose} wide>
+    <Sheet title="Зургаас бичвэр гаргах" sub="Зургийн бичвэрийг засдаг бичвэр болгоно." onClose={onClose} wide>
       <div className="grid gap-4 md:grid-cols-2">
         <button type="button" onClick={() => setZoom(true)} className="block max-h-[40vh] overflow-hidden rounded-xl bg-white md:max-h-[60vh]" aria-label="Зургийг томоор харах">
           <img src={url} alt="" className="mx-auto max-h-[40vh] w-auto max-w-full object-contain md:max-h-[60vh]" />
@@ -71,7 +71,7 @@ export default function OcrDialog({image, actions, onClose}: {image: string | Bl
               <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-neutral-800">
                 <div className="bar h-full rounded-full bg-violet-400" style={{transform: `translateX(${Math.round(progress.p * 100) - 100}%)`}} />
               </div>
-              <p className="mt-3 text-xs text-neutral-500">Анх удаа хэлний өгөгдлийг (≈4 MB) татна, дараагийн удаа шууд эхэлнэ.</p>
+              <p className="mt-3 text-xs text-neutral-500">Анх удаа 4 MB орчим юм татна.</p>
             </div>
           ) : (
             <>
@@ -80,7 +80,7 @@ export default function OcrDialog({image, actions, onClose}: {image: string | Bl
                 onChange={(e) => setText(e.target.value)}
                 rows={12}
                 aria-label="Уншсан бичвэр"
-                placeholder="Бичвэр олдсонгүй. Зураг тод, бичвэр нь хэвтээ байгаа эсэхийг шалгана уу."
+                placeholder="Бичвэр олдсонгүй. Тод, тэгш зураг хэрэгтэй."
                 className="w-full resize-y rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm leading-relaxed outline-none focus:border-blue-500"
               />
               <p className="mt-1 text-xs text-amber-200/80">Үсэг, тоо, томьёог зурагтай тулгаж засна уу. Томьёог $…$ дотор бичнэ: $x^2$, $\frac{"{1}{2}"}$.</p>

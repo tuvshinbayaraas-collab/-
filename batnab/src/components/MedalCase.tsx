@@ -13,18 +13,18 @@ const KINDS: [MedalKind | 'all', string][] = [
   ['english', 'Англи хэл'],
 ];
 /** What a kind of medal is called on its card. */
-export const KIND_NAMES: Record<MedalKind, string> = {test: 'Тестийн медаль', order: 'Шилдэгийн одон', game: 'Тоглоомын медаль', english: 'Англи хэлний медаль'};
+export const KIND_NAMES: Record<MedalKind, string> = {test: 'Тестийн медаль', order: 'Одон', game: 'Тоглоомын медаль', english: 'Англи хэлний медаль'};
 /** How many show before «Бүгдийг харах» (unless the page asks for fewer). */
 const FIRST = 6;
 
 /** How a medal is won, in a sentence, for its card. */
 export function howWon(m: Medal) {
   if (m.english)
-    return `${seasonOf(m.week).of} улиралд ${m.score} англи үг сурч ${m.place}-р байр. 3 сар тутам эхний гурав медаль авдаг.`;
-  if (m.game) return `14 хоногийн шилдэг оноогоор ${m.place}-р байр. Тоглоом бүрийн эхний гурав 14 хоног тутам медаль авдаг.`;
-  if (m.top) return `Долоо хоногт өгсөн тест бүрийн хамгийн сайн оноог нэмээд ${m.place}-р байр. Шилдэг оноогоор эхний гурав одон авдаг.`;
+    return `${seasonOf(m.week).of} улиралд ${m.score} англи үг сурч ${m.place}-р байр.`;
+  if (m.game) return `14 хоногийн шилдэг оноогоор ${m.place}-р байр.`;
+  if (m.top) return `Долоо хоногийн тест бүрийн шилдэг оноог нэмээд ${m.place}-р байр.`;
   const week = m.round ? `${animalOf(m.round)[1]} долоо хоног (№${m.round}). ` : '';
-  return `${week}Тест бүрийн долоо хоногийн эхний гурав медаль авдаг.`;
+  return `${week}Тестийн долоо хоногийн эхний гуравт орсон.`;
 }
 
 /**

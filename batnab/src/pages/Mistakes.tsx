@@ -48,8 +48,8 @@ export default function Mistakes() {
   const keys = useKeys(testIds);
 
   if (!session.ready) return <Loading />;
-  if (!session.user) return <LockedNote text="Алдааны дэвтрээ харахын тулд нэвтэрнэ үү." />;
-  if (!uid) return session.admin ? <p className="py-24 text-center text-neutral-400">Алдааны дэвтэр сурагчдад зориулагдсан.</p> : <InactiveNote blocked={!!session.profile?.disabled} />;
+  if (!session.user) return <LockedNote />;
+  if (!uid) return session.admin ? <p className="py-24 text-center text-neutral-400">Энэ хуудас сурагчдынх.</p> : <InactiveNote blocked={!!session.profile?.disabled} />;
   // Until the notebook and topics are read, the page's frame shows and only the list waits.
   const ready = !!mistakes && !!topics;
   const ms = mistakes ?? [];
@@ -223,7 +223,7 @@ export default function Mistakes() {
       {ready && (tab === 'learned' || tab === 'notes') && (
         <div className="mt-5 space-y-3">
           {tab === 'learned' && learnedCount > learned.length && !topic && (
-            <p className="text-xs text-neutral-500">Өмнө нь сурсан {learnedCount - learned.length} бодлого энд харагдахгүй. Тэр үед сурсан бодлогыг дэвтрээс хасдаг байсан.</p>
+            <p className="text-xs text-neutral-500">Хуучин сурсан {learnedCount - learned.length} бодлого энд гарахгүй.</p>
           )}
           {(tab === 'learned' ? learned : notes).map((m) => (
             <div key={m.id} className="rounded-2xl bg-neutral-900">

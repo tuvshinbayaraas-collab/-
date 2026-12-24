@@ -24,7 +24,7 @@ export default function AgentAutoStart() {
       await saveDispatchKey(key);
       setKey('');
       setChange(false);
-      setSaid({ok: true, text: 'Хадгаллаа. Шалгахын тулд Agent-ийг нэг удаа эхлүүллээ: одоо хуудас илгээх бүрт өөрөө эхэлнэ.'});
+      setSaid({ok: true, text: 'Хадгаллаа. Одоо хуудас илгээх бүрт Agent өөрөө эхэлнэ.'});
     } catch (e) {
       setSaid({ok: false, text: (e as Error).message});
     }
@@ -60,7 +60,7 @@ export default function AgentAutoStart() {
       {on ? (
         <>
           <p className="mt-1 text-sm text-neutral-300">
-            Хуудас илгээх бүрт Agent өөрөө тэр даруй эхэлнэ. Хэд хэдэн хуудас илгээвэл нэгийг дуусгаад дараагийнхаа руу шууд орно.
+            Хуудас илгээх бүрт Agent шууд эхэлнэ.
             {on.at > 0 && <span className="text-neutral-500"> Түлхүүр {dayLabel(on.at)} хадгалсан.</span>}
           </p>
           {change ? (
@@ -72,7 +72,7 @@ export default function AgentAutoStart() {
               </button>
               <button
                 type="button"
-                onClick={() => confirm('Түлхүүрийг устгах уу? Agent дахиад GitHub-ийн хуваарийг (заримдаа хэдэн цаг) хүлээнэ.') && void removeDispatchKey()}
+                onClick={() => confirm('Түлхүүрийг устгах уу? Agent GitHub-ийн хуваарийг хүлээдэг болно, заримдаа хэдэн цаг.') && void removeDispatchKey()}
                 className="rounded-full px-4 py-1.5 text-sm text-neutral-400 hover:bg-neutral-800 hover:text-red-300"
               >
                 Устгах
@@ -83,8 +83,7 @@ export default function AgentAutoStart() {
       ) : (
         <>
           <p className="mt-1 text-sm text-neutral-400">
-            Одоо Agent GitHub-ийн хуваариар эхэлдэг ч тэр нь заримдаа хэдэн цагаар хоцордог. GitHub дээр нэг түлхүүр үүсгэж энд хадгалбал хуудас илгээх бүрт
-            Agent өөрөө тэр даруй эхэлнэ.
+            GitHub-ийн хуваарь заримдаа хэдэн цагаар хоцордог. Энд түлхүүр хадгалбал хуудас илгээмэгц эхэлнэ.
           </p>
           <details className="group mt-2 text-sm text-neutral-400" open>
             <summary className="flex cursor-pointer list-none items-center gap-1 font-medium text-neutral-200">
@@ -115,7 +114,7 @@ export default function AgentAutoStart() {
                 Доод талын «Generate token» дараад гарч ирсэн <code className={code}>github_pat_</code>-аар эхэлсэн түлхүүрийг хуулж энд хадгална.
               </li>
             </ol>
-            <p className="mt-2">Энэ түлхүүр зөвхөн энэ репогийн GitHub Actions-ийг ажиллуулж чадна: сайтын кодыг өөрчлөхгүй, нууц үгэнд хүрэхгүй. Сайтад зөвхөн та харна.</p>
+            <p className="mt-2">Түлхүүр зөвхөн энэ репогийн GitHub Actions-ийг ажиллуулна. Сайтад зөвхөн та харна.</p>
           </details>
           {form}
         </>

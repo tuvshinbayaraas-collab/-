@@ -44,8 +44,8 @@ export default function AppNudge() {
     <div className="card mt-4 flex items-start gap-3 p-3 sm:p-4" role="region" aria-label="Апп суулгах" data-app-nudge>
       <img src={appIcon} alt="" className="h-11 w-11 shrink-0 rounded-xl" />
       <div className="min-w-0 flex-1">
-        <p className="font-semibold leading-snug">{p === 'ios' ? 'Batnab-г нүүр дэлгэцэд нэмэх үү?' : 'Batnab-г апп болгож суулгах уу?'}</p>
-        <p className="text-sm text-neutral-300">Дараа нь нүүр дэлгэцээс шууд нээнэ.</p>
+        <p className="font-semibold leading-snug">{p === 'ios' ? 'Batnab-г нүүр дэлгэцэд нэмэх үү?' : 'Batnab-г апп болгох уу?'}</p>
+        <p className="text-sm text-neutral-300">Нүүр дэлгэцээс шууд нээгдэнэ.</p>
         <button
           type="button"
           onClick={() => {

@@ -97,7 +97,7 @@ export default function Sprint({play}: {play: Play}) {
               <span className="line-through opacity-60">{typed.replace('-', '−')}</span> <span className="text-green-300">{String(shown.answer).replace('-', '−')}</span>
             </>
           ) : (
-            typed.replace('-', '−') || <span className={ask ? 'text-xl text-amber-300' : 'text-neutral-600'}>{ask ? 'Хариугаа бичнэ үү' : '?'}</span>
+            typed.replace('-', '−') || <span className={ask ? 'text-xl text-amber-300' : 'text-neutral-600'}>{ask ? 'Хариугаа бич' : '?'}</span>
           )}
         </Fit>
       </div>

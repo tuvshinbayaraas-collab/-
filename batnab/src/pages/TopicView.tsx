@@ -135,7 +135,7 @@ export default function TopicView({id}: {id: string}) {
   }, [missedBefore]);
 
   if (!session.ready) return <Loading />;
-  if (!session.user) return <LockedNote text="Сэдвийг үзэхийн тулд нэвтэрнэ үү." />;
+  if (!session.user) return <LockedNote />;
   if (!session.admin && (!session.profile || session.profile.disabled)) return <InactiveNote blocked={!!session.profile?.disabled} />;
 
   // The teacher came from the topic's results to show this problem to the class: back there, to the same problem.
@@ -424,7 +424,7 @@ export default function TopicView({id}: {id: string}) {
             )}
           </section>
         )}
-        {!t.lesson.length && !t.problems.length && <p className="mt-8 rounded-2xl bg-neutral-900 p-6 text-center text-neutral-400">Энэ сэдэвт одоогоор агуулга алга.</p>}
+        {!t.lesson.length && !t.problems.length && <p className="mt-8 rounded-2xl bg-neutral-900 p-6 text-center text-neutral-400">Энэ сэдэв одоогоор хоосон.</p>}
       </div>
       {buddyOn && (
         <Suspense fallback={null}>

@@ -68,7 +68,7 @@ export default function LearnImport({info, keyString}: {info: TestInfo; keyStrin
       <h2 className="flex items-center gap-2 text-lg font-semibold">
         <BookOpenCheck size={18} /> {info.title} · бодолт
       </h2>
-      <p className="mt-1 text-sm text-neutral-400">Бодлого бүрийн бодолт «Сурах» хэсэгт гарна. Сурагч энэ тестийг өгсний дараа харна.</p>
+      <p className="mt-1 text-sm text-neutral-400">Сурагч тестээ өгсний дараа «Сурах» хэсгээс харна.</p>
       <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
         {index === null ? (
           <span className="text-neutral-400">Ачаалж байна…</span>

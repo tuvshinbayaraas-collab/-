@@ -64,7 +64,7 @@ export default function SkillBreakdown({
           );
         })}
       </ul>
-      {onPick && <p className="mt-2 text-xs text-neutral-500">Сэдэв дээр дарж тэр сэдэвт алдсан бодлогуудаа харна.</p>}
+      {onPick && <p className="mt-2 text-xs text-neutral-500">Сэдэв дээр дарвал алдсан бодлого нь гарна.</p>}
     </>
   );
   return (

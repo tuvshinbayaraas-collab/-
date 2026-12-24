@@ -26,7 +26,7 @@ export default function Topics() {
   const classes = useClasses();
   const [more, setMore] = useState(false);
   if (!session.ready) return <Loading />;
-  if (!session.user) return <LockedNote text="Сэдвүүдийг үзэхийн тулд нэвтэрнэ үү." />;
+  if (!session.user) return <LockedNote />;
   if (!session.admin && (!session.profile || session.profile.disabled)) return <InactiveNote blocked={!!session.profile?.disabled} />;
 
   // (A student's first time on a device: the order isn't known before the answers, so the list waits for them.)
@@ -110,12 +110,12 @@ export default function Topics() {
           </>
         }
       />
-      {session.admin && <p className="type-sub mt-1">Сурагчид ингэж харна. Засах бол багшийн самбарын Сэдэв хэсэгт орно.</p>}
+      {session.admin && <p className="type-sub mt-1">Сурагчид ингэж харна.</p>}
 
       {!shown ? (
         <Loading small what="Сэдвүүдийг ачаалж байна…" />
       ) : !shown.length ? (
-        <p className="card type-sub mt-4 text-center">Багш одоогоор сэдэв оруулаагүй байна.</p>
+        <p className="card type-sub mt-4 text-center">Одоогоор сэдэв алга.</p>
       ) : (
         <>
           {open.length > 0 ? (

@@ -34,7 +34,7 @@ export default function People() {
   const [q, setQ] = useState('');
   const [scope, setScope] = useState<Scope | null>(null);
 
-  if (session.ready && !session.user) return <LockedNote text="Сурагчдыг харахын тулд нэвтэрнэ үү." />;
+  if (session.ready && !session.user) return <LockedNote />;
   if (session.ready && !allowed) return <InactiveNote blocked={!!session.profile?.disabled} />;
   if (!allowed || !people || !classes) return <Loading />;
 
@@ -63,7 +63,6 @@ export default function People() {
         </span>
         <div className="min-w-0">
           <h1 className="text-xl font-bold leading-tight">Сурагчид</h1>
-          <p className="text-sm text-neutral-400">Сурагч хайж, профайлыг нь үзээрэй</p>
         </div>
       </header>
 
@@ -73,8 +72,8 @@ export default function People() {
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Нэр эсвэл @хочоор хайх"
-          aria-label="Нэр эсвэл @хочоор хайх"
+          placeholder="Нэр эсвэл nickname-ээр хайх"
+          aria-label="Нэр эсвэл nickname-ээр хайх"
           className="w-full rounded-full border border-neutral-700 bg-neutral-950 py-2.5 pl-10 pr-10 outline-none focus:border-blue-500 [&::-webkit-search-cancel-button]:hidden"
         />
         {q && (
@@ -109,7 +108,7 @@ export default function People() {
       {!list.length ? (
         <div className="mt-4 rounded-2xl bg-neutral-900 p-6 text-center">
           <p className="font-medium">{words ? 'Сурагч олдсонгүй' : 'Одоогоор энд сурагч алга'}</p>
-          {words && <p className="mt-1 text-sm text-neutral-400">«{q.trim()}» гэсэн нэр, хоч алга.</p>}
+          {words && <p className="mt-1 text-sm text-neutral-400">«{q.trim()}» гэсэн нэр, nickname алга.</p>}
           {words && (
             <div className="mt-3 flex flex-wrap justify-center gap-2">
               <button type="button" onClick={() => setQ('')} className="rounded-full bg-neutral-800 px-4 py-1.5 text-sm font-medium hover:bg-neutral-700">

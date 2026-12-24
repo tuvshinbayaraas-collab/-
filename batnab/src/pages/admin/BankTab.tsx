@@ -92,8 +92,7 @@ export default function BankTab() {
           <Library size={18} className="text-amber-300" /> Бодлогын сан
         </h2>
         <p className="mt-1 text-sm text-neutral-400">
-          Бодлогоо хавтсаар хадгална. Хавтас дотор хавтас үүсгэж болно. Бодлогыг номын хуудасны зураг эсвэл PDF-ээс оруулна. Сэдэв засахдаа «Сангаас нэмэх» дарж
-          сэдэвт нэмнэ. Хавтсаа «Нийтлэх» бол сурагчид «Бодлогын сан»-аас харж, бодлогуудыг нь бодно. Нийтлээгүй хавтсыг зөвхөн та харна.
+          Бодлогоо хавтсаар хадгална. Нийтэлсэн хавтсыг сурагчид «Бодлогын сан»-аас бодно. Сэдэвт нэмэхдээ «Сангаас нэмэх» дарна.
         </p>
       </section>
       <BankPath folders={folders} at={at} onGo={go} />
@@ -196,7 +195,7 @@ function Publish({folder, folders, problems}: {folder: BankFolder; folders: Bank
       <p className="min-w-0 flex-1 text-sm">
         {folder.published ? (
           <>
-            <span className="font-semibold text-green-200">Нийтэлсэн.</span> <span className="text-neutral-300">Сурагчид «Бодлогын сан»-аас энэ хавтасны бодлогуудыг харж, бодно.</span>
+            <span className="font-semibold text-green-200">Нийтэлсэн.</span> <span className="text-neutral-300">Сурагчид «Бодлогын сан»-аас бодно.</span>
           </>
         ) : (
           <>
@@ -205,7 +204,7 @@ function Publish({folder, folders, problems}: {folder: BankFolder; folders: Bank
         )}
         {folder.published && closedAbove.length > 0 && (
           <span className="mt-1 block text-amber-200">
-            Дээрх «{closedAbove.map((f) => f.name).join(' › ')}» хавтас нийтлэгдээгүй тул сурагчид энэ хавтас руу орж чадахгүй.{' '}
+            Дээрх «{closedAbove.map((f) => f.name).join(' › ')}» хавтас нийтлэгдээгүй тул сурагчид энд орж чадахгүй.{' '}
             <button type="button" onClick={openAbove} disabled={busy} className="font-semibold text-amber-100 underline disabled:opacity-60" data-open-above>
               {closedAbove.length > 1 ? 'Тэднийг ч нийтлэх' : 'Түүнийг ч нийтлэх'}
             </button>
@@ -249,7 +248,7 @@ function Folders({at, folders, problems}: {at: string; folders: BankFolder[]; pr
   return (
     <section className="space-y-2">
       {(kids.length > 0 || !at) && <h3 className="text-sm font-semibold text-neutral-300">Хавтсууд</h3>}
-      {!at && !kids.length && <p className="text-sm text-neutral-400">Одоогоор хавтас алга. Эхлээд хавтас үүсгэнэ үү. Жишээ нь «Алгебр» эсвэл «9-р анги».</p>}
+      {!at && !kids.length && <p className="text-sm text-neutral-400">Хавтас алга. Жишээ нь «Алгебр» эсвэл «9-р анги» гэж үүсгэнэ.</p>}
       {kids.length > 0 && (
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
           {kids.map((f) => (
@@ -324,8 +323,7 @@ function ExamMaker({folders, at, onClose}: {folders: BankFolder[]; at: string; o
   return (
     <div className="space-y-2 rounded-2xl bg-neutral-900 p-4" data-exam-form>
       <p className="text-sm text-neutral-300">
-        Он, хувилбараа сонгоод PDF-ээ оруулах «ЭЕШ {year} · {VARIANTS[v]} хувилбар» хавтсаа нээнэ (байхгүй бол үүснэ). Нэрэндээ он, хувилбартай хавтсуудыг («ЭШ-2025-Математик-А-хувилбар» гэх мэт) сурагчид
-        хүснэгтээр харна.
+        Он, хувилбараа сонгоод PDF-ээ оруулах «ЭЕШ {year} · {VARIANTS[v]} хувилбар» хавтсаа нээнэ, байхгүй бол үүснэ. Он, хувилбартай хавтсыг сурагчид хүснэгтээр харна.
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <select aria-label="Он" value={year} onChange={(e) => setYear(e.target.value)} className={select}>
@@ -424,7 +422,7 @@ function FolderProblems({folder, folders, list, stats}: {folder: BankFolder; fol
         <AgentSplitButton target={{folder: folder.id, title: folder.name}} className={add} />
       </div>
       <p className="text-xs text-neutral-500">
-        Номын хуудасны зураг эсвэл PDF оруулна. «Зургаас бодлогууд» нь энэ төхөөрөмж дээр хуваана. «Agent-аар хуваах» нь Claude-аар уншуулна, хэдэн минутын дараа энд гарна.
+        «Зургаас бодлогууд» энэ төхөөрөмж дээр хуваана. «Agent-аар хуваах» нь Claude-аар уншуулна, хэдэн минут болно.
       </p>
       <input
         ref={pagesRef}

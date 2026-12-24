@@ -33,10 +33,10 @@ export default class ErrorBoundary extends Component<{children: ReactNode; reset
     const [title, text] = reloading
       ? ['Сайт шинэчлэгдсэн байна', 'Шинэ хувилбарыг ачаалж байна…']
       : !navigator.onLine
-        ? ['Интернэт холболт алга', 'Холбогдоод дахин ачаална уу.']
+        ? ['Интернэт алга', 'Холбогдоод дахин ачаалаарай.']
         : isChunkError(error)
-          ? ['Хуудсыг ачаалж чадсангүй', 'Дахин ачаалаад үзнэ үү.']
-          : ['Алдаа гарлаа', 'Хуудсыг дахин ачаалаад үзнэ үү.'];
+          ? ['Хуудсыг ачаалж чадсангүй', 'Дахин ачаалаад үзээрэй.']
+          : ['Алдаа гарлаа', 'Хуудсаа дахин ачаалаад үзээрэй.'];
     return (
       <div className="flex flex-col items-center px-4 py-24 text-center">
         <p className="text-lg font-semibold">{title}</p>

@@ -27,9 +27,9 @@ export default function Loading({what = 'Ачаалж байна…', small, ret
     };
   }, []);
   const why = !online
-    ? 'Интернэт алга байна. Холбогдмогц үргэлжилнэ.'
+    ? 'Интернэт алга. Холбогдохоор үргэлжилнэ.'
     : !db
-      ? 'Сервертэй холбогдож чадахгүй байна.'
+      ? 'Сервер хариу өгөхгүй байна.'
       : 'Интернэтээ шалгаарай.';
   return (
     <div role="status" aria-live="polite" className={`mx-auto flex max-w-sm flex-col items-center text-center ${small ? 'py-10' : 'py-24'}`}>

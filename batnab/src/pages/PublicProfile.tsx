@@ -1,11 +1,12 @@
-import type {ReactNode} from 'react';
-import {ArrowLeft, Crown, EyeOff, Pencil, Trophy} from 'lucide-react';
+import {useState, type ReactNode} from 'react';
+import {ArrowLeft, Crown, EyeOff, Pencil, Swords, Trophy} from 'lucide-react';
 import Avatar from '../components/Avatar';
 import ProfileBanner, {BANNER_SHAPE} from '../components/ProfileBanner';
 import {ProfileCard} from '../components/ProfileCard';
 import {LooksName} from '../components/Looks';
 import Achievements, {ProfileTags} from '../components/Showcase';
 import {useEarned} from '../components/Badges';
+import {ChallengeSheet} from '../components/Duels';
 import {CenterNote, LockedNote} from '../components/Notices';
 import {overall, PLACES, percentOf, ranking, usePics, useWeekBoard, type Medal} from '../lib/leaderboard';
 import {useMedals} from '../lib/medals';
@@ -18,6 +19,7 @@ import {Link} from '../lib/router';
 import {dayLabel} from '../lib/time';
 import {useSession, type Profile} from '../lib/session';
 import {useSettings} from '../lib/settings';
+import {liveStreak, useStats, useStreakOf} from '../lib/stats';
 import {TESTS, testInfo} from '../tests';
 import Loading from '../components/Loading';
 
@@ -67,6 +69,11 @@ export default function PublicProfile({uid, self}: {uid: string; self?: Self}) {
   // The games' medals while the games are open (their own, always).
   const gm = allowed && (!!settings?.games || !!self);
   const medals = useMedals(uid, lb || !!self, gm);
+  // The streak going on: their own from what the page has, another's while they are in the directory.
+  const own = useStats(self ? uid : undefined);
+  const theirs = useStreakOf(self || !person ? undefined : uid);
+  const streak = self ? liveStreak(own) : theirs;
+  const [duel, setDuel] = useState(false);
 
   if (session.ready && !session.user) return <LockedNote />;
   // (Their own doesn't wait for the settings, the leaderboard or the medals: they come in their places.)
@@ -86,7 +93,7 @@ export default function PublicProfile({uid, self}: {uid: string; self?: Self}) {
   if (!person && !places.length)
     return (
       <CenterNote title="Профайл олдсонгүй">
-        <p className="text-sm text-neutral-400">Энэ сурагч профайлаа нуусан эсвэл одоогоор байхгүй байна.</p>
+        <p className="text-sm text-neutral-400">Нуусан эсвэл байхгүй болсон байна.</p>
         <Link href="/people" className="hit mt-3 inline-block text-blue-400 hover:underline">
           Сурагчид
         </Link>
@@ -101,6 +108,8 @@ export default function PublicProfile({uid, self}: {uid: string; self?: Self}) {
   const className = cls ? classes?.find((c) => c.id === cls)?.name : undefined;
   const mine = uid === session.user?.uid;
   const leader = top === 1;
+  // A classmate can be invited to a duel from here, while the games are open.
+  const rival = !self && !mine && !session.admin && !!settings?.games && !!cls && cls === myClass && !!roster?.[uid];
 
   return (
     <div className="mx-auto max-w-xl space-y-4 py-4 sm:py-6">
@@ -138,14 +147,21 @@ export default function PublicProfile({uid, self}: {uid: string; self?: Self}) {
         }
       >
         <div className="relative px-4 pb-5 sm:px-5">
-          <span className={`profile-ring relative -mt-14 inline-block rounded-full p-1.5 sm:-mt-16 ${leader ? 'ring-4 ring-amber-400' : ''}`}>
-            <Avatar
-              name={publicName.replace(/^@/, '')}
-              photo={self ? self.profile.photo : pics[uid]?.photo}
-              frame={self ? self.profile.frame : (pics[uid]?.frame ?? person?.frame)}
-              size={104}
-            />
-          </span>
+          <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
+            <span className={`profile-ring relative -mt-14 inline-block rounded-full p-1.5 sm:-mt-16 ${leader ? 'ring-4 ring-amber-400' : ''}`}>
+              <Avatar
+                name={publicName.replace(/^@/, '')}
+                photo={self ? self.profile.photo : pics[uid]?.photo}
+                frame={self ? self.profile.frame : (pics[uid]?.frame ?? person?.frame)}
+                size={104}
+              />
+            </span>
+            {rival && (
+              <button type="button" onClick={() => setDuel(true)} className="btn btn-main" aria-label={`${title}: Duel-д урих`} data-profile-duel>
+                <Swords size={18} aria-hidden /> Duel
+              </button>
+            )}
+          </div>
           <h1 className="mt-3 max-w-full break-words text-2xl font-bold">
             <LooksName name={title} accent={person?.accent} mood={person?.mood} />
           </h1>
@@ -157,10 +173,10 @@ export default function PublicProfile({uid, self}: {uid: string; self?: Self}) {
               self && cls && classes === null && <Pulse className="h-5 w-16 rounded-full" />
             )}
           </p>
-          <ProfileTags title={person?.title} goal={person?.goal} fav={person?.fav} />
+          <ProfileTags title={person?.title} goal={person?.goal} fav={person?.fav} streak={streak} />
           {top > 0 && top <= 3 && (
             <p className={`mt-3 w-fit rounded-full px-3 py-1 text-sm font-medium ${PLACES[top as 1 | 2 | 3].block} ${PLACES[top as 1 | 2 | 3].text}`}>
-              {leader ? `Энэ долоо хоногийн тэргүүлэгч · ${sumRank[0].score} оноо` : `«Шилдэг оноогоор» ${top}-р байр · ${sumRank[top - 1].score} оноо`}
+              {leader ? `Энэ долоо хоногийн тэргүүлэгч · ${sumRank[0].score} оноо` : `Шилдэг оноогоор ${top}-р байр · ${sumRank[top - 1].score} оноо`}
             </p>
           )}
           {person?.about && (
@@ -179,7 +195,7 @@ export default function PublicProfile({uid, self}: {uid: string; self?: Self}) {
 
           {mine && !self && (
             <p className="mt-5 flex flex-wrap items-center gap-2 text-sm text-neutral-400">
-              Бусдад таны профайл ингэж харагдана.
+              Бусдад ингэж харагдана.
               <Link href="/profile?edit=1" className="btn btn-quiet">
                 <Pencil size={14} /> Засах
               </Link>
@@ -220,6 +236,7 @@ export default function PublicProfile({uid, self}: {uid: string; self?: Self}) {
         </section>
       )}
       {self?.below}
+      {duel && session.user && <ChallengeSheet me={session.user.uid} roster={roster} to={uid} only onClose={() => setDuel(false)} />}
     </div>
   );
 }

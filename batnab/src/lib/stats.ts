@@ -38,11 +38,23 @@ export const nextRest = (s: Stats | null) => {
   const next = s?.rest && dayKey(Date.parse(`${s.rest}T00:00:00+08:00`) + 7 * DAY);
   return next && next > dayKey() ? next : undefined;
 };
+/** What a streak is told by. */
+type Run = Pick<Stats, 'streak' | 'last' | 'rest'>;
 /** Yesterday was the week's day off: today's practice still keeps the streak. */
-export const rested = (s: Stats | null) => !!s && s.streak > 0 && s.last === ago(2) && (!s.rest || Date.parse(ago(1)) - Date.parse(s.rest) >= 7 * DAY);
+export const rested = (s: Run | null) => !!s && s.streak > 0 && s.last === ago(2) && (!s.rest || Date.parse(ago(1)) - Date.parse(s.rest) >= 7 * DAY);
 /** The streak as it stands today: gone if yesterday was missed and it wasn't the week's day off. */
-export const liveStreak = (s: Stats | null) => (s && (s.last === dayKey() || s.last === ago(1) || rested(s)) ? s.streak : 0);
+export const liveStreak = (s: Run | null) => (s && (s.last === dayKey() || s.last === ago(1) || rested(s)) ? s.streak : 0);
 export const doneToday = (s: Stats | null) => !!s && s.last === dayKey();
+
+/** Someone else's streak as it stands today (the rules let it be read while they are in the students' directory); 0 when there is none to see. */
+export function useStreakOf(uid: string | undefined) {
+  const at = uid && `stats/${uid}`;
+  const text = (v: unknown) => (typeof v === 'string' ? v : '');
+  const streak = useLive(at && `${at}/streak`, (v) => Number(v) || 0);
+  const last = useLive(at && `${at}/last`, text);
+  const rest = useLive(at && `${at}/rest`, text);
+  return streak && last !== null && rest !== null ? liveStreak({streak, last, rest: rest || undefined}) : 0;
+}
 
 /**
  * Today's practice is finished: the streak grows by one (or starts again at 1). Kept on the phone until it is saved
@@ -111,31 +123,53 @@ export interface BadgeFacts {
 
 /** Every badge there is all year (lib/people publishes the ids a student earned, for their public profile). */
 export const BADGES: Omit<Badge, 'earned'>[] = [
-  {id: 'first', icon: '🚀', name: 'Анхны алхам', hint: 'Анхны тестээ өгөх'},
-  {id: 'perfect', icon: '💯', name: 'Төгс оноо', hint: 'Тестэд бүх бодлогыг зөв бодох'},
-  {id: 'topic', icon: '📘', name: 'Сэдэв дуусгагч', hint: 'Нэг сэдвийн бүх бодлогыг бодох'},
-  {id: 'topics5', icon: '📚', name: '5 сэдэв', hint: '5 сэдвийг бүрэн бодох'},
-  {id: 'master', icon: '🎯', name: 'Сэдвийн мастер', hint: 'Сэдвийн бүх бодлогыг эхний оролдлогоор зөв бодох'},
-  {id: 'streak3', icon: '🔥', name: '3 өдөр', hint: '3 өдөр дараалан өдрийн дасгал хийх'},
-  {id: 'streak7', icon: '⚡', name: '7 өдөр', hint: '7 өдөр дараалан өдрийн дасгал хийх'},
-  {id: 'streak30', icon: '🌟', name: '30 өдөр', hint: '30 өдөр дараалан өдрийн дасгал хийх'},
-  {id: 'fixer', icon: '🛠️', name: 'Алдаагаа засагч', hint: 'Алдааны дэвтрээс 10 бодлого сурах'},
-  {id: 'medal', icon: '🏅', name: 'Медальт', hint: 'Тест, тоглоом эсвэл англи хэлнээс медаль авах'},
-  {id: 'curious', icon: '💬', name: 'Сониуч', hint: 'Багшаас анхны асуултаа асуух'},
-  {id: 'regular', icon: '📅', name: 'Тогтмол', hint: '4 өөр долоо хоногт тест өгөх'},
-  {id: 'words50', icon: '🔤', name: 'Үгийн анчин', hint: '50 англи үг сурч, зохион бичлэг бичих'},
-  {id: 'words250', icon: '📗', name: 'Үгийн мэргэн', hint: '250 англи үг сурч, зохион бичлэг бичих'},
-  {id: 'words1000', icon: '🦉', name: 'Үгийн мастер', hint: '1000 англи үг сурч, зохион бичлэг бичих'},
-  {id: 'enmedal', icon: '🎖️', name: 'Үгийн медальт', hint: 'Англи хэлний улирлын тэмцээнд эхний 3-т орох'},
-  {id: 'enchamp', icon: '👑', name: 'Үгийн аварга', hint: 'Англи хэлний улирлын тэмцээнд 1-р байр эзлэх'},
+  {id: 'first', icon: '🚀', name: 'First Step', hint: 'Анхны тестээ өгөх'},
+  {id: 'perfect', icon: '💯', name: 'Perfect Score', hint: 'Тестэд бүх бодлогыг зөв бодох'},
+  {id: 'topic', icon: '📘', name: 'Topic Clear', hint: 'Нэг сэдвийн бүх бодлогыг бодох'},
+  {id: 'topics5', icon: '📚', name: '5 Topics', hint: '5 сэдвийг бүрэн бодох'},
+  {id: 'master', icon: '🎯', name: 'Topic Master', hint: 'Сэдвийн бүх бодлогыг эхний оролдлогоор зөв бодох'},
+  {id: 'streak3', icon: '🔥', name: 'Warm Up', hint: '3 өдөр дараалан өдрийн дасгал хийх'},
+  {id: 'streak7', icon: '⚡', name: 'On Fire', hint: '7 өдөр дараалан өдрийн дасгал хийх'},
+  {id: 'streak30', icon: '🌟', name: 'Unstoppable', hint: '30 өдөр дараалан өдрийн дасгал хийх'},
+  {id: 'fixer', icon: '🛠️', name: 'Fixer', hint: 'Алдааны дэвтрээс 10 бодлого сурах'},
+  {id: 'medal', icon: '🏅', name: 'Medalist', hint: 'Тест, тоглоом эсвэл англи хэлнээс медаль авах'},
+  {id: 'curious', icon: '💬', name: 'Curious', hint: 'Багшаас анхны асуултаа асуух'},
+  {id: 'regular', icon: '📅', name: 'Regular', hint: '4 өөр долоо хоногт тест өгөх'},
+  {id: 'words50', icon: '🔤', name: 'Word Hunter', hint: '50 англи үг сурч, essay бичих'},
+  {id: 'words250', icon: '📗', name: 'Word Pro', hint: '250 англи үг сурч, essay бичих'},
+  {id: 'words1000', icon: '🦉', name: 'Word Master', hint: '1000 англи үг сурч, essay бичих'},
+  {id: 'enmedal', icon: '🎖️', name: 'Word Medalist', hint: 'Англи хэлний улирлын тэмцээнд эхний 3-т орох'},
+  {id: 'enchamp', icon: '👑', name: 'Word Champion', hint: 'Англи хэлний улирлын тэмцээнд 1-р байр эзлэх'},
 ];
 
 /** A season's own (lib/ayan), for finishing it: listed only once earned, since it can't be earned any other time. */
-export const SEASON_BADGES: Omit<Badge, 'earned'>[] = [{id: 'w26s5', icon: '❄️', name: 'Өвлийн аянчин', hint: '2026 оны өвлийн аянг дуусгах'}];
+export const SEASON_BADGES: Omit<Badge, 'earned'>[] = [{id: 'w26s5', icon: '❄️', name: 'Winter Hero', hint: 'Winter Pass 2026-г дуусгах'}];
 export const ALL_BADGES = [...BADGES, ...SEASON_BADGES];
 
 /** The badges that need a medal given (not only due): the rules check it for the title and the gold looks. */
 export const MEDAL_BADGES = {medal: 'any', enmedal: 'english', enchamp: 'english'} as const;
+
+/** How far the ones that can be counted are: [so far, needed]. A streak counts from the one going on (`streak`), not the best. */
+const steps = (f: BadgeFacts, streak: number): Record<string, [number, number]> => ({
+  topic: [f.topicsDone, 1],
+  topics5: [f.topicsDone, 5],
+  streak3: [streak, 3],
+  streak7: [streak, 7],
+  streak30: [streak, 30],
+  fixer: [f.learned, 10],
+  regular: [f.weeks, 4],
+  words50: [f.words, 50],
+  words250: [f.words, 250],
+  words1000: [f.words, 1000],
+});
+
+/** The one to go for next: the nearest of those begun; none begun, the first of all not earned that anyone can start on. */
+export function nextBadge(f: BadgeFacts, streak: number): (Badge & {now: number; need: number}) | null {
+  const at = steps(f, streak);
+  const left = badges(f).flatMap((b) => (b.earned ? [] : [{...b, now: Math.min(...(at[b.id] ?? [0, 1])), need: at[b.id]?.[1] ?? 1}]));
+  const begun = left.filter((b) => b.now > 0).sort((a, b) => b.now / b.need - a.now / a.need || a.need - b.need);
+  return begun[0] ?? ['first', 'streak3', 'topic', 'curious', 'fixer'].flatMap((id) => left.find((b) => b.id === id) ?? [])[0] ?? null;
+}
 
 export function badges(f: BadgeFacts): Badge[] {
   const earned: Record<string, boolean> = {

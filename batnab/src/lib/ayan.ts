@@ -1,4 +1,4 @@
-// «Өвлийн аян»: a season of three weeks over the winter holiday. Work already asked for (a day's practice, homework, a
+// «Winter Pass»: a season of three weeks over the winter holiday. Work already asked for (a day's practice, homework, a
 // mistake learned) earns points; points open five steps, each a look for the profile (lib/frames, banners, themes, looks:
 // `earn.badge` is the step's key). Free, and nothing to do with marks.
 //   stats/{uid}/ayan/{season} = the most points they have had. Counted here from what is there anyway, kept by the
@@ -34,13 +34,13 @@ export interface Season {
 
 // (scripts/push.mjs reads the name, the days and the steps from here, line by line.)
 const SEASON: Season = {
-  id: 'w26', name: 'Өвлийн аян', from: '2026-12-28', to: '2027-01-17',
+  id: 'w26', name: 'Winter Pass', from: '2026-12-28', to: '2027-01-17',
   steps: [
     {at: 10, key: 'w26s1', name: '❄️ тэмдэг', gives: {mood: 'snow'}},
-    {at: 40, key: 'w26s2', name: '«Цас» хүрээ', gives: {frame: 'snow'}},
-    {at: 75, key: 'w26s3', name: '«Өвлийн шөнө» баннер', gives: {banner: 'winter'}},
-    {at: 110, key: 'w26s4', name: '«Мөс» өнгө, «Цасан ширхэг» эффект', gives: {theme: 'ice', effect: 'flakes'}},
-    {at: 150, key: 'w26s5', name: '«Мөсөн титэм» хүрээ, «Өвлийн аянчин» цол', gives: {frame: 'frost', title: 'w26s5'}},
+    {at: 40, key: 'w26s2', name: '«Snow» frame', gives: {frame: 'snow'}},
+    {at: 75, key: 'w26s3', name: '«Winter Night» banner', gives: {banner: 'winter'}},
+    {at: 110, key: 'w26s4', name: '«Ice» өнгө, «Snowflakes» effect', gives: {theme: 'ice', effect: 'flakes'}},
+    {at: 150, key: 'w26s5', name: '«Ice Crown» frame, «Winter Hero» цол', gives: {frame: 'frost', title: 'w26s5'}},
   ],
 };
 
@@ -58,7 +58,7 @@ export const season: Season = (() => {
 export const startsAt = midnight(season.from);
 export const endsAt = midnight(season.to) + DAY;
 /** The first morning's note, in the bell (lib/notifications) and on the phones (scripts/push.mjs says the same). */
-export const startNote = {at: startsAt + 10 * 3_600_000, text: `${season.name} эхэллээ. Дасгал, даалгавар бүр оноо өгч, ${season.steps.length} шагнал нээнэ.`};
+export const startNote = {at: startsAt + 10 * 3_600_000, text: `${season.name} эхэллээ. Дасгал, даалгавраа хийгээд ${season.steps.length} шагнал аваарай.`};
 
 /** How long before it begins and after it ends it still shows. */
 const AROUND = 7 * DAY;

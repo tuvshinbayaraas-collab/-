@@ -136,7 +136,7 @@ export default function Review({test: testId, id, uid: other}: {test: string; id
             <span className="ml-3 text-lg text-neutral-300">{percent(g)}%</span>
           </p>
         ) : (
-          <p className="mt-2 text-neutral-400">Багш энэ тестийн зөв хариултыг оруулаагүй байна.</p>
+          <p className="mt-2 text-neutral-400">Багш түлхүүрээ оруулаагүй байна.</p>
         )}
         {missed.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
@@ -175,7 +175,7 @@ export default function Review({test: testId, id, uid: other}: {test: string; id
             <BookOpenCheck size={15} /> Бодлого бүрийн бодолтыг харах
           </Link>
         )}
-        <p className="mt-2 text-sm text-neutral-500">Бодлогууд номын дарааллаар харагдаж байна.</p>
+        <p className="mt-2 text-sm text-neutral-500">Бодлогууд номын дарааллаар байна.</p>
       </div>
       <QuestionList full={focus !== null}>
         {test.questions.map((q, i) =>
@@ -189,7 +189,7 @@ export default function Review({test: testId, id, uid: other}: {test: string; id
               checked
               correct={correctAt(i)}
               reveal={reveal}
-              whose={other ? 'Сурагчийн' : 'Таны'}
+              whose={other ? 'Сурагчийн' : 'Чиний'}
               footer={
                 !session.admin && !other && (canReport || missed.includes(i)) ? (
                   <div className="help-row -mx-2 grow">

@@ -26,7 +26,7 @@ export function until(end: number, now = Date.now()) {
   const m = Math.max(1, Math.round((end - now) / 60000));
   const d = Math.floor(m / 1440);
   const h = Math.floor((m % 1440) / 60);
-  if (d) return `${d} өдөр ${h} цаг`;
-  if (h) return `${h} цаг ${m % 60} мин`;
+  if (d) return `${d} өдөр${h ? ` ${h} цаг` : ''}`;
+  if (h) return `${h} цаг${m % 60 ? ` ${m % 60} мин` : ''}`;
   return `${m} мин`;
 }

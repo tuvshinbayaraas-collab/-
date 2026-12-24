@@ -27,7 +27,7 @@ export const MOODS = [
   {id: 'smile', emoji: '😎'},
   {id: 'heart', emoji: '💙'},
   {id: 'clover', emoji: '🍀'},
-  {id: 'snow', emoji: '❄️', earn: {badge: 'w26s1', season: true, hint: 'Өвлийн аянд 10 оноо цуглуулах'}},
+  {id: 'snow', emoji: '❄️', earn: {badge: 'w26s1', season: true, hint: 'Winter Pass-д 10 оноо цуглуулах'}},
 ] as {id: string; emoji: string; earn?: {badge: string; season?: true; hint: string}}[];
 
 /** The colour on the dark look; `light` is the same hue, deep enough to read on the light look's white. */

@@ -247,7 +247,7 @@ export default function Home() {
                       })}
                     </ul>
                   ) : (
-                    <p className="mt-3 text-sm text-neutral-400">Тест өгсний дараа шилдэг дүн энд гарна.</p>
+                    <p className="mt-3 text-sm text-neutral-400">Тест өгвөл шилдэг дүн энд гарна.</p>
                   )}
                 </section>
               )}
@@ -273,7 +273,7 @@ function Hero({trial, guest, admin}: {trial?: {id: string}; guest: boolean; admi
           <LogoMark size={22} /> Batnab
         </p>
         <h1 className="type-title sm:mt-3 sm:text-4xl">Математикийн тест</h1>
-        <p className="type-body mt-2 text-neutral-300 sm:mt-3">Тест бүр 30 бодлоготой. Дуусгамагц оноо, алдсан бодлогоо харна.</p>
+        <p className="type-body mt-2 text-neutral-300 sm:mt-3">Тест бүр 30 бодлого. Оноо, алдсан бодлого шууд гарна.</p>
         <div className="mt-5 flex flex-wrap gap-2.5 sm:mt-6 sm:gap-3">
           {guest && (
             <>
@@ -420,7 +420,7 @@ function ExamCard({test, exam, uid, now, main}: {test: string; exam: Exam; uid: 
     ) : state === 'active' ? (
       <p className="text-sm font-medium text-neutral-100">{mine?.done ? 'Өгсөн. Дүн шалгалтын дараа гарна' : `Явагдаж байна • ${span(exam.end - now)} үлдлээ`}</p>
     ) : (
-      <p className="text-sm text-neutral-400">Дууссан • {!mine ? 'өгөөгүй' : g ? `таны дүн ${g.score}/${g.total} (${percent(g)}%)` : keys[test] === undefined ? '…' : 'дүн удахгүй гарна'}</p>
+      <p className="text-sm text-neutral-400">Дууссан • {!mine ? 'өгөөгүй' : g ? `дүн ${g.score}/${g.total} (${percent(g)}%)` : keys[test] === undefined ? '…' : 'дүн удахгүй гарна'}</p>
     );
 
   const enter = state === 'active' && !mine?.done;

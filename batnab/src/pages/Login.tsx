@@ -27,7 +27,7 @@ export default function Login() {
   const [slow, setSlow] = useState(false);
   const tries = useRef(0);
   const go = async () => {
-    if (!username.trim() || !password) return setError('Нэвтрэх нэр, нууц үгээ оруулна уу.');
+    if (!username.trim() || !password) return setError('Нэвтрэх нэр, нууц үгээ оруулаарай.');
     const n = ++tries.current;
     setBusy(true);
     setSlow(false);
@@ -94,7 +94,7 @@ export default function Login() {
           </button>
           {slow && (
             <div role="status" className="rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-amber-100">
-              <p>{navigator.onLine ? 'Нэвтрэхэд удаж байна. Интернэтээ шалгаад дахин оролдоно уу.' : 'Интернэт холболт алга байна. Холбогдоод дахин оролдоно уу.'}</p>
+              <p>{navigator.onLine ? 'Удаж байна. Интернэтээ шалгаад дахин оролдоорой.' : 'Интернэт алга. Холбогдоод дахин оролдоорой.'}</p>
               <button type="button" onClick={() => void go()} className="mt-2 inline-flex items-center gap-1.5 font-semibold text-amber-200 underline underline-offset-2">
                 <RefreshCw size={14} /> Дахин оролдох
               </button>
@@ -125,9 +125,9 @@ export default function Login() {
 /** What Batnab is, in the site's colours (a computer's login page only). */
 function BrandPanel() {
   const points: [typeof ListChecks, string, string][] = [
-    [ListChecks, 'Тест, шалгалт', 'Дуусгамагц оноо, алдсан бодлогоо харна.'],
+    [ListChecks, 'Тест, шалгалт', 'Оноо, алдсан бодлого шууд гарна.'],
     [NotebookPen, 'Алдааны дэвтэр', 'Алдсан бодлого хэдэн өдрийн дараа дахин гарна.'],
-    [Zap, 'Шууд тэмцээн', 'Хичээл дээр утсаараа өрсөлдөнө.'],
+    [Zap, 'Live тэмцээн', 'Хичээл дээр утсаараа өрсөлдөнө.'],
   ];
   return (
     <section className="relative hidden overflow-hidden rounded-3xl border border-blue-500/20 bg-gradient-to-br from-blue-600/30 via-blue-500/10 to-transparent p-10 lg:block">

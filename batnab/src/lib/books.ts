@@ -318,14 +318,14 @@ const TYPES: Record<BookFormat, string> = {epub: 'application/epub+zip', pdf: 'a
  */
 export async function uploadBook(file: File, step?: (done: number, total: number) => void): Promise<string> {
   const format = formatOf(file);
-  if (!format) throw new Error('Энэ төрлийн файл нээгдэхгүй. EPUB, PDF, MOBI, FB2 файл нэмнэ үү.');
+  if (!format) throw new Error('Энэ төрлийн файл нээгдэхгүй. EPUB, PDF, MOBI, FB2 болно.');
   if (file.size > MAX_BOOK) throw new Error(`Файл ${Math.round(MAX_BOOK / 1048576)} MB-аас том байна.`);
   let about: Awaited<ReturnType<typeof describe>>;
   try {
     about = await describe(file, format, 160);
   } catch (e) {
     if (format === 'pdf' && e instanceof Error && /нууц үг|PDF гэж/.test(e.message)) throw e;
-    throw new Error('Энэ номыг уншиж чадсангүй. Файл бүтэн эсэхийг шалгана уу.');
+    throw new Error('Энэ номыг уншиж чадсангүй. Файл дутуу байж болно.');
   }
   const bid = push(ref(db, 'books')).key!;
   const parts = Math.max(1, Math.ceil(file.size / PART));
@@ -352,7 +352,7 @@ export async function uploadBook(file: File, step?: (done: number, total: number
     await update(ref(db), {[`books/${bid}`]: {...row, ...(pic ? {cover} : {})}, ...(listed ? {[`bookIndex/${bid}`]: {...row, ...(pic ? {pic: true} : {})}} : {})});
   } catch (e) {
     await set(ref(db, `bookParts/${bid}`), null).catch(() => {});
-    throw new Error(e instanceof Error && /permission/i.test(e.message) ? 'Ном нэмэх эрх алга.' : 'Хадгалж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.');
+    throw new Error(e instanceof Error && /permission/i.test(e.message) ? 'Ном нэмэх эрх алга.' : 'Хадгалж чадсангүй. Интернэтээ шалгаад дахин оролдоорой.');
   }
   await run(['files'], 'readwrite', (t) => void t.objectStore('files').put(file, `s:${bid}`)).catch(() => {});
   return bid;
@@ -393,7 +393,7 @@ export async function fileOf(b: SharedBook, step?: (done: number, total: number)
   const had = await getFile(`s:${b.id}`).catch(() => undefined);
   if (had) return had;
   const room = await navigator.storage?.estimate?.().catch(() => null);
-  if (room?.quota && room.usage !== undefined && b.size > room.quota - room.usage) throw new Error('Төхөөрөмжид зай хүрэлцэхгүй байна.');
+  if (room?.quota && room.usage !== undefined && b.size > room.quota - room.usage) throw new Error('Төхөөрөмжид зай хүрэхгүй байна.');
   void navigator.storage?.persist?.().catch(() => false);
   const parts: Uint8Array[] = new Array(b.parts);
   let next = 0;
@@ -403,7 +403,7 @@ export async function fileOf(b: SharedBook, step?: (done: number, total: number)
     while (next < b.parts) {
       const i = next++;
       const v = (await get(ref(db, `bookParts/${b.id}/${i}`))).val();
-      if (typeof v !== 'string') throw new Error('Номын файл бүрэн биш байна. Багшид хэлнэ үү.');
+      if (typeof v !== 'string') throw new Error('Номын файл дутуу байна. Багшид хэлээрэй.');
       parts[i] = fromBase64(v);
       step?.(++done, b.parts);
     }

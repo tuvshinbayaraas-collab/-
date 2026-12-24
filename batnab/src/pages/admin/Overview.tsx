@@ -93,7 +93,7 @@ export default function Overview({data, test}: {data: AdminData; test?: string})
     return (
       <div className="rounded-2xl bg-neutral-900 p-6 text-center">
         <p className="font-semibold">Одоогоор сурагч бүртгэгдээгүй байна.</p>
-        <p className="mt-1 text-sm text-neutral-400">Эхлээд сурагчдынхаа бүртгэлийг үүсгээд, тестүүдийн түлхүүрийг оруулна уу.</p>
+        <p className="mt-1 text-sm text-neutral-400">Эхлээд сурагчдаа бүртгээд, түлхүүрээ оруулна уу.</p>
         <div className="mt-4 flex flex-wrap justify-center gap-3">
           <Link href="/admin?tab=students" className="hit rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400">
             Сурагч нэмэх
@@ -273,7 +273,7 @@ function ClassTable({data}: {data: AdminData}) {
       <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 className="font-semibold">Ангийн дүн</h2>
-          <p className="text-sm text-neutral-400">Тест бүрийн эхний оролдлого, хувиар. Нүдэн дээр дарж хариултыг нь харна.</p>
+          <p className="text-sm text-neutral-400">Эхний оролдлогын хувь. Нүдийг дарвал хариулт нь гарна.</p>
         </div>
         <div className="flex rounded-full bg-neutral-800 p-0.5 text-xs">
           {(
@@ -413,7 +413,7 @@ function TestDetail({report}: {report: TestReport}) {
         <Link href={`/admin?tab=keys&test=${info.id}`} className="flex items-center gap-3 rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-amber-200 hover:bg-amber-500/15">
           <KeyRound size={18} className="shrink-0" />
           <span className="flex-1">
-            Түлхүүр оруулаагүй тул оноо гарахгүй байна. Сурагчдын хариулт хадгалагдсан, түлхүүр оруулмагц дүн, анализ шууд гарна.
+            Түлхүүр оруулаагүй байна. Оруулмагц дүн, анализ гарна.
           </span>
           <ChevronRight size={16} />
         </Link>
@@ -481,7 +481,7 @@ function Summary({report, rate, href}: {report: TestReport; rate: (q: QuestionSt
       {rows.length > 0 && key && (
         <section className="rounded-2xl bg-neutral-900 p-4 sm:p-5">
           <h3 className="font-semibold">Хамгийн хүнд 5 бодлого</h3>
-          <p className="text-sm text-neutral-400">Зөв бодсон сурагчдын хувь. Дээр нь дарж дэлгэрэнгүйг харна.</p>
+          <p className="text-sm text-neutral-400">Зөв бодсон сурагчдын хувь.</p>
           <ul className="mt-3 space-y-1">
             {hardest.map((q) => (
               <li key={q.i}>
@@ -593,7 +593,7 @@ function Questions({report, rate, test, initial}: {report: TestReport; rate: (q:
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
       <section className="rounded-2xl bg-neutral-900 p-4 sm:p-5">
         <h3 className="font-semibold">Бодлого бүрээр</h3>
-        <p className="text-sm text-neutral-400">Зөв бодсон хувь. Дөрвөлжин дээр дарж бодлогыг харна.</p>
+        <p className="text-sm text-neutral-400">Зөв бодсон хувь. Дарвал бодлого нь гарна.</p>
         <QuestionGrid questions={qs} rate={rate} selected={sel} onSelect={pick} />
       </section>
       <div ref={detail} className="scroll-mt-40 rounded-2xl bg-neutral-900 p-4 sm:p-5 lg:sticky lg:top-44">

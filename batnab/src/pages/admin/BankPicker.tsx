@@ -14,7 +14,7 @@ export default function BankPicker({
   onAdd,
   onUploaded,
   onPick,
-  sub = 'Хавтсаа нээгээд бодлогуудаа сонгоно. Зураг, зөв хариулттай нь сэдэвт хуулагдана.',
+  sub = 'Сонгосон бодлого зураг, хариулттайгаа сэдэвт хуулагдана.',
   onClose,
 }: {
   tid?: string;
@@ -61,7 +61,7 @@ export default function BankPicker({
       {!folders || !problems ? (
         <div className="h-32 animate-pulse rounded-xl bg-neutral-800" />
       ) : !folders.length ? (
-        <p className="rounded-xl bg-neutral-800/50 p-4 text-sm text-neutral-300">Сан хоосон байна. «Бодлого» хэсэгт хавтас үүсгээд бодлогоо оруулна.</p>
+        <p className="rounded-xl bg-neutral-800/50 p-4 text-sm text-neutral-300">Сан хоосон. «Бодлого» хэсэгт хавтас үүсгэнэ.</p>
       ) : (
         <div className="space-y-3" data-bank-picker>
           <BankPath folders={folders} at={at} onGo={setAt} />

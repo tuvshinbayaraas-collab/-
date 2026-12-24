@@ -37,7 +37,7 @@ export default function WordReview({uid}: {uid: string}) {
     try {
       await askReview(uid);
     } catch {
-      setErr('Илгээж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.');
+      setErr('Илгээж чадсангүй. Интернэтээ шалгаад дахин оролдоорой.');
     } finally {
       setBusy(false);
     }
@@ -50,12 +50,12 @@ export default function WordReview({uid}: {uid: string}) {
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="font-semibold">Claude-ийн үнэлгээ</h2>
-          <p className="text-sm text-neutral-400">Сард нэг удаа Claude бүх үгийг чинь уншаад түвшин, алдаатай үг, дараа сурах үгсийг хэлнэ.</p>
+          <p className="text-sm text-neutral-400">Сард нэг удаа Claude үгсийг чинь уншаад түвшин, алдаа, дараагийн үгсийг хэлнэ.</p>
         </div>
       </div>
       {reading ? (
         <p className="rounded-xl bg-sky-500/10 px-3 py-2 text-sm text-sky-100" role="status" data-review-status="sent">
-          Claude уншиж байна. Ихэвчлэн нэг өдрийн дотор хариу ирнэ.
+          Claude уншиж байна. Хариу нэг өдрийн дотор ирнэ.
         </p>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
@@ -71,7 +71,7 @@ export default function WordReview({uid}: {uid: string}) {
           {wait > 0 && <span className="text-xs text-neutral-400">{Math.ceil(wait / DAY)} хоногийн дараа дахин</span>}
           {review?.status === 'failed' && (
             <span className="text-xs text-amber-300" data-review-status="failed">
-              Өмнөх удаа Claude уншиж чадсангүй. Дахин шалгуулна уу.
+              Өмнөх удаа уншиж чадсангүй. Дахин шалгуулаарай.
             </span>
           )}
         </div>
@@ -158,7 +158,7 @@ function Result({uid, review}: {uid: string; review: Review}) {
               <BookPlus size={16} /> Тэмдэглэлд нэмэх ({review.next.length})
             </button>
           )}
-          {added === 'error' && <p className="text-sm text-red-400">Нэмж чадсангүй. Дахин оролдоно уу.</p>}
+          {added === 'error' && <p className="text-sm text-red-400">Нэмж чадсангүй. Дахин оролдоорой.</p>}
         </div>
       )}
     </div>

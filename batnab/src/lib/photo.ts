@@ -6,7 +6,7 @@ export const PHOTO_SIZE = 256;
 
 /** Reads a picked, dropped or pasted file into a decoded image. */
 export async function loadImage(file: File): Promise<HTMLImageElement> {
-  if (!file.type.startsWith('image/')) throw new Error('Зураг сонгоно уу.');
+  if (!file.type.startsWith('image/')) throw new Error('Зураг сонгоорой.');
   const url = URL.createObjectURL(file);
   try {
     const img = new Image();
@@ -16,7 +16,7 @@ export async function loadImage(file: File): Promise<HTMLImageElement> {
     return img;
   } catch {
     URL.revokeObjectURL(url);
-    throw new Error('Энэ зургийг уншиж чадсангүй. Өөр зураг сонгоно уу.');
+    throw new Error('Энэ зургийг уншиж чадсангүй. Өөр зураг сонгоорой.');
   }
 }
 
@@ -68,7 +68,7 @@ export function renderCrop(img: HTMLImageElement, frame: number, c: Crop): strin
     const url = canvas.toDataURL('image/jpeg', q);
     if (url.length <= MAX) return url;
   }
-  throw new Error('Зураг хэт том байна. Өөр зураг сонгоно уу.');
+  throw new Error('Зураг хэт том байна. Өөр зураг сонгоорой.');
 }
 
 /** The image file in a paste or drop, if there is one. */

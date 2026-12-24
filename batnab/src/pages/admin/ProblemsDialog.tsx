@@ -308,8 +308,8 @@ export default function ProblemsDialog({
       title={`${agent ? 'Agent хуваасан бодлогууд' : 'Зургаас бодлогууд'}${many}`}
       sub={
         agent
-          ? 'Agent хуудсыг уншаад бодлого бүрийг тусад нь хайрцагласан. Хайрцгийг шалгаж, хэрэгтэй бол засаад нэмнэ. Бичвэрийг нь хүсвэл «Бичвэр» гэж сонгоно.'
-          : 'Номын хуудсан дээрх дугаартай бодлого бүрийг тусад нь зураг болгон тасдаж нэмнэ. Томьёо, дүрс нь яг хэвээрээ үлдэнэ.'
+          ? 'Agent бодлого бүрийг хайрцагласан. Шалгаж засаад нэмнэ.'
+          : 'Дугаартай бодлого бүрийг тусад нь зураг болгон тасдана.'
       }
       onClose={close}
       wide
@@ -339,7 +339,7 @@ export default function ProblemsDialog({
           <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-neutral-800">
             <div className="bar h-full rounded-full bg-violet-400" style={{transform: `translateX(${Math.round(progress.p * 100) - 100}%)`}} />
           </div>
-          {!agent && <p className="mt-3 text-xs text-neutral-500">Зургийг тэгшилж, цайруулаад багана бүрийг уншина. Хуудас бүрт 10–30 секунд болно. Анх удаа 4 MB орчим өгөгдөл татна.</p>}
+          {!agent && <p className="mt-3 text-xs text-neutral-500">Хуудас бүрт 10–30 секунд болно.</p>}
         </div>
       )}
 
@@ -413,7 +413,7 @@ export default function ProblemsDialog({
                 </div>
               </div>
             ) : (
-              items.length > 0 && <p className="mt-2 text-xs text-neutral-500">Хүрээн дээр дарж сонгоод хэмжээг нь засах, нэгтгэх, хуваах боломжтой.</p>
+              items.length > 0 && <p className="mt-2 text-xs text-neutral-500">Хүрээг дарж хэмжээг нь засах, нэгтгэх, хуваах боломжтой.</p>
             )}
           </div>
 
@@ -437,8 +437,8 @@ export default function ProblemsDialog({
             )}
             <p className={`text-xs text-neutral-500 ${items.length ? '' : 'hidden'}`}>
               {agent
-                ? 'Зураггүй бодлого бичвэрээр нэмэгдэнэ (сайтын сан хэмнэнэ), зурагтай нь зургаар. Бичвэрийг зурагтай нь тулгаж шалгаарай. Зөв хариултыг энд сонгож болно. Сонгоогүй бодлогын хариултыг та «Шалгах» хэсэгт шалгана.'
-                : 'Бодлого бүр зураг хэлбэрээр нэмэгдэнэ. Бичвэр хэрэгтэй бол «Бичвэр» эсвэл «Хоёулаа»-г сонгоно. Зөв хариултыг энд сонгож болно. Сонгоогүй бодлогын хариултыг та «Шалгах» хэсэгт шалгана.'}
+                ? 'Зураггүй бодлого бичвэрээр, зурагтай нь зургаар нэмэгдэнэ. Зөв хариулт сонгоогүй бол «Шалгах» хэсэгт өөрөө шалгана.'
+                : 'Бодлого зургаар нэмэгдэнэ. Зөв хариулт сонгоогүй бол «Шалгах» хэсэгт өөрөө шалгана.'}
             </p>
             {items.map((it) => (
               <div key={it.id} className={`rounded-2xl border p-3 ${sel === it.id ? 'border-blue-500/70 bg-blue-500/5' : 'border-neutral-800 bg-neutral-900'} ${it.on ? '' : 'opacity-50'}`}>
@@ -477,7 +477,7 @@ export default function ProblemsDialog({
                   <div className="mt-2">
                     <MathArea value={it.text} onChange={(text) => edit(it.id, (x) => ({...x, text}))} max={2000} rows={4} label={`${it.num}-р бодлогын бичвэр`} placeholder="Бодлогын бичвэр (томьёо $…$ дотор)" />
                     <p className="mt-1 text-xs text-amber-200/80">
-                      {agent ? 'Agent уншсан бичвэр. Зурагтай нь тулгаж шалгаарай.' : 'Уншсан бичвэрт алдаа их байдаг тул зурагтай нь тулгаж засна уу.'}
+                      {agent ? 'Agent уншсан бичвэр. Зурагтай нь тулгаж шалгаарай.' : 'Уншсан бичвэр алдаатай байдаг. Зурагтай нь тулгаж засна уу.'}
                       {it.kind === 'choice' && ' А) … Д) сонголтуудыг бичвэрээс өөрөө салгана.'}
                     </p>
                   </div>

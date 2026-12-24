@@ -34,7 +34,7 @@ export default function WordPacks({uid, admin, have}: {uid: string; admin: boole
       </span>
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">Бэлэн үгс · 11-р анги</span>
-        <span className="block text-sm text-neutral-400">{admin ? '1000 үг, 20 сэдэв. Ангийн үг болгох эсвэл сурагчид шууд өгнө.' : '1000 үг, 20 сэдэв. Сонгоод тэмдэглэлдээ нэмнэ.'}</span>
+        <span className="block text-sm text-neutral-400">{admin ? '1000 үг, 20 сэдэв. Ангид эсвэл нэг сурагчид өгнө.' : '1000 үг, 20 сэдэв. Сонгоод тэмдэглэлдээ нэмнэ.'}</span>
       </span>
       <button type="button" onClick={() => setOpen(true)} className="shrink-0 rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-black hover:bg-emerald-400" data-packs-open>
         Үзэх
@@ -89,7 +89,7 @@ export function PacksOffer({uid, have, quiet}: {uid: string; have: WordSet[]; qu
       const packs = lib.PACKS.filter((p) => !titles.has(lib.packTitle(p))).map((p) => ({title: lib.packTitle(p), words: lib.packWords(p)}));
       await giveWords(uid, packs, (k) => setBusy(`Нэмж байна ${k}/${packs.length}…`));
     } catch {
-      setErr('Нэмж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу. Нэмсэн нь хадгалагдсан.');
+      setErr('Зарим нь нэмэгдсэнгүй. Интернэтээ шалгаад дахин оролдоорой.');
     } finally {
       setBusy('');
     }
@@ -118,7 +118,7 @@ export function PacksOffer({uid, have, quiet}: {uid: string; have: WordSet[]; qu
         <div className="min-w-0 flex-1">
           <h2 className="font-semibold">1000 үгийн санг ашиглах уу?</h2>
           <p className="text-sm text-neutral-300" data-packs-offer-text>
-            {there ? `11-р ангийн 20 сэдвээс ${Math.min(there, PACK_COUNT)}-г нэмсэн. Үлдсэнийг нь нэмэх үү?` : '11-р ангийн 1000 үг, 20 сэдэв. Нэмбэл өдөр бүр хэдэн шинэ үг гарна.'}
+            {there ? `11-р ангийн 20 сэдвээс ${Math.min(there, PACK_COUNT)}-г нэмсэн. Үлдсэнийг нь нэмэх үү?` : '1000 үг, 20 сэдэв. Өдөр бүр хэдэн шинэ үг гарна.'}
           </p>
         </div>
         <button type="button" onClick={() => fold(true)} aria-label="Хураах" aria-expanded className="hit -mr-1 -mt-1 shrink-0 rounded-full p-2 text-neutral-400 hover:bg-neutral-800">
@@ -190,7 +190,7 @@ function PacksSheet({uid, admin, have, onClose}: {uid: string; admin: boolean; h
       setPicked(new Set());
       setDone(to.kind === 'me' ? 'Нэмсэн. Шинэ үгс өдөр бүр «Өнөөдөр» хэсэгт гарна.' : to.kind === 'class' ? 'Ангийн үгс болсон. Нийтэлбэл сурагчид харна.' : `${owners.length} сурагчид өгсөн.`);
     } catch {
-      setErr('Нэмж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу. Нэмсэн нь хадгалагдсан.');
+      setErr('Зарим нь нэмэгдсэнгүй. Интернэтээ шалгаад дахин оролдоорой.');
     } finally {
       setBusy('');
     }
@@ -221,7 +221,7 @@ function PacksSheet({uid, admin, have, onClose}: {uid: string; admin: boolean; h
         )}
         {to.kind === 'students' && <Students picked={students} onPick={setStudents} />}
         {failed ? (
-          <p className="text-sm text-red-400">Ачаалж чадсангүй. Интернэтээ шалгаад дахин нээнэ үү.</p>
+          <p className="text-sm text-red-400">Ачаалж чадсангүй. Интернэтээ шалгаад дахин нээгээрэй.</p>
         ) : !lib ? (
           <p className="text-sm text-neutral-400">Ачаалж байна…</p>
         ) : (
@@ -307,7 +307,7 @@ function PacksSheet({uid, admin, have, onClose}: {uid: string; admin: boolean; h
                 </span>
               )}
             </div>
-            {to.kind === 'students' && <p className="text-xs text-neutral-500">Сурагчийн өөрийн тэмдэглэлд нэмэгдэнэ. Түүнд аль хэдийн байгаа сэдэв давхардахгүй.</p>}
+            {to.kind === 'students' && <p className="text-xs text-neutral-500">Сурагчийн өөрийн тэмдэглэлд нэмэгдэнэ. Байгаа сэдэв давхардахгүй.</p>}
             {err && <p className="text-sm text-red-400">{err}</p>}
           </>
         )}

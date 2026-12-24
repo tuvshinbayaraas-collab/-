@@ -1,5 +1,5 @@
 // What a student picks to show on their profile card, each from a ready list (nothing typed, nothing for the teacher to
-// check): «Онцлох», up to 4 of their medals and badges in their own order (users/{uid}/pins), «Зорилго», the ЭЕШ score
+// check): «Showcase», up to 4 of their medals and badges in their own order (users/{uid}/pins), «Зорилго», the ЭЕШ score
 // they aim for (goal), and «Дуртай сэдэв» (fav). people/{uid} carries the same three (lib/people).
 import {SKILLS, type Skill} from '../tests/skills';
 import type {Medal} from './leaderboard';

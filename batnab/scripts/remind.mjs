@@ -35,7 +35,7 @@ async function lineFor(uid, cls, stats, work, now) {
   const free = (missed) => typeof stats?.rest !== 'string' || missed - midnight(stats.rest) >= 7 * DAY;
   const last = typeof stats?.last === 'string' ? midnight(stats.last) : 0;
   const ends = last === today - DAY ? !free(today) : last === today - 2 * DAY && free(today - DAY);
-  if (ends && num(stats.streak) >= 2) return [`Цуваа ${stats.streak} өдөр болсон. Өнөөдөр ${PROBLEMS} бодлого хийвэл тасрахгүй.`, '/daily'];
+  if (ends && num(stats.streak) >= 2) return [`${stats.streak} өдрийн streak чинь тасрах гэж байна. Өнөөдөр ${PROBLEMS} бодлого хийвэл үлдэнэ.`, '/daily'];
   if (now >= midnight(SEASON.from) && now < midnight(SEASON.to) + DAY) {
     const days = entries(stats?.days).filter(([d]) => d >= SEASON.from && d <= SEASON.to).length;
     const points = Math.max(num(stats?.ayan?.[SEASON.id]), days * POINTS);

@@ -243,7 +243,7 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
       if (left.current) return; // gone to another page meanwhile: nothing is taken
       if (!here) {
         setPhase('ready');
-        setResult({saved: false, error: 'Эхлүүлж чадсангүй. Интернэтээ шалгаад хуудсаа дахин ачаална уу.'});
+        setResult({saved: false, error: 'Эхлүүлж чадсангүй. Интернэтээ шалгаад хуудсаа дахин ачаалаарай.'});
         return;
       }
     }
@@ -262,7 +262,7 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
       setPhase('prep');
       if (!(await Promise.race([duel.begin(), new Promise<boolean>((r) => setTimeout(() => r(false), 15000))]))) {
         setPhase('ready');
-        setResult({saved: false, error: 'Эхлүүлж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.'});
+        setResult({saved: false, error: 'Эхлүүлж чадсангүй. Интернэтээ шалгаад дахин оролдоорой.'});
         return;
       }
     }
@@ -411,14 +411,14 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
         <section className={`mt-3 animate-[rise-in_.35s_var(--ease-out)] rounded-2xl bg-neutral-900 text-center ${duel ? 'p-[min(1rem,4vw)]' : 'p-[min(1.25rem,4vw)]'}`}>
           <GamePicture game={game.id} className={`mx-auto ${duel ? 'h-16 w-16' : 'h-24 w-24'}`} />
           {daily && <p className="mt-2 text-xs font-semibold text-neutral-300">Өнөөдрийн сорил</p>}
-          {duel && <p className="mt-2 text-xs font-semibold text-neutral-300">Тулаан</p>}
+          {duel && <p className="mt-2 text-xs font-semibold text-neutral-300">Duel</p>}
           <h1 className="mt-1 text-2xl font-bold">{game.title}</h1>
           {phase === 'done' ? (
             <>
               {/* (A duel's score is in its standing, beside the rival's.) */}
               {!duel && !free && (
                 <>
-                  <p className="mt-3 text-sm text-neutral-400">Таны оноо</p>
+                  <p className="mt-3 text-sm text-neutral-400">Оноо</p>
                   <p className="text-5xl font-extrabold tabular-nums" data-final-score>
                     <RollUp to={score} />
                   </p>
@@ -426,7 +426,7 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
               )}
               {free ? (
                 <p className="mt-3 text-lg font-semibold text-neutral-100" data-tally>
-                  {tally.right + tally.wrong ? `${tally.right + tally.wrong} бодлогоос ${tally.right} зөв` : 'Бодлого бодоогүй байна'}
+                  {tally.right + tally.wrong ? `${tally.right + tally.wrong} бодлогоос ${tally.right} зөв` : 'Бодлого бодоогүй'}
                 </p>
               ) : (
                 tally.right + tally.wrong > 0 && (
@@ -451,7 +451,7 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
                 <p className="mt-3 text-sm text-neutral-300" data-daily-note>
                   {counted ? (
                     <>
-                      Өнөөдрийн оролдлого тоологдлоо.{' '}
+                      Өнөөдрийнх тоологдлоо.{' '}
                       {result?.saved && (
                         <span className="inline-flex items-center gap-1 font-semibold text-orange-300">
                           <Flame size={14} /> {liveStreak(streak, day) || 1} өдөр дараалан
@@ -459,17 +459,13 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
                       )}
                     </>
                   ) : (
-                    'Энэ удаагийнх дасгал байсан тул тоологдохгүй.'
+                    'Энэ удаагийнх тоологдохгүй.'
                   )}
                 </p>
               )}
               {student && lbOff && !free && !duel && (!daily || counted) && (
                 <p className="mt-3 text-sm text-neutral-400">
-                  Та оноогоо жагсаалтад харуулахгүй гэж{' '}
-                  <Link href="/settings" className="text-blue-400 hover:underline">
-                    тохируулсан
-                  </Link>
-                  .
+                  Оноогоо нуусан байна.{' '} <Link href="/settings" className="hit text-blue-400 hover:underline"> Тохиргоо </Link>
                 </p>
               )}
               {result?.error && <p className="mt-3 text-sm text-red-400">Оноог хадгалж чадсангүй: {result.error}</p>}
@@ -494,7 +490,7 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
                     <span className="text-amber-300" aria-hidden>
                       •
                     </span>
-                    Өнөөдөр бүх хүнд ижил бодлогууд гарна. Зөвхөн эхний оролдлого тоологдоно.
+                    Бүх хүнд ижил бодлого гарна. Эхний оролдлого л тоологдоно.
                   </li>
                 )}
               </ul>
@@ -508,7 +504,7 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
             phase === 'ready' && (
               <p className="mt-4 text-sm text-neutral-400" data-tried>
                 <CalendarCheck size={14} className="-mt-0.5 mr-1 inline text-green-400" />
-                {tried.s !== undefined ? `Өнөөдөр ${tried.s} оноо авсан.` : 'Өнөөдрийн оролдлогоо эхлүүлсэн.'} Дахин тоглож болно, тоологдохгүй.
+                {tried.s !== undefined ? `Өнөөдөр ${tried.s} оноо авсан.` : 'Өнөөдөр нэг тоглосон.'} Дахин тоглосон нь тоологдохгүй.
               </p>
             )
           ) : practised ? null : (
@@ -534,7 +530,7 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
               <button type="button" onClick={() => void start({})} className="btn btn-quiet mx-auto mt-2" data-free>
                 <BookOpen size={16} aria-hidden /> Цаггүй дасгал
               </button>
-              {phase === 'ready' && <p className="mt-1 text-xs text-neutral-400">Оноогүй. Алдвал тайлбарыг нь тайван уншина.</p>}
+              {phase === 'ready' && <p className="mt-1 text-xs text-neutral-400">Оноогүй. Алдвал тайлбар нь гарна.</p>}
             </>
           )}
           {loading && slow && (
@@ -609,7 +605,7 @@ function Answers({m}: {m: Miss}) {
       <p className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm">
         {m.your !== undefined && (
           <span className="text-red-300">
-            Таны хариу: <MathText text={m.your} />
+            Чиний хариу: <MathText text={m.your} />
           </span>
         )}
         <span className="text-green-300">
@@ -685,7 +681,7 @@ function Board({game, day, me, myClass, title, remove}: {game: GameId; day?: num
   // What a medal takes just now: more than the third of everyone has.
   const top = useGameBoard(game, !!me && !daily, {top: 3});
   const third = top && top.length === 3 && !top.some((e) => e.uid === me) ? top[2].s : 0;
-  const note = daily ? 'Маргааш шинэ сорил гарна' : `${third ? `Медальт байранд орохын тулд ${third + 1} оноо авна.` : 'Эхний гурав медаль авна.'} Медаль олгоход ${untilMedals()} үлдлээ`;
+  const note = daily ? 'Маргааш шинэ сорил гарна' : `${third ? `Медальт байранд ${third + 1} оноо хэрэгтэй.` : 'Эхний гурав медаль авна.'} ${untilMedals()} үлдлээ`;
   const list = board ?? [];
   const shown = list.slice(0, 10);
   const mine = list.findIndex((e) => e.uid === me);
@@ -759,10 +755,10 @@ function Board({game, day, me, myClass, title, remove}: {game: GameId; day?: num
                 </li>
               ))}
             </ol>
-            <p className="px-4 pb-3 pt-1 text-xs text-neutral-500">Анги бүрийн шилдэг 10 хүний оноог нэмж тооцно.</p>
+            <p className="px-4 pb-3 pt-1 text-xs text-neutral-500">Анги бүрийн шилдэг 10 хүний нийлбэр.</p>
           </>
         ) : (
-          <p className="px-4 py-4 text-sm text-neutral-400">Одоогоор тоглосон анги алга байна.</p>
+          <p className="px-4 py-4 text-sm text-neutral-400">Одоогоор тоглосон анги алга.</p>
         )
       ) : shown.length ? (
         <ol className="mt-2 divide-y divide-neutral-800">
@@ -770,7 +766,7 @@ function Board({game, day, me, myClass, title, remove}: {game: GameId; day?: num
           {mine >= 10 && row(list[mine], mine)}
         </ol>
       ) : (
-        <p className="px-4 py-4 text-sm text-neutral-400">{view === 'class' ? 'Ангиас тань тоглосон хүн алга.' : 'Одоогоор хэн ч тоглоогүй байна.'}</p>
+        <p className="px-4 py-4 text-sm text-neutral-400">{view === 'class' ? 'Ангиас чинь тоглосон хүн алга.' : 'Одоогоор хэн ч тоглоогүй.'}</p>
       )}
     </section>
   );

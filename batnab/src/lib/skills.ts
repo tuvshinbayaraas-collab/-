@@ -40,8 +40,8 @@ export const toReview = (stats: SkillStat[], n = 2) => stats.filter((s) => s.wro
 /** A word on a score: what it means, and where to go from here. */
 export function verdict(percent: number, review: SkillStat[]) {
   const first = review.map((s) => s.name).join(', ');
-  if (percent >= 90) return review.length ? `Маш сайн! Бараг бүгдийг зөв бодсон. ${first} сэдэвт гаргасан алдаагаа хараарай.` : 'Маш сайн! Бүх сэдвээр сайн бодсон байна.';
-  if (percent >= 70) return `Сайн байна. ${first ? `${first} сэдвээ давтвал` : 'Цөөн алдаагаа засвал'} дүн улам өснө.`;
-  if (percent >= 40) return `Дунд зэрэг. ${first ? `Хамгийн их алдсан ${first} сэдвээ эхэлж давтаарай.` : 'Алдсан бодлогуудаа давтаарай.'}`;
-  return `Суурь мэдлэгээ сайн давтах хэрэгтэй. ${first ? `${first} сэдвээс эхлээд` : 'Алдсан бодлогуудаасаа эхлээд'} алдааны дэвтрээ өдөр бүр давтаарай.`;
+  if (percent >= 90) return review.length ? `Маш сайн. ${first} сэдвийн алдаагаа хараарай.` : 'Маш сайн, бараг алдаагүй.';
+  if (percent >= 70) return `Сайн байна. ${first ? `${first} сэдвээ давтаарай.` : 'Алдсан бодлогоо нэг хараарай.'}`;
+  if (percent >= 40) return `Дунд зэрэг. ${first ? `${first} сэдвээ эхэлж давтаарай.` : 'Алдсан бодлогуудаа давтаарай.'}`;
+  return `${first ? `${first} сэдвээс эхэлье.` : 'Алдсан бодлогуудаасаа эхэлье.'} Алдааны дэвтрээ өдөр бүр хараарай.`;
 }

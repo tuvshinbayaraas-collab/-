@@ -243,7 +243,7 @@ export async function compress(file: File, {max = 2400, quality = 0.9, budget = 
       }
       scale *= 0.85;
     }
-    throw new Error('Зураг хэт том байна. Жижиг зураг сонгоно уу.');
+    throw new Error('Зураг хэт том байна. Жижиг зураг сонгоорой.');
   } finally {
     URL.revokeObjectURL(img.src);
   }

@@ -60,8 +60,7 @@ export default function AgentTab() {
           <Bot size={18} className="text-blue-300" /> Agent
         </h2>
         <p className="mt-1 text-sm text-neutral-400">
-          Agent нь номын хуудасны зураг эсвэл PDF-ийг уншаад бодлого бүрээр хуваана. Сэдэв эсвэл «Бодлого» хэсгийн хавтсанд «Agent-аар хуваах» дарж илгээнэ. Agent уншсаны
-          дараа тэнд «Шалгаж нэмэх» гарна. Хуваасныг шалгаж, засаад нэмнэ. Таныг нэмэхээс өмнө юу ч нэмэгдэхгүй.
+          Agent номын зураг, PDF-ийг бодлого бүрээр хуваана. Сэдэв эсвэл хавтсанд «Agent-аар хуваах» дарж илгээгээд, гарахаар нь шалгаж нэмнэ.
         </p>
         <RunnerState runner={runner} now={now} />
       </section>
@@ -98,7 +97,7 @@ function RunnerState({runner, now}: {runner: AgentRunner | false; now: number}) 
   if (!runner)
     return (
       <p className={`${box} bg-amber-500/10 text-amber-200`} data-runner="off">
-        Agent хараахан ажиллаж эхлээгүй байна. GitHub дээр нэг удаа тохируулах хэрэгтэй. Доорх зааврыг үзнэ үү.
+        Agent ажиллаж эхлээгүй. GitHub дээр нэг удаа тохируулна, заавар нь доор.
       </p>
     );
   const seen = ago(now - runner.lastSeen);
@@ -106,7 +105,7 @@ function RunnerState({runner, now}: {runner: AgentRunner | false; now: number}) 
     return (
       <p className={`${box} bg-amber-500/10 text-amber-200`} data-runner="quiet">
         <span>
-          Agent сүүлд {seen} ажилласан. GitHub хоцорч эсвэл зогссон байж магадгүй.{' '}
+          Agent сүүлд {seen} ажилласан. GitHub хоцорч байж болно.{' '}
           <a href={RUN_NOW} target="_blank" rel="noreferrer" className="font-medium underline">
             Одоо эхлүүлэх
           </a>
@@ -116,7 +115,7 @@ function RunnerState({runner, now}: {runner: AgentRunner | false; now: number}) 
   if (!runner.claude)
     return (
       <p className={`${box} bg-amber-500/10 text-amber-200`} data-runner="nokey">
-        Claude-ийн түлхүүр нэмэгдээгүй байна. Илгээсэн хуудас түлхүүр нэмэгдтэл хүлээнэ. Доорх зааврыг үзнэ үү.
+        Claude-ийн түлхүүр нэмээгүй байна. Илгээсэн хуудас түүнийг хүлээнэ. Заавар нь доор.
       </p>
     );
   return (
@@ -166,8 +165,8 @@ function TaskCard({task: t, now, auto}: {task: AgentTask; now: number; auto: boo
           <p className="mt-2 text-sm text-neutral-400">
             Agent эхлэхийг хүлээж байна.{' '}
             {auto
-              ? 'Удаж байна: «Одоо эхлүүлэх» дараад GitHub дээр «Run workflow», дараа нь ногоон «Run workflow» дарна.'
-              : 'GitHub-ийн хуваарь заримдаа хэдэн цагаар хоцордог. Доорх «Автоматаар эхлүүлэх»-ийг тохируулбал тэр даруй эхэлнэ. Эсвэл «Одоо эхлүүлэх» дараад GitHub дээр «Run workflow», дараа нь ногоон «Run workflow» дарна.'}
+              ? 'Удаж байвал «Одоо эхлүүлэх» дараад GitHub дээр «Run workflow» гэдгийг хоёр удаа дарна.'
+              : 'GitHub заримдаа хэдэн цагаар хоцордог. «Автоматаар эхлүүлэх»-ийг тохируулбал шууд эхэлнэ. Эсвэл «Одоо эхлүүлэх» дараад GitHub дээр «Run workflow» гэдгийг хоёр удаа дарна.'}
           </p>
         ))}
       {t.status === 'failed' && t.error && <p className="mt-2 whitespace-pre-wrap break-words rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-200">{t.error}</p>}
@@ -215,7 +214,7 @@ function SetupHelp({open}: {open: boolean}) {
       <summary className="flex cursor-pointer list-none items-center gap-1 font-semibold text-neutral-100">
         <ChevronDown size={16} className="transition-transform group-open:rotate-180" /> Тохируулах заавар
       </summary>
-      <p className="mt-2">Agent нь GitHub дээр Claude-ээр ажилладаг. Таны Claude-ийн захиалгаар ажиллавал нэмж мөнгө төлөхгүй. Нэг удаа ингэж тохируулна:</p>
+      <p className="mt-2">Claude-ийн захиалгаар ажиллавал нэмж мөнгө төлөхгүй. Нэг удаа ингэж тохируулна:</p>
       <ol className="mt-2 list-decimal space-y-1.5 pl-5">
         <li>
           Claude Code суусан компьютерийн терминалд <code className={code}>claude setup-token</code> гэж бичнэ. Гарч ирсэн урт түлхүүрийг хуулна.
@@ -229,7 +228,7 @@ function SetupHelp({open}: {open: boolean}) {
         </li>
         <li>Хэдэн минутын дараа энд «Agent ажиллаж байна» гэж гарна.</li>
       </ol>
-      <p className="mt-3">Нэг хуудас уншихад таны захиалгын хэрэглээнээс бага зэрэг хасагдана. Хуудас бүрийн хэрэглээ жагсаалтад гарна.</p>
+      <p className="mt-3">Хуудас бүр захиалгын хэрэглээнээс бага зэрэг иднэ. Хэмжээ нь жагсаалтад гарна.</p>
       <p className="mt-2">
         Өөр арга нь{' '}
         <a href="https://console.anthropic.com" target="_blank" rel="noreferrer" className="text-blue-400 underline">

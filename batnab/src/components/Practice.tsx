@@ -215,11 +215,11 @@ export function MistakeItem({
   const was =
     before &&
     (before.right === false
-      ? 'Энэ удаагийнх буруу гэж тоологдсон. Маргааш дахин гарна.'
+      ? 'Буруу гэж тоологдсон. Маргааш дахин гарна.'
       : before.learned || (before.right === undefined && m.done)
         ? 'Энэ бодлогыг сурсанд тооцсон.'
         : before.right
-          ? `Энэ удаагийнх зөв гэж тоологдсон. Дараагийн давталт: ${dayLabel(m.next)}.`
+          ? `Зөв гэж тоологдсон. Дараагийн давталт: ${dayLabel(m.next)}.`
           : `Энэ бодлогыг давтсан. Дараагийн давталт: ${dayLabel(m.next)}.`);
   const heading = other ? `Төстэй бодлого · ${mistakeLabel(it, topics)}` : label;
   const tools = <NotebookTools m={m} />;
@@ -228,7 +228,7 @@ export function MistakeItem({
   const moved =
     mine?.right &&
     (mine.learned
-      ? 'Сурсанд орлоо. «Сурсан» хэсгээс хүссэн үедээ дахин харж болно.'
+      ? 'Сурсанд орлоо.'
       : mine.hinted
         ? `Сануулгатай тул шат ахисангүй. Дараагийн давталт: ${nextAt(mine.box || 1)}.`
         : `Шат ${mine.box}/${STEPS}. Дараагийн давталт: ${nextAt(mine.box ?? 0)}.${mine.box === LAST_BOX ? ' Тэр үед төстэй бодлого гарна, зөв бодвол «Сурсан»-д орно.' : ''}`);
@@ -237,7 +237,7 @@ export function MistakeItem({
       {was ? (
         <p className="flex items-start gap-2 rounded-xl bg-neutral-800/70 px-3 py-2 text-sm text-neutral-200">
           <CheckCheck size={16} className="mt-0.5 shrink-0 text-neutral-400" />
-          <span>{was} Одоо бодох нь зөвхөн дасгал.</span>
+          <span>{was} Одоо бодсон нь тоологдохгүй.</span>
         </p>
       ) : (
         banner
@@ -396,9 +396,9 @@ function TestQuestion({
                     )}
                     {counted && <span className="rounded-full bg-neutral-800 px-2 py-0.5 text-[11px] text-neutral-400">дасгал</span>}
                     {right === null ? (
-                      <span className="text-sm text-neutral-500">Энэ тестийн хариултыг одоо шалгах боломжгүй.</span>
+                      <span className="text-sm text-neutral-500">Энэ хариултыг одоо шалгаж болохгүй байна.</span>
                     ) : (
-                      pick === null && !hint && <span className="text-sm text-neutral-500">Хариултаа сонгоно уу.</span>
+                      pick === null && !hint && <span className="text-sm text-neutral-500">Хариултаа сонгоорой.</span>
                     )}
                   </>
                 ) : (
@@ -410,7 +410,7 @@ function TestQuestion({
                         : 'Буруу.'
                       : ok
                         ? 'Зөв!'
-                        : 'Маргааш дахин гарна. Доорх тусламжийг үзээрэй.'}
+                        : 'Маргааш дахин гарна. Доорхыг үзээрэй.'}
                   </p>
                 )}
               </div>

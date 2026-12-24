@@ -35,7 +35,7 @@ export default function Promo() {
     if (uid && owner !== null && (owner || mine !== null) && !checking) keepHere(uid, owner || !!mine);
   }, [uid, owner, mine, checking]);
   if (!session.ready) return <Loading />;
-  if (!uid) return <LockedNote title="Эхлээд нэвтэрнэ үү" text="Нэвтэрсний дараа promo кодоо бичнэ." />;
+  if (!uid) return <LockedNote text="Нэвтэрсний дараа promo кодоо бичнэ." />;
   if (!ok) return <InactiveNote blocked={!!session.profile?.disabled} />;
   if (owner === null || (!owner && mine === null)) return <Loading />;
   return inside ? <Room uid={uid} owner={!!owner} code={mine ?? ''} /> : <CodeForm uid={uid} setChecking={setChecking} />;
@@ -59,7 +59,7 @@ function CodeForm({uid, setChecking}: {uid: string; setChecking: (on: boolean) =
     setBusy(true);
     setChecking(true);
     setSay('');
-    const slow = setTimeout(() => setSay('Холболт удаан байна. Холбогдмогц шалгана.'), 6000);
+    const slow = setTimeout(() => setSay('Холболт удаан байна. Холбогдохоор шалгана.'), 6000);
     redeem(uid, code)
       .then(
         // (The used code doesn't stay in the address.)
@@ -258,7 +258,7 @@ function List({shows, looks, seen, owner, secret, secretToo, onNewPin}: {shows: 
               </div>
             </section>
             {tops.length > 1 && (
-              <div role="group" aria-label="Онцлох цуврал" className="flex flex-wrap gap-2" data-promo-picks>
+              <div role="group" aria-label="Цуврал сонгох" className="flex flex-wrap gap-2" data-promo-picks>
                 {tops.map((x) => (
                   <button
                     key={x.show.id}
@@ -654,7 +654,7 @@ function PinGate({uid, isSet, changing, onIn, onStay}: {uid: string; isSet: bool
           <Back secret={false} />
         )}
       </div>
-      <Ticket title={changing ? 'Код солих' : 'Secret'} sub={mode === 'new' ? 'Өөрийн 4 оронтой кодоо үүсгэнэ. Орох бүртээ бичнэ.' : mode === 'password' ? 'Нууц үгээ бичээд шинэ код үүсгэнэ.' : 'Зөвхөн таны кодоор нээгдэнэ.'} look={NIGHT}>
+      <Ticket title={changing ? 'Код солих' : 'Secret'} sub={mode === 'new' ? 'Өөрийн 4 оронтой кодоо үүсгэнэ. Орох бүртээ бичнэ.' : mode === 'password' ? 'Нууц үгээ бичээд шинэ код үүсгэнэ.' : 'Зөвхөн чиний кодоор нээгдэнэ.'} look={NIGHT}>
         <div>
           <label htmlFor="promo-pin" className="text-sm font-medium">
             {label}

@@ -26,7 +26,7 @@ const label = (folders: BankFolder[], fid: string) =>
     .join(' › ');
 
 /** Said when a problem is answered before the database has answered the session (see useSend). */
-const WAIT = 'Холбогдож байна. Хэдэн секундын дараа дахин дарна уу.';
+const WAIT = 'Холбогдож байна. Хэдэн секундын дараа дахин дараарай.';
 const Pulse = ({className}: {className: string}) => <span aria-hidden className={`inline-block animate-pulse rounded bg-neutral-500/25 align-middle motion-reduce:animate-none ${className}`} />;
 
 /**
@@ -113,14 +113,14 @@ export default function Bank() {
   const need = folders && (daily || grid || (!at && student));
   const problems = useProblemsOf(need ? folders.map((f) => f.id) : null);
   if (!session.ready) return <Loading />;
-  if (!session.user) return <LockedNote text="Бодлогын санг үзэхийн тулд нэвтэрнэ үү." />;
+  if (!session.user) return <LockedNote />;
   if (!session.admin && (!session.profile || session.profile.disabled)) return <InactiveNote blocked={!!session.profile?.disabled} />;
   const kids = folders?.filter((f) => f.parent === at) ?? [];
   return (
     <div className="mx-auto max-w-3xl space-y-3 py-4 sm:py-6" data-student-bank>
       <div data-bank-head>
         <PageHeader title="Бодлогын сан" />
-        {session.admin && <p className="mt-1 text-sm text-neutral-400">Сурагчид нийтэлсэн хавтсуудыг л харна. Засахдаа багшийн самбарын «Бодлого» хэсэгт орно.</p>}
+        {session.admin && <p className="mt-1 text-sm text-neutral-400">Сурагчид нийтэлсэн хавтсыг л харна.</p>}
       </div>
       {!folders ? (
         <Waiting />
@@ -128,7 +128,7 @@ export default function Bank() {
         student ? (
           <Daily uid={session.user.uid} folders={folders} problems={problems} answers={answers} />
         ) : (
-          <p className="rounded-2xl bg-neutral-900 p-6 text-center text-sm text-neutral-400">Өнөөдрийн {DAILY} бодлогыг сурагч бүр өөрөөр нь авна.</p>
+          <p className="rounded-2xl bg-neutral-900 p-6 text-center text-sm text-neutral-400">Өнөөдрийн {DAILY} бодлого сурагч бүрд өөр гарна.</p>
         )
       ) : at && !folder ? (
         <div className="rounded-2xl bg-neutral-900 p-6 text-center text-sm text-neutral-400">
@@ -138,7 +138,7 @@ export default function Bank() {
           </button>
         </div>
       ) : !folders.length ? (
-        <p className="rounded-2xl bg-neutral-900 p-6 text-center text-neutral-400">Багш одоогоор бодлого нийтлээгүй байна.</p>
+        <p className="rounded-2xl bg-neutral-900 p-6 text-center text-neutral-400">Одоогоор бодлого алга.</p>
       ) : (
         <>
           {!at && student && <DailyCard uid={session.user.uid} problems={problems} answers={answers} />}
@@ -197,7 +197,7 @@ function DailyCard({uid, problems, answers}: {uid: string; problems: Record<stri
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">Өнөөдрийн {DAILY} бодлого</span>
         {today && (!today.length || all) && (
-          <span className="block text-sm text-neutral-400">{!today.length ? (none ? 'Одоогоор бодлого алга.' : 'Бүх бодлогыг бодсон байна.') : 'Бодож дууслаа. Маргааш шинэ бодлого гарна.'}</span>
+          <span className="block text-sm text-neutral-400">{!today.length ? (none ? 'Одоогоор бодлого алга.' : 'Бүгдийг нь бодсон байна.') : 'Бодож дууслаа. Маргааш шинэ бодлого гарна.'}</span>
         )}
       </span>
       {!today ? (
@@ -242,9 +242,9 @@ function Daily({uid, folders, problems, answers}: {uid: string; folders: BankFol
             <Pulse className="h-4 w-24" />
           ) : !today.length ? (
             none ? (
-              'Багш одоогоор бодлого нийтлээгүй байна.'
+              'Одоогоор бодлого алга.'
             ) : (
-              'Бүх бодлогыг бодсон байна. Багш шинэ бодлого нэмэхийг хүлээгээрэй.'
+              'Бүгдийг нь бодсон байна. Багш нэмэхээр гарна.'
             )
           ) : (
             `${done.length}/${today.length} бодсон${right !== null && done.length ? ` · ${right} зөв` : ''}`

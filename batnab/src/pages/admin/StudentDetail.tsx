@@ -177,8 +177,7 @@ export default function StudentDetail({uid, data}: {uid: string; data: AdminData
         <h3 className="mb-2 font-semibold">Энэ долоо хоногийн оролдлогууд</h3>
         {retakesOff && results.length > 0 && (
           <p className="mb-2 text-sm text-neutral-400">
-            Дахин өгөх хаалттай байгаа. Сурагч тестээ санамсаргүй илгээсэн бол «Дахин өгүүлэх» дарна. Тэр оролдлого устаж, сурагч тестийг дахин нэг удаа
-            өгч болно.
+            Санамсаргүй илгээсэн бол «Дахин өгүүлэх» дарна. Тэр оролдлого устаж, дахин нэг удаа өгнө.
           </p>
         )}
         {!results.length ? (
@@ -199,7 +198,7 @@ export default function StudentDetail({uid, data}: {uid: string; data: AdminData
                   <button
                     disabled={busy}
                     onClick={() =>
-                      confirm(`${p.name}-ийн ${TESTS.find((t) => t.id === r.test)?.title}-ийн энэ оролдлогыг устгаж, дахин нэг удаа өгөх боломж олгох уу? Энэ оролдлогын хариулт устна.`) &&
+                      confirm(`${p.name}-ийн ${TESTS.find((t) => t.id === r.test)?.title}-ийн энэ оролдлогыг устгаад дахин өгүүлэх үү?`) &&
                       act(() => deleteResult(uid, r.test, r.id))
                     }
                     className="flex shrink-0 items-center gap-1.5 rounded-full bg-neutral-800 px-3 py-1.5 text-xs font-medium hover:bg-neutral-700"

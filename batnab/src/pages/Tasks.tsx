@@ -29,7 +29,7 @@ export default function Tasks() {
     }
   });
   if (!session.ready) return <Loading />;
-  if (!session.user) return <LockedNote text="Даалгавраа үзэхийн тулд нэвтэрнэ үү." />;
+  if (!session.user) return <LockedNote />;
   if (!session.admin && (!session.profile || session.profile.disabled)) return <InactiveNote blocked={!!session.profile?.disabled} />;
 
   const turn = () => {
@@ -73,14 +73,14 @@ export default function Tasks() {
       {!tasks ? (
         <Loading small what="Даалгавруудыг ачаалж байна…" />
       ) : !tasks.length ? (
-        <p className="card type-sub mt-4 text-center">Одоогоор даалгавар алга. Багш өгөхөд энд гарч ирнэ.</p>
+        <p className="card type-sub mt-4 text-center">Одоогоор даалгавар алга.</p>
       ) : (
         <div className="mt-3 space-y-7">
-          {todo.length > 0 ? list(todo) : <p className="card type-sub flex items-center gap-2"><CheckCircle2 size={18} className="shrink-0 text-green-400" /> {over.length ? 'Шинэ даалгавар алга.' : 'Бүх даалгавраа хийсэн байна.'}</p>}
+          {todo.length > 0 ? list(todo) : <p className="card type-sub flex items-center gap-2"><CheckCircle2 size={18} className="shrink-0 text-green-400" /> {over.length ? 'Шинэ даалгавар алга.' : 'Бүгдийг нь хийсэн байна.'}</p>}
           {over.length > 0 && (
             <section>
               <h2 className="type-section">Хугацаа нь өнгөрсөн</h2>
-              <p className="type-sub mb-1">Одоо хийвэл «Хоцорч хийсэн» гэж тэмдэглэгдэнэ.</p>
+              <p className="type-sub mb-1">Одоо хийвэл «Хоцорч хийсэн» гэж гарна.</p>
               {list(over)}
             </section>
           )}

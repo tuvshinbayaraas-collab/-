@@ -79,7 +79,7 @@ export default function Books() {
     if (session.user && offline) return id ? <Reader key={id} uid={session.user.uid} id={id} admin={false} tell={false} /> : <Library uid={session.user.uid} admin={false} offline />;
     return <Loading />;
   }
-  if (!session.user) return <LockedNote text="Ном уншихын тулд нэвтэрнэ үү." />;
+  if (!session.user) return <LockedNote />;
   if (!session.admin && (!session.profile || session.profile.disabled)) return <InactiveNote blocked={!!session.profile?.disabled} />;
   return id ? <Reader key={id} uid={session.user.uid} id={id} admin={session.admin} /> : <Library uid={session.user.uid} admin={session.admin} offline={offline} />;
 }
@@ -151,7 +151,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
       },
       () => {
         setMine([]);
-        setError('Энэ хөтөч ном хадгалж чадахгүй байна (нууц горимд байж магадгүй).');
+        setError('Энэ хөтөч ном хадгалж чадахгүй байна. Нууц горимоос гараад үзээрэй.');
       },
     );
   useEffect(() => {
@@ -193,7 +193,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
       await warmReader(b.format);
       await load();
     } catch (e) {
-      setError(e instanceof Error && /зай|бүрэн/.test(e.message) ? e.message : `«${b.title}»-г татаж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.`);
+      setError(e instanceof Error && /зай|бүрэн/.test(e.message) ? e.message : `«${b.title}»-г татаж чадсангүй. Интернэтээ шалгаад дахин оролдоорой.`);
     }
     setGetting(({[b.id]: _, ...g}) => g);
   };
@@ -225,7 +225,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
     <div className="mx-auto max-w-4xl space-y-5 py-4 sm:py-6" data-books>
       <div className="space-y-3">
         <PageHeader title="Ном" />
-        <p className="type-sub">{admin ? 'Ангидаа ном нэмнэ. Сурагчид бүгд уншина, хэн хэр уншсаныг эндээс харна.' : 'Тодруулга, тэмдэглэл чинь энэ утсанд хадгалагдана.'}</p>
+        <p className="type-sub">{admin ? 'Ангидаа ном нэмнэ. Хэн хэр уншсаныг эндээс харна.' : 'Тэмдэглэл чинь энэ утсанд хадгалагдана.'}</p>
         {admin && (
           <>
             <div className="flex flex-wrap items-center gap-3">
@@ -281,7 +281,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
       )}
       {offline && (
         <p className="rounded-xl bg-neutral-800/70 px-3 py-2 text-sm text-neutral-300" role="status" data-books-offline>
-          {keptBooks.length ? 'Татсан номоо интернэтгүй уншина.' : 'Энэ утсанд татсан ном алга. Интернэттэй үед номын доорх «Татах»-ыг дарна.'}
+          {keptBooks.length ? 'Татсан номоо интернэтгүй уншина.' : 'Татсан ном алга. Номын доорх «Татах»-ыг дарж хадгална.'}
         </p>
       )}
       {(kept.size > 0 || offline) && mine !== null && (
@@ -353,7 +353,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
         <Loading />
       ) : list === null ? (
         <p className="text-sm text-neutral-400" data-books-need-net>
-          Бүх номыг харахад интернэт хэрэгтэй. Татсан номоо «Татсан ном» дээр дарж уншина.
+          Интернэт алга. Татсан номоо «Татсан ном» дээр дарж уншина.
         </p>
       ) : find.trim() && !list.length ? (
         <button
@@ -371,13 +371,13 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
         <section className="rounded-2xl border border-dashed border-neutral-700 p-6 text-center" data-books-none-kept>
           <Download size={26} className="mx-auto text-neutral-500" />
           <p className="mt-2 font-semibold">Татсан ном алга</p>
-          <p className="mt-1 text-sm text-neutral-400">Интернэттэй үед номын доорх «Татах»-ыг дарвал интернэтгүй үед ч уншина.</p>
+          <p className="mt-1 text-sm text-neutral-400">Номын доорх «Татах»-ыг дарвал интернэтгүй ч уншина.</p>
         </section>
       ) : !list.length ? (
         <section className="rounded-2xl border border-dashed border-neutral-700 p-6 text-center" data-books-empty>
           <BookMarked size={28} className="mx-auto text-neutral-500" />
           <p className="mt-2 font-semibold">Одоогоор ном алга</p>
-          <p className="mt-1 text-sm text-neutral-400">{admin ? 'Нэмсэн ном тань сурагчдад шууд харагдана.' : 'Багш ном нэмэхээр энд гарна.'}</p>
+          <p className="mt-1 text-sm text-neutral-400">{admin ? 'Нэмсэн ном сурагчдад шууд харагдана.' : 'Багш ном нэмэхээр энд гарна.'}</p>
         </section>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2" data-book-list>
@@ -395,7 +395,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
                   ? {
                       count: starsOf(stars, b.id),
                       mine: !!stars[uid]?.[b.id],
-                      onToggle: (on: boolean) => void starBook(uid, b.id, on).catch(() => setError('Од өгч чадсангүй. Интернэтээ шалгаад дахин дарна уу.')),
+                      onToggle: (on: boolean) => void starBook(uid, b.id, on).catch(() => setError('Од өгч чадсангүй. Интернэтээ шалгаад дахин дараарай.')),
                     }
                   : undefined
               }
@@ -410,7 +410,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
       {own.length > 0 && (
         <section className="space-y-2" data-books-own>
           <h2 className="font-semibold">Өмнө нэмсэн ном</h2>
-          <p className="text-xs text-neutral-500">Энэ төхөөрөмж дээр л байгаа. Цаашид номыг багш нэмнэ.</p>
+          <p className="text-xs text-neutral-500">Зөвхөн энэ төхөөрөмж дээр байгаа.</p>
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
             {own.map((b) => (
               <li key={b.id} className="relative min-w-0" data-book={b.id}>
@@ -427,7 +427,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
           </ul>
         </section>
       )}
-      {!admin && shared?.length ? <p className="text-xs text-neutral-500">Ном нэг удаа татагдаад утсанд хадгалагдана. Татсан номоо интернэтгүй үед ч уншина.</p> : null}
+      {!admin && shared?.length ? <p className="text-xs text-neutral-500">Татсан ном утсанд үлдэж, интернэтгүй ч уншигдана.</p> : null}
       {admin && students > 0 && <p className="text-xs text-neutral-500">{students} сурагч ном уншиж эхэлсэн.</p>}
       {managed && <ManageSheet b={managed} reads={reads ?? {}} onClose={() => setManage(null)} onError={setError} />}
     </div>
@@ -567,7 +567,7 @@ function StarButton({title, count, mine, onToggle}: {title: string; count: numbe
       type="button"
       onClick={tap}
       aria-pressed={mine}
-      aria-label={`«${title}»: ${count} од${mine ? ', таны од өгсөн' : ''}`}
+      aria-label={`«${title}»: ${count} од${mine ? ', өгсөн од' : ''}`}
       title={mine ? 'Одоо буцааж авах' : 'Од өгөх'}
       className={`${quiet} font-semibold tabular-nums`}
       data-book-star={mine ? 'mine' : ''}
@@ -760,7 +760,7 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
         file = await getFile(`s:${id}`).catch(() => undefined);
         if (!entry || !file) {
           const b = await sharedBook(id);
-          if (!b) return live && setBook({failed: 'Ном олдсонгүй. Багш устгасан байж магадгүй.'});
+          if (!b) return live && setBook({failed: 'Ном олдсонгүй. Багш устгасан байх.'});
           entry ??= await entryFor(uid, b);
           file ??= await fileOf(b, (done, total) => live && setGot({done: done / total, size: b.size}));
         }
@@ -775,7 +775,7 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
       setNotes(entry.notes ?? []);
       setWhere({pct: entry.pct, loc: entry.loc, chapter: entry.chapter});
       void markOpened(entry.id);
-    })().catch((e: unknown) => live && setBook({failed: e instanceof Error && /зай|бүрэн/.test(e.message) ? e.message : 'Номыг татаж чадсангүй. Интернэтээ шалгаад дахин нээнэ үү.'}));
+    })().catch((e: unknown) => live && setBook({failed: e instanceof Error && /зай|бүрэн/.test(e.message) ? e.message : 'Номыг татаж чадсангүй. Интернэтээ шалгаад дахин нээгээрэй.'}));
     return () => {
       live = false;
     };
@@ -1069,7 +1069,7 @@ function ContentsSheet({toc, notes, current, onClose, onGo, onEdit}: {toc: TocIt
           <p className="py-3 text-sm text-neutral-400">Энэ номд гарчиг алга.</p>
         )
       ) : !sorted.length ? (
-        <p className="py-3 text-sm text-neutral-400">Текст сонгоод тодруулах, эсвэл дээд талын хавчуургаар газраа тэмдэглэнэ.</p>
+        <p className="py-3 text-sm text-neutral-400">Текст сонгож тодруулна. Дээд талын хавчуургаар газраа тэмдэглэнэ.</p>
       ) : (
         <ul className="divide-y divide-neutral-800 pb-2" data-reader-notes>
           {sorted.map((n) => (
@@ -1328,7 +1328,7 @@ function TranslateSheet({sel, uid, canKeep, onClose}: {sel: Selected; uid: strin
         )}
         {kept === 'failed' && (
           <p className="text-sm text-red-300" role="alert">
-            Нэмж чадсангүй. Интернэтээ шалгана уу.
+            Нэмж чадсангүй. Интернэтээ шалгаарай.
           </p>
         )}
       </div>

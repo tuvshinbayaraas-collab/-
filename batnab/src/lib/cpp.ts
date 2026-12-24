@@ -85,7 +85,7 @@ export async function runCpp(source: string, stdin: string, signal?: AbortSignal
       return await wandbox(source, stdin, signal);
     } catch (e2) {
       if (signal?.aborted) throw e2;
-      return {kind: 'network', out: '', err: 'Кодыг ажиллуулах сервертэй холбогдож чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.'};
+      return {kind: 'network', out: '', err: 'Код ажиллуулах сервер хариу өгсөнгүй. Интернэтээ шалгаад дахин оролдоорой.'};
     }
   }
 }

@@ -10,7 +10,7 @@ import {Link} from '../lib/router';
 import {isStudent, useSession} from '../lib/session';
 import Loading from '../components/Loading';
 
-const WAIT = 'Холбогдож байна. Хэдэн секундын дараа дахин дарна уу.';
+const WAIT = 'Холбогдож байна. Хэдэн секундын дараа дахин дараарай.';
 /** When something last happened to a question: asked, explained or answered. */
 const latest = (q: Question) => Math.max(q.at, q.reply?.at ?? 0, q.peer?.at ?? 0);
 
@@ -52,10 +52,10 @@ export default function Questions() {
   };
 
   if (!session.ready) return <Loading />;
-  if (!session.user) return <LockedNote text="Асуултаа харахын тулд нэвтэрнэ үү." />;
+  if (!session.user) return <LockedNote />;
   if (!uid)
     return session.admin ? (
-      <p className="py-24 text-center text-neutral-400">Сурагчдын асуулт багшийн самбарын «Асуулт» хэсэгт байна.</p>
+      <p className="py-24 text-center text-neutral-400">Сурагчдын асуулт самбарын «Асуулт» хэсэгт ирдэг.</p>
     ) : (
       <InactiveNote blocked={!!session.profile?.disabled} />
     );
@@ -66,7 +66,7 @@ export default function Questions() {
       {!questions ? (
         <Loading small what="Асуултуудыг ачаалж байна…" />
       ) : !questions.length ? (
-        <p className="card type-sub mt-4 text-center">Бодлогын доорх «Багшаас асуух» товчоор асуугаарай.</p>
+        <p className="card type-sub mt-4 text-center">Асуулт алга. Бодлогын доорх «Багшаас асуух» товчоор асууна.</p>
       ) : (
         <ul className="mt-4 space-y-3">
           {[...questions]
