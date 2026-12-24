@@ -224,14 +224,14 @@ async function notesOf(db, users, now) {
 /** Firebase Cloud Messaging, or (dry) a note of what would go. */
 export async function sender(db, dry) {
   if (dry)
-    return async (uid, tokens, message) => {
-      await db.ref(`pushLog/${uid}`).push({...message, n: tokens.length});
+    return async (uid, tokens, message, ttl) => {
+      await db.ref(`pushLog/${uid}`).push({...message, n: tokens.length, ttl});
       return tokens.map(() => null);
     };
   const {getMessaging} = await import('firebase-admin/messaging');
   const m = getMessaging();
-  return async (uid, tokens, message) => {
-    const r = await m.sendEachForMulticast({tokens, data: message, webpush: {headers: {Urgency: 'high', TTL: String(DAY / 1000)}}});
+  return async (uid, tokens, message, ttl) => {
+    const r = await m.sendEachForMulticast({tokens, data: message, webpush: {headers: {Urgency: 'high', TTL: String(ttl)}}});
     return r.responses.map((x) => (x.success ? null : (x.error?.code ?? 'error')));
   };
 }
@@ -257,9 +257,12 @@ export async function devicesOf(db) {
   return {devices, gone};
 }
 
-/** One message to all of an account's devices: how many got it; a device that takes no more goes to `gone`, why others didn't to `failed`. */
-export async function sendTo(send, uid, devices, message, gone, failed) {
-  const errors = await send(uid, devices.map((d) => d.t), message);
+/**
+ * One message to all of an account's devices: how many got it; a device that takes no more goes to `gone`, why others
+ * didn't to `failed`. `ttl`: how long it waits for a phone that is off (seconds; a day).
+ */
+export async function sendTo(send, uid, devices, message, gone, failed, ttl = DAY / 1000) {
+  const errors = await send(uid, devices.map((d) => d.t), message, ttl);
   errors.forEach((e, i) => {
     if (e && GONE.has(e)) gone[`pushTokens/${uid}/${devices[i].device}`] = null;
     // Why not (the codes only, for the log): e.g. the service account not allowed to send.

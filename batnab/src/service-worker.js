@@ -167,6 +167,8 @@ self.addEventListener('push', (event) => {
     self.registration.showNotification(d.title || 'Batnab', {
       body: d.body || 'Шинэ мэдэгдэл байна',
       tag: d.tag || undefined,
+      // (The evening's reminder in the place of an earlier one still there: heard, not swapped in silence.)
+      renotify: d.tag === 'remind',
       icon: '/icons/icon-192.png',
       data: {href},
     }),

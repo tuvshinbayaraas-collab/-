@@ -92,7 +92,8 @@ export async function remind(db, {now = Date.now(), dry = DRY, seen = async () =
     const [body, href] = await lineFor(uid, typeof cls === 'string' ? cls : undefined, stats, work, now);
     kept[`pushState/remind/${uid}`] = {at: now, n: n + 1};
     count.reminded++;
-    count.sent += await sendTo(send, uid, devices[uid], {title: 'Batnab', body, href, tag: 'remind'}, gone, failed);
+    // (A phone that is off until tomorrow doesn't get it: «өнөөдөр» would be wrong by then.)
+    count.sent += await sendTo(send, uid, devices[uid], {title: 'Batnab', body, href, tag: 'remind'}, gone, failed, Math.round((midnight(today) + DAY - now) / 1000));
   }
   await db.ref().update({...kept, ...gone});
   return {...count, failed};

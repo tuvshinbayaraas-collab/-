@@ -828,7 +828,7 @@ function FrameSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
 
       <div className="mt-3 grid grid-cols-3 gap-2">
         {/* «Хүрээгүй» on both tabs: a frame is taken off from wherever one looks. */}
-        {[option(null), ...FRAMES.filter((f) => (tab === 'plain' ? !f.earn : offered(f, got) || f.id === now)).map(option)]}
+        {[option(null), ...FRAMES.filter((f) => (tab === 'plain' ? !f.earn : !!f.earn && (offered(f, got) || f.id === now))).map(option)]}
       </div>
       {why?.earn && !open(why) && <Why known={!!earned} what={`«${why.name}» хүрээ`} hint={why.earn.hint} />}
 
@@ -964,7 +964,7 @@ function BannerSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pr
       </div>
 
       <div className="mt-3 grid grid-cols-2 gap-2">
-        {[option(null), ...BANNERS.filter((b) => (tab === 'plain' ? !b.earn : offered(b, got) || b.id === now)).map(option)]}
+        {[option(null), ...BANNERS.filter((b) => (tab === 'plain' ? !b.earn : !!b.earn && (offered(b, got) || b.id === now))).map(option)]}
       </div>
       {why?.earn && !open(why) && <Why known={!!earned} what={`«${why.name}» баннер`} hint={why.earn.hint} />}
       {error && <p className="mt-3 text-sm text-red-400">{error}</p>}

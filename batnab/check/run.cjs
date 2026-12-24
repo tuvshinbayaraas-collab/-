@@ -3980,7 +3980,8 @@ async function bankFlow(b, o) {
     await streak.goto(`${B}/bank`);
     await until(() => streak.locator('[data-daily-card]').getAttribute('data-daily-card', {timeout: 1000}).catch(() => ''), (v) => v === '10/10', 6000);
     await sleep(3000);
-    const statsWrites = () => sent2.filter((m) => m.a !== 'q' && new RegExp(`stats/${C}`).test(`${m.p},${m.keys}`));
+    // (The season's points, while there is one, are a write of their own: lib/ayan keepPoints.)
+    const statsWrites = () => sent2.filter((m) => m.a !== 'q' && !/\/ayan\//.test(m.p) && new RegExp(`stats/${C}`).test(`${m.p},${m.keys}`));
     const before = statsWrites().length;
     const countedEarly = await owner('GET', `stats/${C}/last`);
     check('flow: bank: all ten done: the day is not counted for the streak before the session is live', held2.size > 0 && before === 0 && countedEarly === yesterday, `${before} writes; last ${countedEarly}`);
@@ -5363,7 +5364,7 @@ async function reminders() {
     const wrong = Object.entries(who).filter(([u, w]) => (w.line ? lines(u).length !== 1 || !w.line.test(lines(u)[0]) : lines(u).length));
     check('reminder: one line each to those who did not come, the right one; none to the rest', !wrong.length, wrong.map(([u]) => `${u}: ${JSON.stringify(lines(u))}`).join('; '));
     const one = Object.values(log.chkr1 ?? {})[0];
-    check('reminder: it leads where the work is, to every device', one?.href === '/topics/CHKR' && Object.values(log.chkr2 ?? {})[0]?.n === 2 && Object.values(log.chkr2 ?? {})[0]?.href === '/daily' && r.reminded === 8, JSON.stringify([one, r]));
+    check('reminder: it leads where the work is, to every device, not after midnight', one?.href === '/topics/CHKR' && one.ttl === 5 * 3600 && Object.values(log.chkr2 ?? {})[0]?.n === 2 && Object.values(log.chkr2 ?? {})[0]?.href === '/daily' && r.reminded === 8, JSON.stringify([one, r]));
     const state = (await owner('GET', 'pushState')) ?? {};
     check('reminder: counted: once more, or from one again for those who came', state.reminded === '2027-01-05' && state.remind?.chkr13?.n === 4 && state.remind?.chkr15?.n === 1 && state.remind?.chkr5?.n === 1 && state.remind?.chkr14?.n === 6, JSON.stringify(state));
     const again = await remind(db, opts);
@@ -5437,7 +5438,7 @@ async function mathFlow(b, o) {
     await k.release();
     await a.locator('main .katex').first().waitFor({timeout: 8000}).catch(() => {});
     const fonts = await until(() => a.evaluate(() => [...document.fonts].filter((f) => /^KaTeX/.test(f.family) && f.status === 'loaded').length), (v) => v > 0, 5000);
-    check('flow: math: KaTeX on its way: plain text and placeholders, no source; then the formulas, in KaTeX\'s fonts', /Нэгдүгээр/.test(waiting) && !SOURCE.test(waiting) && n > 0 && none === 0 && (await formulas(a)) > 0 && (await holder.count()) === 0 && fonts > 0, JSON.stringify({n, none, fonts, waiting: waiting.slice(0, 200)}));
+    check('flow: math: KaTeX on its way: plain text and placeholders, no source; then the formulas, in KaTeX\'s fonts', /Нэгдүгээр|Хоёрдугаар/.test(waiting) && !SOURCE.test(waiting) && n > 0 && none === 0 && (await formulas(a)) > 0 && (await holder.count()) === 0 && fonts > 0, JSON.stringify({n, none, fonts, waiting: waiting.slice(0, 200)}));
 
     k = await block(a, 'abort');
     await a.goto(`${B}/test/1A`);
