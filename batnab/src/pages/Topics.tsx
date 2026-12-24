@@ -1,5 +1,6 @@
 import {BookOpen, CheckCircle2, ChevronDown, School} from 'lucide-react';
 import {useState} from 'react';
+import Empty from '../components/Empty';
 import {InactiveNote, LockedNote} from '../components/Notices';
 import PageHeader from '../components/PageHeader';
 import Track from '../components/Track';
@@ -115,7 +116,7 @@ export default function Topics() {
       {!shown ? (
         <Loading small what="Сэдвүүдийг ачаалж байна…" />
       ) : !shown.length ? (
-        <p className="card type-sub mt-4 text-center">Одоогоор сэдэв алга.</p>
+        session.admin ? <Empty href="/admin?tab=topics" go="Сэдэв нэмэх">Сэдэв алга.</Empty> : <Empty>Багш сэдэв нэмэхээр энд гарна.</Empty>
       ) : (
         <>
           {open.length > 0 ? (

@@ -62,7 +62,7 @@ export function AgentFeedback({task}: {task: AgentTask}) {
   if (!open)
     return (
       <div className="basis-full">
-        <button type="button" onClick={() => setOpen(true)} className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-neutral-300 hover:bg-neutral-800" data-feedback>
+        <button type="button" onClick={() => setOpen(true)} className="btn btn-sm btn-text press" data-feedback>
           <MessageSquarePlus size={15} /> Шүүмж өгөх
         </button>
         {said && (
@@ -84,7 +84,7 @@ export function AgentFeedback({task}: {task: AgentTask}) {
       )}
       <div className="flex flex-wrap gap-2">
         {canRedo && (
-          <button type="button" disabled={busy || full || !text.trim()} onClick={() => void save(true)} className="flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-1.5 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50">
+          <button type="button" disabled={busy || full || !text.trim()} onClick={() => void save(true)} className="btn btn-sm btn-main press">
             <RotateCcw size={14} /> Хадгалаад дахин хуваах
           </button>
         )}
@@ -96,7 +96,7 @@ export function AgentFeedback({task}: {task: AgentTask}) {
         >
           Хадгалах
         </button>
-        <button type="button" onClick={() => setOpen(false)} className="rounded-full px-3 py-1.5 text-sm text-neutral-400 hover:bg-neutral-800">
+        <button type="button" onClick={() => setOpen(false)} className="btn btn-sm btn-text press">
           Болих
         </button>
       </div>
@@ -158,7 +158,7 @@ export function AgentNotes() {
         ) : (
           <>
             <NoteBox value={text} onChange={setText} label="Шинэ заавар" />
-            <button type="button" disabled={busy || !text.trim()} onClick={() => void add()} className="rounded-full bg-blue-500 px-4 py-1.5 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50">
+            <button type="button" disabled={busy || !text.trim()} onClick={() => void add()} className="btn btn-sm btn-main press">
               Нэмэх
             </button>
           </>

@@ -152,7 +152,7 @@ export default function GuideDialog({role}: {role: GuideRole}) {
               title: 'Дүн ба давтлага',
               text: 'Оноо, давтах сэдэв шууд гарна. Алдсан бодлого алдааны дэвтэрт орж, хэд хоногийн дараа дахин гарна.',
               tip: '«Өдрийн дасгал»-ыг өдөр бүр хийвэл streak өснө.',
-              go: {label: 'Миний дүнгүүдийг нээх', href: '/results'},
+              go: {label: 'Миний дүнг нээх', href: '/results'},
             },
             {
               icon: <BookOpen size={34} />,
@@ -296,7 +296,7 @@ export default function GuideDialog({role}: {role: GuideRole}) {
                     if (x.go) navigate(x.go.href);
                     else x.action!.run();
                   }}
-                  className="mt-4 flex items-center gap-1 rounded-full bg-blue-500/15 px-4 py-2 text-sm font-semibold text-blue-300 hover:bg-blue-500/25"
+                  className="btn btn-quiet press flex w-fit mt-4"
                 >
                   {x.go?.label ?? x.action!.label} <ChevronRight size={16} />
                 </button>
@@ -315,18 +315,18 @@ export default function GuideDialog({role}: {role: GuideRole}) {
 
         <div className="mt-4 grid grid-cols-2 gap-2">
           {at === 0 ? (
-            <button onClick={motion.close} className="rounded-full bg-neutral-800 py-3 text-sm font-semibold text-neutral-300 hover:bg-neutral-700">
+            <button onClick={motion.close} className="btn btn-quiet press">
               Алгасах
             </button>
           ) : (
-            <button onClick={back} className="flex items-center justify-center gap-1.5 rounded-full bg-neutral-800 py-3 text-sm font-semibold hover:bg-neutral-700">
+            <button onClick={back} className="btn btn-quiet press">
               <ArrowLeft size={16} /> Буцах
             </button>
           )}
           <button
             ref={nextRef}
             onClick={next}
-            className="flex items-center justify-center gap-1.5 rounded-full bg-blue-500 py-3 text-sm font-semibold text-black outline-none hover:bg-blue-400 focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-900"
+            className="btn btn-main press"
           >
             {last ? (
               <>

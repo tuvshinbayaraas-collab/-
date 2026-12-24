@@ -1,5 +1,6 @@
 import {BookOpen, CheckCircle2, ChevronDown, ChevronRight, ListChecks} from 'lucide-react';
 import {useState} from 'react';
+import Empty from '../components/Empty';
 import Loading from '../components/Loading';
 import {InactiveNote, LockedNote} from '../components/Notices';
 import PageHeader from '../components/PageHeader';
@@ -73,7 +74,7 @@ export default function Tasks() {
       {!tasks ? (
         <Loading small what="Даалгавруудыг ачаалж байна…" />
       ) : !tasks.length ? (
-        <p className="card type-sub mt-4 text-center">Одоогоор даалгавар алга.</p>
+        session.admin ? <Empty>Одоогоор даалгавар алга.</Empty> : <Empty href="/daily" go="Өдрийн дасгал">Багш даалгавар өгөхөөр энд гарна.</Empty>
       ) : (
         <div className="mt-3 space-y-7">
           {todo.length > 0 ? list(todo) : <p className="card type-sub flex items-center gap-2"><CheckCircle2 size={18} className="shrink-0 text-green-400" /> {over.length ? 'Шинэ даалгавар алга.' : 'Бүгдийг нь хийсэн байна.'}</p>}

@@ -50,7 +50,7 @@ export default function BackupSection() {
   return (
     <section className="rounded-2xl bg-neutral-900 p-5">
       <h2 className="flex items-center gap-2 font-semibold">
-        <DatabaseBackup size={18} className="text-sky-300" /> Нөөц
+        <DatabaseBackup size={18} className="text-blue-300" /> Нөөц
       </h2>
       <p className="mt-1 text-sm text-neutral-400">
         Сайтын бүх мэдээллийг нэг файлаар татна. Юм уствал тэндээс сэргээнэ.
@@ -60,10 +60,10 @@ export default function BackupSection() {
         {old && ' Долоо хоногт нэг удаа татаж байгаарай.'}
       </p>
       <div className="mt-3 flex flex-wrap gap-2">
-        <button onClick={save} disabled={!!busy} className="flex items-center gap-2 rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50">
+        <button onClick={save} disabled={!!busy} className="btn btn-main press">
           <Download size={16} /> Нөөц татах
         </button>
-        <button onClick={() => input.current?.click()} disabled={!!busy} className="flex items-center gap-2 rounded-full bg-neutral-800 px-5 py-2 text-sm font-medium hover:bg-neutral-700 disabled:opacity-50">
+        <button onClick={() => input.current?.click()} disabled={!!busy} className="btn btn-quiet press">
           <Upload size={16} /> Нөөцөөс сэргээх
         </button>
         <input
@@ -151,10 +151,10 @@ function Restore({file, onClose, onDone}: {file: Backup; onClose: () => void; on
       )}
       {error && <p className="mt-3 rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-300">{error}</p>}
       <div className="mt-4 flex justify-end gap-2">
-        <button onClick={onClose} disabled={!!busy} className="rounded-full bg-neutral-800 px-4 py-2 text-sm font-medium hover:bg-neutral-700 disabled:opacity-50">
+        <button onClick={onClose} disabled={!!busy} className="btn btn-quiet press">
           Болих
         </button>
-        <button onClick={run} disabled={!chosen.size || !!busy} className="rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50">
+        <button onClick={run} disabled={!chosen.size || !!busy} className="btn btn-main press">
           Сэргээх
         </button>
       </div>

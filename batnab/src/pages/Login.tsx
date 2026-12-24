@@ -89,7 +89,7 @@ export default function Login() {
             </div>
           </label>
           {error && <p className="text-sm text-red-400">{error}</p>}
-          <button disabled={busy} className="flex w-full items-center justify-center gap-2 rounded-full bg-blue-500 py-2.5 font-semibold text-black hover:bg-blue-400 disabled:opacity-60">
+          <button disabled={busy} className="btn btn-main press w-full">
             <LogIn size={18} /> {busy ? 'Нэвтэрч байна…' : 'Нэвтрэх'}
           </button>
           {slow && (
@@ -103,7 +103,7 @@ export default function Login() {
         </form>
         {!app.installed && (
           <div className="mt-8 rounded-2xl border border-neutral-800 p-4">
-            <button onClick={app.start} className="flex w-full items-center justify-center gap-2 rounded-full bg-neutral-800 py-2.5 text-sm font-semibold hover:bg-neutral-700">
+            <button onClick={app.start} className="btn btn-quiet press w-full">
               <Download size={18} /> Апп татах <BetaBadge />
             </button>
             <p className="mt-2 text-center text-xs text-neutral-500">Утасныхаа нүүр дэлгэцэд нэмээд шууд нээнэ.</p>

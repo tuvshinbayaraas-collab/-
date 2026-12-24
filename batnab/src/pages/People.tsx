@@ -1,9 +1,10 @@
-import {ChevronRight, Search, Users, X} from 'lucide-react';
+import {ChevronRight, Search, X} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
 import Avatar from '../components/Avatar';
 import Loading from '../components/Loading';
 import {LooksName} from '../components/Looks';
 import {InactiveNote, LockedNote} from '../components/Notices';
+import PageHeader from '../components/PageHeader';
 import {useClasses} from '../lib/classes';
 import {useRoster} from '../lib/lead';
 import {usePics} from '../lib/leaderboard';
@@ -57,14 +58,7 @@ export default function People() {
 
   return (
     <div className="mx-auto max-w-2xl py-4 sm:py-6">
-      <header className="flex items-center gap-2.5">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-500/15 text-blue-300">
-          <Users size={18} />
-        </span>
-        <div className="min-w-0">
-          <h1 className="text-xl font-bold leading-tight">Сурагчид</h1>
-        </div>
-      </header>
+      <PageHeader title="Сурагчид" />
 
       <div className="relative mt-3">
         <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-500" />
@@ -84,7 +78,7 @@ export default function People() {
       </div>
 
       {myClass && (
-        <div className="mt-2 grid grid-cols-2 rounded-full bg-neutral-900 p-1 text-sm font-medium" role="tablist" aria-label="Хэнийг харах">
+        <div className="seg mt-2" role="tablist" aria-label="Хэнийг харах">
           {(
             [
               ['class', `Миний анги (${mates.length})`],
@@ -97,7 +91,6 @@ export default function People() {
               role="tab"
               aria-selected={shown === id}
               onClick={() => setScope(id)}
-              className={`min-h-11 rounded-full py-1.5 ${shown === id ? 'bg-neutral-100 text-neutral-900' : 'text-neutral-400 hover:text-neutral-200'}`}
             >
               {label}
             </button>
@@ -111,11 +104,11 @@ export default function People() {
           {words && <p className="mt-1 text-sm text-neutral-400">«{q.trim()}» гэсэн нэр, nickname алга.</p>}
           {words && (
             <div className="mt-3 flex flex-wrap justify-center gap-2">
-              <button type="button" onClick={() => setQ('')} className="rounded-full bg-neutral-800 px-4 py-1.5 text-sm font-medium hover:bg-neutral-700">
+              <button type="button" onClick={() => setQ('')} className="btn btn-sm btn-quiet press">
                 Хайлтаа цэвэрлэх
               </button>
               {shown === 'class' && (
-                <button type="button" onClick={() => setScope('all')} className="rounded-full px-4 py-1.5 text-sm font-medium text-blue-300 hover:bg-neutral-800">
+                <button type="button" onClick={() => setScope('all')} className="btn btn-sm btn-text press text-blue-300">
                   Бүх сурагчаас хайх
                 </button>
               )}
@@ -157,14 +150,14 @@ function PersonRow({p, real, me, className}: {p: Person; real?: string; me: bool
   const main = real ?? p.name.replace(/^@/, '');
   return (
     <li ref={row}>
-      <Link href={`/u/${p.uid}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-neutral-800/60">
+      <Link href={`/u/${p.uid}`} className="flex flex-wrap items-center gap-3 px-4 py-2.5 hover:bg-neutral-800/60">
         <Avatar name={(real ?? p.name).replace(/^@/, '')} photo={pics[p.uid]?.photo} frame={pics[p.uid]?.frame ?? p.frame} size={44} />
-        <span className="min-w-0 flex-1">
+        <span className="row-words">
           <span className="flex items-center gap-1.5">
             <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">
               <LooksName name={main} accent={p.accent} mood={p.mood} />
             </span>
-            {me && <span className="shrink-0 rounded-full bg-blue-500/20 px-1.5 py-px text-[10px] font-semibold leading-4 text-blue-200">Та</span>}
+            {me && <span className="shrink-0 rounded-full bg-blue-500/20 px-1.5 py-px text-[10px] font-semibold leading-4 text-blue-200">Чи</span>}
           </span>
           <span className="block text-sm text-neutral-400 [overflow-wrap:anywhere]">
             {handle(p.name)}

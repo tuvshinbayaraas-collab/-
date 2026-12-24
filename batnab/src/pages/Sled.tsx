@@ -206,8 +206,8 @@ function OneHill({i, me, onDone, onAgain, onNext, last}: {i: number; me: Profile
             </p>
           )}
           {slip && tries >= 2 && help === 0 && (
-            <button type="button" onClick={() => setHelp(1)} className="btn self-start border border-amber-500/40 bg-amber-500/15 text-amber-200 hover:bg-amber-500/25" data-help>
-              <Lightbulb size={16} aria-hidden /> Сануулга
+            <button type="button" onClick={() => setHelp(1)} className="btn btn-quiet press self-start" data-help>
+              <Lightbulb size={16} className="text-amber-300" aria-hidden /> Сануулга
             </button>
           )}
           {slip && tries >= 4 && help === 1 && (

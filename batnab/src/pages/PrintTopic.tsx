@@ -65,7 +65,7 @@ export default function PrintTopic({id}: {id: string}) {
           <button
             onClick={() => print()}
             disabled={loading.size > 0 || math}
-            className="flex items-center gap-2 rounded-full bg-blue-500 px-5 py-2 font-semibold text-black hover:bg-blue-400 disabled:bg-neutral-800 disabled:text-neutral-500"
+            className="btn btn-main press"
           >
             <Printer size={16} /> {loading.size ? `Зураг ачаалж байна (${loading.size})…` : math ? 'Томьёо ачаалж байна…' : 'Хэвлэх / PDF'}
           </button>
@@ -77,9 +77,9 @@ export default function PrintTopic({id}: {id: string}) {
           {answers && toggle(solutions, setSolutions, 'Бодолттой')}
           <span className="flex items-center gap-2">
             Бодох зай:
-            <span className="flex rounded-full bg-neutral-800 p-0.5" role="radiogroup" aria-label="Бодох зай">
+            <span className="seg seg-sm" role="radiogroup" aria-label="Бодох зай">
               {SPACES.map(([s, label]) => (
-                <button key={s} type="button" role="radio" aria-checked={space === s} onClick={() => setSpace(s)} className={`rounded-full px-2.5 py-0.5 ${space === s ? 'bg-neutral-600 text-neutral-50' : 'text-neutral-400'}`}>
+                <button key={s} type="button" role="radio" aria-checked={space === s} onClick={() => setSpace(s)}>
                   {label}
                 </button>
               ))}

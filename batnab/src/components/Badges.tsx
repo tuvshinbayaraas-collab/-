@@ -198,7 +198,7 @@ export function BadgeGrid({facts, title = 'Амжилтууд', streak}: {facts:
   const list = badges(facts);
   const earned = list.filter((b) => b.earned);
   return (
-    <section className="rounded-2xl bg-neutral-900">
+    <section className="@container rounded-2xl bg-neutral-900">
       {streak !== undefined && <Next facts={facts} streak={streak} />}
       <h2>
         <button onClick={toggle} aria-expanded={open} className="flex w-full items-center gap-2 rounded-2xl p-5 text-left font-semibold hover:bg-neutral-800/40">
@@ -210,7 +210,7 @@ export function BadgeGrid({facts, title = 'Амжилтууд', streak}: {facts:
             </span>
           </span>
           {!open && earned.length > 0 && (
-            <span className="flex min-w-0 flex-wrap items-center justify-end gap-0.5 text-lg" aria-hidden>
+            <span className="hidden min-w-0 flex-wrap items-center justify-end gap-0.5 text-lg @[15rem]:flex" aria-hidden>
               {earned.slice(0, PREVIEW).map((b) => (
                 <span key={b.id}>{b.icon}</span>
               ))}

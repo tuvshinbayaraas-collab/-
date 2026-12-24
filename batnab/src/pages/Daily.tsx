@@ -1,5 +1,6 @@
 import {ChevronDown, Flame} from 'lucide-react';
 import {useEffect, useMemo, useRef, useState} from 'react';
+import Empty from '../components/Empty';
 import {loadKatex} from '../components/katexLoad';
 import {AyanNote} from '../components/Ayan';
 import {ClassGoalNote} from '../components/ClassGoal';
@@ -12,7 +13,6 @@ import {MistakeItem, mistakeExists, useLastSeen} from '../components/Practice';
 import {ProblemView} from '../components/TopicParts';
 import {useKeys} from '../lib/keys';
 import {addMistakes, isDue, useMistakes} from '../lib/mistakes';
-import {Link} from '../lib/router';
 import {isStudent, useSession} from '../lib/session';
 import {dayKey, doneToday, liveStreak, nextRest, practised, rested, useStats} from '../lib/stats';
 import {forClassOf, problemNo, useProgress, useTopics, verdict} from '../lib/topics';
@@ -165,12 +165,9 @@ export default function Daily() {
       {!ready ? (
         <Loading small what="Бодлогуудыг ачаалж байна…" />
       ) : !saved.items.length ? (
-        <div className="card mt-4 py-8 text-center text-neutral-400">
-          Өнөөдөр дасгал алга.{' '}
-          <Link href="/" className="hit text-blue-400 hover:underline">
-            Тест өгөх
-          </Link>
-        </div>
+        <Empty href="/" go="Тест өгөх">
+          Өнөөдөр дасгал алга.
+        </Empty>
       ) : (
         <>
           {before.length > 0 && (

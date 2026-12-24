@@ -137,20 +137,20 @@ function FolderHead({folder, folders, problems}: {folder: BankFolder; folders: B
             onKeyDown={(e) => e.key === 'Enter' && save()}
             className={field}
           />
-          <button type="button" onClick={save} className="flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black hover:bg-blue-400">
+          <button type="button" onClick={save} className="btn btn-main press">
             <Check size={15} /> Хадгалах
           </button>
-          <button type="button" onClick={() => setName(null)} className="rounded-full px-3 py-2 text-sm text-neutral-400 hover:bg-neutral-800">
+          <button type="button" onClick={() => setName(null)} className="btn btn-text press">
             Болих
           </button>
         </>
       ) : (
         <>
           <h3 className="min-w-0 flex-1 text-lg font-semibold [overflow-wrap:anywhere]">{folder.name}</h3>
-          <button type="button" onClick={() => setName(folder.name)} className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-neutral-300 hover:bg-neutral-800">
+          <button type="button" onClick={() => setName(folder.name)} className="btn btn-sm btn-text press">
             <Pencil size={14} /> Нэр солих
           </button>
-          <button type="button" onClick={remove} className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-neutral-400 hover:bg-neutral-800 hover:text-red-300">
+          <button type="button" onClick={remove} className="btn btn-sm btn-text press hover:text-red-300">
             <Trash2 size={14} /> Устгах
           </button>
         </>
@@ -218,12 +218,12 @@ function Publish({folder, folders, problems}: {folder: BankFolder; folders: Bank
         aria-label="Сурагчдад нийтлэх"
         disabled={busy}
         onClick={toggle}
-        className={`rounded-full px-4 py-1.5 text-sm font-semibold disabled:opacity-60 ${folder.published ? 'bg-neutral-800 text-neutral-200 hover:bg-neutral-700' : 'bg-green-500 text-black hover:bg-green-400'}`}
+        className={`btn btn-sm press ${folder.published ? 'btn-quiet' : 'btn-main'}`}
       >
         {folder.published ? 'Нийтлэлээс авах' : 'Нийтлэх'}
       </button>
       {folder.published && (
-        <button type="button" onClick={() => navigate(`/bank?folder=${encodeURIComponent(folder.id)}`)} className="rounded-full px-3 py-1.5 text-sm font-medium text-blue-300 hover:bg-neutral-800" data-preview>
+        <button type="button" onClick={() => navigate(`/bank?folder=${encodeURIComponent(folder.id)}`)} className="btn btn-sm btn-text press text-blue-300" data-preview>
           Сурагчаар харах
         </button>
       )}
@@ -270,19 +270,19 @@ function Folders({at, folders, problems}: {at: string; folders: BankFolder[]; pr
             onKeyDown={(e) => e.key === 'Enter' && create()}
             className={field}
           />
-          <button type="button" onClick={create} disabled={!name.trim()} className="flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50">
+          <button type="button" onClick={create} disabled={!name.trim()} className="btn btn-main press">
             <Check size={15} /> Үүсгэх
           </button>
-          <button type="button" onClick={() => setName(null)} className="rounded-full px-3 py-2 text-sm text-neutral-400 hover:bg-neutral-800">
+          <button type="button" onClick={() => setName(null)} className="btn btn-text press">
             Болих
           </button>
         </div>
       ) : (
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setName('')} className="flex items-center gap-1.5 rounded-full bg-neutral-800 px-4 py-2 text-sm font-medium hover:bg-neutral-700">
+          <button type="button" onClick={() => setName('')} className="btn btn-quiet press">
             <FolderPlus size={15} /> {at ? 'Дотор нь хавтас үүсгэх' : 'Шинэ хавтас'}
           </button>
-          <button type="button" onClick={() => setExam(true)} className="flex items-center gap-1.5 rounded-full bg-neutral-800 px-4 py-2 text-sm font-medium hover:bg-neutral-700" data-exam-maker>
+          <button type="button" onClick={() => setExam(true)} className="btn btn-quiet press" data-exam-maker>
             <CalendarDays size={15} /> ЭЕШ-ийн хувилбар
           </button>
         </div>
@@ -340,10 +340,10 @@ function ExamMaker({folders, at, onClose}: {folders: BankFolder[]; at: string; o
             </option>
           ))}
         </select>
-        <button type="button" onClick={make} disabled={busy} className="flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50">
+        <button type="button" onClick={make} disabled={busy} className="btn btn-main press">
           <Check size={15} /> {busy ? 'Үүсгэж байна…' : 'Үүсгээд орох'}
         </button>
-        <button type="button" onClick={onClose} className="rounded-full px-3 py-2 text-sm text-neutral-400 hover:bg-neutral-800">
+        <button type="button" onClick={onClose} className="btn btn-text press">
           Болих
         </button>
       </div>
@@ -463,7 +463,7 @@ function FolderProblems({folder, folders, list, stats}: {folder: BankFolder; fol
 
       {list.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <button type="button" onClick={() => setPicked(picked.size === list.length ? new Set() : new Set(list.map((p) => p.id)))} className="rounded-full bg-neutral-800 px-3 py-1 hover:bg-neutral-700">
+          <button type="button" onClick={() => setPicked(picked.size === list.length ? new Set() : new Set(list.map((p) => p.id)))} className="btn btn-sm btn-quiet press">
             {picked.size === list.length ? 'Сонголтыг арилгах' : 'Бүгдийг сонгох'}
           </button>
           {chosen.length > 0 && (
@@ -544,7 +544,7 @@ function FolderProblems({folder, folders, list, stats}: {folder: BankFolder; fol
         </ul>
       )}
       {list.length > shown && (
-        <button type="button" onClick={() => setShown((n) => n + PART)} className="w-full rounded-2xl bg-neutral-900 py-3 text-sm font-medium text-blue-300 hover:bg-neutral-800" data-more>
+        <button type="button" onClick={() => setShown((n) => n + PART)} className="btn btn-quiet press w-full" data-more>
           Цааш үзэх ({list.length - shown} бодлого үлдсэн)
         </button>
       )}

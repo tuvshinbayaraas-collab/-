@@ -4,7 +4,7 @@
 // few things (ANIMALS) are Microsoft's Fluent Emoji, flat (github.com/microsoft/fluentui-emoji, MIT), some recoloured.
 import {seeded, type Rng} from './rand';
 import {ANIMALS} from './winterArt';
-import {at, circle, drift, glow, grad, H, mix, n, PINE, poly, spruce, woods, type P} from './winterSky';
+import {at, circle, drift, glow, grad, H, mix, n, PINE, spruce, woods, type P} from './winterSky';
 
 /** The other layers' lengths: the farther, the shorter. */
 export const FAR = 1500;

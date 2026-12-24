@@ -76,7 +76,7 @@ export default function Review({test: testId, id, uid: other}: {test: string; id
   if (failed)
     return (
       <CenterNote title="Тестийг ачаалж чадсангүй">
-        <button onClick={() => location.reload()} className="mt-2 rounded-full bg-blue-500 px-5 py-2 font-semibold text-black hover:bg-blue-400">
+        <button onClick={() => location.reload()} className="btn btn-main press mt-2">
           Дахин оролдох
         </button>
       </CenterNote>
@@ -152,7 +152,7 @@ export default function Review({test: testId, id, uid: other}: {test: string; id
                 setSkill(null);
               }}
               aria-pressed={onlyWrong}
-              className="rounded-full bg-neutral-800 px-3.5 py-1 text-sm font-medium hover:bg-neutral-700"
+              className="btn btn-sm btn-quiet press"
             >
               {onlyWrong ? 'Бүх бодлогыг харах' : 'Зөвхөн алдсанаа харах'}
             </button>
@@ -171,7 +171,7 @@ export default function Review({test: testId, id, uid: other}: {test: string; id
           />
         )}
         {learn && !other && (
-          <Link href={`/learn/${testId}`} className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3.5 py-1.5 text-sm font-medium text-emerald-200 hover:bg-emerald-500/25" data-learn-link>
+          <Link href={`/learn/${testId}`} className="btn btn-sm btn-quiet press mt-3" data-learn-link>
             <BookOpenCheck size={15} /> Бодлого бүрийн бодолтыг харах
           </Link>
         )}
@@ -195,7 +195,7 @@ export default function Review({test: testId, id, uid: other}: {test: string; id
                   <div className="help-row -mx-2 grow">
                     <ReportButton what={{kind: 'test', ref: testId, q: String(i + 1), label: `${test.title} · ${i + 1}-р бодлого`}} />
                     {missed.includes(i) && learn && (
-                      <Link href={`/learn/${testId}?n=${i + 1}`} className="help-btn hit text-emerald-300 hover:bg-emerald-500/10">
+                      <Link href={`/learn/${testId}?n=${i + 1}`} className="help-btn hit text-blue-300 hover:bg-blue-500/10">
                         <BookOpenCheck size={14} /> Бодолт
                       </Link>
                     )}

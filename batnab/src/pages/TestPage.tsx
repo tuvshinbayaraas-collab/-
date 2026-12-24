@@ -280,7 +280,7 @@ function Runner(props: {
     return (
       <CenterNote title="Тестийг ачаалж чадсангүй">
         <p className="text-neutral-400">Интернэтээ шалгаад дахин оролдоорой. Бөглөсөн хариулт чинь хадгалаатай байгаа.</p>
-        <button onClick={() => location.reload()} className="mt-4 min-h-[44px] rounded-full bg-blue-500 px-5 py-2 font-semibold text-black hover:bg-blue-400">
+        <button onClick={() => location.reload()} className="btn btn-main press mt-4">
           Дахин оролдох
         </button>
       </CenterNote>
@@ -338,7 +338,7 @@ function Runner(props: {
           {mode === 'trial' ? 'Туршилтаар өгч байна. Дүн хадгалагдахгүй.' : 'Багшаар нэвтэрсэн тул дүн хадгалагдахгүй.'}
         </p>
       )}
-      <div ref={watchBar} className="sticky top-14 z-20 -mx-4 border-b border-neutral-800 bg-page px-4 pb-2 pt-2 sm:-mx-6 sm:px-6">
+      <div ref={watchBar} className="sticky top-14 z-20 -mx-gut border-b border-neutral-800 bg-page px-gut pb-2 pt-2 sm:-mx-6 sm:px-6">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-[400px]:gap-x-3">
           <h1 className="min-w-0 text-lg font-bold [overflow-wrap:anywhere]">{test.title}</h1>
           <span className="text-sm tabular-nums text-neutral-400">
@@ -358,12 +358,12 @@ function Runner(props: {
           )}
           <div className="ml-auto">
             {!finished ? (
-              <button onClick={finish} className="min-h-[44px] rounded-full bg-blue-500 px-3.5 text-sm font-semibold text-black hover:bg-blue-400">
+              <button onClick={finish} className="btn btn-main press">
                 Дуусгах
               </button>
             ) : (
               canRetake && (
-                <button onClick={restart} className="flex min-h-[44px] items-center gap-2 rounded-full bg-neutral-800 px-4 text-sm font-semibold hover:bg-neutral-700">
+                <button onClick={restart} className="btn btn-quiet press">
                   <RotateCcw size={16} /> Дахин өгөх
                 </button>
               )
@@ -404,7 +404,7 @@ function Runner(props: {
             saveError ? (
               <div>
                 <p className="text-red-400">Хариултыг хадгалж чадсангүй: {saveError}</p>
-                <button onClick={() => setSaveTry((n) => n + 1)} className="mt-3 min-h-[44px] rounded-full bg-blue-500 px-5 text-sm font-semibold text-black hover:bg-blue-400">
+                <button onClick={() => setSaveTry((n) => n + 1)} className="btn btn-main press mt-3">
                   Дахин хадгалах
                 </button>
               </div>
@@ -424,7 +424,7 @@ function Runner(props: {
               <p className="mt-1 text-sm text-neutral-400">
                 Багш түлхүүрээ оруулахаар дүн{' '}
                 <Link href="/results" className="hit text-blue-400 hover:underline">
-                  Миний дүнгүүд
+                  Миний дүн
                 </Link>{' '}
                 хэсэгт гарна.
               </p>
@@ -470,7 +470,7 @@ function Runner(props: {
                   <>
                     <span aria-hidden>·</span>
                     <Link href="/results" className="hit text-blue-400 hover:underline">
-                      Миний дүнгүүд
+                      Миний дүн
                     </Link>
                   </>
                 )}
@@ -484,7 +484,7 @@ function Runner(props: {
                       setOnlyWrong((o) => !o);
                       setSkill(null);
                     }}
-                    className="min-h-[44px] rounded-full bg-neutral-800 px-3.5 text-sm font-medium hover:bg-neutral-700"
+                    className="btn btn-quiet press"
                     aria-pressed={onlyWrong}
                   >
                     {onlyWrong ? 'Бүх бодлогыг харах' : 'Зөвхөн алдсанаа харах'}
@@ -560,7 +560,7 @@ function Runner(props: {
 
       {!finished && (
         <div className="mt-6 flex justify-center">
-          <button onClick={finish} className="min-h-[44px] rounded-full bg-blue-500 px-8 py-2.5 font-semibold text-black hover:bg-blue-400">
+          <button onClick={finish} className="btn btn-main press px-8 py-2.5">
             Тестээ дуусгах
           </button>
         </div>

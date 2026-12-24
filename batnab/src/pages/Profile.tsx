@@ -111,7 +111,7 @@ export default function Profile() {
             }
             setUndoing(false);
           }}
-          className="hit flex items-center gap-1.5 rounded-full bg-neutral-800 px-3.5 py-1.5 font-semibold hover:bg-neutral-700"
+          className="btn btn-sm btn-quiet press"
         >
           <RotateCcw size={15} /> {undoing ? 'Буцааж байна…' : 'Буцаах'}
         </button>
@@ -586,7 +586,7 @@ function PinsSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Prof
         <p className="mt-2 text-sm text-neutral-300">Анхны тестээ өгвөл эхний амжилт нээгдэнэ.</p>
       )}
       {/* At the foot of the sheet however long the list is, with why a tap did nothing. */}
-      <div className="sticky -bottom-5 -mx-5 -mb-5 bg-neutral-900 px-5 pb-5 pt-1">
+      <div className="sticky -bottom-5 -mx-sheet -mb-5 bg-neutral-900 px-sheet pb-5 pt-1">
         {said && (
           <p role="status" className="mt-1 text-sm text-amber-300">
             {said}
@@ -633,7 +633,7 @@ function ChoiceSheet({field: key, title, sub, options, profile, onClose, onSaved
             type="button"
             onClick={() => setPick(id)}
             aria-pressed={pick === id}
-            className={`min-h-11 rounded-full border px-4 py-2 text-sm font-medium ${pick === id ? 'border-blue-400 bg-blue-500/15 text-neutral-50' : 'border-neutral-700 text-neutral-300 hover:border-neutral-500'}`}
+            className="chip"
           >
             {name}
           </button>
@@ -1249,7 +1249,6 @@ function LooksSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
       setBusy(false);
     }
   };
-  const chip = (on: boolean) => `hit rounded-full border px-3 py-1.5 text-sm ${on ? 'border-blue-400 bg-blue-500/15 text-neutral-50' : 'border-neutral-700 text-neutral-300 hover:border-neutral-500'}`;
   const head = 'mt-4 text-xs font-semibold text-neutral-400';
   return (
     <Sheet title="Нэрийн өнгө, тэмдэг, цол" onClose={onClose} stay>
@@ -1293,7 +1292,7 @@ function LooksSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
         </div>
       )}
       <div className={`${mine ? 'hidden' : 'flex'} mt-3 flex-wrap gap-x-2 gap-y-2.5`} role="group" aria-label="Нэрийн өнгө">
-        <button type="button" onClick={() => (setAccent(null), setWhy(null))} aria-pressed={!accent} className={chip(!accent)}>
+        <button type="button" onClick={() => (setAccent(null), setWhy(null))} aria-pressed={!accent} className="chip">
           Энгийн
         </button>
         {/* (A season's while it can be earned, with a lock until then.) */}
@@ -1318,7 +1317,7 @@ function LooksSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
       {why && ACCENTS.some((a) => a.earn === why.earn) && <Why earned={earned} {...why} />}
       <p className={head}>Тэмдэг</p>
       <div className="mt-2 flex flex-wrap gap-x-2 gap-y-2.5" role="group" aria-label="Тэмдэг">
-        <button type="button" onClick={() => (setMood(null), setWhy(null))} aria-pressed={!mood} className={chip(!mood)}>
+        <button type="button" onClick={() => (setMood(null), setWhy(null))} aria-pressed={!mood} className="chip">
           Тэмдэггүй
         </button>
         {MOODS.filter((m) => !m.earn || offered(m, got) || m.id === was.mood).map((m) => {
@@ -1341,13 +1340,13 @@ function LooksSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
       {why && MOODS.some((m) => m.earn === why.earn) && <Why earned={earned} {...why} />}
       <p className={head}>Цол</p>
       <div className="mt-2 flex flex-wrap gap-x-2 gap-y-2.5" role="group" aria-label="Цол" aria-busy={!earned}>
-        <button type="button" onClick={() => setTitle(null)} aria-pressed={!title} className={chip(!title)}>
+        <button type="button" onClick={() => setTitle(null)} aria-pressed={!title} className="chip">
           Цолгүй
         </button>
         {/* The titles are the badges earned: a pulse for them until they have come, never «no title yet». */}
         {earned ? (
           titles.map((b) => (
-            <button key={b.id} type="button" onClick={() => setTitle(b.id)} aria-pressed={title === b.id} className={chip(title === b.id)}>
+            <button key={b.id} type="button" onClick={() => setTitle(b.id)} aria-pressed={title === b.id} className="chip">
               {b.icon} {b.name}
             </button>
           ))

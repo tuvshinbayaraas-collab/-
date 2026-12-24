@@ -59,7 +59,7 @@ export default function OcrDialog({image, actions, onClose}: {image: string | Bl
           {error ? (
             <div className="rounded-xl bg-red-500/10 p-4 text-sm text-red-300">
               {error}
-              <button onClick={() => setAttempt((n) => n + 1)} className="mt-3 block rounded-full bg-neutral-800 px-4 py-1.5 font-medium text-neutral-100 hover:bg-neutral-700">
+              <button onClick={() => setAttempt((n) => n + 1)} className="btn btn-sm btn-quiet press mt-3">
                 Дахин оролдох
               </button>
             </div>
@@ -96,7 +96,7 @@ export default function OcrDialog({image, actions, onClose}: {image: string | Bl
       </div>
 
       <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <button onClick={onClose} className="rounded-full bg-neutral-800 px-4 py-2 text-sm font-medium hover:bg-neutral-700">
+        <button onClick={onClose} className="btn btn-quiet press">
           Болих
         </button>
         {actions.map((a) => (
@@ -104,7 +104,7 @@ export default function OcrDialog({image, actions, onClose}: {image: string | Bl
             key={a.label}
             onClick={() => act(a)}
             disabled={busy || !text?.trim()}
-            className={`rounded-full px-4 py-2 text-sm font-semibold disabled:opacity-50 ${a.primary ? 'bg-blue-500 text-black hover:bg-blue-400' : 'bg-neutral-800 text-neutral-100 hover:bg-neutral-700'}`}
+            className={`btn press ${a.primary ? 'btn-main' : 'btn-quiet'}`}
           >
             {a.label}
           </button>

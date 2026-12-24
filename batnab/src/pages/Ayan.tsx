@@ -542,7 +542,7 @@ function Season({uid, me, live, a, p, now}: {uid: string; me: Profile; live: boo
   const pal = p && me.class && <PalCard uid={uid} cls={me.class} me={me} p={p} a={a} />;
   return (
     <>
-      <div className="-mx-4 -mt-4 overflow-hidden sm:mx-0 sm:mt-0 sm:rounded-2xl">
+      <div className="-mx-gut -mt-4 overflow-hidden sm:mx-0 sm:mt-0 sm:rounded-2xl">
         <WinterRoad ref={road} points={a.points} open={a.open} me={me} pick={'level' in pick ? pick.level : -1} onPick={press} onChapter={setChapter} from={seen ?? undefined} tour={seen === null} onToured={() => keepSeen(uid, a.points)} hold={!!opening} mates={mates} feast={feastNow(now)?.id} ice={iceStage(now)}>
           <Title p={p} now={now} points={p === 'soon' ? undefined : a.points} onPicture={a.level > 0 ? show : undefined} />
         </WinterRoad>
@@ -615,7 +615,7 @@ function Theirs({profile}: {profile: Profile | null}) {
   const mates = useMemo(() => (all ? byLevel(all.going) : undefined), [all]);
   return (
     <>
-      <div className="-mx-4 -mt-4 overflow-hidden sm:mx-0 sm:mt-0 sm:rounded-2xl">
+      <div className="-mx-gut -mt-4 overflow-hidden sm:mx-0 sm:mt-0 sm:rounded-2xl">
         <WinterRoad ref={road} points={points} open={open} me={me} pick={'level' in pick ? pick.level : -1} onPick={press} onChapter={setChapter} quick tour={toured === null} onToured={() => keepSeen('teacher', 0)} hold={!!opening} mates={mates} feast={feastNow(day)?.id} ice={iceStage(day)}>
           <Title p={phase(day)} now={day} points={level ? points : undefined} />
         </WinterRoad>
@@ -637,7 +637,7 @@ function Theirs({profile}: {profile: Profile | null}) {
             )}
             <div role="group" aria-label="Зам аль өдөр ямар харагдах" className="mt-2 flex flex-wrap gap-2">
               {[null, ...FEASTS].map((f) => (
-                <button key={f?.id ?? 'day'} type="button" aria-pressed={feast === f} onClick={() => (setFeast(f), window.scrollTo({top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}))} className={`press min-h-11 rounded-full px-4 text-sm font-medium ${feast === f ? 'bg-blue-500 text-black' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}>
+                <button key={f?.id ?? 'day'} type="button" aria-pressed={feast === f} onClick={() => (setFeast(f), window.scrollTo({top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}))} className="chip">
                   {f?.name ?? 'Энгийн өдөр'}
                 </button>
               ))}
@@ -696,7 +696,7 @@ function Students({now, all}: {now: number; all: ReturnType<typeof useGoing>}) {
           {!!classes && classes.length > 1 && (
             <div role="group" aria-label="Анги" className="mt-2 flex flex-wrap gap-2">
               {[{id: '', name: 'Бүх анги'}, ...classes].map((c) => (
-                <button key={c.id} type="button" aria-pressed={picked === c.id} onClick={() => pickClass(c.id)} className={`press min-h-11 rounded-full px-4 text-sm font-medium ${picked === c.id ? 'bg-blue-500 text-black' : 'bg-neutral-900 text-neutral-300 hover:bg-neutral-800'}`}>
+                <button key={c.id} type="button" aria-pressed={picked === c.id} onClick={() => pickClass(c.id)} className="chip">
                   {c.name}
                 </button>
               ))}

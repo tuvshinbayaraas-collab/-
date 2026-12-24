@@ -137,8 +137,7 @@ export function SaveRow({
 export function Tabs<T extends string>({value, items, label = 'Төрөл', className = 'mt-4', onChange}: {value: T; items: readonly (readonly [T, string])[]; label?: string; className?: string; onChange: (id: T) => void}) {
   return (
     <div
-      className={`${className} grid rounded-full bg-neutral-800/60 p-1 text-sm font-medium`}
-      style={{gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))`}}
+      className={`seg ${className}`}
       role="tablist"
       aria-label={label}
       onKeyDown={(e) => {
@@ -159,7 +158,6 @@ export function Tabs<T extends string>({value, items, label = 'Төрөл', clas
           aria-selected={value === id}
           tabIndex={value === id ? 0 : -1}
           onClick={() => onChange(id)}
-          className={`hit rounded-full py-2 transition-colors ${value === id ? 'bg-blue-500 text-white' : 'text-neutral-300 hover:text-neutral-100'}`}
         >
           {text}
         </button>

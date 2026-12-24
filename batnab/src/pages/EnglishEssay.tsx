@@ -54,7 +54,7 @@ export function Marked({text, spans}: {text: string; spans: [number, number][]})
   let at = 0;
   spans.forEach(([s, e], k) => {
     if (s < at) return;
-    out.push(text.slice(at, s), <mark key={k} className="rounded bg-emerald-400/20 px-0.5 text-emerald-200">{text.slice(s, e)}</mark>);
+    out.push(text.slice(at, s), <mark key={k} className="rounded bg-green-400/20 px-0.5 text-green-200">{text.slice(s, e)}</mark>);
     at = e;
   });
   out.push(text.slice(at));
@@ -66,12 +66,12 @@ function Meter({label, n, of}: {label: string; n: number; of: number}) {
   return (
     <div className="min-w-0 flex-1 rounded-2xl bg-neutral-900 p-3">
       <p className="truncate text-xs text-neutral-400">{label}</p>
-      <p className={`mt-0.5 font-semibold tabular-nums ${done ? 'text-emerald-300' : ''}`}>
+      <p className={`mt-0.5 font-semibold tabular-nums ${done ? 'text-green-300' : ''}`}>
         {n}
         <span className="text-sm font-normal text-neutral-500">/{of}</span>
       </p>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-neutral-800" aria-hidden>
-        <div className={`h-full rounded-full ${done ? 'bg-emerald-400' : 'bg-sky-400'}`} style={{width: `${Math.min(100, (n / of) * 100)}%`}} />
+        <div className={`h-full rounded-full ${done ? 'bg-green-400' : 'bg-blue-400'}`} style={{width: `${Math.min(100, (n / of) * 100)}%`}} />
       </div>
     </div>
   );
@@ -214,7 +214,7 @@ export default function EssayPage({uid, sets, learn, goal}: {uid: string; sets: 
 
       {essay && (
         <div
-          className={`rounded-2xl p-4 text-sm ${essay.status === 'ok' ? 'bg-emerald-500/10 text-emerald-200' : essay.status === 'back' ? 'bg-amber-500/10 text-amber-100' : 'bg-sky-500/10 text-sky-100'}`}
+          className={`rounded-2xl p-4 text-sm ${essay.status === 'ok' ? 'bg-green-500/10 text-green-200' : essay.status === 'back' ? 'bg-amber-500/10 text-amber-100' : 'bg-blue-500/10 text-blue-100'}`}
           data-essay-status={essay.status}
         >
           <p className="font-semibold">{statusText(essay)}</p>
@@ -231,7 +231,7 @@ export default function EssayPage({uid, sets, learn, goal}: {uid: string; sets: 
                   <span lang="en" className="text-red-300 line-through decoration-red-300/60">
                     {f.from}
                   </span>{' '}
-                  → <span lang="en" className="font-semibold text-emerald-200">{f.to}</span>
+                  → <span lang="en" className="font-semibold text-green-200">{f.to}</span>
                   {f.why && <span className="block text-xs opacity-80">{f.why}</span>}
                 </li>
               ))}
@@ -266,7 +266,7 @@ export default function EssayPage({uid, sets, learn, goal}: {uid: string; sets: 
                 type="button"
                 onClick={() => setTopic(i)}
                 aria-pressed={topic === i}
-                className={`rounded-full border px-3 py-1.5 text-left text-sm ${topic === i ? 'border-sky-400 bg-sky-500/15 text-sky-100' : 'border-neutral-700 text-neutral-300 hover:border-neutral-500'}`}
+                className="chip shrink text-left"
               >
                 {mn}
               </button>
@@ -297,7 +297,7 @@ export default function EssayPage({uid, sets, learn, goal}: {uid: string; sets: 
             autoCapitalize="sentences"
             placeholder={topic >= 0 ? `${TOPICS[topic][0]}\n\nNowadays, ...` : 'Энд англиар бичнэ...'}
             aria-label="Essay"
-            className="w-full rounded-2xl bg-neutral-900 px-4 py-3 text-[15px] leading-relaxed outline-none ring-1 ring-neutral-800 focus:ring-sky-500"
+            className="w-full rounded-2xl bg-neutral-900 px-4 py-3 text-[15px] leading-relaxed outline-none ring-1 ring-neutral-800 focus:ring-blue-500"
             data-essay-text
           />
           <div className="flex flex-wrap items-center gap-2">
@@ -305,7 +305,7 @@ export default function EssayPage({uid, sets, learn, goal}: {uid: string; sets: 
               type="button"
               onClick={send}
               disabled={!ready || busy}
-              className="flex items-center gap-2 rounded-full bg-sky-500 px-5 py-2.5 text-sm font-semibold text-black hover:bg-sky-400 disabled:opacity-40"
+              className="btn btn-main press"
               data-essay-send
             >
               <Send size={16} /> {essay ? 'Дахин илгээх' : 'Claude-д илгээх'}
@@ -369,7 +369,7 @@ export default function EssayPage({uid, sets, learn, goal}: {uid: string; sets: 
           ) : (
             <>
               <p className="text-xs text-neutral-500">
-                Давтаж эхэлсэн {pool.length} үг. <span className="text-emerald-300">Ногоон</span> нь сурсан үг. Үг дээр дарвал утга нь гарна.
+                Давтаж эхэлсэн {pool.length} үг. <span className="text-green-300">Ногоон</span> нь сурсан үг. Үг дээр дарвал утга нь гарна.
               </p>
               {pick && (
                 <div className="flex items-start gap-3 rounded-xl bg-neutral-950 p-3" data-essay-pick>
@@ -383,7 +383,7 @@ export default function EssayPage({uid, sets, learn, goal}: {uid: string; sets: 
                       </p>
                     )}
                   </div>
-                  <button type="button" onClick={() => insert(pick.en)} className="flex shrink-0 items-center gap-1 rounded-full bg-neutral-800 px-3 py-1.5 text-xs font-medium hover:bg-neutral-700" data-essay-insert>
+                  <button type="button" onClick={() => insert(pick.en)} className="btn btn-sm btn-quiet press shrink-0" data-essay-insert>
                     <Plus size={14} /> Бичвэрт
                   </button>
                 </div>
@@ -399,7 +399,7 @@ export default function EssayPage({uid, sets, learn, goal}: {uid: string; sets: 
                         lang="en"
                         onClick={() => setPick(w)}
                         aria-pressed={pick?.id === w.id && pick.set === w.set}
-                        className={`flex items-center gap-1 rounded-full border px-2.5 py-1 text-sm ${on ? 'border-transparent bg-neutral-800 text-neutral-500' : learned ? 'border-emerald-500/40 text-emerald-200' : 'border-neutral-700 text-neutral-200'} hover:border-neutral-500`}
+                        className={`flex items-center gap-1 rounded-full border px-2.5 py-1 text-sm ${on ? 'border-transparent bg-neutral-800 text-neutral-500' : learned ? 'border-green-500/40 text-green-200' : 'border-neutral-700 text-neutral-200'} hover:border-neutral-500`}
                         data-essay-word={w.en}
                       >
                         {on && <Check size={12} />} {w.en}
@@ -452,10 +452,10 @@ export default function EssayPage({uid, sets, learn, goal}: {uid: string; sets: 
             <p className="text-xs text-neutral-400">Хуулаад AI чатад буулгана. Алдааг чинь заана, өөрөө засна.</p>
             <textarea ref={ai} readOnly value={prompt} rows={6} aria-label="AI-д өгөх бичвэр" className="w-full rounded-xl bg-neutral-950 px-3 py-2 font-mono text-xs leading-relaxed outline-none ring-1 ring-neutral-800" />
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" onClick={copy} className="flex items-center gap-2 rounded-full bg-neutral-800 px-4 py-2 text-sm font-semibold hover:bg-neutral-700" data-essay-ai-copy>
+              <button type="button" onClick={copy} className="btn btn-quiet press" data-essay-ai-copy>
                 <ClipboardCopy size={16} /> {copied === 'yes' ? 'Хуулсан' : 'Хуулах'}
               </button>
-              <a href="https://claude.ai/new" target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 rounded-full px-3 py-2 text-sm text-sky-300 hover:bg-sky-500/10">
+              <a href="https://claude.ai/new" target="_blank" rel="noopener noreferrer" className="btn btn-text press text-blue-300">
                 Claude нээх <ExternalLink size={12} className="opacity-70" />
               </a>
             </div>

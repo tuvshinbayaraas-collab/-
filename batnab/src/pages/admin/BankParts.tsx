@@ -61,9 +61,9 @@ export function BankPath({folders, at, onGo, top = 'Сан'}: {folders: BankFold
 export function FolderButton({f, problems, folders, onOpen, shared}: {f: BankFolder; problems?: number; folders: number; onOpen: () => void; shared?: boolean}) {
   const what = [problems !== undefined ? `${problems} бодлого` : '', folders ? `${folders} хавтас` : ''].filter(Boolean).join(' · ');
   return (
-    <button type="button" onClick={onOpen} className="flex w-full min-w-0 items-center gap-3 rounded-xl bg-neutral-900 px-3 py-3 text-left hover:bg-neutral-800" data-folder={f.id}>
+    <button type="button" onClick={onOpen} className="flex flex-wrap w-full min-w-0 items-center gap-3 rounded-xl bg-neutral-900 px-3 py-3 text-left hover:bg-neutral-800" data-folder={f.id}>
       <Folder size={20} className="shrink-0 text-amber-300" />
-      <span className="min-w-0 flex-1">
+      <span className="row-words">
         <span className="block font-medium [overflow-wrap:anywhere]">{f.name}</span>
         {(what || (shared && f.published)) && (
           <span className="flex flex-wrap items-center gap-x-2 text-xs text-neutral-400">

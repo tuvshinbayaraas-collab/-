@@ -127,7 +127,7 @@ function MyWork({uid, tid, pid, sent, open, onSent}: {uid: string; tid: string; 
         <div className="flex flex-wrap items-center gap-2">
           <PickPhoto file={file} onFile={setFile} disabled={busy} label={sent ? 'Өөр зураг' : 'Бодолтын зураг нэмэх'} />
           {file && (
-            <button type="button" onClick={send} disabled={busy} className="rounded-full bg-blue-500 px-4 py-1.5 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50">
+            <button type="button" onClick={send} disabled={busy} className="btn btn-main press">
               {busy ? 'Илгээж байна…' : sent ? 'Энэ зургаар солих' : 'Зургийг илгээх'}
             </button>
           )}
@@ -174,7 +174,7 @@ function PickPhoto({file, onFile, disabled, label = 'Бодолтын зураг
           type="button"
           onClick={() => input.current?.click()}
           disabled={disabled}
-          className="hit flex items-center gap-1.5 rounded-full bg-neutral-800 px-3.5 py-1.5 text-sm font-medium hover:bg-neutral-700 disabled:opacity-50"
+          className="btn btn-sm btn-quiet press"
         >
           <Camera size={15} /> {label}
         </button>

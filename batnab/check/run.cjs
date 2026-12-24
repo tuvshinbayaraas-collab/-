@@ -441,7 +441,7 @@ async function rules(o) {
   const looks = [...gives, ['prefs/remindOff', true]];
   const said = [];
   for (const [k, v] of looks) if ((await put(mine(k), v)) !== 200) said.push(`${k} ${v}`);
-  check('rules: season: every look of its road and the reminder switch are taken', gives.length === 32 && !said.length, `${gives.length}; ${said.join()}`);
+  check('rules: season: every look of its road and the reminder switch are taken', gives.length === 35 && !said.length, `${gives.length}; ${said.join()}`);
   const stats = await owner('GET', `stats/${o.A.localId}`);
   await owner('DELETE', `stats/${o.A.localId}/ayan`);
   const points = (v, of = 'w26', who = o.A.localId) => put(`stats/${who}/ayan/${of}`, v);
@@ -1972,7 +1972,7 @@ async function testFlow(b, o) {
   }
 }
 
-// A week's attempts for «Миний дүнгүүд»: 7 at four tests (3 at 1A, one of them perfect; 2 at 2A; 1 each at 3A and 4A), each
+// A week's attempts for «Миний дүн»: 7 at four tests (3 at 1A, one of them perfect; 2 at 2A; 1 each at 3A and 4A), each
 // with different answers, all in the last half minute (the page shows only this week's: a few minutes back could fall before the
 // week's reset), and made-up keys (never real ones). seedResults puts them in, clearResults takes
 // all of it out again (learnFlow and testFlow count results/A/1A).
@@ -2547,7 +2547,7 @@ async function clearProfile(o, was) {
   for (const [x, v] of Object.entries(was)) await (v === null ? owner('DELETE', x) : owner('PUT', x, v));
 }
 
-// «Миний дүнгүүд» (/results) with those 7 attempts, on a phone: short, the list first (the page's main action: a row opens
+// «Миний дүн» (/results) with those 7 attempts, on a phone: short, the list first (the page's main action: a row opens
 // that attempt), six rows and «Бүгдийг харах (7)», the per-test numbers and the topics in closed folds, no tap under 44px, the
 // headings in order, nothing shown from keys not yet read (a pulse, never «—» or «…», and no «Юуг давтах вэ» from some of the
 // keys), no sideways scroll, in both looks; and no heavy part (a problem's text, the PDF reader, the English page, the
@@ -2685,7 +2685,7 @@ async function resultsFlow(b, o) {
     await open(dark);
     const hs = await heads(dark);
     const seen = hs.map((h) => `h${h.level} ${h.text}`).join(' | ');
-    check('flow: results: one h1 «Миний дүнгүүд», then h2 «Оролдлогууд» and «Юуг давтах вэ», no heading level skipped', seen === 'h1 Миний дүнгүүд | h2 Оролдлогууд | h2 Юуг давтах вэ', seen);
+    check('flow: results: one h1 «Миний дүн», then h2 «Оролдлогууд» and «Юуг давтах вэ», no heading level skipped', seen === 'h1 Миний дүн | h2 Оролдлогууд | h2 Юуг давтах вэ', seen);
     // The guard (passes before the change too): the page loads nothing heavy.
     check('flow: results: the page loads no problem text, PDF reader, English page or buddy numbers', !asked.some((u) => /MathText|pdf|English|buddyStats/.test(u)), asked.filter((u) => /MathText|pdf|English|buddyStats/.test(u)).join(' '));
     check('flow: results: no page errors (dark)', !dark.errs.length, dark.errs.join(' | '));
@@ -4773,7 +4773,8 @@ async function narrowFlow(b, o) {
     await p.setViewportSize({width: 320, height: 640});
     const wide = {};
     const small = [];
-    for (const u of ['/', '/daily', '/mistakes', '/topics', '/games', '/profile']) {
+    const thin = [];
+    for (const u of ['/', '/daily', '/mistakes', '/topics', '/games', '/profile', '/settings', '/bank']) {
       await p.goto(B + u);
       await p.locator('main').waitFor();
       await sleep(2200);
@@ -4781,9 +4782,11 @@ async function narrowFlow(b, o) {
       await sleep(600);
       wide[u] = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       small.push(...(await smallTaps(p, 'header')), ...(await smallTaps(p, '[data-bottom-bar]')));
+      thin.push(...(await squeezed(p)).map((x) => `${u}: ${x}`));
       await p.evaluate(() => (document.documentElement.style.fontSize = ''));
     }
-    check('flow: narrow: at 320px with 200% text, home, /daily, /mistakes, /topics, /games and /profile don\'t scroll sideways at all', Object.values(wide).every((w) => w === 0), JSON.stringify(wide));
+    check('flow: narrow: at 320px with 200% text, home, /daily, /mistakes, /topics, /games, /profile, /settings and /bank don\'t scroll sideways at all', Object.values(wide).every((w) => w === 0), JSON.stringify(wide));
+    check('flow: narrow: no text squeezed into a narrow column there', !thin.length, thin.slice(0, 8).join('; '));
     check('flow: narrow: the header\'s and the bottom bar\'s buttons are 44px or more there', !small.length, [...new Set(small)].join(', '));
     check('flow: narrow: no page errors', !p.errs.length, p.errs.join(' | '));
   } finally {
@@ -6159,7 +6162,7 @@ async function parentsFlow(b, o) {
   }
 }
 
-// «Миний асуултууд» (/questions) on a phone: the heading at once with the database 5s late and no empty sentence yet; each
+// «Асуултууд» (/questions) on a phone: the heading at once with the database 5s late and no empty sentence yet; each
 // problem folded (a test's not downloaded until opened), no right answer in it; the freshest answer on top; taps 44px; no
 // sideways scroll (320px, 200% text); no «seen» mark, delete or withdraw before the session is live, all three after; the
 // empty state; the teacher's line. The questions are put back as they were.

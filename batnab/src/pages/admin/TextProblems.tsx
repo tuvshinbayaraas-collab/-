@@ -44,7 +44,7 @@ export default function TextProblems({problems, onApply, onClose}: {problems: Pr
         <div className="space-y-3">
           <textarea value={text} onChange={(e) => setText(e.target.value)} rows={12} autoFocus aria-label="Бодлогууд" placeholder={EXAMPLE} className={`${field} resize-y font-mono text-sm`} />
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={() => fileRef.current?.click()} className="flex items-center gap-1.5 rounded-full bg-neutral-800 px-3 py-1.5 text-sm hover:bg-neutral-700">
+            <button type="button" onClick={() => fileRef.current?.click()} className="btn btn-sm btn-quiet press">
               <FileText size={15} /> Файлаас (.txt)
             </button>
             <input
@@ -109,7 +109,7 @@ export default function TextProblems({problems, onApply, onClose}: {problems: Pr
         </div>
       </div>
       <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <button onClick={onClose} className="rounded-full bg-neutral-800 px-4 py-2 text-sm font-medium hover:bg-neutral-700">
+        <button onClick={onClose} className="btn btn-quiet press">
           Болих
         </button>
         <button
@@ -118,7 +118,7 @@ export default function TextProblems({problems, onApply, onClose}: {problems: Pr
             onClose();
           }}
           disabled={!parsed.length}
-          className="rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50"
+          className="btn btn-main press"
         >
           {parsed.length ? `${parsed.length} бодлого оруулах` : 'Оруулах'}
         </button>

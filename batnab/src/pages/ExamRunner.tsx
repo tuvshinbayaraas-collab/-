@@ -183,7 +183,7 @@ export default function ExamRunner({id, exam, uid, saved}: {id: string; exam: Ex
       <div className="py-24 text-center">
         <p className="font-semibold">Шалгалтыг ачаалж чадсангүй</p>
         <p className="mt-1 text-sm text-neutral-400">Интернэтээ шалгаад дахин оролдоорой. Шалгалтын цаг явсаар байна.</p>
-        <button onClick={() => location.reload()} className="mt-4 rounded-full bg-blue-500 px-5 py-2 font-semibold text-black hover:bg-blue-400">
+        <button onClick={() => location.reload()} className="btn btn-main press mt-4">
           Дахин оролдох
         </button>
       </div>
@@ -221,7 +221,7 @@ export default function ExamRunner({id, exam, uid, saved}: {id: string; exam: Ex
 
   return (
     <div className="mx-auto max-w-4xl">
-      <div className="sticky top-14 z-20 -mx-4 border-b border-neutral-800 bg-page px-4 pb-3 pt-2 sm:-mx-6 sm:px-6">
+      <div className="sticky top-14 z-20 -mx-gut border-b border-neutral-800 bg-page px-gut pb-3 pt-2 sm:-mx-6 sm:px-6">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <h1 className="text-lg font-bold">Шалгалт: {info.title}</h1>
           <span className="text-sm text-neutral-400">
@@ -248,7 +248,7 @@ export default function ExamRunner({id, exam, uid, saved}: {id: string; exam: Ex
             </span>
           )}
           {!finished && (
-            <button onClick={finish} className="ml-auto rounded-full bg-blue-500 px-5 py-1.5 text-sm font-semibold text-black hover:bg-blue-400">
+            <button onClick={finish} className="btn btn-main press ml-auto">
               Дуусгах
             </button>
           )}
@@ -284,7 +284,7 @@ export default function ExamRunner({id, exam, uid, saved}: {id: string; exam: Ex
                 <p className="flex items-center gap-2 text-red-400">
                   <CloudOff size={18} /> Илгээж чадсангүй. Интернэтээ шалгаад дахин оролдоорой.
                 </p>
-                <button onClick={() => send(true)} className="mt-3 rounded-full bg-blue-500 px-5 py-1.5 text-sm font-semibold text-black hover:bg-blue-400">
+                <button onClick={() => send(true)} className="btn btn-main press mt-3">
                   Дахин илгээх
                 </button>
               </div>
@@ -339,7 +339,7 @@ export default function ExamRunner({id, exam, uid, saved}: {id: string; exam: Ex
                       setSkill(null);
                     }}
                     aria-pressed={onlyWrong}
-                    className="rounded-full bg-neutral-800 px-3.5 py-1 text-sm font-medium hover:bg-neutral-700"
+                    className="btn btn-sm btn-quiet press"
                   >
                     {onlyWrong ? 'Бүх бодлогыг харах' : 'Зөвхөн алдсанаа харах'}
                   </button>
@@ -385,7 +385,7 @@ export default function ExamRunner({id, exam, uid, saved}: {id: string; exam: Ex
 
       {!finished && (
         <div className="mt-6 flex justify-center">
-          <button onClick={finish} className="rounded-full bg-blue-500 px-8 py-2.5 font-semibold text-black hover:bg-blue-400">
+          <button onClick={finish} className="btn btn-main press px-8 py-2.5">
             Шалгалтаа дуусгах
           </button>
         </div>

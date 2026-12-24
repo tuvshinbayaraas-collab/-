@@ -57,7 +57,7 @@ export default function AskButton({ctx}: {ctx: Question['ctx']}) {
                 </Link>{' '}
                 хэсгээс харна. Хариулахад нүүр хуудсанд мэдэгдэл гарна.
               </p>
-              <button onClick={close} className="mt-5 w-full rounded-full bg-neutral-800 py-2.5 text-sm font-semibold hover:bg-neutral-700">
+              <button onClick={close} className="btn btn-quiet press mt-5 w-full">
                 Хаах
               </button>
             </div>
@@ -82,10 +82,10 @@ export default function AskButton({ctx}: {ctx: Question['ctx']}) {
               )}
               {error && <p className="mt-2 text-sm text-red-400">{error}</p>}
               <div className="mt-4 grid grid-cols-2 gap-2">
-                <button type="button" onClick={close} className="rounded-full bg-neutral-800 py-2.5 text-sm font-semibold hover:bg-neutral-700">
+                <button type="button" onClick={close} className="btn btn-quiet press">
                   Болих
                 </button>
-                <button disabled={busy || !text.trim()} className="rounded-full bg-blue-500 py-2.5 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50">
+                <button disabled={busy || !text.trim()} className="btn btn-main press">
                   {busy ? 'Илгээж байна…' : 'Илгээх'}
                 </button>
               </div>

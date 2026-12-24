@@ -120,7 +120,7 @@ export default function BulkAnswers({problems, answers, onApply, onClose}: {prob
         </div>
       </div>
       <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <button onClick={onClose} className="rounded-full bg-neutral-800 px-4 py-2 text-sm font-medium hover:bg-neutral-700">
+        <button onClick={onClose} className="btn btn-quiet press">
           Болих
         </button>
         <button
@@ -129,7 +129,7 @@ export default function BulkAnswers({problems, answers, onApply, onClose}: {prob
             onClose();
           }}
           disabled={!count}
-          className="rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50"
+          className="btn btn-main press"
         >
           {count} хариулт оноох
         </button>

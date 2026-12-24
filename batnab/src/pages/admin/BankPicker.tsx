@@ -76,7 +76,7 @@ export default function BankPicker({
           {here.length > 0 && (
             <>
               <div className="flex flex-wrap gap-2 text-sm">
-                <button type="button" onClick={() => setPicked((m) => new Map([...m, ...here.map((p) => [p.id, p] as const)]))} className="rounded-full bg-neutral-800 px-3 py-1 hover:bg-neutral-700">
+                <button type="button" onClick={() => setPicked((m) => new Map([...m, ...here.map((p) => [p.id, p] as const)]))} className="btn btn-sm btn-quiet press">
                   Бүгдийг сонгох
                 </button>
                 <button type="button" onClick={() => setPicked((m) => new Map([...m].filter(([id]) => !here.some((p) => p.id === id))))} className="rounded-full px-3 py-1 text-neutral-400 hover:bg-neutral-800">
@@ -101,12 +101,12 @@ export default function BankPicker({
         </div>
       )}
       {error && <p className="mt-3 text-sm text-red-300">{error}</p>}
-      <div className="sticky -bottom-[max(1.25rem,env(safe-area-inset-bottom))] -mx-5 -mb-[max(1.25rem,env(safe-area-inset-bottom))] mt-4 flex items-center justify-end gap-2 border-t border-neutral-800 bg-neutral-900 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3">
+      <div className="sticky -bottom-[max(1.25rem,env(safe-area-inset-bottom))] -mx-sheet -mb-[max(1.25rem,env(safe-area-inset-bottom))] mt-4 flex items-center justify-end gap-2 border-t border-neutral-800 bg-neutral-900 px-sheet pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3">
         <span className="mr-auto text-sm text-neutral-400">{picked.size} сонгосон</span>
-        <button type="button" onClick={onClose} className="rounded-full bg-neutral-800 px-4 py-2 text-sm font-medium hover:bg-neutral-700">
+        <button type="button" onClick={onClose} className="btn btn-quiet press">
           Болих
         </button>
-        <button type="button" onClick={add} disabled={!picked.size || busy} className="flex items-center gap-2 rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50">
+        <button type="button" onClick={add} disabled={!picked.size || busy} className="btn btn-main press">
           {busy && <Loader2 size={15} className="animate-spin" />} {picked.size} бодлого нэмэх
         </button>
       </div>

@@ -1,9 +1,11 @@
-import {BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleCheck, CircleX, Code2, ListChecks, Loader2, Maximize2, Minimize2, Play, RotateCcw, Send, Terminal} from 'lucide-react';
+import {BookOpen, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, CircleCheck, CircleX, ListChecks, Loader2, Maximize2, Minimize2, Play, RotateCcw, Send, Terminal} from 'lucide-react';
 import {useEffect, useRef, useState, type ReactNode} from 'react';
 import CodeEditor, {CodeView} from '../components/CodeEditor';
+import Empty from '../components/Empty';
 import Loading from '../components/Loading';
 import {InactiveNote, LockedNote} from '../components/Notices';
 import {Rich} from '../components/TopicParts';
+import PageHeader from '../components/PageHeader';
 import {LESSONS, lessonOf, type Lesson} from '../code/lessons';
 import {saltOf, sendCode, useCodeTests, useMyCodeSubs, usePublishedCodeProblems, type CodeProblem, type CodeSub} from '../lib/code';
 import {judge, runCpp, stopReason, TEMPLATE, VERDICT, type RunResult, type TestResult} from '../lib/cpp';
@@ -69,24 +71,15 @@ export default function Code() {
   ];
   return (
     <div className="mx-auto max-w-4xl space-y-4 py-4 sm:py-6" data-code-page>
-      <header className="flex items-center gap-3">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sky-500/15 text-sky-300">
-          <Code2 size={24} />
-        </span>
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold">C++</h1>
-          <p className="text-sm text-neutral-400">Код бичиж ажиллуулна, бодлого бодно.</p>
-        </div>
-      </header>
-      <nav className="flex gap-1 rounded-full bg-neutral-900 p-1" aria-label="C++ хэсгүүд">
+      <PageHeader title="C++" />
+      <nav className="seg" aria-label="C++ хэсгүүд">
         {tabs.map(([id, label, icon]) => (
           <Link
             key={id}
             href={`/code?tab=${id}`}
             aria-current={tab === id ? 'page' : undefined}
-            className={`flex min-h-11 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 py-2 text-sm font-medium sm:px-3 ${tab === id ? 'bg-neutral-700 text-neutral-50' : 'text-neutral-400 hover:text-neutral-200'}`}
           >
-            <span className="hidden sm:inline">{icon}</span> <span className="truncate">{label}</span>
+            <span className="hidden sm:inline">{icon}</span> {label}
           </Link>
         ))}
       </nav>
@@ -241,7 +234,7 @@ function FullShell({title, onExit, actions, editor, panel, panelTitle, open, set
       data-code-full
     >
       <div className="flex h-12 shrink-0 items-center gap-1.5 border-b border-neutral-800 px-2">
-        <button type="button" onClick={onExit} aria-label="Бүтэн дэлгэцээс гарах" className="hit flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-sm text-neutral-300 hover:bg-neutral-800" data-full-exit>
+        <button type="button" onClick={onExit} aria-label="Бүтэн дэлгэцээс гарах" className="btn btn-sm btn-text press" data-full-exit>
           <Minimize2 size={16} /> <span className="hidden sm:inline">Гарах</span>
         </button>
         <p className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</p>
@@ -339,7 +332,7 @@ function Playground() {
     </label>
   );
   const runButton = (
-    <button type="button" onClick={() => void run()} disabled={busy} className="flex min-h-11 items-center gap-2 rounded-full bg-green-500 px-4 py-2 text-sm font-semibold text-black hover:bg-green-400 disabled:opacity-60 sm:px-5 sm:py-2.5" data-run>
+    <button type="button" onClick={() => void run()} disabled={busy} className="btn btn-main press" data-run>
       {busy ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />} {busy ? 'Ажиллаж байна…' : 'Ажиллуулах'}
     </button>
   );
@@ -376,7 +369,7 @@ function Playground() {
               setResult(null);
             }
           }}
-          className="flex min-h-11 items-center gap-1.5 rounded-full px-3 py-2.5 text-sm text-neutral-300 hover:bg-neutral-800"
+          className="btn btn-text press"
         >
           <RotateCcw size={15} /> Шинэ
         </button>
@@ -392,7 +385,7 @@ function Playground() {
 /** «Бүтэн дэлгэц»: into the full-screen view. */
 function FullButton({onClick}: {onClick: () => void}) {
   return (
-    <button type="button" onClick={onClick} className="flex min-h-11 items-center gap-1.5 rounded-full px-3 py-2.5 text-sm text-neutral-300 hover:bg-neutral-800" data-full-enter>
+    <button type="button" onClick={onClick} className="btn btn-text press" data-full-enter>
       <Maximize2 size={15} /> Бүтэн дэлгэц
     </button>
   );
@@ -407,9 +400,9 @@ function Lessons({id}: {id: string | null}) {
       <ol className="grid grid-cols-1 gap-2 sm:grid-cols-2" data-lessons>
         {LESSONS.map((l, i) => (
           <li key={l.id} className="min-w-0">
-            <Link href={`/code?tab=learn&l=${l.id}`} className="flex items-center gap-3 rounded-2xl bg-neutral-900 p-4 hover:bg-neutral-800" data-lesson={l.id}>
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 font-bold text-sky-300">{i + 1}</span>
-              <span className="min-w-0 flex-1">
+            <Link href={`/code?tab=learn&l=${l.id}`} className="flex flex-wrap items-center gap-3 rounded-2xl bg-neutral-900 p-4 hover:bg-neutral-800" data-lesson={l.id}>
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-500/15 font-bold text-blue-300">{i + 1}</span>
+              <span className="row-words">
                 <span className="block font-semibold">{l.title}</span>
                 <span className="line-clamp-2 block text-sm text-neutral-400 [overflow-wrap:anywhere]">{l.brief}</span>
               </span>
@@ -428,7 +421,7 @@ function LessonView({lesson}: {lesson: Lesson}) {
   const next = LESSONS[i + 1];
   return (
     <article className="space-y-4" data-lesson-view={lesson.id}>
-      <Link href="/code?tab=learn" className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-sm text-blue-400 hover:bg-neutral-800">
+      <Link href="/code?tab=learn" className="btn btn-sm btn-text press text-blue-300">
         <ChevronLeft size={15} /> Бүх хичээл
       </Link>
       <h2 className="text-xl font-bold">
@@ -448,7 +441,7 @@ function LessonView({lesson}: {lesson: Lesson}) {
               </p>
             )}
             <div className="border-t border-neutral-800 px-2 py-1.5">
-              <button type="button" onClick={() => openInPlay(part.code!, part.input)} className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium text-green-300 hover:bg-green-500/10" data-try>
+              <button type="button" onClick={() => openInPlay(part.code!, part.input)} className="btn btn-sm btn-text press text-green-300" data-try>
                 <Play size={14} /> Туршиж үзэх
               </button>
             </div>
@@ -458,10 +451,10 @@ function LessonView({lesson}: {lesson: Lesson}) {
             <Inline text={part.note} />
           </p>
         ) : part.task ? (
-          <p key={k} className="rounded-xl bg-sky-500/10 px-4 py-3 text-sm text-sky-100">
+          <p key={k} className="rounded-xl bg-blue-500/10 px-4 py-3 text-sm text-blue-100">
             <span className="font-semibold">Дасгал: </span>
             <Inline text={part.task} />{' '}
-            <button type="button" onClick={() => openInPlay(TEMPLATE)} className="font-medium text-sky-300 underline">
+            <button type="button" onClick={() => openInPlay(TEMPLATE)} className="font-medium text-blue-300 underline">
               Бичиж үзэх
             </button>
           </p>
@@ -469,14 +462,14 @@ function LessonView({lesson}: {lesson: Lesson}) {
       )}
       <nav className="flex justify-between gap-2 pt-2" aria-label="Хичээлүүд">
         {prev ? (
-          <Link href={`/code?tab=learn&l=${prev.id}`} className="flex min-w-0 items-center gap-1 rounded-full px-3 py-2 text-sm text-blue-400 hover:bg-neutral-800">
+          <Link href={`/code?tab=learn&l=${prev.id}`} className="btn btn-text press min-w-0 text-blue-300">
             <ChevronLeft size={15} className="shrink-0" /> <span className="truncate">{prev.title}</span>
           </Link>
         ) : (
           <span />
         )}
         {next && (
-          <Link href={`/code?tab=learn&l=${next.id}`} className="flex min-w-0 items-center gap-1 rounded-full px-3 py-2 text-sm text-blue-400 hover:bg-neutral-800">
+          <Link href={`/code?tab=learn&l=${next.id}`} className="btn btn-text press min-w-0 text-blue-300">
             <span className="truncate">{next.title}</span> <ChevronRight size={15} className="shrink-0" />
           </Link>
         )}
@@ -499,15 +492,12 @@ function Problems({pid}: {pid: string | null}) {
   const problem = pid ? list.find((p) => p.id === pid) : undefined;
   if (pid && !problem)
     return (
-      <p className="rounded-2xl bg-neutral-900 p-6 text-center text-sm text-neutral-400">
-        Энэ бодлого олдсонгүй.{' '}
-        <Link href="/code?tab=problems" className="text-blue-400 underline">
-          Бүх бодлого
-        </Link>
-      </p>
+      <Empty href="/code?tab=problems" go="Бүх бодлого">
+        Энэ бодлого олдсонгүй.
+      </Empty>
     );
   if (problem) return <ProblemView key={problem.id} p={problem} uid={session.admin ? null : session.user.uid} sub={subs?.[problem.id]} />;
-  if (!list.length) return <p className="rounded-2xl bg-neutral-900 p-6 text-center text-neutral-400">Одоогоор бодлого алга.</p>;
+  if (!list.length) return session.admin ? <Empty href="/admin?tab=code" go="Бодлого нэмэх">Бодлого алга.</Empty> : <Empty>Багш бодлого нэмэхээр энд гарна.</Empty>;
   const solved = list.filter((p) => subs?.[p.id]?.solved).length;
   return (
     <section className="space-y-2" data-code-problems>
@@ -521,14 +511,14 @@ function Problems({pid}: {pid: string | null}) {
           const s = subs?.[p.id];
           return (
             <li key={p.id}>
-              <Link href={`/code?p=${p.id}`} className="flex items-center gap-3 rounded-2xl bg-neutral-900 p-4 hover:bg-neutral-800" data-code-problem={p.id}>
+              <Link href={`/code?p=${p.id}`} className="flex flex-wrap items-center gap-3 rounded-2xl bg-neutral-900 p-4 hover:bg-neutral-800" data-code-problem={p.id}>
                 <span
                   className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold ${s?.solved ? 'bg-green-500 text-black' : s ? 'bg-amber-500/20 text-amber-200' : 'bg-neutral-800 text-neutral-300'}`}
                   aria-label={s?.solved ? 'Шийдсэн' : s ? `${s.best} тест давсан` : 'Бодоогүй'}
                 >
                   {s?.solved ? <Check size={18} /> : i + 1}
                 </span>
-                <span className="min-w-0 flex-1">
+                <span className="row-words">
                   <span className="block font-semibold">{p.title}</span>
                   <span className="block text-xs text-neutral-400">{s?.solved ? 'Шийдсэн' : s ? `${s.best}/${s.total} тест давсан` : 'Бодоогүй'}</span>
                 </span>
@@ -639,13 +629,13 @@ function ProblemView({p, uid, sub}: {p: CodeProblem; uid: string | null; sub?: C
   const buttons = !tests.length ? null : (
     <>
       {samples.length > 0 && (
-        <button type="button" onClick={() => void go('sample')} disabled={!!busy} className="flex items-center gap-2 rounded-full bg-neutral-800 px-3 py-2 text-sm font-semibold hover:bg-neutral-700 disabled:opacity-60 sm:px-4 sm:py-2.5" data-try-samples>
+        <button type="button" onClick={() => void go('sample')} disabled={!!busy} className="btn btn-quiet press" data-try-samples>
           {busy === 'sample' ? <Loader2 size={16} className="animate-spin" /> : <Play size={16} />} <span className={full ? 'hidden sm:inline' : ''}>Жишээгээр шалгах</span>
           {full && <span className="sm:hidden">Жишээ</span>}
         </button>
       )}
       {uid && (
-        <button type="button" onClick={() => void go('send')} disabled={!!busy} className="flex min-h-11 items-center gap-2 rounded-full bg-green-500 px-4 py-2 text-sm font-semibold text-black hover:bg-green-400 disabled:opacity-60 sm:px-5 sm:py-2.5" data-send-code>
+        <button type="button" onClick={() => void go('send')} disabled={!!busy} className="btn btn-main press" data-send-code>
           {busy === 'send' ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />} Илгээх
         </button>
       )}
@@ -717,7 +707,7 @@ function ProblemView({p, uid, sub}: {p: CodeProblem; uid: string | null; sub?: C
     );
   return (
     <article className="space-y-4" data-code-problem-view={p.id}>
-      <Link href="/code?tab=problems" className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-sm text-blue-400 hover:bg-neutral-800">
+      <Link href="/code?tab=problems" className="btn btn-sm btn-text press text-blue-300">
         <ChevronLeft size={15} /> Бүх бодлого
       </Link>
       <header>

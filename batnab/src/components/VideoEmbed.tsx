@@ -475,7 +475,7 @@ export default function VideoEmbed({
         {over && after}
       </div>
       {on && s.kind !== 'file' && document.fullscreenEnabled && (
-        <button type="button" onClick={() => void big()} className="mt-2 flex items-center gap-1.5 rounded-full bg-neutral-800 px-3 py-1.5 text-sm font-medium hover:bg-neutral-700" data-video-big>
+        <button type="button" onClick={() => void big()} className="btn btn-sm btn-quiet press mt-2 flex w-fit" data-video-big>
           <Maximize size={15} /> Томоор үзэх
         </button>
       )}

@@ -121,7 +121,7 @@ function Intro({d, me, name, now}: {d: Duel; me: string; name: Name; now: number
               .catch((e) => alert((e as Error).message))
               .finally(() => setBusy(false));
           }}
-          className="rounded-full px-2.5 py-0.5 text-sm text-neutral-400 hover:bg-neutral-700/60 hover:text-neutral-200 disabled:opacity-50"
+          className="btn btn-sm btn-text press"
           data-duel-refuse
         >
           {me === d.b ? 'Татгалзах' : 'Цуцлах'}
@@ -211,7 +211,7 @@ function Standing({d, me, name, now}: {d: Duel; me: string | null; name: Name; n
       )}
       {(st.outcome !== 'off' || Object.keys(d.p).length > 0) && (
         <div className="mx-auto mt-3 flex max-w-xs items-center gap-[min(0.75rem,3vw)] border-y border-neutral-800 py-2 text-center">
-          {side(first, me ? 'Та' : name(first))}
+          {side(first, me ? 'Чи' : name(first))}
           <span className="text-neutral-500" aria-hidden>
             :
           </span>

@@ -38,7 +38,7 @@ export default function NowList({data}: {data: AdminData}) {
   const check = topics.map((t) => ({t, n: waitingIn(t, students, progress, marks, keys[t.id] ?? {})})).filter((x) => x.n > 0);
   const found = (reports ?? []).filter((r) => !r.done && mine.has(r.uid)).length;
   const asks = [
-    {n: unanswered, icon: MessageCircleQuestion, tone: 'text-sky-300', href: '/admin?tab=questions', text: 'асуулт хариулаагүй байна'},
+    {n: unanswered, icon: MessageCircleQuestion, tone: 'text-blue-300', href: '/admin?tab=questions', text: 'асуулт хариулаагүй байна'},
     {
       n: check.reduce((a, x) => a + x.n, 0),
       icon: ClipboardCheck,
@@ -56,9 +56,9 @@ export default function NowList({data}: {data: AdminData}) {
         <ul className="divide-y divide-neutral-800 rounded-2xl bg-neutral-900 px-4" aria-label="Хариулах, шалгах" data-asks={asks.length}>
           {asks.map((x) => (
             <li key={x.href}>
-              <Link href={x.href} className="flex min-h-12 items-center gap-3 py-2 font-medium hover:underline">
+              <Link href={x.href} className="flex flex-wrap min-h-12 items-center gap-3 py-2 font-medium hover:underline">
                 <x.icon size={18} className={`shrink-0 ${x.tone}`} aria-hidden />
-                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                <span className="row-words [overflow-wrap:anywhere]">
                   {x.n} {x.text}
                   {x.where && <span className="type-sub block font-normal">{x.where}</span>}
                 </span>
@@ -84,8 +84,8 @@ export default function NowList({data}: {data: AdminData}) {
               const names = picked || !a.classes ? '' : (classes ?? []).filter((c) => a.classes?.[c.id]).map((c) => c.name).join(', ');
               return (
                 <li key={a.id}>
-                  <Link href={`/admin/report?task=${a.id}`} className="row px-1 hover:bg-neutral-900">
-                    <span className="min-w-0 flex-1">
+                  <Link href={`/admin/report?task=${a.id}`} className="row flex-wrap px-1 hover:bg-neutral-900">
+                    <span className="row-words">
                       <span className="block font-semibold leading-snug [overflow-wrap:anywhere]">{title}</span>
                       <span className="type-sub flex flex-wrap gap-x-3">
                         <span className="tabular-nums text-neutral-200">

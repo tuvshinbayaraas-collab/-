@@ -81,10 +81,10 @@ export default function StudentDetail({uid, data}: {uid: string; data: AdminData
               className="flex gap-2"
             >
               <input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className="min-w-0 flex-1 rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-1.5 outline-none focus:border-blue-500" />
-              <button disabled={busy || !name.trim()} aria-label="Хадгалах" className="rounded-full bg-blue-500 px-3 text-black disabled:opacity-50">
+              <button disabled={busy || !name.trim()} aria-label="Хадгалах" className="btn btn-main press">
                 <Check size={16} />
               </button>
-              <button type="button" onClick={() => setEditing(false)} aria-label="Болих" className="rounded-full bg-neutral-800 px-3">
+              <button type="button" onClick={() => setEditing(false)} aria-label="Болих" className="btn btn-quiet press">
                 <X size={16} />
               </button>
             </form>
@@ -113,7 +113,7 @@ export default function StudentDetail({uid, data}: {uid: string; data: AdminData
                 type="button"
                 disabled={busy}
                 onClick={() => confirm('«Миний тухай» бичвэрийг нь арилгах уу?') && act(() => removeAbout(uid))}
-                className="shrink-0 rounded-full px-2 py-0.5 text-xs text-neutral-400 hover:bg-neutral-800 hover:text-red-300"
+                className="btn btn-sm btn-text press shrink-0 hover:text-red-300"
               >
                 Арилгах
               </button>
@@ -151,11 +151,11 @@ export default function StudentDetail({uid, data}: {uid: string; data: AdminData
         </div>
         <div className="flex flex-wrap gap-2">
           {!p.disabled && (
-            <Link href={`/admin/report?view=parents&s=${uid}`} className="flex items-center gap-2 rounded-full bg-neutral-800 px-4 py-1.5 text-sm font-medium hover:bg-neutral-700" data-for-parents>
+            <Link href={`/admin/report?view=parents&s=${uid}`} className="btn btn-sm btn-quiet press" data-for-parents>
               <Printer size={15} /> Эцэг эхэд
             </Link>
           )}
-          <button type="button" onClick={() => setResetting(true)} className="flex items-center gap-2 rounded-full bg-neutral-800 px-4 py-1.5 text-sm font-medium hover:bg-neutral-700">
+          <button type="button" onClick={() => setResetting(true)} className="btn btn-sm btn-quiet press">
             <KeyRound size={15} /> Нууц үг солих
           </button>
           <button
@@ -169,7 +169,7 @@ export default function StudentDetail({uid, data}: {uid: string; data: AdminData
             <button
               disabled={busy}
               onClick={() => confirm(`${p.name}-ийн тавьсан зургийг устгах уу?`) && act(() => removePhoto(uid))}
-              className="flex items-center gap-2 rounded-full bg-neutral-800 px-4 py-1.5 text-sm font-medium hover:bg-neutral-700 disabled:opacity-50"
+              className="btn btn-sm btn-quiet press"
             >
               <ImageOff size={15} /> Зургийг устгах
             </button>
@@ -215,7 +215,7 @@ export default function StudentDetail({uid, data}: {uid: string; data: AdminData
                       confirm(`${p.name}-ийн ${TESTS.find((t) => t.id === r.test)?.title}-ийн энэ оролдлогыг устгаад дахин өгүүлэх үү?`) &&
                       act(() => deleteResult(uid, r.test, r.id))
                     }
-                    className="flex shrink-0 items-center gap-1.5 rounded-full bg-neutral-800 px-3 py-1.5 text-xs font-medium hover:bg-neutral-700"
+                    className="btn btn-sm btn-quiet press shrink-0"
                   >
                     <RotateCcw size={14} /> Дахин өгүүлэх
                   </button>

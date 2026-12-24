@@ -2,8 +2,6 @@ import {Lightbulb, ListOrdered, RotateCcw} from 'lucide-react';
 import type {ReactNode} from 'react';
 import MathText from './MathText';
 
-const pill = 'flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3.5 py-1.5 text-sm font-medium text-amber-200 hover:bg-amber-500/25';
-
 function HintText({hint}: {hint: string}) {
   return (
     <p className="flex gap-2 text-sm text-amber-100">
@@ -20,8 +18,8 @@ export type EarlyHint = {opened: boolean; counts: boolean; onOpen: () => void};
 export function HintBefore({hint, open, counts, onOpen}: {hint: string; open: boolean; counts: boolean; onOpen: () => void}) {
   if (!open)
     return (
-      <button type="button" onClick={onOpen} className={`hit ${pill}`}>
-        <Lightbulb size={15} /> Сануулга
+      <button type="button" onClick={onOpen} className="btn btn-sm btn-quiet press">
+        <Lightbulb size={15} className="text-amber-300" /> Сануулга
       </button>
     );
   return (
@@ -49,16 +47,16 @@ export default function HelpLadder({hint, steps, help, setHelp, onRetry, last}: 
       {help >= 2 && last}
       <div className="flex flex-wrap gap-2">
         {help === 0 && hint && (
-          <button type="button" onClick={() => setHelp(1)} className={pill}>
-            <Lightbulb size={15} /> Сануулга
+          <button type="button" onClick={() => setHelp(1)} className="btn btn-sm btn-quiet press">
+            <Lightbulb size={15} className="text-amber-300" /> Сануулга
           </button>
         )}
         {help < 2 && (steps?.length || last) && (help >= 1 || !hint) && (
-          <button type="button" onClick={() => setHelp(2)} className="flex items-center gap-1.5 rounded-full bg-neutral-700/70 px-3.5 py-1.5 text-sm font-medium hover:bg-neutral-700">
+          <button type="button" onClick={() => setHelp(2)} className="btn btn-sm btn-quiet press">
             <ListOrdered size={15} /> Бодолтын алхам
           </button>
         )}
-        <button type="button" onClick={onRetry} className="flex items-center gap-1.5 rounded-full bg-neutral-700/70 px-3.5 py-1.5 text-sm font-medium hover:bg-neutral-700">
+        <button type="button" onClick={onRetry} className="btn btn-sm btn-quiet press">
           <RotateCcw size={15} /> Дахин оролдох
         </button>
       </div>

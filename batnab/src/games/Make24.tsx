@@ -144,10 +144,10 @@ export default function Make24({play}: {play: Play}) {
         ))}
       </div>
       <div className="grid grid-cols-3 gap-2 text-sm font-medium">
-        <button type="button" onClick={undo} disabled={!history.length || !!state} className="flex items-center justify-center gap-1.5 min-h-11 rounded-full bg-neutral-800 px-2 py-2 hover:bg-neutral-700 disabled:opacity-40">
+        <button type="button" onClick={undo} disabled={!history.length || !!state} className="btn btn-quiet press px-2">
           <Undo2 size={16} /> Буцаах
         </button>
-        <button type="button" onClick={() => !state && fresh(nums)} className="flex items-center justify-center gap-1.5 min-h-11 rounded-full bg-neutral-800 px-2 py-2 hover:bg-neutral-700">
+        <button type="button" onClick={() => !state && fresh(nums)} className="btn btn-quiet press px-2">
           <RotateCcw size={16} /> Дахин
         </button>
         <button
@@ -159,7 +159,7 @@ export default function Make24({play}: {play: Play}) {
             if (play.free) setState('way');
             play.then(false, 0, () => fresh(following(false)));
           }}
-          className="flex items-center justify-center gap-1.5 min-h-11 rounded-full bg-neutral-800 px-2 py-2 hover:bg-neutral-700"
+          className="btn btn-quiet press px-2"
         >
           {play.free ? (
             'Аргыг харах'

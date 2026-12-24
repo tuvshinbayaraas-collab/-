@@ -6,6 +6,10 @@
 /* The page behind everything (bg-page); charts' track and muted bars. The light look sets its own (theme-light.css). */
 @theme {
   --color-page: #0f0f0f;
+  /* The room at the sides of a page and in a card (px-gut, -mx-gut): with large letters on a narrow screen it doesn't
+     grow with them, they need it more. */
+  --spacing-gut: min(1rem, 5vw);
+  --spacing-sheet: min(1.25rem, 5vw);
   /* Batnab's own blue (the logo's): an indigo-leaning royal blue in place of the stock one, everywhere "blue-" is
      used for the main actions, links and the picked answer. Things that mean the colour blue itself (a live quiz's
      Б tile, the Цэнхэр team) are sky. Kept apart from violet, which means "the teacher checks it". */
@@ -518,13 +522,13 @@
   container: sheet / inline-size;
 }
 .sheet-top {
-  margin-inline: -1.25rem;
-  padding: 0.25rem 1.25rem 0.625rem;
+  margin-inline: calc(-1 * var(--spacing-sheet));
+  padding: 0.25rem var(--spacing-sheet) 0.625rem;
 }
 .sheet-foot {
   --foot: max(1.25rem, env(safe-area-inset-bottom));
-  margin: 1rem -1.25rem calc(-1 * var(--foot));
-  padding: 0.75rem 1.25rem var(--foot);
+  margin: 1rem calc(-1 * var(--spacing-sheet)) calc(-1 * var(--foot));
+  padding: 0.75rem var(--spacing-sheet) var(--foot);
   border-top: 1px solid var(--color-neutral-800);
 }
 @container sheet (min-width: 17rem) {
@@ -790,6 +794,13 @@
   --heat-4: #0f4a96;
 }
 
+/* The words of a row (a sign, words, something to press at the end; the row itself with flex-wrap): in large letters they
+   take a line of their own, what comes after them goes under. */
+@utility row-words {
+  flex: 1 1 min(6rem, 100% - 1.5rem);
+  min-width: 0;
+}
+
 /* A small text button or link that is easy to hit: a finger reaches it within at least 44px each way around its
    middle (Apple's 44pt; WCAG 2.5.8), while it takes only the room of its text, so nothing moves. Not for an element
    that clips its content (truncate): the reach would be cut off with it. */
@@ -829,8 +840,8 @@
   }
 }
 
-/* The design system (README «Дизайн»): a few type sizes, three levels of card, two buttons, and the number line
-   (components/Track). Utilities on an element still win over these. */
+/* The design system (README «Дизайн»): a few type sizes, three levels of card, three buttons, what is chosen from
+   (`seg`, `chip`), and the number line (components/Track). Utilities on an element still win over these. */
 :root {
   --hairline: var(--color-neutral-800);
 }
@@ -840,6 +851,8 @@
 @layer components {
   .type-title {
     @apply text-2xl font-bold leading-tight;
+    /* (In very large letters no wider than the longest name of a page on a small phone.) */
+    font-size: min(1.5rem, 12.5vw);
   }
   .type-section {
     @apply text-base font-semibold;
@@ -853,7 +866,7 @@
 
   /* The one thing to do on the page. */
   .card-main {
-    @apply rounded-2xl p-4;
+    @apply rounded-2xl p-gut;
     background-color: var(--color-neutral-900);
     border: 1px solid var(--color-blue-500);
     @supports (color: color-mix(in lab, red, red)) {
@@ -862,7 +875,7 @@
     }
   }
   .card {
-    @apply rounded-2xl bg-neutral-900 p-4;
+    @apply rounded-2xl bg-neutral-900 p-gut;
   }
   /* Rows without a background, a hairline between them: a list of `row`s inside `rows`. */
   .rows {
@@ -892,6 +905,14 @@
   .btn-quiet {
     @apply border border-neutral-700 bg-neutral-800 text-neutral-50;
   }
+  /* Without a box: the lesser thing beside a button (cancel, close), or a row's small action. */
+  .btn-text {
+    @apply font-medium text-neutral-300;
+  }
+  /* 36px high, reached within 44: beside other controls. */
+  .btn-sm {
+    @apply hit min-h-9 gap-1 px-3 py-1.5;
+  }
   @media (hover: hover) {
     .btn-main:not(:disabled):hover,
     a:hover > .btn-main {
@@ -901,6 +922,43 @@
     a:hover > .btn-quiet {
       @apply border-neutral-600;
     }
+    .btn-text:not(:disabled):hover {
+      background-color: var(--color-neutral-800);
+      @supports (color: color-mix(in lab, red, red)) {
+        background-color: color-mix(in oklab, var(--color-neutral-500) 16%, transparent);
+      }
+    }
+  }
+
+  /* A few to go between, one shown at a time (`seg`, its buttons or links right inside), and choices in a row (`chip`s).
+     The chosen one is said once, by its aria-selected, -checked, -pressed or -current; the look follows it. The parts
+     are as wide as each other, and go on a second line when the letters are large. `seg-sm`: beside other controls. */
+  .seg {
+    @apply flex flex-wrap rounded-[1.625rem] p-1 text-sm font-medium;
+    background-color: var(--color-neutral-800);
+    @supports (color: color-mix(in lab, red, red)) {
+      background-color: color-mix(in oklab, var(--color-neutral-500) 16%, transparent);
+    }
+  }
+  .seg > * {
+    @apply flex min-h-11 items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-center text-neutral-400 hover:text-neutral-100 disabled:opacity-40;
+    flex: 1 1 0;
+    min-width: max-content;
+  }
+  .seg-sm {
+    @apply p-0.5 text-[13px];
+  }
+  .seg-sm > * {
+    @apply hit min-h-8 px-3 py-1;
+  }
+  .chip {
+    @apply hit inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-neutral-700 px-3 py-1.5 text-center text-sm font-medium text-neutral-300 hover:border-neutral-500 hover:text-neutral-100 disabled:opacity-40;
+  }
+  .seg > :is([aria-selected='true'], [aria-checked='true'], [aria-pressed='true'], [aria-current]) {
+    @apply bg-blue-500/20 text-blue-100 ring-1 ring-inset ring-blue-400/50;
+  }
+  .chip:is([aria-selected='true'], [aria-checked='true'], [aria-pressed='true'], [aria-current]) {
+    @apply border-blue-400/60 bg-blue-500/20 text-blue-100;
   }
 
   /* The number line: a tick at each step, the part done drawn over it and slid by transform. */

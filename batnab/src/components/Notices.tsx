@@ -17,7 +17,7 @@ export const loginHref = (next = location.pathname + location.search) => `/login
 
 export function LoginButton({next, label = 'Нэвтрэх'}: {next?: string; label?: string}) {
   return (
-    <Link href={loginHref(next)} className="inline-flex items-center gap-2 rounded-full bg-blue-500 px-5 py-2 font-semibold text-black hover:bg-blue-400">
+    <Link href={loginHref(next)} className="btn btn-main press">
       <LogIn size={18} /> {label}
     </Link>
   );
@@ -31,7 +31,7 @@ export function LockedNote({title = 'Эхлээд нэвтрээрэй', text, t
       <div className="mt-5 flex flex-wrap justify-center gap-3">
         <LoginButton />
         {trial && (
-          <Link href={`/test/${trial}`} className="rounded-full border border-neutral-700 px-5 py-2 font-medium text-blue-400 hover:bg-blue-500/10">
+          <Link href={`/test/${trial}`} className="btn btn-quiet press">
             Туршилтаар өгөх
           </Link>
         )}
@@ -45,7 +45,7 @@ export function InactiveNote({blocked}: {blocked?: boolean}) {
   return (
     <CenterNote icon={<UserX size={36} />} title={blocked ? 'Бүртгэл түр хаалттай байна' : 'Бүртгэл идэвхгүй байна'}>
       <p>Багшдаа хэлээрэй.</p>
-      <button onClick={logOut} className="mt-5 rounded-full border border-neutral-700 px-5 py-2 text-sm font-medium hover:bg-neutral-800">
+      <button onClick={logOut} className="btn btn-quiet press mt-5">
         Гарах
       </button>
     </CenterNote>
