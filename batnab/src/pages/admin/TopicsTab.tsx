@@ -1,4 +1,4 @@
-import {ArrowDown, ArrowUp, BookOpen, ChevronRight, ClipboardCheck, Plus, Zap} from 'lucide-react';
+import {ArrowDown, ArrowUp, ArrowUpDown, BookOpen, Check, ChevronRight, ClipboardCheck, Plus, Zap} from 'lucide-react';
 import {useState} from 'react';
 import {useClasses} from '../../lib/classes';
 import {Link, navigate} from '../../lib/router';
@@ -8,6 +8,8 @@ import {waitingIn} from './waiting';
 import {useAllTopicKeys} from './WeakTopics';
 import Loading from '../../components/Loading';
 
+const ARROW = 'press flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-neutral-300 hover:bg-neutral-800 disabled:text-neutral-700';
+
 /** The teacher's topics: each with its lesson and problems; drafts stay hidden from students. */
 export default function TopicsTab({data}: {data: AdminData}) {
   const topics = useLiveTopics();
@@ -16,6 +18,8 @@ export default function TopicsTab({data}: {data: AdminData}) {
   const marks = useAllMarks();
   const keys = useAllTopicKeys();
   const [busy, setBusy] = useState(false);
+  // Putting the topics in another order: each with its two arrows, nothing else to press.
+  const [sorting, setSorting] = useState(false);
   if (!topics) return <Loading small />;
 
   const add = async () => {
@@ -35,15 +39,12 @@ export default function TopicsTab({data}: {data: AdminData}) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-0 flex-1 basis-64">
-          <h2 className="font-semibold">Сэдвүүд ({topics.length})</h2>
-          <p className="text-sm text-neutral-400">Сэдэв бүрт хичээл, бодлогоо оруулна.</p>
-        </div>
-        <Link href="/live" className="flex items-center gap-2 rounded-full bg-pink-500/15 px-4 py-2 text-sm font-semibold text-pink-200 hover:bg-pink-500/25">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="type-section w-full sm:mr-auto sm:w-auto">Сэдвүүд ({topics.length})</h2>
+        <Link href="/live" className="btn btn-quiet press">
           <Zap size={16} /> Live тэмцээн
         </Link>
-        <button onClick={add} disabled={busy} className="flex items-center gap-2 rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50">
+        <button onClick={add} disabled={busy} className="btn btn-main press">
           <Plus size={18} /> Шинэ сэдэв
         </button>
       </div>
@@ -61,25 +62,29 @@ export default function TopicsTab({data}: {data: AdminData}) {
           <p className="mt-1 text-sm text-neutral-400">«Шинэ сэдэв» дарж эхний сэдвээ үүсгэнэ.</p>
         </div>
       ) : (
-        <ul className="divide-y divide-neutral-800 overflow-hidden rounded-2xl bg-neutral-900">
+        <ul className="divide-y divide-neutral-800 overflow-hidden rounded-2xl bg-neutral-900" data-topic-rows={sorting ? 'sorting' : ''}>
           {topics.map((t, i) => {
             const solved = data.students.filter((s) => Object.keys(progress?.[s.uid]?.[t.id] ?? {}).length > 0).length;
             const ids = Object.keys(t.classes ?? {});
+            if (sorting)
+              return (
+                <li key={t.id} className="flex min-h-14 items-center gap-1 py-1 pl-4 pr-1">
+                  <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{t.title}</span>
+                  <button onClick={() => move(i, -1)} disabled={i === 0} aria-label={`${t.title}: дээш`} className={ARROW}>
+                    <ArrowUp size={20} />
+                  </button>
+                  <button onClick={() => move(i, 1)} disabled={i === topics.length - 1} aria-label={`${t.title}: доош`} className={ARROW}>
+                    <ArrowDown size={20} />
+                  </button>
+                </li>
+              );
             return (
               <li key={t.id} className="flex items-center gap-2 pr-2">
-                <div className="flex flex-col py-1 pl-2">
-                  <button onClick={() => move(i, -1)} disabled={i === 0} aria-label="Дээш" className="rounded p-1.5 text-neutral-500 hover:bg-neutral-800 hover:text-neutral-200 disabled:opacity-20">
-                    <ArrowUp size={15} />
-                  </button>
-                  <button onClick={() => move(i, 1)} disabled={i === topics.length - 1} aria-label="Доош" className="rounded p-1.5 text-neutral-500 hover:bg-neutral-800 hover:text-neutral-200 disabled:opacity-20">
-                    <ArrowDown size={15} />
-                  </button>
-                </div>
-                <Link href={`/admin/topic/${t.id}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-3 hover:bg-neutral-800/50">
+                <Link href={`/admin/topic/${t.id}`} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 hover:bg-neutral-800/50">
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-2 font-medium">
                       {t.title}
-                      <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${t.published ? 'bg-green-500/15 text-green-300' : 'bg-amber-500/15 text-amber-300'}`}>{t.published ? 'Нээлттэй' : 'Ноорог'}</span>
+                      {!t.published && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300">Ноорог</span>}
                     </span>
                     <span className="mt-0.5 block text-sm text-neutral-400">
                       {t.lesson.length ? 'Хичээлтэй' : 'Хичээлгүй'} · {t.problems.length} бодлого · {ids.length ? classNames(ids) || 'устгасан ангид (хэнд ч харагдахгүй)' : 'Бүх анги'}
@@ -102,6 +107,19 @@ export default function TopicsTab({data}: {data: AdminData}) {
             );
           })}
         </ul>
+      )}
+      {topics.length > 1 && (
+        <button type="button" onClick={() => setSorting((s) => !s)} aria-pressed={sorting} className={`btn press ${sorting ? 'btn-main' : 'btn-quiet'}`}>
+          {sorting ? (
+            <>
+              <Check size={18} /> Болсон
+            </>
+          ) : (
+            <>
+              <ArrowUpDown size={16} /> Дараалал солих
+            </>
+          )}
+        </button>
       )}
     </div>
   );

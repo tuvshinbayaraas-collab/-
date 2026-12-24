@@ -1,4 +1,4 @@
-import {BookOpen, Check, ChevronRight, ClipboardList, Flame, Gamepad2, Languages, NotebookPen, Snowflake, Star, type LucideIcon} from 'lucide-react';
+import {BookOpen, Check, ChevronRight, ClipboardList, Flame, Gamepad2, Image, Languages, NotebookPen, Share2, Snowflake, Star, type LucideIcon} from 'lucide-react';
 import {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import Avatar from '../components/Avatar';
 import {dotted} from '../components/Ayan';
@@ -8,7 +8,7 @@ import Loading from '../components/Loading';
 import {InactiveNote, LockedNote} from '../components/Notices';
 import WearButton from '../components/WearButton';
 import WinterRoad, {type Mate, type RoadHandle} from '../components/WinterRoad';
-import {CARDS, CHAPTERS, DAYS, daysTo, endsAt, firstQuests, freshLong, hasSet, isDone, levelOf, nextStep, openGifts, PART, phase, POINTS, season, setOf, starsOf, startsAt, towardNext, twice, twiceAhead, twiceNow, useAyan, useMates, type Ayan, type Gives, type LongQuest, type Phase, type Quest} from '../lib/ayan';
+import {CARDS, CHAPTERS, DAYS, daysTo, endsAt, factsOf, firstQuests, freshLong, hasSet, isDone, levelOf, nextStep, openGifts, PART, phase, POINTS, season, setOf, starsOf, startsAt, towardNext, twice, twiceAhead, twiceNow, useAyan, useMates, type Ayan, type Fact, type Gives, type LongQuest, type Phase, type Quest} from '../lib/ayan';
 import {pickClass, useClasses, usePickedClass} from '../lib/classes';
 import {useRoster} from '../lib/lead';
 import {usePics} from '../lib/leaderboard';
@@ -29,11 +29,12 @@ type Pick = {level: number} | {set: number};
 // ---- the scene, with its title ----
 
 const HEX = 'M33 3L62 20V54L33 71L4 54V20Z';
-/** A crystal with the student's level in it; its edge fills with gold on the way to the next. */
-function LevelBadge({points}: {points: number}) {
+/** A crystal with the student's level in it; its edge fills with gold on the way to the next. Pressed: their road as a picture. */
+function LevelBadge({points, onPicture}: {points: number; onPicture?: () => void}) {
   const level = levelOf(points);
-  return (
-    <span className="relative flex h-[74px] w-[66px] shrink-0 flex-col items-center justify-center" data-level={level}>
+  const look = 'relative flex h-[74px] w-[66px] shrink-0 flex-col items-center justify-center';
+  const inside = (
+    <>
       <svg viewBox="0 0 66 74" className="absolute inset-0" aria-hidden>
         <path d={HEX} fill="#1d3f9a" />
         <path d="M33 3L62 20L33 37L4 20Z" fill="#8ed8ff" opacity=".5" />
@@ -48,7 +49,21 @@ function LevelBadge({points}: {points: number}) {
       <span className="relative mt-0.5 text-[26px] font-extrabold leading-none tabular-nums" style={{color: '#ffffff'}}>
         {level}
       </span>
-    </span>
+    </>
+  );
+  if (!onPicture)
+    return (
+      <span className={look} data-level={level}>
+        {inside}
+      </span>
+    );
+  return (
+    <button type="button" onClick={onPicture} aria-label={`Level ${level}. Замаа зураг болгох`} title="Замаа зураг болгох" className={`${look} press pointer-events-auto rounded-2xl`} data-level={level}>
+      {inside}
+      <span className="absolute -bottom-[7px] -right-[5px] flex h-[28px] w-[28px] items-center justify-center rounded-full" style={{background: '#ffffff', color: '#1d3f9a'}} aria-hidden>
+        <Share2 size={15} strokeWidth={2.5} />
+      </span>
+    </button>
   );
 }
 
@@ -71,7 +86,7 @@ const says = (p: Phase, now: number, points?: number): [string, string] => {
   return [next ? `Дараагийн бэлэг хүртэл ${next.at - points} оноо` : 'Оргилд гарлаа', left(p, now)];
 };
 /** The scene's title over its sky. (With large text only the name is there; the lines are under the scene, `Under`.) */
-function Title({p, now, points}: {p: Phase; now: number; points?: number}) {
+function Title({p, now, points, onPicture}: {p: Phase; now: number; points?: number; onPicture?: () => void}) {
   const [a, b] = says(p, now, points);
   return (
     <div className="flex items-start justify-between gap-3 px-4 pt-4 sm:px-6 sm:pt-5">
@@ -83,7 +98,7 @@ function Title({p, now, points}: {p: Phase; now: number; points?: number}) {
           {b}
         </p>
       </div>
-      {points !== undefined && <LevelBadge points={points} />}
+      {points !== undefined && <LevelBadge points={points} onPicture={onPicture} />}
     </div>
   );
 }
@@ -318,6 +333,28 @@ function Long({p, quests}: {p: Phase; quests: LongQuest[]}) {
   );
 }
 
+/** When it is over: what was done in it (only what there is of), and the picture of it to keep. */
+function Recap({facts, onPicture}: {facts: Fact[]; onPicture: () => void}) {
+  return (
+    // (On a phone it is the first thing under the road.)
+    <section className="-order-1" data-recap={facts.length}>
+      <h2 className="type-section">Чиний өвөл</h2>
+      <ul className="mt-2 grid grid-cols-6 gap-2 @max-[16rem]:grid-cols-1">
+        {facts.map((f, i) => (
+          <li key={f.of} className={`rounded-2xl bg-neutral-900 px-4 py-3.5 @max-[16rem]:col-span-1 ${facts.length === 1 ? 'col-span-6' : facts.length % 3 && (facts.length < 5 || i < 2) ? 'col-span-3' : 'col-span-2'}`}>
+            <span className="block text-3xl font-extrabold leading-tight tabular-nums">{f.n}</span>
+            <span className="type-sub"> {f.of}</span>
+          </li>
+        ))}
+      </ul>
+      <button type="button" onClick={onPicture} className="btn btn-main press mt-3 w-full @max-[16rem]:px-3">
+        <Image size={18} className="shrink-0" /> Зураг болгох
+      </button>
+    </section>
+  );
+}
+
+const RoadPicture = lazy(() => import('../components/RoadPicture'));
 const Numbers = lazy(() => import('../components/Numbers'));
 /** The number cards (components/Numbers): one more opened with each day practised. */
 function Cards({uid, open, p, now}: {uid?: string; open: number; p: Phase; now: number}) {
@@ -376,7 +413,7 @@ function useRoad(points: number, p: Phase) {
   return {road, pick, setPicked, chapter, setChapter, part};
 }
 
-const COLUMNS = 'mt-3 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_23rem] lg:grid-rows-[auto_1fr]';
+const COLUMNS = 'mt-3 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_23rem] lg:grid-rows-[auto_1fr]';
 
 function Mine({uid, me, live}: {uid: string; me: Profile; live: boolean}) {
   const now = useNow(60_000);
@@ -398,11 +435,14 @@ function Season({uid, me, live, a, p, now}: {uid: string; me: Profile; live: boo
   }, [uid, a.full, a.points, seen]);
   const press = useCallback((i: number) => (a.gifts.includes(i) ? setOpening([i]) : setPicked({level: i})), [a.gifts, setPicked]);
   const quests = p === 'on' ? a.today : p === 'soon' ? firstQuests(games) : [];
+  const facts = useMemo(() => factsOf(a.long, a.cards), [a.long, a.cards]);
+  const [picture, setPicture] = useState(false);
+  const show = useCallback(() => setPicture(true), []);
   return (
     <>
       <div className="-mx-4 -mt-4 overflow-hidden sm:mx-0 sm:mt-0 sm:rounded-2xl">
         <WinterRoad ref={road} points={a.points} open={a.open} me={me} pick={'level' in pick ? pick.level : -1} onPick={press} onChapter={setChapter} from={seen ?? undefined} tour={seen === null} onToured={() => keepSeen(uid, a.points)} hold={!!opening} mates={mates} party={twiceNow(now)}>
-          <Title p={p} now={now} points={p === 'soon' ? undefined : a.points} />
+          <Title p={p} now={now} points={p === 'soon' ? undefined : a.points} onPicture={a.level > 0 ? show : undefined} />
         </WinterRoad>
       </div>
       <Dock waiting={a.gifts} quests={a.today} onOpen={setOpening} />
@@ -415,7 +455,8 @@ function Season({uid, me, live, a, p, now}: {uid: string; me: Profile; live: boo
         {/* (On a phone the cards come right after the day's quests; beside them on a wider screen.) */}
         <div className="contents lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:block lg:space-y-6">
           {quests.length > 0 && <Today p={p} quests={quests} a={a} now={now} />}
-          {p && (
+          {p !== 'soon' && p !== 'on' && a.level > 0 && facts.length > 0 && <Recap facts={facts} onPicture={show} />}
+          {(p === 'soon' || p === 'on') && (
             <div className="order-1">
               <Long p={p} quests={a.long} />
             </div>
@@ -426,6 +467,11 @@ function Season({uid, me, live, a, p, now}: {uid: string; me: Profile; live: boo
           {(p === 'soon' || p === 'on') && <p className="type-sub">Хожуу эхэлсэн ч амжина. Дүнд нөлөөлөхгүй.</p>}
         </div>
       </div>
+      {picture && (
+        <Suspense fallback={null}>
+          <RoadPicture name={shownName(me)} points={a.points} facts={facts} onClose={() => setPicture(false)} />
+        </Suspense>
+      )}
       {opening && <GiftOpen levels={opening} me={me} live={live} onOpen={(i) => void openGifts(uid, [i]).catch(() => {})} onClose={() => setOpening(null)} />}
     </>
   );

@@ -329,6 +329,7 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
   const practised = phase === 'done' && !!free;
   const personal = phase === 'done' && !free && !daily && !duel && student && score > bestRef.current && bestRef.current > 0;
   const shownBest = Math.max(best, phase === 'done' && student && !daily ? score : 0);
+  const round = Math.max(mine, phase === 'done' && result?.saved && !lbOff ? score : 0);
   const again = misses.flatMap((m) => (m.item === undefined ? [] : [m.item]));
   // How the student stands in the class with the score just saved.
   const stood = phase === 'done' && !free && !daily && !duel && student && !lbOff && !!result?.saved && score > 0 && classBoard ? standing(classBoard, uid, Math.max(mine, score)) : null;
@@ -508,10 +509,16 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
               </p>
             )
           ) : practised ? null : (
-            <p className="mt-4 text-sm text-neutral-400">
-              Энэ 14 хоногт: <b className="text-neutral-100">{Math.max(mine, phase === 'done' && result?.saved && !lbOff ? score : 0)}</b>
-              {shownBest > 0 && ` · Рекорд: ${shownBest}`}
-            </p>
+            (round > 0 || shownBest > 0) && (
+              <p className="mt-4 text-sm text-neutral-400">
+                {round > 0 && (
+                  <>
+                    Энэ 14 хоногт: <b className="text-neutral-100">{round}</b>
+                  </>
+                )}
+                {shownBest > 0 && `${round > 0 ? ' · ' : ''}Рекорд: ${shownBest}`}
+              </p>
+            )
           )}
           {!(duel && phase === 'done') && (
             <button

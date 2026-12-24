@@ -332,6 +332,20 @@ export function towardNext(points: number) {
   const from = k ? season.steps[k - 1].at : 0;
   return k >= season.steps.length ? 1 : (points - from) / (season.steps[k].at - from);
 }
+// ---- what was done in it ----
+/** One of them: how many of what. */
+export interface Fact {
+  n: number;
+  of: string;
+}
+/** What was done in the season, only what there is of: the days, the problems, the words and the cards first. */
+export const factsOf = (long: {id: string; now: number}[], cards: number): Fact[] => {
+  const of = {days: 'өдөр', topic: 'бодлого', words: 'англи үг', fixed: 'сурсан алдаа', game: 'сорил'} as Record<string, string>;
+  const all = long.filter((q) => q.now > 0 && of[q.id]).map((q) => ({id: q.id, n: q.now, of: of[q.id]}));
+  const small = (q: {id: string}) => q.id === 'fixed' || q.id === 'game';
+  return [...all.filter((q) => !small(q)), ...(cards > 1 ? [{n: cards, of: 'Тооны карт'}] : []), ...all.filter(small)].map(({n, of}) => ({n, of}));
+};
+
 // ---- the class on the road ----
 const placePath = (cls: string, uid?: string) => `ayanRoad/${season.id}/${cls}${uid ? `/${uid}` : ''}`;
 /** A student's own place as their class has it (0: none; null while loading), and the one it should be. */

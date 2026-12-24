@@ -110,7 +110,7 @@ export default function Leaderboard() {
               aria-pressed={test === t.id}
               className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm ${test === t.id ? 'border-blue-500 bg-blue-500/15 text-blue-200' : 'border-neutral-800 text-neutral-300 hover:border-neutral-600'}`}
             >
-              {t.title} <span className="text-neutral-500">{counts[t.id]}</span>
+              {t.title} {counts[t.id] > 0 && <span className="text-neutral-500">{counts[t.id]}</span>}
             </button>
           ))}
         </div>
@@ -134,8 +134,8 @@ export default function Leaderboard() {
       />
 
       <p className="mt-3 text-center text-xs text-neutral-500">
-        {list.length ? `${list.length} сурагч` : tab === 'test' ? 'Энэ долоо хоногт хэн ч өгөөгүй байна.' : 'Энэ долоо хоногт оноо авсан хүн алга.'}
-        {' · '}
+        {/* (Nobody yet: said in the student's card below, once.) */}
+        {list.length ? `${list.length} сурагч · ` : session.admin || prefs.lbOff ? 'Энэ долоо хоногт тест өгсөн хүн алга. ' : ''}
         <Link href="/people" className="font-medium text-blue-300 underline underline-offset-2">
           Бүх сурагчийн профайл
         </Link>
@@ -156,8 +156,8 @@ export default function Leaderboard() {
             ) : (
               <div className="flex flex-wrap items-center gap-3">
                 <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">Энэ долоо хоногт оноогүй байна</span>
-                  <span className="block text-neutral-400">Тест өгвөл энд гарна.</span>
+                  <span className="block font-semibold">{list.length ? 'Энэ долоо хоногт оноогүй байна' : 'Энэ долоо хоногт тест өгсөн хүн алга'}</span>
+                  <span className="block text-neutral-400">{list.length ? 'Тест өгвөл энд гарна.' : 'Тест өгвөл эхний байрт гарна.'}</span>
                 </span>
                 <Link
                   href={`/test/${tab === 'test' ? test : (TESTS.find((t) => !taken.some((r) => r.test === t.id)) ?? TESTS[0]).id}`}
@@ -234,12 +234,9 @@ function Podium({top, sum, me, badge}: {top: Entry[]; sum: boolean; me: string; 
                 <p className={`mt-3 line-clamp-2 w-full break-words text-sm font-semibold leading-tight ${e.uid === me ? 'text-blue-300' : ''}`}>{e.name}</p>
               </Who>
             ) : (
-              <>
-                <span className="rounded-full border-2 border-dashed border-neutral-700" style={{width: size, height: size}} />
-                <p className="mt-3 text-sm font-semibold">—</p>
-              </>
+              <span className="mb-2 rounded-full border-2 border-dashed border-neutral-700" style={{width: size, height: size}} />
             )}
-            <p className="text-xs text-neutral-400">{e ? (sum ? `${e.score} оноо` : `${e.score}/${e.total} · ${percentOf(e)}%`) : ' '}</p>
+            {e && <p className="text-xs text-neutral-400">{sum ? `${e.score} оноо` : `${e.score}/${e.total} · ${percentOf(e)}%`}</p>}
             {sum && e && <p className="w-full truncate text-[11px] text-neutral-500">{e.tests?.length ?? 1} тест</p>}
             {e && (
               <Link href={`/u/${e.uid}`} className="hit mt-1 text-xs font-medium text-blue-400 hover:underline">
