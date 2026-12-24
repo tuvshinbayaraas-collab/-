@@ -51,6 +51,9 @@ const {chromium, devices} = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
 const BIG = process.argv.includes('--big');
+// The big check in two halves of about the same length, to run at the same time on two copies of the site (each with its
+// own ports): --big --part=1 and --big --part=2.
+const PART = Number(process.argv.find((x) => x.startsWith('--part='))?.slice(7) ?? 0);
 const B = 'http://localhost:3458';
 const DB = 'http://127.0.0.1:9000';
 const NS = 'ns=rgtbn-bb94f-default-rtdb';
@@ -5516,7 +5519,7 @@ async function reminders() {
   const kept = {};
   for (const x of ['assignments', 'pushTokens', 'pushState', 'pushLog', 'history/chkr1']) kept[x] = await owner('GET', x);
   const each = (path) => Object.keys(who).map((u) => [path(u), null]);
-  const clear = () => owner('PATCH', '', Object.fromEntries([...each((u) => `users/${u}`), ...each((u) => `stats/${u}`), ...each((u) => `timeOn/${u}`), ['admins/chkr17', null], ['topics/CHKR', null], ['topicSigs', null], ...each((u) => `fresh/${u}`)]));
+  const clear = () => owner('PATCH', '', Object.fromEntries([...each((u) => `users/${u}`), ...each((u) => `stats/${u}`), ...each((u) => `timeOn/${u}`), ['admins/chkr17', null], ['signIns/chkr17', null], ['topics/CHKR', null], ['topicSigs', null], ...each((u) => `fresh/${u}`)]));
   try {
     const put = {};
     for (const [u, w] of Object.entries(who)) {
@@ -5555,8 +5558,24 @@ async function reminders() {
     check("reminder: once an evening, none on New Year's Eve", !!again.skipped && !!eve.skipped && JSON.stringify((await owner('GET', 'pushLog')) ?? {}) === JSON.stringify(log), JSON.stringify([again, eve]));
     // What is new goes by the usual way, once, and says to whom.
     await owner('PUT', 'announcements/chkr', {text: 'Шалгах мэдээ', at: Date.now(), classes: {CR: true}});
+    // Someone else in the teacher's account, who cleared its list and changed the password.
+    const real = Date.now();
+    const s0 = Math.floor(real / 1000);
+    await owner('PATCH', '', {
+      'signIns/chkr17': {
+        [s0 - 90000]: {at: real - 2 * DAY, d: 'Windows · Chrome', k: 'chkdevice1'},
+        [s0 - 900]: {at: real - 60000, d: 'Redmi Note 12 · Chrome', k: 'chkdevice2'},
+        [s0 - 300]: {at: real - 30000, d: 'Windows · Chrome', k: 'chkdevice1'},
+      },
+      'users/chkr17/out': real - 40000,
+      'users/chkr17/prefs': {notesCleared: real},
+      'pushTokens/chkr17/chkdevice2': {t: 't17b', at: real - DAY},
+    });
     await owner('DELETE', 'pushState/last');
     const p1 = await sendPushes(db, {dry: true});
+    const boss = Object.values((await owner('GET', 'pushLog/chkr17')) ?? {});
+    const [came, pw] = [boss.filter((m) => /шинэ төхөөрөмжөөс нэвтэрсэн: Redmi Note 12 · Chrome, /.test(m.body)), boss.filter((m) => /нууц үг солигдлоо/.test(m.body))];
+    check("push: a new device in the teacher's account and a changed password are told once each, though the list was cleared, not to the new device", boss.length === 2 && came.length === 1 && came[0].n === 1 && pw.length === 1 && pw[0].n === 2, JSON.stringify(boss));
     await owner('DELETE', 'pushState/last');
     const p2 = await sendPushes(db, {dry: true});
     const news = async (u) => Object.values((await owner('GET', `pushLog/${u}`)) ?? {}).filter((m) => /Шалгах мэдээ/.test(m.body)).length;
@@ -5566,6 +5585,115 @@ async function reminders() {
     await clear();
     await owner('DELETE', 'announcements/chkr');
     for (const [x, v] of Object.entries(kept)) await (v === null ? owner('DELETE', x) : owner('PUT', x, v));
+  }
+}
+
+// Someone else in a teacher's account: each sign-in leaves a line no one can take back; the dashboard says so on every
+// other device until the teacher answers there, and their phones hear of it (scripts/push.mjs); a changed password puts
+// every open page out at once, but not the one that changed it.
+async function accountFlow(b, o) {
+  const O = await account('chki');
+  const [uid, tok, t, a] = [O.localId, O.idToken, o.T.idToken, o.A.idToken];
+  const NOW = {'.sv': 'timestamp'};
+  const b64 = (x) => Buffer.from(JSON.stringify(x)).toString('base64url');
+  // A sign-in as old as that (the emulator takes it unsigned).
+  const from = (id, ago) => {
+    const s = Math.floor(Date.now() / 1000);
+    return `${b64({alg: 'none', typ: 'JWT'})}.${b64({iss: 'https://securetoken.google.com/rgtbn-bb94f', aud: 'rgtbn-bb94f', auth_time: s - ago, iat: s, exp: s + 3600, sub: id, user_id: id, firebase: {identities: {}, sign_in_provider: 'password'}})}.`;
+  };
+  const timeOf = (token) => JSON.parse(Buffer.from(token.split('.')[1], 'base64url')).auth_time;
+  const setPassword = (password) =>
+    fetch('http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/rgtbn-bb94f/accounts:update', {method: 'POST', headers: {'content-type': 'application/json', Authorization: 'Bearer owner'}, body: JSON.stringify({localId: uid, password})});
+  const pages = [];
+  const page = async (...x) => {
+    const p = await login(b, ...x);
+    pages.push(p);
+    return p;
+  };
+  try {
+    await owner('PUT', `users/${uid}`, {username: 'chki', name: 'Шалгах Багш Хоёр'});
+    await owner('DELETE', `signIns/${uid}`);
+    const line = {at: NOW, d: 'Windows · Chrome', k: 'chkdevice1'};
+    const mine = `signIns/${uid}/${timeOf(tok)}`;
+    const none = await as(tok, 'PUT', mine, line);
+    await owner('PUT', `admins/${uid}`, true);
+    const said = [none, await as(tok, 'PUT', `signIns/${uid}/${timeOf(tok) - 60}`, line), await as(t, 'PUT', mine, line), await as(tok, 'PUT', mine, {...line, at: 5}), await as(tok, 'PUT', mine, line)];
+    check('rules: sign-ins: a teacher leaves their own, of this sign-in only', said.join() === '401,401,401,401,200', said.join());
+    const back = [await as(tok, 'PUT', mine, {...line, d: 'Өөр'}), await as(tok, 'DELETE', mine), await as(tok, 'DELETE', `signIns/${uid}`), await as(tok, 'GET', `signIns/${uid}`), await as(t, 'GET', `signIns/${uid}`), await as(a, 'GET', `signIns/${uid}`), await as(tok, 'GET', 'signIns')];
+    check('rules: sign-ins: no one changes or takes one back, and only the account itself reads them', back.join() === '401,401,401,200,401,401,401', back.join());
+    // (A student's: a teacher may write any record.)
+    const A = o.A.localId;
+    const now = Date.now();
+    const note1 = (token, v) => as(token, 'PUT', `users/${A}/out`, v);
+    const out = [await note1(from(A, 900), now), await note1(from(A, 5), now + 60000), await note1(from(A, 5), now - 900000), await note1(o.C.idToken, now), await note1(from(A, 5), now - 5000), await as(from(A, 5), 'DELETE', `users/${A}/out`)];
+    await owner('DELETE', `users/${A}/out`);
+    check('rules: a changed password is noted only by the account, just after the password was given', out.join() === '401,401,401,401,200,401', out.join());
+    await owner('DELETE', `signIns/${uid}`);
+
+    // The teacher at the computer; someone else signs in on a phone.
+    const pc = await page('chki', {viewport: {width: 1280, height: 900}}, 'light');
+    await pc.goto(`${B}/admin`);
+    await pc.getByRole('heading', {level: 1, name: 'Багшийн самбар'}).waitFor({timeout: 15000});
+    const lines = async () => Object.values((await owner('GET', `signIns/${uid}`)) ?? {});
+    for (let i = 0; i < 40 && !(await lines()).length; i++) await sleep(250);
+    const alone = await pc.locator('[data-new-device]').count();
+    const phone = await page('chki', devices['Pixel 7'], 'dark');
+    const note = pc.locator('[data-new-device]');
+    const told = await note.waitFor({timeout: 10000}).then(() => note.innerText(), () => '');
+    check('flow: account: a sign-in on another device shows on the dashboard, with the device and the time; one\'s own does not', alone === 0 && /шинэ төхөөрөмжөөс нэвтэрсэн/.test(told) && /· Chrome, \d\d\.\d\d \(..\) \d\d:\d\d/.test(told), `${alone} ${told}`);
+    // Whoever is in it answers on their own device only.
+    await phone.goto(`${B}/admin`);
+    await phone.locator('[data-new-device]').getByRole('button', {name: 'Би мөн'}).click();
+    await phone.locator('[data-new-device]').waitFor({state: 'detached', timeout: 5000});
+    await pc.reload();
+    const still = await note.waitFor({timeout: 10000}).then(() => true, () => false);
+    check("flow: account: answered on the other device, it still shows on the teacher's", still);
+    // «Би биш»: a new password. What it asks for of a teacher's.
+    await note.getByRole('button', {name: 'Би биш'}).click();
+    const sheet = pc.getByRole('dialog');
+    const boxes = sheet.locator('input');
+    const fill = async (...v) => {
+      for (const [i, x] of v.entries()) await boxes.nth(i).fill(x);
+      // (Pressed as a finger would: «Солих» says what is missing.)
+      await sheet.getByRole('button', {name: 'Солих', exact: true}).evaluate((x) => x.click());
+    };
+    const asks = async () => (await sheet.getByRole('status').innerText().catch(() => '')) || (await sheet.innerText());
+    const says = [];
+    await fill(PASS, 'abc12345', 'abc12345');
+    says.push(await asks());
+    await fill(PASS, 'abcdefghijk', 'abcdefghijk');
+    says.push(await asks());
+    await fill(PASS, 'chki-2026-aa', 'chki-2026-aa');
+    says.push(await asks());
+    check('flow: account: a teacher\'s password is 10 long, with letters and digits, without the login name; the browser doesn\'t fill the old one in', /10 тэмдэгт/.test(says[0]) && /үсэг, тоотой/.test(says[1]) && /Нэвтрэх нэрээ/.test(says[2]) && (await boxes.first().getAttribute('autocomplete')) === 'one-time-code', says.join(' | '));
+    // (Another tab of the same browser shares the sign-in: it stays.)
+    const tab = await pc.context().newPage();
+    await tab.goto(`${B}/admin?tab=settings`);
+    await tab.locator('[data-sign-ins] li').first().waitFor({timeout: 15000});
+    const at = Date.now();
+    await fill(PASS, 'nuuts-2026-x', 'nuuts-2026-x');
+    await sheet.getByText('Нууц үг солигдлоо').waitFor({timeout: 10000});
+    const gone = await phone
+      .waitForFunction(() => !localStorage.getItem('batnab.session'), null, {timeout: 15000})
+      .then(() => Date.now() - at, () => -1);
+    const locked = await phone.getByText(/нэвтэрнэ үү|Нэвтрэх/).first().waitFor({timeout: 5000}).then(() => true, () => false);
+    check('flow: account: the password changed, the other device\'s open page is out in seconds', gone > 0 && gone < 12000 && locked, `${gone}ms`);
+    await sheet.getByRole('button', {name: 'Болсон'}).click();
+    await sleep(4000);
+    await pc.reload();
+    await pc.getByRole('heading', {level: 1, name: 'Багшийн самбар'}).waitFor({timeout: 15000});
+    const quiet = (await note.count()) === 0 && (await tab.evaluate(() => JSON.parse(localStorage.getItem('batnab.session') ?? '{}').admin === true)) && (await tab.locator('[data-sign-ins] li').count()) > 0;
+    await pc.goto(`${B}/admin?tab=settings`);
+    const box = pc.locator('[data-sign-ins]');
+    await box.locator('li').first().waitFor({timeout: 10000});
+    const list = await box.locator('li').allInnerTexts();
+    check('flow: account: the browser that changed it stays in (every tab), the note is gone, and the settings list the sign-ins', quiet && list.length === 3 && /энэ төхөөрөмж/.test(list[0]) && list.slice(1).every((x) => /гарсан/.test(x)), JSON.stringify(list));
+    const errs = pages.flatMap((p) => p.errs);
+    check('flow: account: no script errors', !errs.length, errs.join(' | '));
+  } finally {
+    for (const p of pages) await p.context().close();
+    await setPassword(PASS);
+    for (const p of [`admins/${uid}`, `users/${uid}`, `signIns/${uid}`, `fresh/${uid}`]) await owner('DELETE', p);
   }
 }
 
@@ -5697,7 +5825,7 @@ async function main() {
       check(name, false, `${e.stdout ?? ''}${e.stderr ?? ''}`);
     }
   };
-  run('typecheck (npm run lint)', 'npm run lint');
+  if (PART !== 2) run('typecheck (npm run lint)', 'npm run lint');
   run('build (npm run build)', 'npm run build');
   const fb = (() => {
     try {
@@ -5714,7 +5842,7 @@ async function main() {
   const o = await seed();
   const b = await chromium.launch();
   try {
-    const looks = BIG ? ['dark', 'light'] : [null];
+    const looks = PART === 2 ? [] : BIG ? ['dark', 'light'] : [null];
     for (const look of looks) {
       const s = await login(b, 'chk1', devices['Pixel 7'], look ?? 'dark');
       for (const u of STUDENT(o)) await sweep(s, u, `student ${look ?? 'dark'} ${u}`, {text200: BIG, taps: BIG && look === 'dark'});
@@ -5724,45 +5852,49 @@ async function main() {
       await t.context().close();
     }
     if (BIG) {
-      await rules(o);
-      await usage();
-      await insights();
-      await agentClaim();
-      await reminders();
-      await flows(b, o);
-      await cardsFlow(b, o);
-      await resultsFlow(b, o);
-      await gamesFlow(b, o);
-      await playFlow(b, o);
-      await englishFlow(b, o);
-      await narrowFlow(b, o);
-      await profileFlow(b, o);
-      await profileEditFlow(b, o);
-      await profileMoreFlow(b, o);
-      await bankFlow(b, o);
-      await questionsFlow(b, o);
-      await promoFlow(b, o);
-      await secretFlow(b, o);
-      await shelfFlow(b, o);
-      await booksFlow(b, o);
-      await introFlow(b, o);
-      await tasksFlow(b, o);
-      await ayanFlow(b, o);
-      await parentsFlow(b, o);
-      await teacherPhoneFlow(b, o);
-      await keptFlow(b, o);
-      await studentsFlow(b, o);
-      await learnFlow(b, o);
-      await gameFlow(b, o);
-      await keysFlow(b);
-      await mathFlow(b, o);
-      await testFlow(b, o);
+      const steps = [
+        [1, () => rules(o)],
+        [1, () => usage()],
+        [1, () => insights()],
+        [1, () => agentClaim()],
+        [1, () => reminders()],
+        [1, () => flows(b, o)],
+        [1, () => cardsFlow(b, o)],
+        [1, () => resultsFlow(b, o)],
+        [1, () => gamesFlow(b, o)],
+        [1, () => playFlow(b, o)],
+        [1, () => englishFlow(b, o)],
+        [1, () => narrowFlow(b, o)],
+        [1, () => profileFlow(b, o)],
+        [2, () => profileEditFlow(b, o)],
+        [2, () => profileMoreFlow(b, o)],
+        [2, () => accountFlow(b, o)],
+        [1, () => bankFlow(b, o)],
+        [2, () => questionsFlow(b, o)],
+        [2, () => promoFlow(b, o)],
+        [2, () => secretFlow(b, o)],
+        [2, () => shelfFlow(b, o)],
+        [2, () => booksFlow(b, o)],
+        [2, () => introFlow(b, o)],
+        [2, () => tasksFlow(b, o)],
+        [2, () => ayanFlow(b, o)],
+        [2, () => parentsFlow(b, o)],
+        [2, () => teacherPhoneFlow(b, o)],
+        [2, () => keptFlow(b, o)],
+        [2, () => studentsFlow(b, o)],
+        [2, () => learnFlow(b, o)],
+        [2, () => gameFlow(b, o)],
+        [2, () => keysFlow(b)],
+        [2, () => mathFlow(b, o)],
+        [2, () => testFlow(b, o)],
+      ];
+      for (const [half, step] of steps) if (!PART || PART === half) await step();
     }
   } finally {
     await b.close();
     stop();
   }
-  console.log(`\n${BIG ? 'big' : 'small'} check, ${Math.round((Date.now() - t0) / 1000)}s: ${fails ? `${fails} FAILED\n- ${failed.join('\n- ')}` : 'all ok'}`);
+  console.log(`\n${BIG ? 'big' : 'small'} check${PART ? `, part ${PART}` : ''}, ${Math.round((Date.now() - t0) / 1000)}s: ${fails ? `${fails} FAILED\n- ${failed.join('\n- ')}` : 'all ok'}`);
   process.exit(fails ? 1 : 0);
 }
 
@@ -5773,4 +5905,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {flows, smallTaps, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, playFlow, englishFlow, parentsFlow, teacherPhoneFlow, narrowFlow, profileFlow, profileEditFlow, profileMoreFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, ayanFlow, reminders, rules, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up, mathFlow};
+module.exports = {flows, smallTaps, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, playFlow, englishFlow, parentsFlow, teacherPhoneFlow, narrowFlow, profileFlow, profileEditFlow, profileMoreFlow, accountFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, ayanFlow, reminders, rules, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up, mathFlow};

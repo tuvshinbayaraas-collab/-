@@ -3,7 +3,8 @@
 // what is new for it since the last time, as the site's own list says it (lib/notifications.ts): a new assignment,
 // one due within a day and not done, the teacher's notes, polls and exams, the class leader's reminders and notes,
 // the teacher's checks and replies, a leader's explanation, a classmate's duel and how one went, a season's first
-// morning; a leader gets classmates' questions; the teacher, new questions and mistake reports. The evening's reminder
+// morning; a leader gets classmates' questions; the teacher, new questions and mistake reports, and that their account was
+// signed in to on a new device or its password changed (lib/signins.ts). The evening's reminder
 // is scripts/remind.mjs, which sends these too while it waits for its hour. Older than a day is not sent (a late run doesn't send old news); three at most each
 // run, the rest as one «more». A device that no longer takes them is taken off.
 //   pushState = {last, users/{uid}: up to when theirs went}   the runner's own (no one else reads or writes it)
@@ -164,6 +165,16 @@ async function notesOf(db, users, now) {
       for (const [ruid, byUid] of entries(reports))
         for (const [rid, r] of entries(byUid))
           if (r && !r.done && typeof r.at === 'number') notes.push({id: `rp:${ruid}/${rid}`, at: r.at, text: `Бодлогын алдаа мэдээлсэн: ${clip(r.label, 80)}`, href: '/admin?tab=tasks'});
+      // Who is in their account (lib/signins.ts): said whatever was cleared from the list, as whoever else is in it can
+      // clear it too. Not to the new device itself.
+      const known = new Set();
+      for (const [t, s] of entries(await val(db, `signIns/${uid}`))) {
+        if (typeof s?.k !== 'string' || known.has(s.k)) continue;
+        known.add(s.k);
+        notes.push({id: `in:${t}`, at: num(s.at), sure: true, but: s.k, text: `Таны бүртгэлээр шинэ төхөөрөмжөөс нэвтэрсэн: ${clip(s.d, 60)}, ${when(Number(t) * 1000)}. Та биш бол нууц үгээ солино уу.`, href: '/admin?tab=settings'});
+      }
+      const changed = num(await val(db, `users/${uid}/out`));
+      if (changed) notes.push({id: `pw:${changed}`, at: changed, sure: true, text: `Таны нууц үг солигдлоо: ${when(changed)}. Та биш бол GitHub → Actions → Deploy Batnab-аар буцаана.`, href: '/admin?tab=settings'});
       out[uid] = notes;
       continue;
     }
@@ -288,8 +299,8 @@ export async function sendPushes(db, {dry = DRY} = {}) {
     const admin = admins[uid] === true;
     if (!admin && (typeof username !== 'string' || disabled === true)) continue;
     // From when they last got theirs (the first time: when they turned it on), a day back at most.
-    const since = Math.max(num(state.users?.[uid]) || Math.min(...devices[uid].map((d) => d.at)), now - DAY, num(cleared));
-    users[uid] = {admin, class: typeof cls === 'string' ? cls : undefined, lead: lead === true, name: typeof name === 'string' ? name : undefined, since};
+    const last = Math.max(num(state.users?.[uid]) || Math.min(...devices[uid].map((d) => d.at)), now - DAY);
+    users[uid] = {admin, class: typeof cls === 'string' ? cls : undefined, lead: lead === true, name: typeof name === 'string' ? name : undefined, last, since: Math.max(last, num(cleared))};
   }
   const all = await notesOf(db, users, now);
   const send = await sender(db, dry);
@@ -298,12 +309,15 @@ export async function sendPushes(db, {dry = DRY} = {}) {
   const to = [];
   let sent = 0;
   for (const [uid, u] of Object.entries(users)) {
-    const fresh = (all[uid] ?? []).filter((n) => n.at > u.since && n.at <= now + 60_000).sort((a, b) => b.at - a.at);
+    const fresh = (all[uid] ?? []).filter((n) => n.at > (n.sure ? u.last : u.since) && n.at <= now + 60_000).sort((a, b) => Number(!!b.sure) - Number(!!a.sure) || b.at - a.at);
     done[`pushState/users/${uid}`] = now;
     if (!fresh.length) continue;
     const list = fresh.length > MAX_EACH ? [...fresh.slice(0, MAX_EACH - 1), {id: 'more', text: `Бас ${fresh.length - MAX_EACH + 1} шинэ мэдэгдэл байна`, href: u.admin ? '/admin' : '/'}] : fresh;
     to.push(uid);
-    for (const n of list) sent += await sendTo(send, uid, devices[uid], {title: 'Batnab', body: n.text, href: n.href, tag: n.id}, gone, failed);
+    for (const n of list) {
+      const theirs = devices[uid].filter((d) => d.device !== n.but);
+      if (theirs.length) sent += await sendTo(send, uid, theirs, {title: 'Batnab', body: n.text, href: n.href, tag: n.id}, gone, failed);
+    }
   }
   await db.ref().update({...done, ...gone});
   return {accounts: Object.keys(users).length, sent, removed: Object.keys(gone).length, failed, to};

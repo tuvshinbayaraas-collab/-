@@ -5,9 +5,6 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Circle,
-  Eye,
-  EyeOff,
   KeyRound,
   Lock,
   MessageSquareText,
@@ -25,6 +22,7 @@ import {ProfileCard, ProfileEffect, themeVars} from '../components/ProfileCard';
 import {BadgeGrid, useBadgeFacts, useEarned} from '../components/Badges';
 import {InactiveNote, LockedNote} from '../components/Notices';
 import PageHeader from '../components/PageHeader';
+import PasswordSheet from '../components/PasswordSheet';
 import PhotoPicker from '../components/PhotoPicker';
 import {ProgressChart, useWeeks} from '../components/Progress';
 import Sheet from '../components/Sheet';
@@ -48,7 +46,7 @@ import {useMyResults} from '../lib/results';
 import {favText, GOALS, goalText, PINS_MAX, pinnable, pinsOf, showcased, type Pin} from '../lib/showcase';
 import {SKILLS} from '../tests/skills';
 import {navigate, useLocation} from '../lib/router';
-import {authError, changePassword, shownName, useSession, type Profile as ProfileData} from '../lib/session';
+import {authError, shownName, useSession, type Profile as ProfileData} from '../lib/session';
 import Loading from '../components/Loading';
 import PublicProfile from './PublicProfile';
 
@@ -1494,130 +1492,6 @@ function NicknameSheet({uid, profile, onClose, onSaved}: {uid: string; profile: 
         {prev && prev !== nickname.trim() && <PrevRow text={prev} onPick={() => setNickname(prev)} />}
         {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
         <SaveRow busy={busy} same={unchanged} gate={gate} onCancel={profile.nickname ? () => save('') : onClose} cancel={profile.nickname ? 'Арилгах' : 'Болих'} submit />
-      </form>
-    </Sheet>
-  );
-}
-
-/** A password field with its own show/hide eye. */
-function Secret({
-  label,
-  value,
-  onChange,
-  autoComplete,
-  autoFocus,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  autoComplete: string;
-  autoFocus?: boolean;
-}) {
-  const [show, setShow] = useState(false);
-  return (
-    <label className="block">
-      <span className="text-sm text-neutral-300">{label}</span>
-      <span className="relative mt-1 block">
-        <input
-          autoFocus={autoFocus}
-          className={`${field} pr-11`}
-          type={show ? 'text' : 'password'}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          autoComplete={autoComplete}
-        />
-        <button
-          type="button"
-          onClick={() => setShow((s) => !s)}
-          aria-label={show ? 'Нууц үгийг нуух' : 'Нууц үгийг харах'}
-          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-neutral-400 hover:text-neutral-200"
-        >
-          {show ? <EyeOff size={18} /> : <Eye size={18} />}
-        </button>
-      </span>
-    </label>
-  );
-}
-
-function PasswordSheet({onClose}: {onClose: () => void}) {
-  const [current, setCurrent] = useState('');
-  const [next, setNext] = useState('');
-  const [again, setAgain] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [done, setDone] = useState(false);
-  // «Солих» pressed with something missing: it says what, in one line.
-  const [need, setNeed] = useState(false);
-
-  const rules = [
-    {ok: next.length >= 6, text: '6 тэмдэгтээс багагүй', fix: 'Шинэ нууц үг 6 тэмдэгтээс багагүй байна.'},
-    {ok: !!next && next === again, text: 'Хоёр шинэ нь ижил', fix: 'Хоёр шинэ нууц үг өөр байна.'},
-    {ok: !!next && next !== current, text: 'Одоогийнхоосоо өөр', fix: 'Шинэ нууц үг одоогийнхоосоо өөр байна.'},
-  ];
-  const ready = !!current && rules.every((r) => r.ok);
-  const missing = !current ? 'Одоогийн нууц үгээ бичээрэй.' : rules.find((r) => !r.ok)?.fix;
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!ready) return setNeed(true);
-    setBusy(true);
-    setError('');
-    try {
-      await changePassword(current, next);
-      setDone(true);
-    } catch (err) {
-      const code = (err as {code?: string}).code ?? '';
-      setError(
-        ['auth/invalid-credential', 'auth/wrong-password', 'auth/invalid-login-credentials'].includes(code) ? 'Одоогийн нууц үг буруу байна.' : authError(err),
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (done)
-    return (
-      <Sheet title="Нууц үг солих" onClose={onClose}>
-        <div className="flex flex-col items-center py-4 text-center">
-          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-green-500/15 text-green-400">
-            <Check size={32} />
-          </span>
-          <p className="mt-4 text-lg font-semibold">Нууц үг солигдлоо</p>
-          <p className="mt-1 text-sm text-neutral-400">Дараагийн удаа шинэ нууц үгээрээ орно.</p>
-          <button onClick={onClose} className={`${primary} mt-6 w-full`}>
-            Болсон
-          </button>
-        </div>
-      </Sheet>
-    );
-
-  return (
-    <Sheet title="Нууц үг солих" sub="Шинэ нууц үгээ хэнд ч бүү хэлээрэй." onClose={onClose}>
-      <form onSubmit={submit} className="space-y-3">
-        <Secret label="Одоогийн нууц үг" value={current} onChange={setCurrent} autoComplete="current-password" autoFocus />
-        <Secret label="Шинэ нууц үг" value={next} onChange={setNext} autoComplete="new-password" />
-        <Secret label="Шинэ нууц үг дахин" value={again} onChange={setAgain} autoComplete="new-password" />
-        <ul className="space-y-1 pt-1 text-sm">
-          {rules.map((r) => (
-            <li key={r.text} className={`flex items-center gap-2 ${r.ok ? 'text-green-400' : 'text-neutral-500'}`}>
-              {r.ok ? <Check size={16} /> : <Circle size={16} />} {r.text}
-            </li>
-          ))}
-        </ul>
-        {need && missing && (
-          <p role="status" className="text-sm text-amber-300">
-            {missing}
-          </p>
-        )}
-        {error && <p className="rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
-        <div className="grid grid-cols-2 gap-2 pt-2">
-          <button type="button" onClick={onClose} className={secondary}>
-            Болих
-          </button>
-          <button disabled={busy} aria-disabled={!ready || undefined} className={ready ? primary : 'hit rounded-full bg-neutral-800 py-2.5 text-sm font-semibold text-neutral-400'}>
-            {busy ? 'Сольж байна…' : 'Солих'}
-          </button>
-        </div>
       </form>
     </Sheet>
   );
