@@ -86,7 +86,7 @@ export default function Students({data, all, picked}: {data: AdminData; all: Adm
           </label>
         </div>
         {!data.students.length ? (
-          <p className="text-sm text-neutral-400">{info ? 'Энэ ангид сурагч алга. Дээрх хэсгээс нэмэх эсвэл сурагчийн хуудаснаас шилжүүлнэ.' : 'Одоогоор сурагч алга. Дээрх хэсгээс нэмнэ үү.'}</p>
+          <p className="text-sm text-neutral-400">{info ? 'Энэ ангид сурагч алга. Дээрээс нэмнэ.' : 'Одоогоор сурагч алга. Дээрх хэсгээс нэмнэ үү.'}</p>
         ) : (
           <ul className="divide-y divide-neutral-800 rounded-2xl bg-neutral-900">
             {shown.map((s) => {
@@ -148,7 +148,7 @@ function Abouts({data}: {data: AdminData}) {
       </h2>
       {open && (
         <>
-          <p className="mt-1 text-sm text-neutral-400">Сурагчдын профайл дээр бичсэн «Миний тухай» бусдад харагддаг. Тохиромжгүйг нь эндээс арилгана.</p>
+          <p className="mt-1 text-sm text-neutral-400">«Миний тухай» бусдад харагддаг. Зохисгүйг нь эндээс арилгана.</p>
           <ul className="mt-2 divide-y divide-neutral-800 rounded-2xl bg-neutral-900">
             {list.map((s) => (
               <li key={s.uid} className="flex items-start gap-3 px-4 py-2.5 text-sm">
@@ -281,7 +281,7 @@ function CreateMany({onCreated, classId}: {onCreated: (c: Created) => void; clas
   return (
     <div className="rounded-2xl bg-neutral-900 p-4 sm:p-5">
       <h2 className="font-semibold">Олноор нэмэх</h2>
-      <p className="mt-1 text-sm text-neutral-400">Нэг мөрөнд нэг сурагчийн овог нэр. Нэвтрэх нэр, нууц үг автоматаар үүснэ.</p>
+      <p className="mt-1 text-sm text-neutral-400">Мөр бүрт нэг сурагч. Нэвтрэх нэр, нууц үг нь өөрөө гарна.</p>
       <textarea className={`${field} mt-3 h-28 resize-y`} value={text} onChange={(e) => setText(e.target.value)} placeholder={'Батын Болд\nДоржийн Сараа'} disabled={busy} />
       {log.length > 0 && (
         <ul className="mt-2 space-y-0.5 text-sm text-red-400">
@@ -316,7 +316,7 @@ function CreatedList({list}: {list: Created[]}) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="font-semibold">Шинээр үүсгэсэн бүртгэл ({list.length})</h2>
-          <p className="text-sm text-amber-300">Нууц үгийг дараа нь харах боломжгүй. Одоо хуулж эсвэл татаж аваад сурагчдад өгөөрэй.</p>
+          <p className="text-sm text-amber-300">Нууц үгийг дараа нь харж болохгүй. Одоо хуулж эсвэл татаж авна уу.</p>
         </div>
         <div className="flex gap-2">
           <button onClick={copy} className="flex items-center gap-2 rounded-full bg-neutral-800 px-4 py-1.5 text-sm font-medium hover:bg-neutral-700">
@@ -372,7 +372,7 @@ function AppLink() {
         <Smartphone size={18} className="text-blue-300" /> Сурагчдаа апп суулгуулах
       </h2>
       <p className="mt-1 text-sm text-neutral-400">
-        Энэ линкийг ангийн группт явуулаарай. Сурагч нээхэд утсанд нь суулгах заавар шууд гарна. Messenger-ээс нээсэн бол эхлээд Safari-д нээх товч гарна.
+        Энэ линкийг ангийн группт явуулна. Нээхэд нь суулгах заавар гарна.
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <code className="rounded-lg bg-neutral-950 px-3 py-2 text-sm text-neutral-100">{shown}</code>

@@ -1,6 +1,7 @@
 import {get, ref, serverTimestamp, set, update} from 'firebase/database';
 import {useEffect, useMemo, useState} from 'react';
 import {useAssignments} from '../lib/classroom';
+import {keepPlace, keepPoints, levelOf, phase, placeNow, startsAt, useAyan, useMyPlace} from '../lib/ayan';
 import {useDbConnected} from '../lib/connection';
 import {openKeys} from '../lib/cosmetics';
 import {db} from '../lib/firebase';
@@ -14,7 +15,7 @@ import {useMyResults} from '../lib/results';
 import {isStudent, useSession, type Profile} from '../lib/session';
 import {useLocation} from '../lib/router';
 import {forgetStudents} from '../lib/students';
-import {useNow} from '../lib/time';
+import {serverNow, useNow} from '../lib/time';
 import {keepTopicSigs, useProgress, useTopics} from '../lib/topics';
 import {useEarned} from './Badges';
 import {assignmentFor, assignmentState, useTaskHistory} from '../lib/tasks';
@@ -26,9 +27,9 @@ const DAY = 86_400_000;
  * (lib/lead: started / done), so one who did it from a link straight to the topic or test isn't on the leader's
  * «not started» list; their own directory entry and picture for others (lib/people); the badges they have earned, and
  * the frames and banners those open. And what they sent without a connection and closed the app before it went
- * (lib/outbox): sent once the database is reachable again. From the teacher's pages: the topics' signatures. And for
- * the teacher's pages: whether this one's record has changed (lib/students), and nothing of the students left here
- * once it isn't a teacher's device.
+ * (lib/outbox): sent once the database is reachable again. From the teacher's pages: the topics' signatures, and that
+ * the account is signed in here (lib/signins). And for the teacher's pages: whether this one's record has changed
+ * (lib/students), and nothing of the students left here once it isn't a teacher's device.
  */
 export default function WorkSync() {
   const session = useSession();
@@ -46,6 +47,9 @@ export default function WorkSync() {
   const busy = /^\/(test|live|print)(\/|$)/.test(path);
   const teacher = session.live && session.admin;
   useEffect(() => (teacher ? keepTopicSigs() : undefined), [teacher]);
+  useEffect(() => {
+    if (teacher) void import('../lib/signins').then((m) => m.leaveSignIn()).catch(() => {});
+  }, [teacher]);
   const notTeacher = session.ready && (!session.user || (session.live && !session.admin));
   useEffect(() => {
     if (notTeacher) void forgetStudents().catch(() => {});
@@ -59,6 +63,7 @@ export default function WorkSync() {
       {cls && <Marks uid={uid} cls={cls} />}
       <Mine uid={uid} profile={session.profile!} />
       {late && !busy && <Earned uid={uid} profile={session.profile!} />}
+      {late && !busy && phase() && serverNow() >= startsAt && <Points uid={uid} cls={cls} away={!!(session.profile!.prefs?.profileHidden || session.profile!.prefs?.lbOff)} />}
     </>
   );
 }
@@ -112,6 +117,26 @@ function Earned({uid, profile}: {uid: string; profile: Profile}) {
     if (!fresh) return;
     update(ref(db, `users/${uid}/prefs/unlocked`), Object.fromEntries(fresh.split(',').map((k) => [k, serverTimestamp()]))).catch(() => {});
   }, [fresh, uid]);
+  return null;
+}
+
+/**
+ * The season's points (lib/ayan), kept whenever there are more of them: what they open stays open. And the student's
+ * place on their class's road, once a day and at each new level (`away`: taken off it).
+ */
+function Points({uid, cls, away}: {uid: string; cls?: string; away: boolean}) {
+  const a = useAyan(uid, cls);
+  const place = useMyPlace(uid, cls);
+  // (By the points the database has: the rules compare them.)
+  const should = away ? 0 : a ? placeNow(levelOf(a.saved)) : null;
+  const move = place !== null && should !== null && place !== should && (away || should > 0) ? should : null;
+  useEffect(() => {
+    if (cls && move !== null) keepPlace(uid, cls, move).catch(() => {});
+  }, [uid, cls, move]);
+  const more = a?.full && a.points > a.saved ? a.points : 0;
+  useEffect(() => {
+    if (more) keepPoints(uid, more).catch(() => {});
+  }, [uid, more]);
   return null;
 }
 

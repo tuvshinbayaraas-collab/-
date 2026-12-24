@@ -49,7 +49,8 @@ import {finishTask, loadPages, pageAdded, type AgentTask} from '../../lib/agents
 import {agentPage} from '../../lib/pageSplit';
 import TextProblems, {applyText} from './TextProblems';
 import ProblemStats, {askedOf, problemStats} from './ProblemStats';
-import TopicCheck, {waitingIn} from './TopicCheck';
+import TopicCheck from './TopicCheck';
+import {waitingIn} from './waiting';
 import Loading from '../../components/Loading';
 import {dayLabel} from '../../lib/time';
 
@@ -271,9 +272,9 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
 
       {conflict && (
         <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm" role="alert">
-          <p className="font-semibold text-amber-200">Энэ сэдвийг өөр таб, утас эсвэл компьютерээс зэрэг засаж хадгалжээ.</p>
+          <p className="font-semibold text-amber-200">Энэ сэдвийг өөр төхөөрөмжөөс зэрэг зассан байна.</p>
           <p className="mt-1 text-neutral-300">
-            Энд хийсэн өөрчлөлт тань хадгалагдаагүй байна. Нэг нь нөгөөгөө дарж устгахгүйн тулд юу ч хадгалаагүй. Алийг нь үлдээхээ сонгоно уу.
+            Энд хийсэн өөрчлөлт хадгалагдаагүй. Алийг нь үлдээхээ сонгоно уу.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <button type="button" onClick={adopt} className="rounded-full bg-neutral-800 px-4 py-1.5 font-medium hover:bg-neutral-700">
@@ -372,7 +373,7 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
               <Switch on={draft.published} onChange={(on) => change((t) => ({...t, published: on}))} className="px-5 py-3">
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold">Сурагчдад нээх</span>
-                  <span className="block text-sm text-neutral-400">{draft.published ? 'Сурагчид Сэдвүүд хэсгээс харж, бодлогоо бодно.' : 'Ноорог. Одоохондоо зөвхөн та харна. Бэлэн болмогц асаана.'}</span>
+                  <span className="block text-sm text-neutral-400">{draft.published ? 'Сурагчид «Сэдвүүд»-ээс бодно.' : 'Ноорог. Зөвхөн та харна.'}</span>
                 </span>
               </Switch>
             </div>
@@ -397,7 +398,7 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
                 )}
               </span>
             </h2>
-            {draft.problems.length > 0 && <p className="-mt-1 text-xs text-neutral-500">Зөв хариултын үсэг дээр дарна, дахин дарвал арилна. Хариултгүй бодлогын хариулт «Шалгах» хэсэгт ирж, та зөв, бурууг нь тэмдэглэнэ.</p>}
+            {draft.problems.length > 0 && <p className="-mt-1 text-xs text-neutral-500">Зөв үсгийг дарна, дахин дарвал арилна. Түлхүүргүй бодлогын хариулт «Шалгах» хэсэгт ирнэ.</p>}
             {draft.problems.map((p, i) => (
               <ProblemEditor
                 key={p.id}
@@ -446,10 +447,7 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
             {pageFiles.error && <p className="text-sm text-red-300">{pageFiles.error}</p>}
             <AgentSplits target={{topic: draft.id}} onOpen={(task) => setAgentOpen({task, pages: loadPages(task.id)})} />
             <p className="text-xs text-neutral-500">
-              «Зургаас бодлогууд» нь номын хуудасны зураг эсвэл PDF-ээс дугаартай бодлого бүрийг тасдаж нэмнэ. Хэд хэдэн зураг зэрэг оруулж болно.
-              «Текстээр оруулах» нь бодлогуудыг бичвэрээр нэг дор оруулна. Ийм бодлого утсан дээр тод уншигддаг.
-              «Agent-аар хуваах» нь хуудасны зураг эсвэл PDF-ийг Claude-аар уншуулж бодлого бүрээр хуваана. Хэдэн минутын дараа энд гарахад шалгаад нэмнэ.
-              «Сангаас нэмэх» нь «Бодлого» хэсгийн сангаас бодлого сонгож нэмнэ.
+              «Зургаас бодлогууд» хуудасны зураг, PDF-ээс бодлого бүрийг тасдана. «Agent-аар хуваах» нь Claude-аар уншуулна, хэдэн минут болно. «Текстээр оруулах» бол утсан дээр хамгийн тод.
             </p>
             <input
               ref={pagesRef}
@@ -687,7 +685,7 @@ function Lesson({topic, onChange, onAdd, onUploaded}: {topic: Topic; onChange: (
         <button onClick={() => fileRef.current?.click()} disabled={adding} className={small}>
           <ImagePlus size={15} /> {adding ? 'Зураг хуулж байна…' : 'Зураг нэмэх'}
         </button>
-        <button onClick={() => readRef.current?.click()} disabled={adding} className={small} title="Номын хуудас, бодолтын зургийн бичвэрийг уншиж бичвэр болгоно">
+        <button onClick={() => readRef.current?.click()} disabled={adding} className={small} title="Зургийн бичвэрийг бичвэр болгоно">
           <ScanText size={15} /> Зургаас бичвэр
         </button>
         <input
@@ -761,8 +759,8 @@ function VideoLink({value, onChange}: {value: string; onChange: (v: string) => v
         className={`${field} py-2 text-sm`}
       />
       {value.trim() && !src && <p className="text-xs text-amber-300">Холбоос «https://…» гэж эхэлнэ.</p>}
-      {src?.kind === 'link' && <p className="text-xs text-neutral-400">Энэ холбоосыг сайт дотор тоглуулж чадахгүй. Сурагчид товч дарж шинэ цонхонд нээнэ.</p>}
-      {src?.kind === 'drive' && <p className="text-xs text-neutral-400">Google Drive дээр файлыг «Холбоостой хэн ч үзэж болно» болгож хуваалцсан байх хэрэгтэй.</p>}
+      {src?.kind === 'link' && <p className="text-xs text-neutral-400">Сайт дотор тоглохгүй. Сурагчид шинэ цонхонд нээнэ.</p>}
+      {src?.kind === 'drive' && <p className="text-xs text-neutral-400">Google Drive дээр «Холбоостой хэн ч үзэж болно» гэж хуваалцсан байх ёстой.</p>}
       {src && <VideoEmbed link={value} />}
     </div>
   );
@@ -1017,7 +1015,7 @@ function ProblemEditor(props: {
         </div>
       ) : (
         <div className="mt-3 space-y-3">
-          <MathArea value={p.text} onChange={(text) => onChange((x) => ({...x, text}))} max={2000} placeholder="Бодлогын өгүүлбэр (томьёо $…$ дотор). Зургийн дэлгэцийн агшныг энд шууд Ctrl+V хийж болно." onImage={pasteImage} />
+          <MathArea value={p.text} onChange={(text) => onChange((x) => ({...x, text}))} max={2000} placeholder="Бодлогын өгүүлбэр (томьёо $…$ дотор). Зургийг Ctrl+V-ээр тавьж болно." onImage={pasteImage} />
           {error && <p className="text-sm text-red-400">{error}</p>}
           <ImageSlot
             tid={tid}
@@ -1032,7 +1030,7 @@ function ProblemEditor(props: {
             <p className="text-sm text-neutral-300">Зөв хариулт</p>
             <AnswerPicker p={p} answer={answer} onAnswer={onAnswer} onKind={kind} />
             <p className="text-xs text-neutral-500">
-              {p.kind === 'choice' ? 'Зөв үсэг дээр дарна, дахин дарвал арилна.' : 'Хоосон зай, том жижиг үсэг, таслал, цэгийг ялгахгүйгээр харьцуулна.'} Хоосон орхивол сурагчдын хариулт «Шалгах» хэсэгт ирж, та шалгана.
+              {p.kind === 'choice' ? 'Зөв үсэг дээр дарна, дахин дарвал арилна.' : 'Зай, том жижиг үсэг, таслал, цэгийг ялгахгүй.'} Хоосон бол хариулт «Шалгах» хэсэгт ирнэ.
             </p>
             {p.kind === 'choice' &&
               (choiceTexts ? (

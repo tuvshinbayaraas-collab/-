@@ -1,6 +1,7 @@
 import {AlertTriangle, ArrowLeft, CalendarClock, Check, ChevronDown, ChevronLeft, ChevronRight, KeyRound, UserX} from 'lucide-react';
 import {useRef, useState, type ReactNode} from 'react';
 import Avatar from '../../components/Avatar';
+import {AyanLine} from '../../components/Ayan';
 import MathText from '../../components/MathText';
 import {formatDuration} from '../../lib/attempt';
 import {countLearnDone, useAllLearnDone, useLearnIndex} from '../../lib/learn';
@@ -14,6 +15,7 @@ import {gradeOf, mean, reports, testReport, timeAgo, type AdminData, type Questi
 import {useTest} from './useTest';
 import WeekBanner from './WeekBanner';
 import ClassGoals from './ClassGoals';
+import NowList from './NowList';
 import CopyCheck from './CopyCheck';
 import TestsNow from './TestsNow';
 import WeakTopics from './WeakTopics';
@@ -84,12 +86,14 @@ export default function Overview({data, test}: {data: AdminData; test?: string})
   const takers = new Set(data.results.map((r) => r.uid));
   const graded = all.flatMap((r) => r.firstPercents);
   const keyless = all.filter((r) => r.rows.length && !r.key);
+  const taken = all.filter((r) => r.rows.length);
+  const rest = all.filter((r) => !r.rows.length);
 
   if (!data.students.length)
     return (
       <div className="rounded-2xl bg-neutral-900 p-6 text-center">
         <p className="font-semibold">Одоогоор сурагч бүртгэгдээгүй байна.</p>
-        <p className="mt-1 text-sm text-neutral-400">Эхлээд сурагчдынхаа бүртгэлийг үүсгээд, тестүүдийн түлхүүрийг оруулна уу.</p>
+        <p className="mt-1 text-sm text-neutral-400">Эхлээд сурагчдаа бүртгээд, түлхүүрээ оруулна уу.</p>
         <div className="mt-4 flex flex-wrap justify-center gap-3">
           <Link href="/admin?tab=students" className="hit rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400">
             Сурагч нэмэх
@@ -118,74 +122,91 @@ export default function Overview({data, test}: {data: AdminData; test?: string})
           </Link>
         );
       })}
-      <WeekBanner data={data} />
       <TestsNow data={data} />
-
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Сурагч" value={active.length} sub={data.students.length > active.length ? `${data.students.length - active.length} хаалттай` : 'идэвхтэй'} />
-        <Stat label="Тест өгсөн" value={`${takers.size}/${active.length}`} sub="энэ долоо хоногт" />
-        <Stat label="Оролдлого" value={data.results.length} sub="энэ долоо хоногт" />
-        <Stat label="Дундаж оноо" value={pct(mean(graded))} sub="эхний оролдлогоор" />
-      </div>
+      <NowList data={data} />
 
       <ClassGoals />
+      <AyanLine />
 
-      {keyless.map((r) => (
-        <Link key={r.info.id} href={`/admin?tab=keys&test=${r.info.id}`} className="flex items-center gap-3 rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-amber-200 hover:bg-amber-500/15">
-          <KeyRound size={18} className="shrink-0" />
-          <span className="flex-1">
-            {r.info.title}-ийн түлхүүр оруулаагүй байна: {r.rows.length} сурагчийн дүн гараагүй.
-          </span>
-          <ChevronRight size={16} />
-        </Link>
-      ))}
-
-      <section>
-        <h2 className="mb-2 font-semibold">Тестүүд</h2>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {all.map((r) => {
-            const filled = r.key ? r.key.replace(/-/g, '').length : 0;
-            const total = r.rows.length + r.missing.length;
-            return (
-              <Link key={r.info.id} href={`/admin?tab=overview&test=${r.info.id}`} className="group rounded-2xl bg-neutral-900 p-4 hover:bg-neutral-800/70">
-                <div className="flex flex-wrap items-center justify-between gap-x-2">
-                  <span className="font-semibold">{r.info.title}</span>
-                  <span className="text-xs">
-                    {filled === r.info.count ? (
-                      <span className="flex items-center gap-1 text-neutral-400">
-                        <Check size={13} className="text-green-400" /> Түлхүүртэй
-                      </span>
-                    ) : filled ? (
-                      <span className="text-amber-300">
-                        Түлхүүр {filled}/{r.info.count}
-                      </span>
-                    ) : (
-                      <span className="text-neutral-500">Түлхүүргүй</span>
-                    )}
-                  </span>
-                </div>
-                <p className="mt-2 text-3xl font-semibold">{pct(mean(r.firstPercents))}</p>
-                <p className="text-xs text-neutral-500">дундаж оноо</p>
-                <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-400">
-                  <span className="min-w-16 flex-1">
-                    <Meter value={total ? (r.rows.length / total) * 100 : 0} label={`${r.rows.length}/${total} өгсөн`} />
-                  </span>
-                  <span className="tabular-nums">
-                    {r.rows.length}/{total} өгсөн
-                  </span>
-                </div>
+      {/* The week's tests: the numbers and a tile for each one taken; the rest by name, in a line. */}
+      <section className="space-y-3" data-tests-taken={taken.length}>
+        <h2 className="font-semibold">Тестүүд</h2>
+        <WeekBanner data={data} />
+        {taken.length > 0 && (
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <Stat label="Сурагч" value={active.length} sub={data.students.length > active.length ? `${data.students.length - active.length} хаалттай` : 'идэвхтэй'} />
+            <Stat label="Тест өгсөн" value={`${takers.size}/${active.length}`} sub="энэ долоо хоногт" />
+            <Stat label="Оролдлого" value={data.results.length} sub="энэ долоо хоногт" />
+            <Stat label="Дундаж оноо" value={pct(mean(graded))} sub="эхний оролдлогоор" />
+          </div>
+        )}
+        {keyless.map((r) => (
+          <Link key={r.info.id} href={`/admin?tab=keys&test=${r.info.id}`} className="flex items-center gap-3 rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-amber-200 hover:bg-amber-500/15">
+            <KeyRound size={18} className="shrink-0" />
+            <span className="flex-1">
+              {r.info.title}-ийн түлхүүр оруулаагүй байна: {r.rows.length} сурагчийн дүн гараагүй.
+            </span>
+            <ChevronRight size={16} />
+          </Link>
+        ))}
+        {taken.length > 0 && (
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {taken.map((r) => {
+              const filled = r.key ? r.key.replace(/-/g, '').length : 0;
+              const total = r.rows.length + r.missing.length;
+              return (
+                <Link key={r.info.id} href={`/admin?tab=overview&test=${r.info.id}`} className="group rounded-2xl bg-neutral-900 p-4 hover:bg-neutral-800/70">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2">
+                    <span className="font-semibold">{r.info.title}</span>
+                    <span className="text-xs">
+                      {filled === r.info.count ? (
+                        <span className="flex items-center gap-1 text-neutral-400">
+                          <Check size={13} className="text-green-400" /> Түлхүүртэй
+                        </span>
+                      ) : filled ? (
+                        <span className="text-amber-300">
+                          Түлхүүр {filled}/{r.info.count}
+                        </span>
+                      ) : (
+                        <span className="text-neutral-500">Түлхүүргүй</span>
+                      )}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-3xl font-semibold">{pct(mean(r.firstPercents))}</p>
+                  <p className="text-xs text-neutral-500">дундаж оноо</p>
+                  <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-400">
+                    <span className="min-w-16 flex-1">
+                      <Meter value={total ? (r.rows.length / total) * 100 : 0} label={`${r.rows.length}/${total} өгсөн`} />
+                    </span>
+                    <span className="tabular-nums">
+                      {r.rows.length}/{total} өгсөн
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+        {rest.length > 0 && (
+          <div className="flex flex-wrap items-center gap-x-1 text-sm">
+            <span className="mr-1 text-neutral-400">{taken.length ? 'Өгөөгүй:' : 'Энэ долоо хоногт тест өгсөн сурагч алга.'}</span>
+            {rest.map((r) => (
+              <Link key={r.info.id} href={`/admin?tab=overview&test=${r.info.id}`} aria-label={r.info.title} className="flex min-h-11 min-w-11 items-center justify-center rounded-full px-2 font-medium text-neutral-300 hover:bg-neutral-900">
+                {short(r.info)}
               </Link>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+        )}
       </section>
       <WeakTopics data={data} />
 
       {/* On a wide screen the class table and the latest attempts sit side by side. */}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <ClassTable data={data} />
-        <Recent data={data} />
-      </div>
+      {taken.length > 0 && (
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+          <ClassTable data={data} />
+          <Recent data={data} />
+        </div>
+      )}
     </div>
   );
 }
@@ -252,7 +273,7 @@ function ClassTable({data}: {data: AdminData}) {
       <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h2 className="font-semibold">Ангийн дүн</h2>
-          <p className="text-sm text-neutral-400">Тест бүрийн эхний оролдлого, хувиар. Нүдэн дээр дарж хариултыг нь харна.</p>
+          <p className="text-sm text-neutral-400">Эхний оролдлогын хувь. Нүдийг дарвал хариулт нь гарна.</p>
         </div>
         <div className="flex rounded-full bg-neutral-800 p-0.5 text-xs">
           {(
@@ -392,7 +413,7 @@ function TestDetail({report}: {report: TestReport}) {
         <Link href={`/admin?tab=keys&test=${info.id}`} className="flex items-center gap-3 rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-amber-200 hover:bg-amber-500/15">
           <KeyRound size={18} className="shrink-0" />
           <span className="flex-1">
-            Түлхүүр оруулаагүй тул оноо гарахгүй байна. Сурагчдын хариулт хадгалагдсан, түлхүүр оруулмагц дүн, анализ шууд гарна.
+            Түлхүүр оруулаагүй байна. Оруулмагц дүн, анализ гарна.
           </span>
           <ChevronRight size={16} />
         </Link>
@@ -460,7 +481,7 @@ function Summary({report, rate, href}: {report: TestReport; rate: (q: QuestionSt
       {rows.length > 0 && key && (
         <section className="rounded-2xl bg-neutral-900 p-4 sm:p-5">
           <h3 className="font-semibold">Хамгийн хүнд 5 бодлого</h3>
-          <p className="text-sm text-neutral-400">Зөв бодсон сурагчдын хувь. Дээр нь дарж дэлгэрэнгүйг харна.</p>
+          <p className="text-sm text-neutral-400">Зөв бодсон сурагчдын хувь.</p>
           <ul className="mt-3 space-y-1">
             {hardest.map((q) => (
               <li key={q.i}>
@@ -572,7 +593,7 @@ function Questions({report, rate, test, initial}: {report: TestReport; rate: (q:
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
       <section className="rounded-2xl bg-neutral-900 p-4 sm:p-5">
         <h3 className="font-semibold">Бодлого бүрээр</h3>
-        <p className="text-sm text-neutral-400">Зөв бодсон хувь. Дөрвөлжин дээр дарж бодлогыг харна.</p>
+        <p className="text-sm text-neutral-400">Зөв бодсон хувь. Дарвал бодлого нь гарна.</p>
         <QuestionGrid questions={qs} rate={rate} selected={sel} onSelect={pick} />
       </section>
       <div ref={detail} className="scroll-mt-40 rounded-2xl bg-neutral-900 p-4 sm:p-5 lg:sticky lg:top-44">

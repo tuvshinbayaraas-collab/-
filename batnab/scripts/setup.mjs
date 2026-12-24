@@ -3,6 +3,8 @@
 //  - creates the teacher account "Admin" with the password from ADMIN_PASSWORD (only if it doesn't exist yet,
 //    or when RESET_ADMIN_PASSWORD=true);
 //  - while OWNER_PASSWORD is set, the same for a second teacher account "Owner";
+//  - a reset signs that account out everywhere, and the lines of where it was signed in (lib/signins.ts) are kept to
+//    the last KEEP_SIGN_INS;
 //  - makes these the site's only admins;
 //  - fills in default settings;
 //  - adds the step lessons in lessons/*.json once each (scripts/lessons.mjs), and reads them back as a student;
@@ -28,6 +30,7 @@ const reset = process.env.RESET_ADMIN_PASSWORD === 'true';
 
 const SITES = ['batnab', '11-6'];
 const KEEP_VERSIONS = 20;
+const KEEP_SIGN_INS = 40;
 const warn = (msg) => console.log(process.env.GITHUB_ACTIONS ? `::warning::${msg}` : `WARNING: ${msg}`);
 
 const options = {
@@ -79,6 +82,13 @@ const byEmail = (email) =>
     throw e;
   });
 
+/** Only the last lines of where a teacher was signed in. */
+async function keepSignIns(uid) {
+  const lines = Object.keys((await db.ref(`signIns/${uid}`).get()).val() ?? {}).sort((a, b) => b - a);
+  const old = lines.slice(KEEP_SIGN_INS);
+  if (old.length) await db.ref(`signIns/${uid}`).update(Object.fromEntries(old.map((t) => [t, null])));
+}
+
 async function teacher() {
   let user = await byEmail(ADMIN_EMAIL);
   const old = user ? null : await byEmail(OLD_EMAIL);
@@ -96,7 +106,7 @@ async function teacher() {
   } else if (reset) {
     if (password.length < 6) warn('RESET_ADMIN_PASSWORD is set but BATNAB_ADMIN_PASSWORD is missing or shorter than 6 characters.');
     else {
-      await auth.updateUser(user.uid, {password});
+      await newPassword(db, auth, user.uid, password);
       console.log('Admin: password reset');
     }
   } else console.log('Admin: exists');
@@ -138,7 +148,7 @@ async function owner() {
     }
     console.log('Owner: created');
   } else if (reset) {
-    await auth.updateUser(user.uid, {password: ownerPassword});
+    await newPassword(db, auth, user.uid, ownerPassword);
     console.log('Owner: password reset');
   } else console.log('Owner: exists');
   if (user.disabled) await auth.updateUser(user.uid, {disabled: false});
@@ -165,6 +175,7 @@ await enableEmailSignIn();
 const admin = await teacher();
 const second = await owner();
 if (admin) await db.ref('admins').set({[admin]: true, ...(second ? {[second]: true} : {})});
+for (const uid of [admin, second]) if (uid) await keepSignIns(uid).catch((e) => warn(`Sign-ins: ${e.message}`));
 await settings();
 await importLessons(db, options).catch((e) => warn(`Lessons not added: ${e.message}`));
 await keepVersions().catch((e) => warn(`Hosting versions: ${e.message}`));

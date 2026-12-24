@@ -84,17 +84,17 @@ export interface PromoCode {
 
 /** What a show can be about: kept under the short name, shown as the other. */
 export const KINDS: [string, string][] = [
-  ['action', 'Тулаан'],
-  ['adventure', 'Адал явдал'],
-  ['comedy', 'Инээдэм'],
-  ['drama', 'Драм'],
-  ['romance', 'Романс'],
-  ['fantasy', 'Уран зөгнөл'],
-  ['mystery', 'Нууцлаг'],
-  ['horror', 'Аймшиг'],
-  ['sport', 'Спорт'],
-  ['life', 'Өдөр тутам'],
-  ['movie', 'Кино'],
+  ['action', 'Action'],
+  ['adventure', 'Adventure'],
+  ['comedy', 'Comedy'],
+  ['drama', 'Drama'],
+  ['romance', 'Romance'],
+  ['fantasy', 'Fantasy'],
+  ['mystery', 'Mystery'],
+  ['horror', 'Horror'],
+  ['sport', 'Sports'],
+  ['life', 'Slice of Life'],
+  ['movie', 'Movie'],
 ];
 
 const str = (v: unknown) => (typeof v === 'string' ? v : '');

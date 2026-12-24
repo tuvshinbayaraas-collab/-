@@ -1,4 +1,4 @@
-// Duels («Тулаан»): a student challenges a classmate to one of the games, both get the same problems (seeded by the
+// Duels («Duel»): a student challenges a classmate to one of the games, both get the same problems (seeded by the
 // duel), each plays once, and the higher score wins.
 //   duels/{did} = {a, b, g, at, no?: {by, at}, p?: {uid: {at, s, end?}}}
 //                        a challenged b to game g at `at`. Each player's go: `at` as it starts (set once, the 3-2-1
@@ -208,22 +208,22 @@ export function duelNotes(d: Duel, me: string, name: (uid: string) => string, no
   const rival = rivalOf(d, me);
   const title = gameOf(d.g)?.title ?? d.g;
   const href = `/games/duel/${d.id}`;
-  if (st.invited) return [{id: `du:${d.id}`, at: d.at, text: `${name(d.a)} таныг тулаанд урилаа: ${title}`, href}];
+  if (st.invited) return [{id: `du:${d.id}`, at: d.at, text: `${name(d.a)} duel-д урилаа: ${title}`, href}];
   if (!st.outcome || st.decided === undefined) return [];
-  if (st.outcome === 'off') return st.off === 'declined' && me === d.a ? [{id: `dr:${d.id}`, at: st.decided, text: `${name(d.b)} тулаанаас татгалзлаа: ${title}`, href}] : [];
+  if (st.outcome === 'off') return st.off === 'declined' && me === d.a ? [{id: `dr:${d.id}`, at: st.decided, text: `${name(d.b)} duel-ээс татгалзлаа: ${title}`, href}] : [];
   // Not to the one who saw it end: the last to finish, or within a minute of the other (the result came up on the page).
   const mine = goEnd(d.p[me], now);
   if (!st.forfeit && mine !== undefined && mine + SAW >= st.decided) return [];
-  const score = `Та ${st.mine}, ${name(rival)} ${st.theirs}`;
+  const score = `Чи ${st.mine}, ${name(rival)} ${st.theirs}`;
   const text = st.forfeit
     ? st.outcome === 'win'
-      ? `${name(rival)} тоглоогүй тул тулаанд яллаа: ${title}`
-      : `Тоглоогүй тул тулаанд ялагдлаа: ${title}`
+      ? `${name(rival)} тоглоогүй тул duel-д яллаа: ${title}`
+      : `Тоглоогүй тул duel-д ялагдлаа: ${title}`
     : st.outcome === 'win'
-      ? `Тулаанд яллаа! ${score}`
+      ? `Duel-д яллаа! ${score}`
       : st.outcome === 'lose'
-        ? `Тулаанд ялагдлаа. ${score}`
-        : `Тулаан тэнцлээ. ${score}`;
+        ? `Duel-д ялагдлаа. ${score}`
+        : `Duel тэнцлээ. ${score}`;
   return [{id: `dr:${d.id}`, at: st.decided, text, href}];
 }
 

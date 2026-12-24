@@ -243,7 +243,7 @@ export async function compress(file: File, {max = 2400, quality = 0.9, budget = 
       }
       scale *= 0.85;
     }
-    throw new Error('Зураг хэт том байна. Жижиг зураг сонгоно уу.');
+    throw new Error('Зураг хэт том байна. Жижиг зураг сонгоорой.');
   } finally {
     URL.revokeObjectURL(img.src);
   }
@@ -463,7 +463,8 @@ export function useDone(uid: string | undefined, topics: Topic[] | null, progres
     if (!progress) return uid ? doneSeen(uid) : null;
     return Object.fromEntries(topics.flatMap((t) => [[t.id, t.problems.filter((p) => progress[t.id]?.[p.id]).length] as const]).filter(([, d]) => d));
   }, [uid, topics, progress]);
-  const text = uid && progress && n && Object.keys(n).length ? JSON.stringify({uid, n}) : '';
+  // (Nothing answered is kept too: such a student's list needn't wait for the answers the next time.)
+  const text = uid && progress && n ? JSON.stringify({uid, n}) : '';
   useEffect(() => {
     try {
       if (text) localStorage.setItem(DONE, text);

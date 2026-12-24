@@ -1,5 +1,6 @@
 // The assignments (lib/classroom: what the teacher gave, by when) as they stand for one student: done, how far, how long left.
 // The home page's line, the menu's number and «Даалгавар» (/tasks) count them the same way, here.
+import {useEffect, useMemo} from 'react';
 import {useAssignments, type Assignment} from './classroom';
 import {useHistory, type History} from './history';
 import {forClass} from './live';
@@ -73,6 +74,8 @@ export interface Task {
   late: boolean;
   /** Not done, and its time is over. */
   over: boolean;
+  /** When it was done (null: not yet, or only the week is known). */
+  at?: number | null;
   /** A topic's problems answered, of all. */
   count: number;
   total: number;
@@ -97,3 +100,37 @@ export function useTasks(uid: string | undefined, classId: string | undefined): 
 
 /** Those still asking to be done: not the ones long past their time. */
 export const toDo = (tasks: Task[], now = Date.now()) => tasks.filter((t) => !t.done && t.due > now - LATE_DAYS * DAY);
+
+/** The one to do now: due first of those whose time isn't over, else the one that ran out first. `not`: the page one is on. */
+export function nextTask(tasks: Task[], now = Date.now(), not?: string): Task | undefined {
+  const left = toDo(tasks, now).filter((t) => t.href !== not);
+  return left.find((t) => !t.over) ?? left[0];
+}
+
+// The assignments as this device last saw them: the home page's line, the menu's number and «Даалгавар» are there before
+// the database answers, and nothing moves down when it does.
+const SEEN = 'batnab.tasks';
+function tasksSeen(uid: string, classId: string | undefined, now = Date.now()): Task[] | null {
+  try {
+    const s = JSON.parse(localStorage.getItem(SEEN) ?? 'null') as {uid?: unknown; cls?: unknown; tasks?: Task[]} | null;
+    if (s?.uid !== uid || s.cls !== (classId ?? '') || !Array.isArray(s.tasks)) return null;
+    return s.tasks.filter((t) => t.due > now - KEEP_DAYS * DAY).map((t) => ({...t, over: !t.done && t.due < now}));
+  } catch {
+    return null;
+  }
+}
+
+/** As useTasks, but what this device last saw until the database answers: for showing only. */
+export function useTasksSeen(uid: string | undefined, classId: string | undefined): Task[] | null {
+  const tasks = useTasks(uid, classId);
+  const early = useMemo(() => (uid ? tasksSeen(uid, classId) : null), [uid, classId]);
+  const text = uid && tasks ? JSON.stringify({uid, cls: classId ?? '', tasks}) : '';
+  useEffect(() => {
+    try {
+      if (text) localStorage.setItem(SEEN, text);
+    } catch {
+      // (No room or not allowed: they come with the answers, as before.)
+    }
+  }, [text]);
+  return tasks ?? early;
+}

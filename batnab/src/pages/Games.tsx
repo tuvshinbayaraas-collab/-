@@ -22,7 +22,7 @@ export default function Games() {
   const session = useSession();
   const settings = useSettings();
   const allowed = session.ready && !!session.user && (session.admin || (!!session.profile && !session.profile.disabled));
-  if (session.ready && !session.user) return <LockedNote text="Тоглоом тоглохын тулд нэвтэрнэ үү." />;
+  if (session.ready && !session.user) return <LockedNote />;
   if (session.ready && !allowed) return <InactiveNote blocked={!!session.profile?.disabled} />;
   if (!allowed) return <Loading />;
   if (settings && !settings.games && !session.admin) return <GamesClosed />;
@@ -33,7 +33,7 @@ export default function Games() {
       {!settings && <Loading small what="Ачаалж байна…" />}
       <div hidden={!settings}>
         {session.admin && settings && !settings.games && (
-          <p className="mt-3 rounded-xl bg-amber-500/10 px-3 py-2 text-sm text-amber-200">Сурагчдад хаалттай байна. Багшийн самбарын Тохиргоо хэсгээс нээнэ.</p>
+          <p className="mt-3 rounded-xl bg-amber-500/10 px-3 py-2 text-sm text-amber-200">Сурагчдад хаалттай. Самбарын «Тохиргоо» хэсгээс нээнэ.</p>
         )}
         <Daily />
         <DuelSection />
@@ -87,13 +87,13 @@ function Daily() {
             <Pulse className="h-4 w-44 max-w-full" />
           ) : tried && tried.s !== undefined ? (
             <>
-              Таны оноо: {tried.s}
+              Миний оноо: {tried.s}
               {place ? <span className="whitespace-nowrap"> · {place}-р байр</span> : board === null && <Pulse className="ml-2 h-4 w-12" />}
             </>
           ) : tried ? (
-            'Өнөөдрийн оролдлогоо хийсэн'
+            'Өнөөдөр тоглосон'
           ) : (
-            'Өнөөдөр бүгдэд ижил бодлого гарна. Нэг л оролдлого тоологдоно.'
+            'Бүх хүнд ижил бодлого. Эхний оролдлого л тоологдоно.'
           )}
         </span>
       </span>
@@ -134,15 +134,16 @@ function Tile({game}: {game: GameInfo}) {
         <span className="min-w-0 flex-1 basis-32">
           <span className="block text-base font-bold leading-snug text-neutral-50">{game.title}</span>
           <span className="block text-sm leading-snug text-neutral-300">{game.short}</span>
+          {/* (Nobody has played it: nothing to say.) */}
           <span className="mt-0.5 block text-xs leading-snug text-neutral-300">
             {board === null || (best === null && !session.admin) ? (
               <Pulse className="h-3.5 w-40 max-w-full" />
             ) : !lead ? (
-              `${mine ? `Таны оноо: ${mine} · ` : ''}${myClass ? 'Ангиас тань тоглосон хүн алга' : 'Энэ 14 хоногт тоглосон хүн алга'}`
+              mine > 0 && `Миний оноо: ${mine}`
             ) : place?.place === 1 ? (
-              `Таны оноо: ${mine} · ${place.others ? 'Ангидаа тэргүүлж байна' : 'Ангиасаа ганцаараа тоглосон'}`
+              `Миний оноо: ${mine} · ${place.others ? 'Ангидаа тэргүүлж байна' : 'Ангиасаа ганцаараа тоглосон'}`
             ) : (
-              `${mine ? `Таны оноо: ${mine} · ` : ''}${place ? `Ангидаа ${place.place}-р байр · ` : ''}Тэргүүлэгч: ${lead.name} (${lead.s})`
+              `${mine ? `Миний оноо: ${mine} · ` : ''}${place ? `Ангидаа ${place.place}-р байр · ` : ''}Тэргүүлэгч: ${lead.name} (${lead.s})`
             )}
           </span>
         </span>

@@ -168,7 +168,7 @@ function Assignments({data, picked}: {data: AdminData; picked: string}) {
           ))}
         </div>
         {kind === 'topic' && !published.length ? (
-          <p className="text-sm text-neutral-400">Нээлттэй сэдэв алга. Эхлээд «Сэдэв» хэсэгт сэдвээ сурагчдад нээгээрэй.</p>
+          <p className="text-sm text-neutral-400">Нээлттэй сэдэв алга. Эхлээд «Сэдэв» хэсэгт сэдвээ нээнэ.</p>
         ) : (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <label className="block min-w-0">
@@ -190,7 +190,7 @@ function Assignments({data, picked}: {data: AdminData; picked: string}) {
         <Targets value={to} onChange={setTo} />
         {error && <p className="text-sm text-red-400">{error}</p>}
         {note && <p className="text-sm text-green-300">{note}</p>}
-        <ReadyButton submit busy={busy} missing={!chosen ? 'Нээлттэй сэдэв алга. Эхлээд «Сэдэв» хэсэгт нэгийг нээгээрэй.' : !due && 'Хугацаагаа оруулаарай.'} className={primary}>
+        <ReadyButton submit busy={busy} missing={!chosen ? 'Нээлттэй сэдэв алга. Эхлээд «Сэдэв» хэсэгт нэгийг нээнэ.' : !due && 'Хугацаагаа оруулаарай.'} className={primary}>
           <ClipboardList size={16} /> {busy ? 'Өгч байна…' : 'Даалгавар өгөх'}
         </ReadyButton>
       </form>
@@ -262,7 +262,7 @@ function Assignments({data, picked}: {data: AdminData; picked: string}) {
                       <Table2 size={16} /> Дүнтэй нь харах, хэвлэх
                     </Link>
                     <p className="flex items-center gap-1.5 text-xs text-neutral-500">
-                      <Timer size={13} /> Зарцуулсан хугацаа. Нэр дээр дарж бодлого бүрийнхийг харна. Зөвхөн танд харагдана.
+                      <Timer size={13} /> Зарцуулсан хугацаа. Нэрийг дарвал бодлого бүрийнх гарна.
                     </p>
                     <ul className="mt-2 divide-y divide-neutral-800/70 text-sm">
                       {rows
@@ -351,7 +351,7 @@ function Announcements({picked}: {picked: string}) {
         <ReadyButton submit busy={busy} missing={!text.trim() && 'Зарлалаа бичээрэй.'} className={primary}>
           <Send size={16} /> {busy ? 'Илгээж байна…' : 'Зарлах'}
         </ReadyButton>
-        <p className="text-xs text-neutral-500">Сурагчдын нүүр хуудсанд 3 долоо хоног харагдана. Сурагч хааж болно.</p>
+        <p className="text-xs text-neutral-500">Нүүр хуудсанд 3 долоо хоног харагдана.</p>
       </form>
       {shown.length > 0 && (
         <ul className="divide-y divide-neutral-800 rounded-2xl bg-neutral-900">
@@ -461,8 +461,8 @@ function Polls({data, picked}: {data: AdminData; picked: string}) {
           <VoteIcon size={16} /> {busy ? 'Илгээж байна…' : 'Асуулга илгээх'}
         </ReadyButton>
         <p className="text-xs text-neutral-500">
-          Хаах хүртэл сурагчдын нүүр хуудсанд гарна. Хоёроос доошгүй сонголт бичих эсвэл «санаагаа бичиж болно»-г асаана. Хариуг зөвхөн та харна.
-          {ideas && ' Сурагч бүр 3 хүртэл санаа нэмж, дуртай сонголтдоо санал өгнө. Саналын тоог бүгд харна, хэн юу сонгосныг зөвхөн та харна. Сонголтгүй ч болно.'}
+          Хаах хүртэл нүүр хуудсанд гарна. Хариуг зөвхөн та харна.
+          {ideas && ' Сурагч бүр 3 хүртэл санаа нэмнэ. Хэн юу сонгосныг зөвхөн та харна.'}
         </p>
       </form>
       {shown.length > 0 && (

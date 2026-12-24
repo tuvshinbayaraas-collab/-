@@ -33,7 +33,7 @@ import {useWide} from '../lib/wide';
 export default function Lessons({id}: {id?: string}) {
   const session = useSession();
   if (!session.ready) return <Loading />;
-  if (!session.user) return <LockedNote text="Алхамт хичээл үзэхийн тулд нэвтэрнэ үү." />;
+  if (!session.user) return <LockedNote />;
   if (!session.admin && (!session.profile || session.profile.disabled)) return <InactiveNote blocked={!!session.profile?.disabled} />;
   const uid = session.admin ? null : session.user.uid;
   return id ? <Player id={id} uid={uid} admin={!!session.admin} /> : <List uid={uid} admin={!!session.admin} />;
@@ -59,7 +59,7 @@ function List({uid, admin}: {uid: string | null; admin: boolean}) {
         </span>
         <div className="min-w-0">
           <h1 className="text-2xl font-bold">Алхамт хичээл</h1>
-          <p className="text-sm text-neutral-400">{admin ? 'Сурагчид зөвхөн нийтэлсэн хичээлийг харна. Засах бол багшийн самбарын «Хичээл» хэсэгт орно.' : 'Асуулт бүрт хариулаад, яагаад гэдгийг нь шууд харна.'}</p>
+          <p className="text-sm text-neutral-400">{admin ? 'Сурагчид зөвхөн нийтэлсэн хичээлийг харна.' : 'Асуулт бүрийн тайлбар нь шууд гарна.'}</p>
         </div>
       </header>
       {uid && mine && buddyOn && <BuddyCard uid={uid} mine={mine} />}
@@ -211,7 +211,7 @@ function BuddyCard({uid, mine}: {uid: string; mine: Record<string, Done>}) {
         <p role="status" className="pt-2 text-sm text-amber-300 empty:hidden" data-wear-why>
           {lock ? `${lock.name}: ${lock.goal} ${lock.need} хэрэгтэй, одоо ${Math.min(p[lock.of], lock.goal)}.` : ''}
         </p>
-        <p className="pt-2 text-sm text-neutral-400">Хичээлийг алдаагүй дуусгавал Бодоо нэг сонин юм хэлж өгнө.</p>
+        <p className="pt-2 text-sm text-neutral-400">Алдаагүй дуусгавал Бодоо нэг сонин юм хэлнэ.</p>
       </details>
     </section>
   );
@@ -339,7 +339,7 @@ function Run({info, steps, mine, mem, uid, admin, next}: {info: LessonInfo; step
           </h1>
           {rule && <Hint key={`${review}-${pos}`} rule={rule} />}
         </div>
-        {admin && <p className="text-sm text-amber-300">Багшаар үзэж байна: явц хадгалагдахгүй.</p>}
+        {admin && <p className="text-sm text-amber-300">Багшаар үзэж байна, явц хадгалагдахгүй.</p>}
         {resumed && (
           <p className="flex flex-wrap items-center gap-x-3 text-sm text-neutral-400">
             Өмнө зогссон газраасаа үргэлжилж байна.
@@ -822,10 +822,10 @@ function StepView({s, last, streak, buddy, brain, wear, greet, hint, onTalk, onD
             <p className="text-center text-lg" aria-live="polite" data-formula>
               <MathText text={formula(shape)} />
             </p>
-            <Fig size="slide" shape={shape} ghost={s.goal} label={`Таны график: ${spoken(formula(shape))}. Зорилго нь тасархай шугам.`} />
+            <Fig size="slide" shape={shape} ghost={s.goal} label={`Чиний график: ${spoken(formula(shape))}. Зорилго нь тасархай шугам.`} />
             <p className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-xs text-neutral-400">
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-[3px] w-5 rounded-full bg-blue-400" /> Таны график
+                <span className="h-[3px] w-5 rounded-full bg-blue-400" /> Чиний график
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="w-5 border-t-2 border-dashed border-amber-400" /> Зорилго

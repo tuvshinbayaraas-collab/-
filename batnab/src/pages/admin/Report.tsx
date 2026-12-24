@@ -9,7 +9,8 @@ import {Link, useLocation} from '../../lib/router';
 import {useAllMarks, useAllProgress, useTopics} from '../../lib/topics';
 import {TESTS} from '../../tests';
 import {gradeOf, mean, useAllDays, useAllHistory, type AdminData} from './data';
-import {cell, OneTaskReport, TasksReport, useTaskRows} from './TaskReport';
+import {cell, OneTaskReport, TasksReport} from './TaskReport';
+import {useTaskRows} from './taskRows';
 import {pctOf, topicScores, useAllTopicKeys} from './WeakTopics';
 import ClassScreen from './ClassScreen';
 import ParentSheets from './ParentSheets';
@@ -213,7 +214,7 @@ function ClassReport({data, name}: {data: AdminData; name: string}) {
         </section>
       )}
       <p className="text-xs text-neutral-500 print:text-neutral-600">
-        {taken.length > 0 && 'Тест нь энэ долоо хоногийн шилдэг оролдлого. '}Даалгавар нь сүүлийн 30 хоногт өгснөөс хийсэн нь. Ахиц нь сүүлийн 4 долоо хоногийн дундаж хувь. 🔥 нь өдрийн дасгалын хамгийн урт цуваа.
+        {taken.length > 0 && 'Тест нь энэ долоо хоногийн шилдэг оролдлого. '}Даалгавар: сүүлийн 30 хоногт өгснөөс хийсэн нь. Ахиц: сүүлийн 4 долоо хоногийн дундаж. 🔥: хамгийн урт streak.
       </p>
     </>
   );

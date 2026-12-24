@@ -62,7 +62,7 @@ export default function QuestionsTab({data}: {data: AdminData}) {
           <MessageCircleQuestion size={18} className="text-sky-300" /> Сурагчдын асуулт
           {open > 0 && <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-xs text-sky-300">{open} хариулаагүй</span>}
         </h2>
-        <p className="text-sm text-neutral-400">Сурагчид бодлого бүрийн доорх «Багшаас асуух» товчоор асууна. Хариулахад сурагчийн нүүр хуудсанд мэдэгдэл гарна.</p>
+        <p className="text-sm text-neutral-400">Сурагчид бодлогын доорх «Багшаас асуух» товчоор асууна.</p>
       </div>
       {list.length > 0 && (
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Шүүх">

@@ -63,7 +63,7 @@ export default function InstallHelp({onClose}: {onClose: () => void}) {
           <img src={appIcon} alt="" className="h-12 w-12 rounded-xl" />
           <div className="min-w-0 flex-1">
             <h2 className="text-lg font-semibold">{win ? 'Batnab програмыг суулгах' : p === 'ios' ? 'Нүүр дэлгэцэд нэмэх' : 'Batnab-г апп болгож суулгах'}</h2>
-            <p className="text-sm text-neutral-400">{win ? 'Компьютерт програм болж суугаад Start цэснээс нээгдэнэ.' : 'Дараа нь утасныхаа нүүр дэлгэцээс шууд нээнэ.'}</p>
+            <p className="text-sm text-neutral-400">{win ? 'Start цэснээс шууд нээгдэнэ.' : 'Утасны нүүр дэлгэцээс шууд нээнэ.'}</p>
           </div>
           <button onClick={onClose} aria-label="Хаах" className="rounded-full p-1.5 text-neutral-400 hover:bg-neutral-800">
             <X size={18} />
@@ -72,7 +72,7 @@ export default function InstallHelp({onClose}: {onClose: () => void}) {
 
         {p !== 'desktop' && (
           <p className="mt-4 rounded-xl bg-blue-500/10 px-3 py-2 text-sm text-blue-100">
-            Хаягийн мөргүй, бүтэн дэлгэцээр нээгдэнэ. Мэдэгдэл ч асааж болно.
+            Бүтэн дэлгэцээр нээгдэж, мэдэгдэл авч чадна.
           </p>
         )}
         {ios?.browser === 'safari' && (
@@ -264,7 +264,7 @@ function IosSteps({browser, ipad, safari26}: {browser: Browser; ipad: boolean; s
     return (
       <>
         <Step n={1}>
-          Та Messenger эсвэл Facebook дотроос нээсэн байна. Эндээс нэмэх боломжгүй, эхлээд <b>Safari</b>-д нээнэ үү.
+          Messenger, Facebook дотроос нэмж болдоггүй. Эхлээд <b>Safari</b>-д нээнэ үү.
           {/* iOS 17 and later open this address in Safari, wherever it is tapped; elsewhere nothing happens and the steps below stay. */}
           <a
             href={`x-safari-${location.origin}/?app`}
@@ -286,7 +286,7 @@ function IosSteps({browser, ipad, safari26}: {browser: Browser; ipad: boolean; s
             }}
             className="mt-2 flex items-center gap-2 rounded-full bg-neutral-800 px-3 py-1.5 text-xs font-medium hover:bg-neutral-700"
           >
-            <Copy size={14} /> {copied ? 'Хуулсан. Safari-д буулгаад нээнэ үү' : 'Хаягийг хуулаад Safari-д нээх'}
+            <Copy size={14} /> {copied ? 'Хуулсан. Safari-д буулгаад нээнэ' : 'Хаягийг хуулаад Safari-д нээх'}
           </button>
         </Step>
         <li className="text-xs text-neutral-500">Safari-д нээсний дараа:</li>
@@ -319,7 +319,7 @@ function DownloadSteps() {
         <Btn label={T.done} mn="болсон" />.
         <span className="mt-2 flex items-start gap-2 rounded-lg bg-neutral-800/60 px-2.5 py-2 text-xs text-neutral-300">
           <Check size={14} className="mt-0.5 shrink-0 text-green-400" />
-          <span>«Not Signed» гэж гарвал санаа зовох хэрэггүй. Энэ профайл зөвхөн Batnab-ийн дүрсийг нүүр дэлгэцэд нэмнэ. Устгах бол Settings → General → VPN & Device Management.</span>
+          <span>«Not Signed» гэж гарвал зүгээр. Энэ профайл зөвхөн Batnab-ийн дүрсийг нэмдэг. Устгах бол Settings → General → VPN & Device Management.</span>
         </span>
       </Step>
       <Step n={4}>

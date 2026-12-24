@@ -4,6 +4,7 @@ import {ArrowLeft, ArrowRight, Send} from 'lucide-react';
 import {Fragment, useEffect, useState, type ReactNode} from 'react';
 import Loading from '../../components/Loading';
 import NewYear, {GREETING, isNewYear} from '../../components/NewYear';
+import {solvedByDay} from '../../lib/activity';
 import {useClasses} from '../../lib/classes';
 import {useAllStats} from '../../lib/english';
 import type {History} from '../../lib/history';
@@ -17,7 +18,8 @@ import {useAllMarks, useAllProgress, useTopics, type Progress} from '../../lib/t
 import {weekStart} from '../../lib/week';
 import {forClass} from './Classes';
 import {gradeOf, mean, useAllDays, useAllHistory, type AdminData, type Student} from './data';
-import {Bar, isDone, useTaskRows, type Row} from './TaskReport';
+import {Bar} from './TaskReport';
+import {isDone, useTaskRows, type Row} from './taskRows';
 import {pctOf, topicScores, useAllTopicKeys} from './WeakTopics';
 
 const DAY = 86_400_000;
@@ -132,11 +134,8 @@ function testsOf(uid: string, data: AdminData, history: History | undefined, now
 
 /** Problems answered on each of the last DAYS days: the topics', the daily practice's and this week's tests'. */
 function daysOf(progress: Progress | undefined, practice: Record<string, number> | undefined, results: AdminData['results'], now: number) {
-  const n = new Map<string, number>();
-  const from = now - (DAYS + 1) * DAY;
-  for (const topic of Object.values(progress ?? {})) for (const {at} of Object.values(topic ?? {})) if (at > from) n.set(dayKey(at), (n.get(dayKey(at)) ?? 0) + 1);
+  const n = solvedByDay(progress, practice, now - (DAYS + 1) * DAY);
   for (const r of results) n.set(dayKey(r.at), (n.get(dayKey(r.at)) ?? 0) + 1);
-  for (const [day, c] of Object.entries(practice ?? {})) n.set(day, (n.get(day) ?? 0) + (Number(c) || 0));
   return Array.from({length: DAYS}, (_, i) => n.get(dayKey(now - (DAYS - 1 - i) * DAY)) ?? 0);
 }
 
@@ -192,7 +191,7 @@ export default function ParentSheets({data, everyone}: {data: AdminData; everyon
           </Link>
         )}
         {!all && <SendButton key={one.student.uid} text={messageOf(one)} />}
-        <p className="w-full text-sm text-neutral-400">{all ? 'Хэвлэхэд сурагч бүр тусдаа хуудсанд гарна.' : 'Зөвхөн энэ сурагчийн дүн. Бүгдийг нэг дор хэвлэх бол «Бүх сурагч»-ийг сонго.'}</p>
+        <p className="w-full text-sm text-neutral-400">{all ? 'Хэвлэхэд сурагч бүр тусдаа хуудсанд гарна.' : 'Бүгдийг нэг дор хэвлэх бол «Бүх сурагч»-ийг сонгоно.'}</p>
       </div>
       {(all ? sheets : [one]).map((s) => (
         <SheetCard key={s.student.uid} s={s} />

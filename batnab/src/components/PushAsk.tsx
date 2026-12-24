@@ -79,7 +79,7 @@ export default function PushAsk({path}: {path: string}) {
   if (!asked) {
     if (!ready || guide) return null;
     return (
-      <Sheet title="Мэдэгдэл асаах уу?" sub={support === 'home' ? 'iPhone дээр эхлээд сайтыг нүүр дэлгэцэндээ нэмнэ.' : 'Шинэ даалгавар, сануулга утсанд тань ирнэ.'} onClose={done}>
+      <Sheet title="Мэдэгдэл асаах уу?" sub={support === 'home' ? 'iPhone дээр эхлээд сайтыг нүүр дэлгэцэд нэмнэ.' : 'Даалгавар, сануулга утсанд чинь ирнэ.'} onClose={done}>
         <div className="flex gap-2">
           {support === 'home' ? (
             <Link href="/?app" onClick={done} className={`${button} flex-1 py-2.5 text-center`}>

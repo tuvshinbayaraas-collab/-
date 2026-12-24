@@ -32,6 +32,7 @@ const Admin = lazy(() => import('./pages/admin/Admin'));
 const Credits = lazy(() => import('./pages/Credits'));
 const Intro = lazy(() => import('./pages/Intro'));
 const Tasks = lazy(() => import('./pages/Tasks'));
+const Ayan = lazy(() => import('./pages/Ayan'));
 /**
  * The credits page is tiny: it comes down in the background, so the footer link opens it at once. Once it's here it's
  * shown straight away (a lazy page would still show "Ачаалж байна…" for a moment).
@@ -121,6 +122,7 @@ export default function App() {
   else if (path === '/people') page = <People />;
   else if (path === '/topics') page = <Topics />;
   else if (path === '/tasks') page = <Tasks />;
+  else if (path === '/ayan') page = <Ayan />;
   else if (path === '/bank') page = <Bank />;
   else if (path === '/videos') page = <Videos />;
   else if (path === '/promo') page = <Promo />;
@@ -140,7 +142,7 @@ export default function App() {
   else if (parts[0] === 'games' && parts[1] === 'duel' && parts.length === 3) page = <DuelPage id={parts[2]} />;
   else if (parts[0] === 'games' && parts.length === 2) page = <GamePage id={parts[1]} />;
   else if (parts[0] === 'print' && parts[1] === 'topic' && parts.length === 3) page = <PrintTopic id={parts[2]} />;
-  else if (parts[0] === 'topics' && parts.length === 2) page = <TopicView id={parts[1]} />;
+  else if (parts[0] === 'topics' && parts.length === 2) page = <TopicView key={parts[1]} id={parts[1]} />;
   else if (parts[0] === 'admin' && (parts.length === 1 || (parts[1] === 'report' && parts.length === 2) || ((parts[1] === 'student' || parts[1] === 'topic') && parts.length === 3)))
     page = <Admin student={parts[1] === 'student' ? parts[2] : undefined} topic={parts[1] === 'topic' ? parts[2] : undefined} report={parts[1] === 'report'} />;
   else
@@ -240,8 +242,8 @@ function OfflineBar() {
   return (
     <p className="flex flex-wrap items-center justify-center gap-x-2 gap-y-1 bg-amber-500/15 px-4 py-2 text-center text-sm text-amber-200">
       <WifiOff size={16} className="shrink-0" />
-      {online ? 'Сервертэй холбогдож чадахгүй байна. Холбогдмогц үргэлжилнэ.' : 'Интернэт алга байна. Холбогдмогц үргэлжилнэ.'}
-      {kept > 0 && <span>Илгээгээгүй {kept} хариулт хадгалагдаж байна.</span>}
+      {online ? 'Сервер хариу өгөхгүй байна. Холбогдохоор үргэлжилнэ.' : 'Интернэт алга. Холбогдохоор үргэлжилнэ.'}
+      {kept > 0 && <span>Илгээгээгүй {kept} хариулт энд хадгалаатай.</span>}
       {online && (
         <button onClick={() => location.reload()} className="font-semibold text-amber-100 underline underline-offset-2">
           Дахин ачаалах
@@ -269,7 +271,7 @@ function UpdateBar({path}: {path: string}) {
   const busy = !safePage(path);
   return (
     <div role="status" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-blue-500/15 px-4 py-2 text-center text-sm text-blue-100">
-      <span>{busy ? 'Сайт шинэчлэгдлээ. Хийж буй ажлаа дуусгаад шинэчилнэ үү.' : 'Сайт шинэчлэгдлээ.'}</span>
+      <span>{busy ? 'Сайт шинэчлэгдсэн. Дуусгаад шинэчлээрэй.' : 'Сайт шинэчлэгдсэн.'}</span>
       <button type="button" onClick={() => location.reload()} className="rounded-full bg-blue-500 px-3 py-1 text-xs font-semibold text-black hover:bg-blue-400">
         Шинэчлэх
       </button>

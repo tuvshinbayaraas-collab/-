@@ -42,7 +42,7 @@ const field = 'w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 p
 const primary = 'flex items-center gap-1.5 rounded-full bg-teal-500 px-4 py-1.5 text-sm font-semibold text-black hover:bg-teal-400 disabled:opacity-50';
 const quiet = 'flex items-center gap-1 rounded-full px-2.5 py-1 text-xs text-neutral-400 hover:bg-neutral-800';
 const sorry = (e: unknown) =>
-  /permission/i.test((e as Error).message) ? 'Болсонгүй. Багш энэ эрхийг хаасан эсвэл таныг ангийн даргаас хассан байна.' : (e as Error).message;
+  /permission/i.test((e as Error).message) ? 'Болсонгүй. Багш энэ эрхийг хаасан байна.' : (e as Error).message;
 /** By the server's clock, as the rules count the 3 hours (a phone's own may be a little off). */
 const waitFor = (last: number | undefined, now: number) => (last ? last + REMIND_GAP - Math.max(now, serverNow()) : 0);
 
@@ -83,8 +83,8 @@ export default function LeadPage() {
       box.scrollTo({left: el.offsetLeft - box.clientWidth / 2 + el.offsetWidth / 2});
   }, [asked, cls]);
   if (!session.ready) return <Loading />;
-  if (!session.user) return <LockedNote text="Нэвтэрнэ үү." />;
-  if (!p || !cls) return <p className="py-24 text-center text-neutral-400">Энэ хэсэг зөвхөн ангийн даргад зориулагдсан.</p>;
+  if (!session.user) return <LockedNote />;
+  if (!p || !cls) return <p className="py-24 text-center text-neutral-400">Энэ хэсэг ангийн даргынх.</p>;
   if (!settings) return <Loading />;
   const uid = session.user.uid;
   const name = p.name;
@@ -122,7 +122,7 @@ export default function LeadPage() {
       </nav>
       <div className="mt-5">
         {tabs.length === 1 ? (
-          <p className="rounded-2xl bg-neutral-900 p-6 text-center text-neutral-400">Багш одоохондоо ангийн даргын эрхүүдийг унтраасан байна.</p>
+          <p className="rounded-2xl bg-neutral-900 p-6 text-center text-neutral-400">Багш ангийн даргын эрхийг түр хаасан байна.</p>
         ) : tab === 'tasks' ? (
           <Tasks cls={cls} uid={uid} name={name} size={info?.n} />
         ) : tab === 'notes' ? (
@@ -196,7 +196,7 @@ function Overview({cls, uid, size, on, toHelp}: {cls: string; uid: string; size?
             label="Туслах"
             value={toHelp}
             unit="асуулт"
-            sub={toHelp ? 'таны тайлбарыг хүлээж байна' : 'Хүлээж буй асуулт алга'}
+            sub={toHelp ? 'тайлбар хүлээж байна' : 'Хүлээж буй асуулт алга'}
             lit={toHelp > 0}
           />
         )}
@@ -233,7 +233,7 @@ function Overview({cls, uid, size, on, toHelp}: {cls: string; uid: string; size?
           {!tasks ? (
             <Loading small />
           ) : !open.length ? (
-            <Empty>Одоогоор ангид өгсөн идэвхтэй даалгавар алга.</Empty>
+            <Empty>Одоогоор даалгавар алга.</Empty>
           ) : (
             <ul className="space-y-2">
               {open.slice(0, 3).map((a) => (
@@ -261,14 +261,14 @@ function Overview({cls, uid, size, on, toHelp}: {cls: string; uid: string; size?
             <Power
               icon={<HandHelping size={16} />}
               title="Ангийнхандаа туслах"
-              text="Ангийнхны асуултыг хараад тайлбар бичнэ. Тайлбар шууд асуусан хүнд очно."
+              text="Ангийнхны асуултад тайлбар бичнэ. Асуусан хүнд нь шууд очно."
             />
           )}
           {on.reports && (
             <Power
               icon={<Bug size={16} />}
               title="Бодлогын алдаа мэдээлэх"
-              text="Бодлогын алдааг «Алдаа мэдээлэх» товчоор эсвэл «Алдаа» хэсгээс багшид мэдээлнэ."
+              text="Бодлогын алдааг «Алдаа» хэсгээс багшид мэдэгдэнэ."
             />
           )}
         </ul>
@@ -438,7 +438,7 @@ function Tasks({cls, uid, name, size}: {cls: string; uid: string; name: string; 
       sub="Хэн эхэлж, дуусгасныг харж, сануулга явуулна (3 цагт нэг удаа)."
     >
       {!tasks.list.length ? (
-        <Empty>Одоогоор ангид өгсөн даалгавар алга.</Empty>
+        <Empty>Одоогоор даалгавар алга.</Empty>
       ) : (
         <>
           {open.length > 0 && <ul className="space-y-2">{open.map(row)}</ul>}
@@ -505,7 +505,7 @@ function TaskRow(props: {
                     {/* On a narrow screen with big text the name keeps its room: what is beside it goes under it. */}
                     <Link href={`/u/${u}`} className="min-w-[7rem] flex-1 break-words hover:underline">
                       {who}
-                      {u === me && <span className="text-neutral-500"> (та)</span>}
+                      {u === me && <span className="text-neutral-500"> (чи)</span>}
                     </Link>
                     {u === me || over ? null : left > 0 ? (
                       <span className="ml-auto flex shrink-0 items-center gap-1 text-xs text-neutral-400">
@@ -529,7 +529,7 @@ function TaskRow(props: {
           )}
         </div>
       )}
-      {p && !p.missing && p.none > 0 && <p className="mt-2 text-xs text-neutral-500">Эхлээгүй хүмүүсийн нэр багш самбараа нээхэд гарна.</p>}
+      {p && !p.missing && p.none > 0 && <p className="mt-2 text-xs text-neutral-500">Эхлээгүй хүний нэр багш самбараа нээхэд гарна.</p>}
       {!over && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {wait > 0 ? (
@@ -539,7 +539,7 @@ function TaskRow(props: {
           ) : (
             <button
               type="button"
-              onClick={() => run('all', () => remind(cls, a.id), 'Илгээлээ. Дуусгаагүй хүмүүсийн хонхонд гарна.')}
+              onClick={() => run('all', () => remind(cls, a.id), 'Илгээлээ. Дуусгаагүй хүмүүсийн хонхонд очно.')}
               disabled={!!busy}
               className={primary}
             >
@@ -578,7 +578,7 @@ function Notes({cls, uid, name}: {cls: string; uid: string; name: string}) {
     <Section
       icon={<Megaphone size={20} />}
       title="Ангийн зарлал"
-      sub="Зарлал таны нэрээр ангийнхны нүүр хуудсанд 7 хоног гарна."
+      sub="Чиний нэрээр ангийнхны нүүр хуудсанд 7 хоног гарна."
     >
       {mine.length < NOTES_EACH ? (
         <form onSubmit={post} className="space-y-2 rounded-2xl bg-neutral-900 p-4">
@@ -598,7 +598,7 @@ function Notes({cls, uid, name}: {cls: string; uid: string; name: string}) {
         </form>
       ) : (
         <p className="rounded-2xl bg-neutral-900 px-4 py-3 text-sm text-neutral-400">
-          Танд {NOTES_EACH} зарлал байна. Шинийг тавихын тулд нэгийг нь устгана уу.
+          {NOTES_EACH} зарлал тавьсан байна. Шинийг тавих бол нэгийг нь устгаарай.
         </p>
       )}
       {notes.length > 0 && (
@@ -607,7 +607,7 @@ function Notes({cls, uid, name}: {cls: string; uid: string; name: string}) {
             <li key={n.nid} className="flex items-start gap-2 rounded-2xl bg-neutral-900 p-4">
               <span className="min-w-0 flex-1">
                 <span className="block text-xs text-neutral-500">
-                  {n.by === uid ? 'Таны зарлал' : `Ангийн дарга ${n.name}`} · {dayLabel(n.at)} {clock(n.at)}
+                  {n.by === uid ? 'Миний зарлал' : `Ангийн дарга ${n.name}`} · {dayLabel(n.at)} {clock(n.at)}
                 </span>
                 <span className="mt-1 block whitespace-pre-wrap text-sm text-neutral-100 break-words">{n.text}</span>
               </span>
@@ -646,9 +646,9 @@ function Help({cls, uid, name}: {cls: string; uid: string; name: string}) {
     <Section
       icon={<HandHelping size={20} />}
       title="Ангийнхандаа туслах"
-      sub="Ангийн даргаас ч тайлбар авъя гэсэн асуултууд. Тайлбар шууд асуусан хүнд очно."
+      sub="Тайлбар чинь асуусан хүнд шууд очно."
     >
-      {!open.length ? <Empty>Одоогоор тайлбар хүлээж буй асуулт алга.</Empty> : <ul className="space-y-2">{open.map(row)}</ul>}
+      {!open.length ? <Empty>Хүлээж буй асуулт алга.</Empty> : <ul className="space-y-2">{open.map(row)}</ul>}
       {done.length > 0 && (
         <div>
           <button
@@ -706,7 +706,7 @@ function HelpRow({cls, uid, name, item, href}: {cls: string; uid: string; name: 
       {answer && !editing ? (
         <div className="mt-3 rounded-xl bg-teal-500/10 p-3 text-sm">
           <p className="text-xs font-semibold text-teal-300">
-            {mine ? 'Таны тайлбар' : `Ангийн дарга ${answer.name}-ийн тайлбар`} · {formatDate(answer.at)} · {item.name || 'асуусан хүн'}-д очсон
+            {mine ? 'Миний тайлбар' : `Ангийн дарга ${answer.name}-ийн тайлбар`} · {formatDate(answer.at)} · {item.name || 'асуусан хүн'}-д очсон
           </p>
           <p className="mt-1 whitespace-pre-wrap text-neutral-100 break-words">{answer.text}</p>
           {mine && (
@@ -717,7 +717,7 @@ function HelpRow({cls, uid, name, item, href}: {cls: string; uid: string; name: 
               <button
                 type="button"
                 disabled={busy}
-                onClick={() => confirm('Тайлбараа буцааж авах уу? Асуусан хүнд ч харагдахгүй болно.') && run(() => withdrawHelp(cls, item))}
+                onClick={() => confirm('Тайлбараа буцааж авах уу? Асуусан хүнд нь харагдахаа болино.') && run(() => withdrawHelp(cls, item))}
                 className={`${quiet} hover:text-red-300`}
               >
                 Буцааж авах
@@ -726,7 +726,7 @@ function HelpRow({cls, uid, name, item, href}: {cls: string; uid: string; name: 
           )}
         </div>
       ) : !item.uid ? (
-        <p className="mt-3 text-xs text-neutral-500">Энэ асуулт сайтын хуучин хувилбараас асуугдсан тул энд тайлбар бичих боломжгүй.</p>
+        <p className="mt-3 text-xs text-neutral-500">Хуучин хувилбараас асуусан тул тайлбар бичих боломжгүй.</p>
       ) : (
         <div className="mt-3 space-y-2">
           <textarea
@@ -734,7 +734,7 @@ function HelpRow({cls, uid, name, item, href}: {cls: string; uid: string; name: 
             maxLength={1000}
             rows={3}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Хариуг нь шууд хэлэхгүйгээр бодох аргыг нь тайлбарлаарай"
+            placeholder="Хариуг нь хэлэлгүй, бодох аргыг нь тайлбарлаарай"
             aria-label="Тайлбар"
             className={`${field} resize-y`}
           />
@@ -798,7 +798,7 @@ function Reports({uid, cls}: {uid: string; cls: string}) {
     <Section
       icon={<Bug size={20} />}
       title="Бодлогын алдаа мэдээлэх"
-      sub="Тест, сэдвээ сонгоод бодлогын дугаар дээр дарна."
+      sub="Тест, сэдвээ сонгоод бодлогын дугаарыг дарна."
     >
       <form onSubmit={submit} className="space-y-3 rounded-2xl bg-neutral-900 p-4">
         <p className="text-sm font-semibold">1. Аль тест, сэдэв вэ?</p>

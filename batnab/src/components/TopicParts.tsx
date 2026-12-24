@@ -109,7 +109,7 @@ function MyWork({uid, tid, pid, sent, open, onSent}: {uid: string; tid: string; 
       setFile(null);
       onSent();
     } catch (e) {
-      setError(/permission/i.test((e as Error).message) ? 'Зургийг илгээж чадсангүй. Хуудсаа дахин ачаална уу.' : (e as Error).message);
+      setError(/permission/i.test((e as Error).message) ? 'Зургийг илгээж чадсангүй. Хуудсаа дахин ачаалаарай.' : (e as Error).message);
     } finally {
       setBusy(false);
     }
@@ -136,7 +136,7 @@ function MyWork({uid, tid, pid, sent, open, onSent}: {uid: string; tid: string; 
       {/* Sent without a connection: it waits on the phone (lib/outbox), even if the app is closed. */}
       {busy && !connected && (
         <p className="rounded-xl bg-amber-500/10 px-3 py-2 text-sm text-amber-200" role="status">
-          Интернэт алга байна. Зураг хадгалагдсан, интернэт орж ирэхэд илгээгдэнэ.
+          Интернэт алга. Зураг хадгалаатай, холбогдохоор илгээнэ.
         </p>
       )}
       {error && <p className="text-sm text-red-400">{error}</p>}
@@ -210,7 +210,8 @@ export function ProblemView(props: {
   first?: {a: string; w?: boolean};
   mark?: Mark | null;
   teacher?: boolean;
-  onOutcome?: (o: Outcome) => void;
+  /** How the answer that counts came out; `now`: answered just now, not one from before shown again. */
+  onOutcome?: (o: Outcome, now: boolean) => void;
   /** An answer put in just now (not one shown from before): right by the key or not (null: no key, the teacher
    * checks it), and whether it was practice (a try after the one that counts). Not for the teacher. */
   onTry?: (t: {ok: boolean | null; practice: boolean}) => void;
@@ -234,12 +235,13 @@ export function ProblemView(props: {
   /** The page says once what happens to the first answer, so the problem doesn't repeat it («Эхний хариулт багшид
    * харагдана.»; the line about a photo and the teacher's checking stays). */
   quiet?: boolean;
-  /** Goes to the next problem still to do: offered once this one is answered here (not on one answered before). */
+  /** Goes to the next problem still to do (`nextLabel`: or elsewhere): offered once this one is answered here (not on one answered before). */
   onNext?: () => void;
+  nextLabel?: string;
   /** The page's own small controls (the notebook's), in the row with «Багшаас асуух». */
   tools?: ReactNode;
 }) {
-  const {tid, p, num, teacher, onOutcome, onTry, review, ask, heading, mark, stepped, early, round, note, quiet, tools, onNext} = props;
+  const {tid, p, num, teacher, onOutcome, onTry, review, ask, heading, mark, stepped, early, round, note, quiet, tools, onNext, nextLabel = 'Дараагийн бодлого'} = props;
   const again2 = !!round && round > 1;
   const [help, setHelp] = useState(early?.opened ? 1 : 0);
   const first = review ? undefined : props.first;
@@ -277,7 +279,7 @@ export function ProblemView(props: {
         // Practising meanwhile: that try stays on screen.
         if (!retried) setOutcome(o);
         setRec(o);
-        onOutcome?.(o);
+        onOutcome?.(o, false);
       },
       () => {},
     );
@@ -319,11 +321,11 @@ export function ProblemView(props: {
         setOutcome(o);
         setRec(o);
         setJustDone(true);
-        onOutcome?.(o);
+        onOutcome?.(o, true);
         onTry?.({ok: key === null ? null : verdict(value, key, null) === true, practice: false});
       }
     } catch (err) {
-      setError(/permission/i.test((err as Error).message) ? 'Хариултыг илгээж чадсангүй. Сэдэв хаагдсан эсэхийг багшаасаа асууна уу.' : /[а-яөү]/i.test((err as Error).message) ? (err as Error).message : 'Хариулт илгээгдсэнгүй. Интернэтээ шалгаад дахин дарна уу.');
+      setError(/permission/i.test((err as Error).message) ? 'Илгээж чадсангүй. Сэдэв хаагдсан байж болно, багшаасаа асуугаарай.' : /[а-яөү]/i.test((err as Error).message) ? (err as Error).message : 'Илгээж чадсангүй. Интернэтээ шалгаад дахин дараарай.');
     } finally {
       setBusy(false);
     }
@@ -385,7 +387,7 @@ export function ProblemView(props: {
       {p.img && <TopicPicture tid={tid} iid={p.img} className="-mx-2 mt-3 w-[calc(100%+1rem)] sm:mx-0 sm:w-full" trim />}
 
       {teacher && !p.k && !practice ? (
-        <p className="mt-4 rounded-xl bg-neutral-800/50 p-3 text-sm text-neutral-300">Сурагчид энэ бодлогын хариултаа танд илгээнэ. Сэдвийн «Шалгах» хэсэгт зөв, бурууг нь тэмдэглэнэ.</p>
+        <p className="mt-4 rounded-xl bg-neutral-800/50 p-3 text-sm text-neutral-300">Хариулт нь танд ирнэ. Сэдвийн «Шалгах» хэсэгт зөв, бурууг нь тэмдэглэнэ.</p>
       ) : (
         <form onSubmit={check} className="mt-4">
           {p.kind === 'choice' ? (
@@ -441,7 +443,7 @@ export function ProblemView(props: {
               onChange={(e) => setPick(e.target.value)}
               maxLength={300}
               rows={2}
-              placeholder="Хариулт, товч бодолтоо бичнэ үү"
+              placeholder="Хариулт, товч бодолтоо бичээрэй"
               aria-label="Хариулт"
               className={`w-full resize-y rounded-xl border bg-neutral-950 px-3 py-2.5 outline-none focus:border-blue-500 ${done ? (ok ? 'border-green-500' : v === false ? 'border-red-500' : 'border-violet-400') : 'border-neutral-700'}`}
             />
@@ -451,7 +453,7 @@ export function ProblemView(props: {
               disabled={done}
               onChange={(e) => setPick(e.target.value)}
               maxLength={40}
-              placeholder="Хариултаа бичнэ үү"
+              placeholder="Хариултаа бич"
               aria-label="Хариулт"
               className={`w-full rounded-xl border bg-neutral-950 px-3 py-2.5 outline-none focus:border-blue-500 sm:w-64 ${done ? (ok ? 'border-green-500' : v === false ? 'border-red-500' : 'border-violet-400') : 'border-neutral-700'}`}
             />
@@ -487,7 +489,7 @@ export function ProblemView(props: {
                 </span>
               ) : !practice && !first && !teacher && (byTeacher || !quiet) && (
                 <span className="text-xs text-neutral-500">
-                  {byTeacher ? 'Хариулт, бодолтын зураг багшид очно. Багш шалгаад зөв, бурууг хэлнэ.' : again2 ? `${round} дахь удаагийн хариулт хадгалагдана.` : 'Эхний хариулт багшид харагдана.'}
+                  {byTeacher ? 'Багшид очно. Багш шалгаад зөв, бурууг хэлнэ.' : again2 ? `${round} дахь удаагийн хариулт хадгалагдана.` : 'Эхний хариулт багшид харагдана.'}
                 </span>
               )}
             </div>
@@ -495,7 +497,7 @@ export function ProblemView(props: {
           {/* Sent without a connection: it waits on the phone (lib/outbox), even if the app is closed. */}
           {busy && !connected && !practice && !teacher && (
             <p className="mt-2 rounded-xl bg-amber-500/10 px-3 py-2 text-sm text-amber-200" role="status">
-              Интернэт алга байна. Хариулт хадгалагдсан, интернэт орж ирэхэд илгээгдэнэ.
+              Интернэт алга. Хариулт хадгалаатай, холбогдохоор илгээнэ.
             </p>
           )}
         </form>
@@ -512,12 +514,12 @@ export function ProblemView(props: {
                 {ok ? 'Дасгал: энэ удаа зөв.' : `Дасгал: буруу.${shownKey ? ` Зөв хариулт: ${shownKey}` : ''}`}
               </p>
               <p className="mt-1 text-sm text-neutral-400">
-                {recV === false ? 'Дүнд эхний хариулт орно, тэр нь буруу байсан. Одоо бодох нь дасгал.' : 'Дүнд эхний хариулт орно. Одоо бодох нь дасгал.'}
+                {recV === false ? 'Дүнд буруу гарсан эхний хариулт орно. Одоогийнх дасгал.' : 'Дүнд эхний хариулт орно. Одоогийнх дасгал.'}
               </p>
             </div>
           ) : waiting ? (
             <p className="flex flex-wrap items-center gap-2 font-semibold text-violet-200">
-              <Hourglass size={18} /> Багшид илгээсэн. Багш шалгаад энд хариу өгнө.
+              <Hourglass size={18} /> Багшид илгээсэн. Хариу нь энд гарна.
             </p>
           ) : v === null ? (
             <p className="font-semibold text-neutral-300">Энэ бодлогод одоо шалгах хариулт алга.</p>
@@ -561,7 +563,7 @@ export function ProblemView(props: {
             <div className="flex flex-wrap gap-2.5">
               {justDone && onNext && (
                 <button type="button" onClick={onNext} className="btn btn-main press" data-next>
-                  Дараагийн бодлого <ArrowDown size={17} />
+                  {nextLabel} <ArrowDown size={17} />
                 </button>
               )}
               {outcome.key !== null && !review && (

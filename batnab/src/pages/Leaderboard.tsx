@@ -42,10 +42,10 @@ export default function Leaderboard() {
     history.replaceState(null, '', t === 'test' ? `/leaderboard?test=${id}` : '/leaderboard');
   };
 
-  if (session.ready && !session.user) return <LockedNote title="Leaderboard" text="Leaderboard-ийг харахын тулд нэвтэрнэ үү." />;
+  if (session.ready && !session.user) return <LockedNote />;
   if (settings && !settings.leaderboard) return <CenterNote title="Leaderboard одоогоор хаалттай байна" />;
   if (!session.ready || !settings || (signedIn && !board)) return <Loading />;
-  if (!signedIn || !board) return <CenterNote title="Leaderboard-ийг харах боломжгүй" />;
+  if (!signedIn || !board) return <CenterNote title="Leaderboard нээгдсэнгүй" />;
 
   const sum = tab === 'overall';
   const list = sum ? overall(board) : ranking(board[test] ?? []);
@@ -55,7 +55,7 @@ export default function Leaderboard() {
   // The student's own results behind this tab (to explain why they aren't on it).
   const taken = (results ?? []).filter((r) => tab === 'overall' || r.test === test);
   const no = weekNo(weekStart(serverNow()));
-  const prize = sum ? 'Шилдэгийн одон' : no ? `${animalOf(no)[1].toLowerCase()} медаль` : 'медаль';
+  const prize = sum ? 'одон' : no ? `${animalOf(no)[1].toLowerCase()} медаль` : 'медаль';
 
   return (
     <div className="mx-auto max-w-xl py-4 sm:py-6">
@@ -110,7 +110,7 @@ export default function Leaderboard() {
               aria-pressed={test === t.id}
               className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm ${test === t.id ? 'border-blue-500 bg-blue-500/15 text-blue-200' : 'border-neutral-800 text-neutral-300 hover:border-neutral-600'}`}
             >
-              {t.title} <span className="text-neutral-500">{counts[t.id]}</span>
+              {t.title} {counts[t.id] > 0 && <span className="text-neutral-500">{counts[t.id]}</span>}
             </button>
           ))}
         </div>
@@ -123,7 +123,7 @@ export default function Leaderboard() {
         badge={
           sum ? (
             <>
-              <OrderArt place={1} size={20} /> Шилдэгийн одон
+              <OrderArt place={1} size={20} /> Энэ долоо хоногийн одон
             </>
           ) : no > 0 ? (
             <>
@@ -134,8 +134,8 @@ export default function Leaderboard() {
       />
 
       <p className="mt-3 text-center text-xs text-neutral-500">
-        {list.length ? `${list.length} сурагч оролцож байна` : tab === 'test' ? 'Энэ долоо хоногт энэ тестийг хараахан хэн ч өгөөгүй байна.' : 'Энэ долоо хоногт хараахан хэн ч оноо аваагүй байна.'}
-        {' · '}
+        {/* (Nobody yet: said in the student's card below, once.) */}
+        {list.length ? `${list.length} сурагч · ` : session.admin || prefs.lbOff ? 'Энэ долоо хоногт тест өгсөн хүн алга. ' : ''}
         <Link href="/people" className="font-medium text-blue-300 underline underline-offset-2">
           Бүх сурагчийн профайл
         </Link>
@@ -145,19 +145,19 @@ export default function Leaderboard() {
         <div className="mt-4 rounded-2xl bg-neutral-900 p-4 text-sm">
           {prefs.lbOff ? (
             <p className="text-neutral-400">
-              Та оноогоо leaderboard-д харуулахгүй гэж тохируулсан.{' '}
+              Оноогоо нуусан байна.{' '}
               <Link href="/settings" className="text-blue-400 hover:underline">
                 Тохиргоо
               </Link>
             </p>
           ) : mine < 0 ? (
             taken.length > 0 && taken.every((r) => keys[r.test] === null) ? (
-              <p className="text-neutral-400">Багш зөв хариултаа оруулмагц оноо энд гарна.</p>
+              <p className="text-neutral-400">Багш түлхүүрээ оруулахаар оноо гарна.</p>
             ) : (
               <div className="flex flex-wrap items-center gap-3">
                 <span className="min-w-0 flex-1">
-                  <span className="block font-semibold">Анхны оноогоо аваарай</span>
-                  <span className="block text-neutral-400">Тестээ өгөөд жагсаалтад нэгдээрэй.</span>
+                  <span className="block font-semibold">{list.length ? 'Энэ долоо хоногт оноогүй байна' : 'Энэ долоо хоногт тест өгсөн хүн алга'}</span>
+                  <span className="block text-neutral-400">{list.length ? 'Тест өгвөл энд гарна.' : 'Тест өгвөл эхний байрт гарна.'}</span>
                 </span>
                 <Link
                   href={`/test/${tab === 'test' ? test : (TESTS.find((t) => !taken.some((r) => r.test === t.id)) ?? TESTS[0]).id}`}
@@ -173,7 +173,7 @@ export default function Leaderboard() {
               place={mine + 1}
               gap={mine >= 3 ? list[2].score - list[mine].score : 0}
               sum={sum}
-              note={mine < 3 ? `Эхний 3-т явна! Долоо хоног дуустал байраа хадгалбал ${prize} авна.` : undefined}
+              note={mine < 3 ? `Ингээд дуусвал ${prize} авна` : undefined}
             />
           )}
         </div>
@@ -188,10 +188,10 @@ function MyRow({e, place, gap, sum, note}: {e: Entry; place: number; gap: number
     <div className="flex items-center gap-3">
       <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-bold ${look ? look.badge : 'bg-neutral-800'}`}>{place}</span>
       <div className="min-w-0 flex-1">
-        <p className={`font-semibold ${look ? look.text : ''}`}>Таны байр: {place}</p>
+        <p className={`font-semibold ${look ? look.text : ''}`}>Чиний байр: {place}</p>
         <p className="text-neutral-400">
           {sum ? `Нийт ${e.score} оноо · ${e.tests?.length ?? 1} тест` : `${e.score}/${e.total} (${percentOf(e)}%)`}
-          {note ? ` · ${note}` : ` · ${gap > 0 ? `эхний 3-т орохын тулд ${gap} оноо дутуу` : sum ? 'оноо тэнцүү, 1 оноо нэмбэл эхний 3-т орно' : 'оноо тэнцүү, гэхдээ өмнө нь авсан нь дээр'}`}
+          {note ? ` · ${note}` : ` · ${gap > 0 ? `эхний 3-т ороход ${gap} оноо дутуу` : sum ? '1 оноо нэмбэл эхний 3-т орно' : 'оноо тэнцүү, түрүүлж авсан нь дээр'}`}
         </p>
       </div>
     </div>
@@ -234,12 +234,9 @@ function Podium({top, sum, me, badge}: {top: Entry[]; sum: boolean; me: string; 
                 <p className={`mt-3 line-clamp-2 w-full break-words text-sm font-semibold leading-tight ${e.uid === me ? 'text-blue-300' : ''}`}>{e.name}</p>
               </Who>
             ) : (
-              <>
-                <span className="rounded-full border-2 border-dashed border-neutral-700" style={{width: size, height: size}} />
-                <p className="mt-3 text-sm font-semibold">—</p>
-              </>
+              <span className="mb-2 rounded-full border-2 border-dashed border-neutral-700" style={{width: size, height: size}} />
             )}
-            <p className="text-xs text-neutral-400">{e ? (sum ? `${e.score} оноо` : `${e.score}/${e.total} · ${percentOf(e)}%`) : ' '}</p>
+            {e && <p className="text-xs text-neutral-400">{sum ? `${e.score} оноо` : `${e.score}/${e.total} · ${percentOf(e)}%`}</p>}
             {sum && e && <p className="w-full truncate text-[11px] text-neutral-500">{e.tests?.length ?? 1} тест</p>}
             {e && (
               <Link href={`/u/${e.uid}`} className="hit mt-1 text-xs font-medium text-blue-400 hover:underline">
@@ -273,7 +270,7 @@ function Rules({onClose}: {onClose: () => void}) {
             <b>Тест тус бүрээр</b>: долоо хоногийн хамгийн сайн оролдлого. Тэнцвэл <b>түрүүлж авсан</b> нь дээр.
           </li>
           <li>
-            <b>Шилдэг оноогоор</b>: долоо хоногт өгсөн тест бүрийн хамгийн сайн оноог <b>нэмнэ</b>.
+            <b>Шилдэг оноогоор</b>: тест бүрийн хамгийн сайн оноог <b>нэмнэ</b>.
           </li>
           <li>
             <b>Медаль</b>: тест бүрийн эхний гурав медаль, шилдэг оноогоор эхний гурав <b>одон</b> авна.

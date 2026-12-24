@@ -6,6 +6,7 @@
 // note's time — it comes back only if it changes, as a newer check of the same answer); both follow the account.
 import {ref, serverTimestamp, update} from 'firebase/database';
 import {useEffect, useState} from 'react';
+import {phase, season, startNote, usePickers} from './ayan';
 import {assignmentFor, assignmentState, assignmentTitle, useTaskHistory} from './tasks';
 import {testInfo} from '../tests';
 import {useAllQuestions, useAnnouncements, useAssignments, useMyQuestions} from './classroom';
@@ -28,7 +29,7 @@ import {clock, dayLabel, serverNow, useNow} from './time';
 import {problemNo, useAllMarks, useAllProgress, useAllTopicKeys, useMarks, useProgress, useTopics, verdict} from './topics';
 import {useAllUsers} from './students';
 
-export type NoteKind = 'task' | 'due' | 'news' | 'exam' | 'mark' | 'reply' | 'medal' | 'live' | 'question' | 'check' | 'unlock' | 'duel';
+export type NoteKind = 'task' | 'due' | 'news' | 'exam' | 'mark' | 'reply' | 'medal' | 'live' | 'question' | 'check' | 'unlock' | 'duel' | 'season';
 
 export interface Note {
   id: string;
@@ -99,10 +100,14 @@ function useStudentNotes(uid: string | undefined, classId: string | undefined, o
   const medals = useMedals(on ? uid : undefined, on);
   const live = useLiveQuiz(on);
   // Duels of the last two days (invitations open a day; how they went, a day or so after), with classmates' names.
-  const games = useSettings()?.games !== false;
+  const settings = useSettings();
+  const games = settings?.games !== false;
   const duelIds = useMyDuelIds(on && games ? uid : undefined);
   const duels = useDuels(duelIds ? duelIds.filter((x) => x.at > now - 2 * DAY).slice(0, 20).map((x) => x.id) : null);
-  const roster = useRoster(classId, on && !!duels?.length);
+  // Who picked them for «Найзтайгаа» (lib/ayan), while the season is near or on.
+  const near = phase(now);
+  const pickers = usePickers(on && settings?.classGoal && (near === 'soon' || near === 'on') ? uid : undefined, classId);
+  const roster = useRoster(classId, on && !!(duels?.length || pickers?.length));
   if (!on || !uid) return [];
   if (!assignments || !announcements || !exams || !results || !topics || !progress || !marks || !questions || !history) return null;
   const notes: Note[] = [];
@@ -125,7 +130,7 @@ function useStudentNotes(uid: string | undefined, classId: string | undefined, o
   for (const a of assignments.filter((x) => assignmentFor(x, topics, classId))) {
     const n = nudges?.[a.id];
     if (!n || now > a.due || assignmentState(a, topics, progress, results ?? [], history).done) continue;
-    notes.push({id: `nu:${a.id}:${n.at}`, kind: 'due', at: n.at, text: `Ангийн дарга ${n.name} танд сануулж байна: ${assignmentTitle(a, topics)} · ${dayLabel(a.due)} ${clock(a.due)} хүртэл`, href: a.kind === 'topic' ? `/topics/${a.ref}` : `/test/${a.ref}`});
+    notes.push({id: `nu:${a.id}:${n.at}`, kind: 'due', at: n.at, text: `Ангийн дарга ${n.name} сануулж байна: ${assignmentTitle(a, topics)} · ${dayLabel(a.due)} ${clock(a.due)} хүртэл`, href: a.kind === 'topic' ? `/topics/${a.ref}` : `/test/${a.ref}`});
   }
   for (const n of classNotes ?? []) if (n.by !== uid && n.at > now - NOTE_DAYS * DAY) notes.push({id: `cn:${n.nid}:${n.at}`, kind: 'news', at: n.at, text: `Ангийн дарга ${n.name}: ${n.text}`, href: '/'});
   for (const h of waitingHelp(helpQueue, uid, now)) notes.push({id: `hq:${h.qid}`, kind: 'question', at: h.at, text: `${h.name || 'Ангийн сурагч'} асуулт асуулаа: ${h.label}`, href: '/lead?tab=help'});
@@ -152,8 +157,8 @@ function useStudentNotes(uid: string | undefined, classId: string | undefined, o
       });
     }
   }
-  for (const q of questions) if (q.reply) notes.push({id: `r:${q.id}`, kind: 'reply', at: q.reply.at, text: `Багш асуултад тань хариуллаа: ${q.ctx.label}`, href: '/questions'});
-  for (const q of questions) if (q.peer) notes.push({id: `pa:${q.id}`, kind: 'reply', at: q.peer.at, text: `Ангийн дарга ${q.peer.name} асуултад тань тайлбар бичлээ: ${q.ctx.label}`, href: '/questions'});
+  for (const q of questions) if (q.reply) notes.push({id: `r:${q.id}`, kind: 'reply', at: q.reply.at, text: `Багш асуултад чинь хариуллаа: ${q.ctx.label}`, href: '/questions'});
+  for (const q of questions) if (q.peer) notes.push({id: `pa:${q.id}`, kind: 'reply', at: q.peer.at, text: `Ангийн дарга ${q.peer.name} асуултад чинь тайлбар бичлээ: ${q.ctx.label}`, href: '/questions'});
   // A special frame or banner just opened to them (lib/cosmetics): those opened together, in one line; for two weeks.
   const groups: {at: number; keys: string[]}[] = [];
   for (const [k, at] of Object.entries(unlocked ?? {})
@@ -168,6 +173,9 @@ function useStudentNotes(uid: string | undefined, classId: string | undefined, o
     const what = opened(g.keys);
     if (what.length) notes.push({id: `ul:${g.keys.join('+')}`, kind: 'unlock', at: g.at, text: `Шинэ зүйл нээгдлээ: ${what.join(', ')}`, href: '/profile?edit=1'});
   }
+  // The season begins (lib/ayan): that morning.
+  if (near === 'on') notes.push({id: `ay:${season.id}`, kind: 'season', at: startNote.at, text: startNote.text, href: '/ayan'});
+  for (const x of pickers ?? []) if (roster?.[x.uid]) notes.push({id: `pl:${x.uid}`, kind: 'season', at: x.at, text: `${roster[x.uid]} чамайг ${season.name}-ийн найзаараа сонголоо.`, href: '/ayan#pal'});
   for (const m of medals ?? [])
     notes.push({
       id: `md:${m.key}`,
@@ -184,7 +192,7 @@ function useStudentNotes(uid: string | undefined, classId: string | undefined, o
     });
   for (const d of games ? (duels ?? []) : []) for (const n of duelNotes(d, uid, (u) => roster?.[u] ?? 'Ангийн сурагч', now)) notes.push({...n, kind: 'duel'});
   if (liveOn(live, now) && forClass(live.classes, classId))
-    notes.push({id: `l:${live.startedAt}`, kind: 'live', at: live.startedAt, text: `Шууд тэмцээн эхэллээ: ${live.title}`, href: '/live'});
+    notes.push({id: `l:${live.startedAt}`, kind: 'live', at: live.startedAt, text: `Live тэмцээн эхэллээ: ${live.title}`, href: '/live'});
   return notes.filter((n) => n.at > now - KEEP && n.at <= now + 60_000).sort((a, b) => b.at - a.at);
 }
 
@@ -220,7 +228,7 @@ function useTeacherNotes(on: boolean): Note[] | null {
     if (n) notes.push({id: `c:${t.id}`, kind: 'check', at: last, text: `${n} хариулт шалгахыг хүлээж байна: ${t.title}`, href: `/admin/topic/${t.id}?check`});
   }
   // The class leaders' reports of a mistake.
-  for (const r of reports ?? []) if (!r.done) notes.push({id: `rp:${r.uid}/${r.rid}`, kind: 'check', at: r.at, text: `Бодлогын алдаа мэдээлсэн: ${r.label}`, href: '/admin?tab=tasks'});
+  for (const r of reports ?? []) if (!r.done) notes.push({id: `rp:${r.uid}/${r.rid}`, kind: 'check', at: r.at, text: `Бодлогын алдаа мэдээлсэн: ${r.label}`, href: '/admin?tab=tasks&reports'});
   return notes.sort((a, b) => b.at - a.at);
 }
 

@@ -1,27 +1,30 @@
-import {Camera, ImagePlus, Minus, Plus, UserRound} from 'lucide-react';
+import {Camera, ImagePlus, Lock, Minus, Plus, UserRound} from 'lucide-react';
 import {useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent} from 'react';
 import {AVATARS, avatarId, LETTERS, letterId} from '../lib/avatars';
+import {offered, season} from '../lib/ayan';
 import {clampCrop, coverScale, imageFile, loadImage, renderCrop, type Crop} from '../lib/photo';
 import {authError} from '../lib/session';
 import {useSettings} from '../lib/settings';
 import Avatar from './Avatar';
+import {Why} from './ProfileParts';
 import Sheet from './Sheet';
 
 const primary = 'min-h-11 rounded-full bg-blue-500 py-2.5 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50';
 // «Хадгалах» with nothing to save yet, or the database not answered yet: quiet, and pressed it says why.
 const quiet = 'min-h-11 rounded-full bg-neutral-800 py-2.5 text-sm font-semibold text-neutral-400';
 const secondary = 'flex min-h-11 items-center justify-center gap-2 rounded-full bg-neutral-800 px-4 py-2.5 text-sm font-semibold hover:bg-neutral-700 disabled:opacity-50';
-const SAME = 'Зураг солиогүй байна. Нэгийг сонгоод хадгална.';
+const SAME = 'Зураг солиогүй байна.';
 
 const saveError = (e: unknown) => (/permission/i.test((e as Error)?.message ?? '') ? 'Хадгалж чадсангүй. Эрх хүрэхгүй байна.' : authError(e));
 
 /**
  * Changing one's picture: a photo (camera or gallery on a phone; choose, drop or paste on a PC) placed in a round frame
- * before it is saved, the first letter of one's name in a colour of one's own, or one of the ready-made pictures. While
- * the teacher has photos off, only the letter and the ready-made ones. `wait` (a sentence) while the database hasn't
+ * before it is saved, the first letter of one's name in a colour of one's own, or one of the ready-made pictures (a
+ * season's with a lock until its gift is opened, `earned`). While the teacher has photos off, only the letter and the
+ * ready-made ones. `wait` (a sentence) while the database hasn't
  * answered yet: nothing is saved, «Хадгалах» looks quiet, and pressed it says that.
  */
-export default function PhotoPicker({name, photo, frame, wait, onSave, onClose}: {name: string; photo?: string; frame?: string; wait?: string; onSave: (photo: string | null) => Promise<void>; onClose: () => void}) {
+export default function PhotoPicker({name, photo, frame, earned, wait, onSave, onClose}: {name: string; photo?: string; frame?: string; earned: {open: Set<string>; waiting: Set<string>} | null; wait?: string; onSave: (photo: string | null) => Promise<void>; onClose: () => void}) {
   const allowed = useSettings()?.photos !== false;
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   const [choice, setChoice] = useState<string | null>(photo ?? null);
@@ -29,6 +32,8 @@ export default function PhotoPicker({name, photo, frame, wait, onSave, onClose}:
   const [error, setError] = useState('');
   // What a press that saved nothing said: the picture isn't changed, or the database hasn't answered.
   const [said, setSaid] = useState<'same' | 'wait' | null>(null);
+  // A season's picture tapped before it is theirs.
+  const [why, setWhy] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [touch] = useState(() => matchMedia('(pointer: coarse)').matches);
   const galleryRef = useRef<HTMLInputElement>(null);
@@ -85,7 +90,7 @@ export default function PhotoPicker({name, photo, frame, wait, onSave, onClose}:
       setDragging(false);
       const f = imageFile(e.dataTransfer?.items, e.dataTransfer?.files);
       if (f) openRef.current(f);
-      else if (e.dataTransfer?.files.length) setError('Зураг биш файл байна. Зураг оруулна уу.');
+      else if (e.dataTransfer?.files.length) setError('Энэ файл зураг биш байна.');
     };
     window.addEventListener('paste', paste);
     window.addEventListener('dragover', over);
@@ -115,12 +120,14 @@ export default function PhotoPicker({name, photo, frame, wait, onSave, onClose}:
 
   if (img && allowed)
     return (
-      <Sheet title="Зургаа тааруулах" sub={touch ? 'Чирж байрлуулаад, хоёр хуруугаар эсвэл доорх гулсуулагчаар томруулна.' : 'Чирж байрлуулаад, хулганы дугуйгаар эсвэл гулсуулагчаар томруулна.'} onClose={onClose}>
+      <Sheet title="Зургаа тааруулах" sub={touch ? 'Чирж байрлуулна. Хоёр хуруугаар томруулна.' : 'Чирж байрлуулна. Хулганы дугуйгаар томруулна.'} onClose={onClose}>
         <Editor key={img.src} img={img} busy={busy} error={error} quiet={!!wait} note={said === 'wait' && wait ? wait : ''} onBack={() => setImg(null)} onSave={(url) => save(url)} />
       </Sheet>
     );
 
   const unchanged = choice === (photo ?? null);
+  // The season's: while they can be earned, and those that are theirs.
+  const drawn = Object.entries(AVATARS).filter(([id, a]) => a.earn && (offered(a, earned?.open ?? new Set()) || photo === avatarId(id)));
   const note = (said === 'same' && unchanged ? SAME : '') || (said === 'wait' && wait) || '';
   return (
     <Sheet title="Зураг солих" sub={allowed ? 'Өөрийн зураг, нэрийн үсэг эсвэл бэлэн дүрсээс сонгоно.' : undefined} onClose={onClose}>
@@ -145,7 +152,7 @@ export default function PhotoPicker({name, photo, frame, wait, onSave, onClose}:
           {input(cameraRef, 'user')}
         </div>
       ) : (
-        <p className="mt-4 rounded-xl bg-neutral-800/60 px-3 py-2.5 text-sm text-neutral-300">Багш өөрийн зураг тавихыг хаасан байна. Доорх дүрснүүдээс сонгоорой.</p>
+        <p className="mt-4 rounded-xl bg-neutral-800/60 px-3 py-2.5 text-sm text-neutral-300">Одоохондоо өөрийн зураг тавихгүй. Дүрсээс сонгоорой.</p>
       )}
       <p className="mt-5 text-sm font-medium text-neutral-300">Нэрийн үсэг</p>
       <p className="text-xs text-neutral-400">Нэрийнхээ эхний үсгийг дуртай өнгөөрөө.</p>
@@ -156,7 +163,7 @@ export default function PhotoPicker({name, photo, frame, wait, onSave, onClose}:
       </div>
       <p className="mt-5 text-sm font-medium text-neutral-300">Бэлэн дүрс</p>
       <div className="mt-2 grid grid-cols-6 gap-2">
-        {Object.entries(AVATARS).map(([id, a]) => {
+        {Object.entries(AVATARS).filter(([, a]) => !a.earn).map(([id, a]) => {
           const on = choice === avatarId(id);
           return (
             <button
@@ -173,6 +180,35 @@ export default function PhotoPicker({name, photo, frame, wait, onSave, onClose}:
           );
         })}
       </div>
+      {drawn.length > 0 && (
+        <>
+          <p className="mt-5 text-sm font-medium text-neutral-300">{season.name}</p>
+          <div className="mt-2 flex flex-wrap gap-3" role="group" aria-label={`${season.name}-ийн зураг`}>
+            {drawn.map(([id, a]) => {
+              const on = choice === avatarId(id);
+              const shut = !earned?.open.has(a.earn!.badge) && photo !== avatarId(id);
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => (shut ? setWhy(id) : (setChoice(avatarId(id)), setWhy(null)))}
+                  aria-label={`${a.name}${shut ? ' (түгжээтэй)' : ''}`}
+                  aria-pressed={on}
+                  className={`relative rounded-full transition-transform hover:scale-105 ${on ? 'ring-[3px] ring-blue-400 ring-offset-2 ring-offset-neutral-900' : ''}`}
+                >
+                  <Avatar name={name} photo={avatarId(id)} size={64} />
+                  {shut && (
+                    <span className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-neutral-800 text-neutral-200 ring-2 ring-neutral-900">
+                      <Lock size={13} />
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          {why && <Why earned={earned} what={`«${AVATARS[why].name}» зураг`} earn={AVATARS[why].earn!} />}
+        </>
+      )}
       {choice && (
         <button type="button" onClick={() => setChoice(null)} className="hit mt-4 flex items-center gap-2 rounded-full px-1 text-sm text-neutral-400 hover:text-neutral-200">
           <UserRound size={16} /> Зураггүй болгох

@@ -268,22 +268,39 @@
   .banner-glow-layer { animation: banner-pulse 7s ease-in-out infinite; }
 }
 
-/* A profile in its theme's colours (lib/themes, components/ProfileCard): one at the top (behind the picture) going into
-   the other at the bottom. The ring around the picture and the panels on the card take them too. */
+/* A profile in its theme's colours, ready or the student's own (lib/themes, lib/own, components/ProfileCard): one at the
+   top (behind the picture) going into the other at the bottom, deep on the dark look and pale on the light one, with a thin
+   edge in the colours themselves. The small greys on it are lighter than the page's (deeper on the light look), with a
+   little of the card's hue. The ring around the picture and the panels on the card take its colours too. */
 .profile-theme {
-  background: linear-gradient(180deg, var(--t1) 0%, var(--t1) 30%, var(--t2) 100%);
+  --card-1: var(--dark-1);
+  --card-2: var(--dark-2);
+  --card-3: var(--dark-3);
+  --color-neutral-300: color-mix(in oklab, #fff 88%, var(--card-2));
+  --color-neutral-400: color-mix(in oklab, #fff 80%, var(--card-2));
+  --color-neutral-500: color-mix(in oklab, #fff 72%, var(--card-2));
+  --color-blue-400: var(--color-blue-300);
+  --color-orange-400: #fdba74;
+  border: 2px solid transparent;
+  background:
+    linear-gradient(180deg, var(--card-1) 22%, var(--card-2) 60%, var(--card-3)) padding-box,
+    linear-gradient(165deg, var(--edge-1), var(--edge-2), var(--edge-3)) border-box;
 }
 :root[data-theme='light'] .profile-theme {
-  background: linear-gradient(180deg, var(--t1l) 0%, var(--t1l) 30%, var(--t2l) 100%);
+  --card-1: var(--light-1);
+  --card-2: var(--light-2);
+  --card-3: var(--light-3);
+  --color-neutral-300: color-mix(in oklab, #000 72%, var(--card-2));
+  --color-neutral-400: color-mix(in oklab, #000 64%, var(--card-2));
+  --color-neutral-500: color-mix(in oklab, #000 58%, var(--card-2));
+  --color-green-400: #14532d;
+  --color-orange-400: #7c2d12;
 }
 .profile-ring {
   background: var(--color-neutral-900);
 }
 .profile-theme .profile-ring {
-  background: var(--t1);
-}
-:root[data-theme='light'] .profile-theme .profile-ring {
-  background: var(--t1l);
+  background: var(--card-1);
 }
 .on-card {
   background: rgb(0 0 0 / 0.28);
@@ -344,7 +361,21 @@
 .pe-glow {
   filter: drop-shadow(0 0 3px currentColor);
 }
-:root[data-theme='light'] .pe-g {
+/* The season's two (lib/ayan): snow blown across, each bit's row as wide as the card, moved by its own width; and
+   fireworks, each going off in its place (still, with less motion, they stand open). */
+.pe-blow .pe-p {
+  top: var(--y);
+  left: 0 !important;
+  width: 100%;
+  height: auto;
+  transform: translateX(var(--l));
+}
+.pe-burst .pe-p {
+  top: var(--y);
+  height: auto;
+  transform: translate(-50%, -50%);
+}
+:root[data-theme='light'] :not(.pe-night) > .pe .pe-g {
   opacity: 0.9;
   filter: brightness(0.72) saturate(1.5);
 }
@@ -353,6 +384,8 @@
   .pe-rise .pe-p { animation: pe-rise var(--d) linear var(--dl) infinite; }
   .pe-twinkle .pe-g { animation: pe-twinkle var(--d) ease-in-out var(--dl) infinite; }
   .pe-shoot .pe-p { animation: pe-shoot var(--d) ease-in var(--dl) infinite; }
+  .pe-blow .pe-p { animation: pe-blow var(--d) linear var(--dl) infinite; }
+  .pe-burst .pe-g { animation: pe-burst var(--d) ease-out var(--dl) infinite; }
   .pe-sway .pe-g { animation: pe-sway 3.2s ease-in-out var(--dl) infinite; }
   .pe-spin .pe-g { animation: pe-spin 2.4s linear var(--dl) infinite; }
 }
@@ -374,6 +407,16 @@
   35% { transform: translate(220px, 80px); opacity: 0; }
   100% { transform: translate(220px, 80px); opacity: 0; }
 }
+@keyframes pe-blow {
+  from { transform: translate(-6%, -34px); }
+  to { transform: translate(106%, 40px); }
+}
+@keyframes pe-burst {
+  0% { transform: scale(0.08); opacity: 0; }
+  8% { opacity: 1; }
+  34% { transform: scale(1); opacity: 0.85; }
+  58%, 100% { transform: scale(1.12); opacity: 0; }
+}
 @keyframes pe-sway {
   0%, 100% { transform: translateX(-5px); }
   50% { transform: translateX(5px); }
@@ -388,6 +431,166 @@
 }
 :root[data-theme='light'] .accent-name {
   color: var(--accent-light);
+}
+/* In two colours, the letters painted from one to the other (lib/own). */
+.accent-two {
+  --accents-now: var(--accents);
+  background-image: linear-gradient(95deg, var(--accents-now));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  color: transparent;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* A season's colours go back and forth along the name, on the profile's own card. */
+  [data-profile-theme] .accent-live {
+    background-size: 260% 100%;
+    animation: accent-flow 5s ease-in-out infinite alternate;
+  }
+}
+@keyframes accent-flow {
+  to { background-position: 100% 0; }
+}
+/* The season (components/Ayan, Gift): a gift waiting shakes now and then; new points fill the line from where it was. */
+@media (prefers-reduced-motion: no-preference) {
+  .gift-live {
+    transform-origin: 50% 90%;
+    animation: gift-live 3.4s ease-in-out infinite;
+  }
+  .ayan-fill {
+    animation: ayan-fill 900ms cubic-bezier(0.22, 1, 0.36, 1) 300ms backwards;
+  }
+  .ayan-art {
+    animation: ayan-art 220ms ease-out;
+  }
+  /* The newest light between two friends goes on (components/Pal). */
+  .pal-lit > * {
+    animation: pal-lit 420ms cubic-bezier(0.34, 1.56, 0.64, 1) 300ms backwards;
+  }
+  /* A number card turned over. */
+  .number-in {
+    animation: number-in 360ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+}
+@keyframes gift-live {
+  0%, 60%, 100% { transform: rotate(0); }
+  66% { transform: rotate(-8deg); }
+  72% { transform: rotate(8deg) scale(1.05); }
+  78% { transform: rotate(-6deg) scale(1.05); }
+  84% { transform: rotate(5deg); }
+  91% { transform: rotate(-2deg); }
+}
+@keyframes ayan-art {
+  from { opacity: 0; }
+}
+@keyframes pal-lit {
+  from { opacity: 0; scale: 0.6; }
+}
+@keyframes number-in {
+  from { transform: perspective(600px) rotateY(-88deg); }
+}
+@keyframes ayan-fill {
+  from { transform: translateX(var(--from)); }
+}
+:root[data-theme='light'] .accent-two {
+  --accents-now: var(--accents-light);
+}
+.accent-two::selection,
+.accent-two ::selection {
+  color: Highlighttext;
+  background: Highlight;
+}
+.accent-emoji {
+  color: #000;
+}
+@media print, (forced-colors: active) {
+  .accent-two {
+    background: none;
+    color: inherit;
+  }
+}
+/* A long sheet (components/Sheet `stay`): what is being changed keeps to its top, the buttons to its bottom (over the
+   sheet's own padding), what goes by under them cut. Where they would leave too little between them (very big text: a
+   narrow sheet counted in letters; a phone on its side) they go by with the rest. */
+.sheet-stay {
+  container: sheet / inline-size;
+}
+.sheet-top {
+  margin-inline: -1.25rem;
+  padding: 0.25rem 1.25rem 0.625rem;
+}
+.sheet-foot {
+  --foot: max(1.25rem, env(safe-area-inset-bottom));
+  margin: 1rem -1.25rem calc(-1 * var(--foot));
+  padding: 0.75rem 1.25rem var(--foot);
+  border-top: 1px solid var(--color-neutral-800);
+}
+@container sheet (min-width: 17rem) {
+  .sheet-foot {
+    position: sticky;
+    bottom: calc(-1 * var(--foot));
+    z-index: 10;
+    background: var(--color-neutral-900);
+  }
+  @media (min-height: 30rem) {
+    .sheet-top {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      background: var(--color-neutral-900);
+    }
+  }
+}
+/* A colour's slider (components/ColorMaker): its track shows what it goes through, its handle the colour it is on. */
+.color-range {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 2.75rem;
+  background: transparent;
+  cursor: pointer;
+  touch-action: pan-y;
+  forced-color-adjust: none;
+}
+.color-range::-webkit-slider-runnable-track {
+  height: 0.875rem;
+  border-radius: 999px;
+  background: var(--track);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+}
+.color-range::-moz-range-track {
+  height: 0.875rem;
+  border-radius: 999px;
+  background: var(--track);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.16);
+}
+.color-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 1.75rem;
+  height: 1.75rem;
+  margin-top: -0.4375rem;
+  border: 3px solid #fff;
+  border-radius: 999px;
+  background: var(--thumb);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.4), 0 1px 4px rgb(0 0 0 / 0.4);
+}
+.color-range::-moz-range-thumb {
+  box-sizing: border-box;
+  width: 1.75rem;
+  height: 1.75rem;
+  border: 3px solid #fff;
+  border-radius: 999px;
+  background: var(--thumb);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.4), 0 1px 4px rgb(0 0 0 / 0.4);
+}
+.color-range:focus-visible {
+  outline: none;
+}
+.color-range:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 3px var(--color-blue-500), 0 0 0 5px var(--color-neutral-900);
+}
+.color-range:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 3px var(--color-blue-500), 0 0 0 5px var(--color-neutral-900);
 }
 /* Its swatch in the picker, the same as the name will be. */
 .accent-swatch {

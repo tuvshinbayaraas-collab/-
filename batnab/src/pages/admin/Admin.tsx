@@ -9,6 +9,7 @@ import {useSession} from '../../lib/session';
 import {ClassBar, forClass} from './Classes';
 import {useAdminData} from './data';
 import {useClassWorkFix} from './classWork';
+import {NewDevice} from './SignIns';
 import Loading from '../../components/Loading';
 import {kickOnOpen} from '../../lib/pushKick';
 
@@ -49,17 +50,18 @@ const TopicEditor = lazy(PARTS.topic);
 const Report = lazy(PARTS.report);
 const fetchPart = (id: keyof typeof PARTS) => void PARTS[id]().catch(() => {});
 
+// (In the order they are used: on a phone the first five are in sight.)
 const TABS = [
   {id: 'overview', label: 'Анализ', icon: BarChart3},
-  {id: 'exams', label: 'Шалгалт', icon: CalendarClock},
+  {id: 'tasks', label: 'Даалгавар', icon: ClipboardList},
+  {id: 'questions', label: 'Асуулт', icon: MessageCircleQuestion},
   {id: 'students', label: 'Сурагчид', icon: Users},
   {id: 'topics', label: 'Сэдэв', icon: BookOpen},
   {id: 'bank', label: 'Бодлого', icon: Library},
+  {id: 'exams', label: 'Шалгалт', icon: CalendarClock},
   {id: 'video', label: 'Видео', icon: PlayCircle},
   {id: 'lessons', label: 'Хичээл', icon: Footprints},
   {id: 'code', label: 'C++', icon: Code2},
-  {id: 'tasks', label: 'Даалгавар', icon: ClipboardList},
-  {id: 'questions', label: 'Асуулт', icon: MessageCircleQuestion},
   {id: 'keys', label: 'Түлхүүр', icon: KeyRound},
   {id: 'agent', label: 'Agent', icon: Bot},
   {id: 'settings', label: 'Тохиргоо', icon: Settings2},
@@ -108,6 +110,7 @@ export default function Admin({student, topic, report}: {student?: string; topic
           </Link>
         )}
       </div>
+      <NewDevice />
       <div className="print:hidden">{all && <ClassBar data={all} picked={picked} />}</div>
       <nav ref={nav} className="relative -mx-4 mt-3 flex overflow-x-auto border-b border-neutral-800 px-4 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:gap-x-1 sm:px-0 print:hidden">
         {TABS.map((t) => {

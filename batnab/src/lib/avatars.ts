@@ -1,6 +1,7 @@
 // Ready-made pictures for students who don't want to put up a photo. Kept in the photo field as "avatar:<id>".
 // Or the first letter of their name (what everyone starts with) in a colour of their own: "letter:<id>".
-export const AVATARS: Record<string, {emoji: string; bg: string; name: string}> = {
+// (`art`: a drawn one, of the winter season, lib/ayan; its picture comes with components/AvatarArt, only where one is shown.)
+export const AVATARS: Record<string, {emoji: string; bg: string; name: string; art?: true; earn?: {badge: string; season: true; hint: string}}> = {
   horse: {emoji: '🐎', bg: '#fde68a', name: 'Морь'},
   eagle: {emoji: '🦅', bg: '#bfdbfe', name: 'Бүргэд'},
   wolf: {emoji: '🐺', bg: '#c7d2fe', name: 'Чоно'},
@@ -19,6 +20,9 @@ export const AVATARS: Record<string, {emoji: string; bg: string; name: string}> 
   robot: {emoji: '🤖', bg: '#cbd5e1', name: 'Робот'},
   rocket: {emoji: '🚀', bg: '#bae6fd', name: 'Пуужин'},
   ball: {emoji: '⚽', bg: '#99f6e4', name: 'Бөмбөг'},
+  reindeer: {emoji: '🦌', bg: 'linear-gradient(#1b2a6b, #6f7fd0)', name: 'Reindeer', art: true, earn: {badge: 'w26n4', season: true, hint: 'Winter Pass, level 4'}},
+  icehorse: {emoji: '🐎', bg: 'linear-gradient(#071033, #1d6f8f)', name: 'Ice Horse', art: true, earn: {badge: 'w26n12', season: true, hint: 'Winter Pass, level 12'}},
+  snowleopard: {emoji: '🐆', bg: 'linear-gradient(#4a4aa0, #ffb087)', name: 'Snow Leopard', art: true, earn: {badge: 'w26n20', season: true, hint: 'Winter Pass, level 20'}},
 };
 
 export const avatarId = (id: string) => `avatar:${id}`;

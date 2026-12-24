@@ -1,4 +1,4 @@
-import {Award, ChevronDown} from 'lucide-react';
+import {Award, ChevronDown, ChevronRight} from 'lucide-react';
 import {useEffect, useMemo, useState} from 'react';
 import {useMyQuestions} from '../lib/classroom';
 import {useStats as useWordStats} from '../lib/english';
@@ -8,10 +8,16 @@ import {useHistory} from '../lib/history';
 import {useMedals} from '../lib/medals';
 import {useLive} from '../lib/live';
 import {useMyResults, type Result} from '../lib/results';
-import {badges, MEDAL_BADGES, useStats, type BadgeFacts} from '../lib/stats';
+import {openedKeys, waitingKeys} from '../lib/ayan';
+import {badges, MEDAL_BADGES, nextBadge, useStats, type BadgeFacts} from '../lib/stats';
+import {BANNERS} from '../lib/banners';
+import {FRAMES} from '../lib/frames';
+import {EFFECTS, THEMES} from '../lib/themes';
+import {Link} from '../lib/router';
 import {readKey, useMarks, useProgress, useTopics, verdict} from '../lib/topics';
 import {testInfo} from '../tests';
 import {isPerfect} from './Perfect';
+import Track from './Track';
 
 /** What a student's badges are worked out from (their own data, or any student's for the teacher). */
 export function useBadgeFacts(uid: string | undefined, results: Result[] | null, keys: Record<string, string | null | undefined>): BadgeFacts | null {
@@ -67,6 +73,8 @@ export function useBadgeFacts(uid: string | undefined, results: Result[] | null,
     essays: {w50: essays.w50?.status === 'ok', w250: essays.w250?.status === 'ok', w1000: essays.w1000?.status === 'ok'},
     wordMedals: (medals ?? []).filter((m) => m.english).length,
     wordGold: (medals ?? []).some((m) => m.english && m.place === 1),
+    season: openedKeys(stats.ayan),
+    waiting: waitingKeys(stats.ayan),
   };
 }
 
@@ -74,9 +82,10 @@ export function useBadgeFacts(uid: string | undefined, results: Result[] | null,
  * The signed-in student's badges, as ids: `all` every one earned (shown, and published on their profile), `open` the
  * ones that count for a title or for opening a frame or banner — «medal» only once a medal (a test's, a game's or an
  * English season's) is awarded to them, the English season ones once such a medal is, as the rules check that (a
- * finished week's medal can show before the teacher's page has awarded it). Null while loading.
+ * finished week's medal can show before the teacher's page has awarded it) — and the gifts of a season opened (lib/ayan;
+ * `waiting`: those that could be). Null while loading.
  */
-export function useEarned(uid: string | undefined): {all: string[]; open: Set<string>} | null {
+export function useEarned(uid: string | undefined): {all: string[]; open: Set<string>; waiting: Set<string>} | null {
   const results = useMyResults();
   const keys = useKeys(results ? results.map((r) => r.test) : []);
   const facts = useBadgeFacts(uid, results, keys);
@@ -91,19 +100,84 @@ export function useEarned(uid: string | undefined): {all: string[]; open: Set<st
         .flatMap((b) => (b.earned ? [b.id] : []))
         .join(',')
     : null;
+  const season = facts?.season.join(',') ?? '';
+  const waiting = facts?.waiting.join(',') ?? '';
   return useMemo(() => {
     if (sig === null || loading) return null;
     const all = sig ? sig.split(',') : [];
     const given = {any, english};
-    return {all, open: new Set(all.filter((id) => !(id in MEDAL_BADGES) || given[MEDAL_BADGES[id as keyof typeof MEDAL_BADGES]]))};
-  }, [sig, loading, any, english]);
+    return {all, open: new Set([...all.filter((id) => !(id in MEDAL_BADGES) || given[MEDAL_BADGES[id as keyof typeof MEDAL_BADGES]]), ...(season ? season.split(',') : [])]), waiting: new Set(waiting ? waiting.split(',') : [])};
+  }, [sig, loading, any, english, season, waiting]);
 }
 
 const OPEN_KEY = 'batnab.badges.open';
 const PREVIEW = 4;
 
-/** The badges, folded by default (the earned ones peek out): earned ones in colour, the rest grey with what it takes. */
-export function BadgeGrid({facts, title = 'Амжилтууд'}: {facts: BadgeFacts; title?: string}) {
+/** What a badge opens besides its title, in words: «Flame frame, Flame banner, Embers effect». */
+const opens = (id: string) =>
+  (
+    [
+      [FRAMES, 'frame'],
+      [BANNERS, 'banner'],
+      [THEMES, 'картын өнгө'],
+      [EFFECTS, 'effect'],
+    ] as [readonly {name: string; earn?: {badge?: string}}[], string][]
+  )
+    .flatMap(([list, kind]) => list.flatMap((x) => (x.earn?.badge === id ? [`${x.name} ${kind}`] : [])))
+    .join(', ');
+
+/** Where a badge is worked for (the tests otherwise, on the home page). */
+const WHERE: Record<string, string> = {
+  topic: '/topics',
+  topics5: '/topics',
+  master: '/topics',
+  streak3: '/daily',
+  streak7: '/daily',
+  streak30: '/daily',
+  fixer: '/mistakes',
+  curious: '/topics',
+  words50: '/english',
+  words250: '/english',
+  words1000: '/english',
+};
+
+/** The badge to go for next: its sign, how far it is, how it is earned and what it opens; a tap goes to where it is worked for. */
+function Next({facts, streak}: {facts: BadgeFacts; streak: number}) {
+  const b = nextBadge(facts, streak);
+  if (!b) return null;
+  const gift = opens(b.id);
+  return (
+    <Link href={WHERE[b.id] ?? '/'} className="flex items-center gap-3 rounded-t-2xl border-b border-neutral-800 p-5 hover:bg-neutral-800/40" data-next-badge={b.id}>
+      {/* (With large text the words go under the sign.) */}
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-neutral-800 text-2xl" aria-hidden>
+          {b.icon}
+        </span>
+        <div className="min-w-[min(100%,10rem)] flex-1">
+          <p className="text-xs font-medium text-neutral-400">Дараагийн амжилт</p>
+          <p className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <span className="font-semibold">{b.name}</span>
+            {b.need > 1 && (
+              <span className="text-sm font-semibold tabular-nums">
+                {b.now}/{b.need}
+              </span>
+            )}
+          </p>
+          {b.need > 1 && <Track value={b.now} total={b.need} label={b.name} className="mt-1.5 block w-full" />}
+          <p className="mt-1.5 text-sm text-neutral-300">{b.hint}</p>
+          {gift && <p className="mt-0.5 text-sm text-neutral-400">Нээгдэх нь: {gift}</p>}
+        </div>
+      </div>
+      <ChevronRight size={18} className="shrink-0 text-neutral-500" aria-hidden />
+    </Link>
+  );
+}
+
+/**
+ * The badges, folded by default (the earned ones peek out): earned ones in colour, the rest grey with what it takes. Given
+ * the `streak` going on (their own profile), the one to go for next is on top.
+ */
+export function BadgeGrid({facts, title = 'Амжилтууд', streak}: {facts: BadgeFacts; title?: string; streak?: number}) {
   const [open, setOpen] = useState(() => {
     try {
       return localStorage.getItem(OPEN_KEY) === '1';
@@ -123,10 +197,11 @@ export function BadgeGrid({facts, title = 'Амжилтууд'}: {facts: BadgeFa
   const earned = list.filter((b) => b.earned);
   return (
     <section className="rounded-2xl bg-neutral-900">
+      {streak !== undefined && <Next facts={facts} streak={streak} />}
       <h2>
         <button onClick={toggle} aria-expanded={open} className="flex w-full items-center gap-2 rounded-2xl p-5 text-left font-semibold hover:bg-neutral-800/40">
           <Award size={18} className="shrink-0 text-amber-300" />
-          <span className="flex-auto">
+          <span className="min-w-0 flex-auto [overflow-wrap:anywhere]">
             {title}{' '}
             <span className="text-sm font-normal text-neutral-500">
               {earned.length}/{list.length}

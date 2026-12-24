@@ -23,7 +23,7 @@ export default function GamePage({id}: {id: string}) {
     if (game) LOAD[game.id]().catch(() => {});
   }, [game]);
   const allowed = session.ready && !!session.user && (session.admin || (!!session.profile && !session.profile.disabled));
-  if (session.ready && !session.user) return <LockedNote text="Тоглоом тоглохын тулд нэвтэрнэ үү." />;
+  if (session.ready && !session.user) return <LockedNote />;
   if (session.ready && !allowed) return <InactiveNote blocked={!!session.profile?.disabled} />;
   if (!game)
     return (

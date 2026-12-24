@@ -6,9 +6,10 @@ import {useSheetMotion} from '../lib/sheetMotion';
 /**
  * A panel over the page: slides up from the bottom on a phone (and can be pulled back down by its top), grows a little
  * out of the middle on a wider screen. Escape, ✕ or the backdrop closes it, with the way out animated (lib/sheetMotion).
- * `ask`: asked before it closes (something written in it would be lost); false keeps it open.
+ * `ask`: asked before it closes (something written in it would be lost); false keeps it open. `stay`: a long one, whose
+ * `sheet-top` and `sheet-foot` stay in sight while the rest goes by (index.css; not with very big text or a low screen).
  */
-export default function Sheet({title, sub, onClose, children, wide, ask}: {title: string; sub?: string; onClose: () => void; children: ReactNode; wide?: boolean; ask?: () => boolean}) {
+export default function Sheet({title, sub, onClose, children, wide, ask, stay}: {title: string; sub?: string; onClose: () => void; children: ReactNode; wide?: boolean; ask?: () => boolean; stay?: boolean}) {
   const id = useId();
   const {panel, backdrop: shade, close, grab} = useSheetMotion(onClose, ask);
   const backdrop = useBackdrop(close);
@@ -27,7 +28,8 @@ export default function Sheet({title, sub, onClose, children, wide, ask}: {title
     return () => window.removeEventListener('keydown', key);
   }, [close]);
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby={id}>
+    // (m-0: a column's `space-y-*` around it would leave a strip of the page uncovered.)
+    <div className="fixed inset-0 z-50 m-0 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby={id}>
       <div ref={shade} className="backdrop-in absolute inset-0 bg-black/70" {...backdrop} />
       <div
         ref={panel}
@@ -48,7 +50,7 @@ export default function Sheet({title, sub, onClose, children, wide, ask}: {title
             </button>
           </div>
         </div>
-        <div className="mt-4">{children}</div>
+        <div className={stay ? 'sheet-stay mt-4' : 'mt-4'}>{children}</div>
       </div>
     </div>
   );

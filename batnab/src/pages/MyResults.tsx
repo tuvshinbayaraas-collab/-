@@ -42,7 +42,7 @@ export default function MyResults() {
     if (all) list.current?.querySelectorAll('a')[FIRST]?.focus();
   }, [all]);
 
-  if (session.ready && !session.user) return <LockedNote text="Дүнгээ харахын тулд нэвтэрнэ үү." />;
+  if (session.ready && !session.user) return <LockedNote />;
   if (session.ready && !session.profile) return <InactiveNote />;
 
   const graded = (results ?? []).map((r) => ({r, g: grade(r.answers, keys[r.test], testInfo(r.test)!.count)}));

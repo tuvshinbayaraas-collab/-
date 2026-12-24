@@ -94,7 +94,7 @@ function BoxesKey({answer, onAnswer}: {answer: string; onAnswer: (a: string) => 
       </span>
       {differs && (
         <span className="max-w-xs text-xs text-amber-300" data-boxes-differs>
-          Нүд бүрт нэг цифр эсвэл хасах тэмдэг багтана, тиймээс нүднүүд {layout} болж байна. Номынх өөр бол хариултаа засна уу.
+          Нүд бүрт нэг цифр эсвэл хасах тэмдэг багтана, тиймээс нүднүүд {layout} болж байна. Номынхоос өөр бол хариултаа засна.
         </span>
       )}
     </div>

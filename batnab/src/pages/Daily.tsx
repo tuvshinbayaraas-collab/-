@@ -1,7 +1,9 @@
-import {Flame} from 'lucide-react';
+import {ChevronDown, Flame} from 'lucide-react';
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {loadKatex} from '../components/katexLoad';
+import {AyanNote} from '../components/Ayan';
 import {ClassGoalNote} from '../components/ClassGoal';
+import NextUp from '../components/NextUp';
 import PageHeader from '../components/PageHeader';
 import Track from '../components/Track';
 import {InactiveNote, LockedNote} from '../components/Notices';
@@ -12,7 +14,7 @@ import {useKeys} from '../lib/keys';
 import {addMistakes, isDue, useMistakes} from '../lib/mistakes';
 import {Link} from '../lib/router';
 import {isStudent, useSession} from '../lib/session';
-import {dayKey, doneToday, liveStreak, practised, useStats} from '../lib/stats';
+import {dayKey, doneToday, liveStreak, nextRest, practised, rested, useStats} from '../lib/stats';
 import {forClassOf, problemNo, useProgress, useTopics, verdict} from '../lib/topics';
 import Loading from '../components/Loading';
 
@@ -51,7 +53,8 @@ function shuffle<T>(xs: T[], seed: string) {
 
 /**
  * /daily: five problems a day — first those due in the mistakes notebook, then topic problems not yet solved, then
- * solved ones again. Finishing them keeps the streak going.
+ * solved ones again. Finishing them keeps the streak going. Those done before this visit are folded away, so the next one
+ * is at the top; finished, what it earned and what to do next stand under the last one.
  */
 export default function Daily() {
   const session = useSession();
@@ -64,6 +67,9 @@ export default function Daily() {
   const day = dayKey();
   const [saved, setSaved] = useState<Saved | null>(null);
   const [best, setBest] = useState(false);
+  const [came, setCame] = useState<string[] | null>(null);
+  if (saved && !came) setCame(saved.done);
+  const [all, setAll] = useState(false);
 
   // Today's set, picked once (and kept on this device for the day).
   useEffect(() => {
@@ -122,12 +128,13 @@ export default function Daily() {
   }, [finished, session.live, stats, saved]);
 
   if (!session.ready) return <Loading />;
-  if (!session.user) return <LockedNote text="Өдрийн дасгал хийхийн тулд нэвтэрнэ үү." />;
-  if (!uid) return session.admin ? <p className="py-24 text-center text-neutral-400">Өдрийн дасгал сурагчдад зориулагдсан.</p> : <InactiveNote blocked={!!session.profile?.disabled} />;
+  if (!session.user) return <LockedNote />;
+  if (!uid) return session.admin ? <p className="py-24 text-center text-neutral-400">Энэ хуудас сурагчдынх.</p> : <InactiveNote blocked={!!session.profile?.disabled} />;
   const ready = !!saved && !!topics && !!mistakes && !!progress;
   const streak = liveStreak(stats);
   const total = saved?.items.length ?? 0;
   const doneCount = saved?.done.length ?? 0;
+  const before = came ? (saved?.items ?? []).filter((x) => came.includes(x)) : [];
   return (
     <div className="mx-auto max-w-3xl py-4">
       <PageHeader
@@ -135,7 +142,7 @@ export default function Daily() {
         side={
           <>
             {stats && (
-              <button type="button" onClick={() => setBest((v) => !v)} aria-expanded={best} aria-label={`Цуваа ${streak} өдөр. Дэлгэрэнгүй`} className="hit flex items-center gap-1 text-xl font-bold tabular-nums text-orange-300">
+              <button type="button" onClick={() => setBest((v) => !v)} aria-expanded={best} aria-label={`Streak ${streak} өдөр. Дэлгэрэнгүй`} className="hit flex items-center gap-1 text-xl font-bold tabular-nums text-orange-300">
                 <Flame size={20} /> {streak}
               </button>
             )}
@@ -148,28 +155,34 @@ export default function Daily() {
         }
       />
       {total > 0 && <Track value={doneCount} total={total} tone="orange" label="Өнөөдрийн дасгалын явц" />}
-      {best && stats && <p className="mt-2 text-sm text-neutral-300">Хамгийн их: {stats.best ?? 0} өдөр</p>}
-      {total > 0 && doneCount === 0 && <p className="type-sub mt-2">Өнөөдөр {total} бодлого. Дуусгавал цуваа нэмэгдэнэ.</p>}
+      {best && stats && (
+        <p className="mt-2 text-sm text-neutral-300">
+          Хамгийн урт нь {stats.best ?? 0} өдөр. Долоо хоногт нэг өдөр амарч болно{nextRest(stats) ? ` (дараагийнх ${nextRest(stats)!.slice(5).replace('-', '.')})` : ''}.
+        </p>
+      )}
+      {total > 0 && doneCount === 0 && <p className="type-sub mt-2">{rested(stats) ? 'Өчигдөр амарсан. ' : ''}Өнөөдөр {total} бодлого.</p>}
 
       {!ready ? (
         <Loading small what="Бодлогуудыг ачаалж байна…" />
       ) : !saved.items.length ? (
         <div className="card mt-4 py-8 text-center text-neutral-400">
-          Өнөөдөр дасгал алга. Сэдэв нээгдээгүй, алдааны дэвтэр хоосон.{' '}
+          Өнөөдөр дасгал алга.{' '}
           <Link href="/" className="hit text-blue-400 hover:underline">
             Тест өгөх
           </Link>
         </div>
       ) : (
         <>
-          {finished && (
-            <ResultCard perfect="exam" id={`daily-${uid}-${day}`} className="mt-4">
-              <p className="text-lg font-bold">Өнөөдрийн дасгал дууслаа. Маргааш дахиад ирээрэй.</p>
-              <ClassGoalNote uid={uid} cls={session.profile?.class} />
-            </ResultCard>
+          {before.length > 0 && (
+            <div className="mt-3 flex justify-end">
+              <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className="hit flex items-center gap-1 text-sm font-medium text-blue-400" data-answered>
+                Хийсэн {before.length} бодлого <ChevronDown size={16} className={`transition-transform ${all ? 'rotate-180' : ''}`} aria-hidden />
+              </button>
+            </div>
           )}
           <div className="mt-4 space-y-5">
             {saved.items.map((item, i) => {
+              if (!all && before.includes(item)) return null;
               const [kind, rest] = [item[0], item.slice(2)];
               if (kind === 'm') {
                 const m = find(rest);
@@ -191,9 +204,9 @@ export default function Daily() {
                     heading={label}
                     first={progress[tid]?.[pid]}
                     ask={label}
-                    onOutcome={(o) => {
+                    onOutcome={(o, now) => {
                       markDone(item);
-                      if (verdict(o.a, o.key, null) === false) addMistakes([{s: 'p', t: tid, q: pid}], mistakes).catch(() => {});
+                      if (verdict(o.a, o.key, null) === false) addMistakes([{s: 'p', t: tid, q: pid}], mistakes, !now).catch(() => {});
                     }}
                   />
                 </ol>
@@ -204,7 +217,18 @@ export default function Daily() {
               );
             })}
           </div>
-          {!finished && <ClassGoalNote uid={uid} cls={session.profile?.class} />}
+          {finished ? (
+            <div className="mt-4 space-y-3" data-daily-end>
+              <ResultCard perfect="exam" id={`daily-${uid}-${day}`}>
+                <p className="text-lg font-bold">Өнөөдрийнх дууслаа. Маргааш шинэ нь гарна.</p>
+                <ClassGoalNote uid={uid} cls={session.profile?.class} />
+                <AyanNote uid={uid} day />
+              </ResultCard>
+              <NextUp uid={uid} not="/daily" />
+            </div>
+          ) : (
+            <ClassGoalNote uid={uid} cls={session.profile?.class} />
+          )}
         </>
       )}
     </div>

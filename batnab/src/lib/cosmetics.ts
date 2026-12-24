@@ -9,15 +9,15 @@ import {EFFECTS, THEMES} from './themes';
 /** The key of what opens a frame or banner: a badge's id, or 'lead'. */
 const keyOf = (earn: {badge?: string; lead?: true} | undefined) => (earn ? (earn.lead ? 'lead' : (earn.badge ?? null)) : null);
 
-/** Every key that opens something. */
-export const UNLOCK_KEYS = [...new Set([...FRAMES, ...BANNERS, ...THEMES, ...EFFECTS].flatMap((x) => keyOf(x.earn) ?? []))];
+/** Every key that opens something. (Not a season's, lib/ayan: those are opened by hand, one by one, and seen then.) */
+export const UNLOCK_KEYS = [...new Set([...FRAMES, ...BANNERS, ...THEMES, ...EFFECTS].flatMap((x) => (x.earn && 'season' in x.earn ? [] : (keyOf(x.earn) ?? []))))];
 
-/** «Галт» хүрээ, «Галт» баннер…: what the keys open. */
+/** «Flame» frame, «Flame» banner…: what the keys open. */
 export const opened = (keys: string[]) => [
-  ...FRAMES.filter((f) => keys.includes(keyOf(f.earn) ?? '')).map((f) => `«${f.name}» хүрээ`),
-  ...BANNERS.filter((b) => keys.includes(keyOf(b.earn) ?? '')).map((b) => `«${b.name}» баннер`),
+  ...FRAMES.filter((f) => keys.includes(keyOf(f.earn) ?? '')).map((f) => `«${f.name}» frame`),
+  ...BANNERS.filter((b) => keys.includes(keyOf(b.earn) ?? '')).map((b) => `«${b.name}» banner`),
   ...THEMES.filter((t) => keys.includes(keyOf(t.earn) ?? '')).map((t) => `«${t.name}» өнгө`),
-  ...EFFECTS.filter((e) => keys.includes(keyOf(e.earn) ?? '')).map((e) => `«${e.name}» эффект`),
+  ...EFFECTS.filter((e) => keys.includes(keyOf(e.earn) ?? '')).map((e) => `«${e.name}» effect`),
 ];
 
 /** The keys open to a student: the badges earned (ids) that open something, and 'lead' for a class leader. */

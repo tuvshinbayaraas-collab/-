@@ -50,7 +50,7 @@ void loadKatex();
 export default function Live() {
   const session = useSession();
   if (!session.ready) return <Loading />;
-  if (!session.user) return <LockedNote text="Шууд тэмцээнд оролцохын тулд нэвтэрнэ үү." />;
+  if (!session.user) return <LockedNote />;
   if (session.admin) return <Host />;
   if (!session.profile || session.profile.disabled) return <InactiveNote blocked={!!session.profile?.disabled} />;
   return <Player uid={session.user.uid} name={publicName(session.profile)} classId={session.profile.class} />;
@@ -135,13 +135,13 @@ function Setup() {
           <Zap size={24} />
         </span>
         <div>
-          <h1 className="text-2xl font-bold">Шууд тэмцээн</h1>
-          <p className="text-sm text-neutral-400">Самбар дээр бодлогыг нэг нэгээр нь гаргаж, сурагчид утсаараа хариулна. Хурдан, зөв хариулсан нь илүү оноо авна.</p>
+          <h1 className="text-2xl font-bold">Live тэмцээн</h1>
+          <p className="text-sm text-neutral-400">Бодлого самбар дээр нэг нэгээр гарч, сурагчид утсаараа хариулна. Хурдан, зөв бол илүү оноотой.</p>
         </div>
       </header>
       {!usable.length ? (
         <p className="rounded-2xl bg-neutral-900 p-5 text-sm text-neutral-400">
-          Зөв хариулт нь оруулсан бодлоготой сэдэв алга. Тэмцээнд зөвхөн ийм бодлого орно.{' '}
+          Түлхүүртэй бодлоготой сэдэв алга.{' '}
           <Link href="/admin?tab=topics" className="text-blue-400 hover:underline">
             Сэдвүүд
           </Link>
@@ -194,7 +194,7 @@ function Setup() {
                   );
                 })}
               </div>
-              <p className="mt-1 text-xs text-neutral-500">Зөв хариулт нь тавигдсан бодлогууд. Дарж хасна, дахин дарж нэмнэ.</p>
+              <p className="mt-1 text-xs text-neutral-500">Дарж хасна, дахин дарж нэмнэ.</p>
             </div>
           )}
           <label className="block">
@@ -258,13 +258,13 @@ function Setup() {
                 </select>
               )}
             </div>
-            {teamMode !== 'none' && <p className="mt-1 text-xs text-neutral-500">{teamMode === 'class' ? 'Анги бүр нэг баг.' : 'Нэгдэх дарааллаар тэнцүү хуваана.'} Багийн оноо гишүүдийнхээ дундаж оноо байна. Тиймээс цөөн хүнтэй баг хохирохгүй.</p>}
+            {teamMode !== 'none' && <p className="mt-1 text-xs text-neutral-500">{teamMode === 'class' ? 'Анги бүр нэг баг.' : 'Нэгдэх дарааллаар тэнцүү хуваана.'} Багийн оноо нь гишүүдийнх нь дундаж.</p>}
           </div>
           {error && <p className="text-sm text-red-400">{error}</p>}
           <ReadyButton onClick={() => void start()} busy={busy} missing={t ? !pids.length && 'Ядаж нэг бодлого сонгоорой.' : 'Сэдвээ сонгоорой.'} className="flex items-center gap-2 rounded-full bg-pink-500 px-6 py-2.5 font-semibold text-black hover:bg-pink-400 disabled:opacity-50">
             <Zap size={18} /> Тэмцээн нээх
           </ReadyButton>
-          <p className="text-xs text-neutral-500">Нээхэд сурагчдын нүүр хуудсанд тэмцээн гарч, тэд нэгдэнэ. Бүгд нэгдсэний дараа «Эхлэх» дарна.</p>
+          <p className="text-xs text-neutral-500">Нээхэд сурагчдын нүүр хуудсанд гарна. Бүгд нэгдэхээр «Эхлэх» дарна.</p>
         </section>
       )}
     </div>
@@ -311,7 +311,7 @@ function Board({quiz}: {quiz: LiveQuiz}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quiz.state, quiz.cur, over, answered, players.length]);
 
-  const next = () => (t ? run(() => openQuestion(t, quiz, quiz.state === 'lobby' ? 0 : quiz.cur + 1)) : setError('Сэдэв олдсонгүй. Устгагдсан байх.'));
+  const next = () => (t ? run(() => openQuestion(t, quiz, quiz.state === 'lobby' ? 0 : quiz.cur + 1)) : setError('Сэдэв устсан байна.'));
   const last = quiz.cur + 1 >= quiz.pids.length;
   const ranked = ranking(players, scores);
   const teamRanks = teamRanking(players, scores, quiz.teams);
@@ -352,7 +352,7 @@ function Board({quiz}: {quiz: LiveQuiz}) {
       {quiz.state === 'lobby' && (
         <section className="rounded-3xl bg-neutral-900 p-6 text-center sm:p-10">
           <p className="text-lg text-neutral-300">Сурагчид сайтад нэвтрээд нүүр хуудасны</p>
-          <p className="mt-1 text-3xl font-extrabold text-pink-300 sm:text-4xl">«Шууд тэмцээн»</p>
+          <p className="mt-1 text-3xl font-extrabold text-pink-300 sm:text-4xl">«Live тэмцээн»</p>
           <p className="mt-1 text-lg text-neutral-300">дээр дарж нэгдээрэй.</p>
           <p className="mt-6 text-5xl font-extrabold tabular-nums">{players.length}</p>
           <p className="text-neutral-400">нэгдсэн</p>
@@ -600,8 +600,8 @@ function Player({uid, name, classId}: {uid: string; name: string; classId?: stri
   // Not for this class, or left open and forgotten (and not joined): nothing to join.
   if (!quiz || !forClass(quiz.classes, classId) || (!me && !liveOn(quiz, now)))
     return (
-      <CenterNote icon={<Zap size={36} />} title="Одоогоор шууд тэмцээн алга">
-        <p>Багш тэмцээн нээхэд энд болон нүүр хуудсанд гарна.</p>
+      <CenterNote icon={<Zap size={36} />} title="Одоогоор live тэмцээн алга">
+        <p>Багш нээхээр энд гарна.</p>
       </CenterNote>
     );
   const ranked = ranking(players, scores);
@@ -615,7 +615,7 @@ function Player({uid, name, classId}: {uid: string; name: string; classId?: stri
   const teamPlace = me?.team ? teamRanks.find((x) => x.id === me.team)?.place : undefined;
   const teamLine = team && teamPlace ? (
     <p className="mt-1 text-neutral-300">
-      Таны баг <b>{team.name}</b>: {teamPlace}-р байр ({teamRanks.length} багаас)
+      Миний баг <b>{team.name}</b>: {teamPlace}-р байр ({teamRanks.length} багаас)
     </p>
   ) : null;
 
@@ -625,7 +625,7 @@ function Player({uid, name, classId}: {uid: string; name: string; classId?: stri
     try {
       await joinLive(name);
     } catch (e) {
-      setError(/permission/i.test((e as Error).message) ? 'Нэгдэж чадсангүй. Тэмцээн дууссан байх.' : (e as Error).message);
+      setError(/permission/i.test((e as Error).message) ? 'Нэгдэж чадсангүй. Тэмцээн дууссан байна.' : (e as Error).message);
     } finally {
       setJoining(false);
     }
@@ -652,10 +652,10 @@ function Player({uid, name, classId}: {uid: string; name: string; classId?: stri
         <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-pink-500/15 text-pink-300">
           <Zap size={32} />
         </span>
-        <h1 className="mt-4 text-2xl font-bold">Шууд тэмцээн</h1>
+        <h1 className="mt-4 text-2xl font-bold">Live тэмцээн</h1>
         <p className="mt-1 text-neutral-300">{quiz.title}</p>
         <p className="mt-4 text-sm text-neutral-400">
-          Таныг бусад <b className="text-neutral-200">{name}</b> гэж харна. {players.length} хүн нэгдсэн.
+          Бусад чамайг <b className="text-neutral-200">{name}</b> гэж харна. {players.length} хүн нэгдсэн.
         </p>
         <button onClick={join} disabled={joining} className="mt-6 inline-flex items-center gap-2 rounded-full bg-pink-500 px-8 py-3 text-lg font-bold text-black hover:bg-pink-400 disabled:opacity-50">
           <Zap size={20} /> Нэгдэх
@@ -720,7 +720,7 @@ function Player({uid, name, classId}: {uid: string; name: string; classId?: stri
               onSubmit={(e: FormEvent) => {
                 e.preventDefault();
                 if (typed.trim()) void answer(normalize(typed));
-                else setError('Хариугаа бичнэ үү.');
+                else setError('Хариугаа бичээрэй.');
               }}
               className="flex gap-2"
             >
@@ -750,7 +750,7 @@ function Player({uid, name, classId}: {uid: string; name: string; classId?: stri
           )}
           {place > 0 && (
             <p className="mt-3 text-neutral-300">
-              Та одоо <b>{place}-р</b> байранд ({players.length} хүнээс)
+              Чи одоо <b>{place}-р</b> байранд ({players.length} хүнээс)
             </p>
           )}
           {teamLine}

@@ -78,7 +78,7 @@ export default function ClassPolls({uid, classId}: {uid: string; classId?: strin
       {!folded && (
         <>
       {making && <NewPoll cls={classId!} slot={freeSlot(mine)} onClose={() => setMaking(false)} />}
-      {lead && !shown.length && !making && <p className="mt-1.5 text-sm text-neutral-400">Ангийнхнаасаа асуух зүйл байна уу? Асуулга гаргаад санал аваарай.</p>}
+      {lead && !shown.length && !making && <p className="mt-1.5 text-sm text-neutral-400">Ангийнхнаасаа асуух юм байвал асуулга гаргаарай.</p>}
       {list.length > 0 && (
         <ul className="mt-2 divide-y divide-neutral-800">
           {list.map((p) => (
@@ -115,7 +115,7 @@ function NewPoll({cls, slot, onClose}: {cls: string; slot: string | null; onClos
   if (!slot)
     return (
       <div className="mt-3 flex items-start gap-2 border-t border-neutral-800 pt-3 text-sm text-neutral-300">
-        <span className="min-w-0 flex-1">Танд 3 асуулга байна. Шинийг гаргахын тулд нэгийг нь устгана уу.</span>
+        <span className="min-w-0 flex-1">3 асуулга гаргасан байна. Шинийг гаргах бол нэгийг нь устгаарай.</span>
         <button type="button" onClick={onClose} aria-label="Хаах" className="hit -m-1 rounded-full p-1 text-neutral-400 hover:bg-neutral-800">
           <X size={16} />
         </button>
@@ -129,7 +129,7 @@ function NewPoll({cls, slot, onClose}: {cls: string; slot: string | null; onClos
       await createClassPoll(cls, slot, {q, options: filled, multi});
       onClose();
     } catch (err) {
-      setError(/permission/i.test((err as Error).message) ? 'Илгээж чадсангүй. Хуудсаа дахин ачаалаад оролдоно уу.' : (err as Error).message);
+      setError(/permission/i.test((err as Error).message) ? 'Илгээж чадсангүй. Хуудсаа дахин ачаалаад үзээрэй.' : (err as Error).message);
       setBusy(false);
     }
   };
@@ -208,7 +208,7 @@ function Card({poll, uid, votes, onDeclined}: {poll: ClassPoll; uid: string; vot
   return (
     <li className="py-3 first:pt-1 last:pb-0">
       <FoldHead folded={folded} onFold={fold} q={poll.q} status={had ? 'Хариулсан' : poll.closed ? 'Хаагдсан' : 'Хариулаагүй'} done={!!had || poll.closed > 0}>
-        <span className={own ? 'font-semibold text-neutral-100' : 'font-normal'}>{own ? 'Таны асуулга' : 'Ангийн сурагч'}</span>
+        <span className={own ? 'font-semibold text-neutral-100' : 'font-normal'}>{own ? 'Миний асуулга' : 'Ангийн сурагч'}</span>
         <span className="font-normal">· {dayLabel(poll.at)}</span>
         {poll.multi && asking && !folded && <span className="font-normal">· хэдийг ч сонгож болно</span>}
         {poll.closed > 0 && !folded && (
@@ -253,7 +253,7 @@ function Card({poll, uid, votes, onDeclined}: {poll: ClassPoll; uid: string; vot
                 Хариулахгүй
               </button>
             )}
-            <span className="text-xs text-neutral-500">{voters ? `${voters} хүн хариулсан · ` : ''}Хариулсны дараа дүн нь харагдана.</span>
+            <span className="text-xs text-neutral-500">{voters ? `${voters} хүн хариулсан · ` : ''}Хариулбал дүн нь харагдана.</span>
           </div>
         </div>
       ) : (
@@ -266,7 +266,7 @@ function Card({poll, uid, votes, onDeclined}: {poll: ClassPoll; uid: string; vot
                 <li key={i} className="text-sm">
                   <div className="flex flex-wrap items-baseline gap-x-2">
                     <span className={`flex min-w-[8rem] flex-1 items-center gap-1 break-words ${counts[i] === top && top > 0 ? 'font-semibold' : ''}`}>
-                      {me && <Check size={14} className="shrink-0 text-blue-300" aria-label="Таны сонголт" />}
+                      {me && <Check size={14} className="shrink-0 text-blue-300" aria-label="Миний сонголт" />}
                       {o}
                     </span>
                     <span className="ml-auto shrink-0 tabular-nums text-neutral-400">
@@ -280,7 +280,7 @@ function Card({poll, uid, votes, onDeclined}: {poll: ClassPoll; uid: string; vot
               );
             })}
           </ul>
-          <p className="mt-1.5 text-xs text-neutral-500">{voters ? `${voters} хүн хариулсан` : 'Одоохондоо хариулсан хүн алга'}</p>
+          <p className="mt-1.5 text-xs text-neutral-500">{voters ? `${voters} хүн хариулсан` : 'Хариулсан хүн алга'}</p>
         </>
       )}
       {!folded && error && <p className="mt-1.5 text-sm text-red-400">{error}</p>}
@@ -292,7 +292,7 @@ function Card({poll, uid, votes, onDeclined}: {poll: ClassPoll; uid: string; vot
             </button>
           )}
           {own && !poll.closed && (
-            <button type="button" disabled={busy} onClick={() => confirm('Асуулгыг хаах уу? Хаасны дараа санал өгөх, өөрчлөх боломжгүй.') && act(() => closeClassPoll(poll))} className="hit flex items-center gap-1 rounded-full px-2.5 py-1 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
+            <button type="button" disabled={busy} onClick={() => confirm('Асуулгыг хаах уу? Дараа нь санал өгөх боломжгүй.') && act(() => closeClassPoll(poll))} className="hit flex items-center gap-1 rounded-full px-2.5 py-1 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
               <Lock size={13} /> Хаах
             </button>
           )}

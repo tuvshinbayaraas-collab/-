@@ -6,7 +6,7 @@ import PageHeader from '../components/PageHeader';
 import Track from '../components/Track';
 import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
-import {dueLeft, useTasks, type Task} from '../lib/tasks';
+import {dueLeft, useTasksSeen, type Task} from '../lib/tasks';
 import {clock, dayLabel, useNow} from '../lib/time';
 
 const FULL = 'batnab.tasks.full';
@@ -20,7 +20,7 @@ const DAY = 86_400_000;
 export default function Tasks() {
   const session = useSession();
   const now = useNow(60_000);
-  const tasks = useTasks(session.user?.uid, session.profile?.class);
+  const tasks = useTasksSeen(session.user?.uid, session.profile?.class);
   const [full, setFull] = useState(() => {
     try {
       return localStorage.getItem(FULL) === '1';
@@ -29,7 +29,7 @@ export default function Tasks() {
     }
   });
   if (!session.ready) return <Loading />;
-  if (!session.user) return <LockedNote text="Даалгавраа үзэхийн тулд нэвтэрнэ үү." />;
+  if (!session.user) return <LockedNote />;
   if (!session.admin && (!session.profile || session.profile.disabled)) return <InactiveNote blocked={!!session.profile?.disabled} />;
 
   const turn = () => {
@@ -73,14 +73,14 @@ export default function Tasks() {
       {!tasks ? (
         <Loading small what="Даалгавруудыг ачаалж байна…" />
       ) : !tasks.length ? (
-        <p className="card type-sub mt-4 text-center">Одоогоор даалгавар алга. Багш өгөхөд энд гарч ирнэ.</p>
+        <p className="card type-sub mt-4 text-center">Одоогоор даалгавар алга.</p>
       ) : (
         <div className="mt-3 space-y-7">
-          {todo.length > 0 ? list(todo) : <p className="card type-sub flex items-center gap-2"><CheckCircle2 size={18} className="shrink-0 text-green-400" /> {over.length ? 'Шинэ даалгавар алга.' : 'Бүх даалгавраа хийсэн байна.'}</p>}
+          {todo.length > 0 ? list(todo) : <p className="card type-sub flex items-center gap-2"><CheckCircle2 size={18} className="shrink-0 text-green-400" /> {over.length ? 'Шинэ даалгавар алга.' : 'Бүгдийг нь хийсэн байна.'}</p>}
           {over.length > 0 && (
             <section>
               <h2 className="type-section">Хугацаа нь өнгөрсөн</h2>
-              <p className="type-sub mb-1">Одоо хийвэл «Хоцорч хийсэн» гэж тэмдэглэгдэнэ.</p>
+              <p className="type-sub mb-1">Одоо хийвэл «Хоцорч хийсэн» гэж гарна.</p>
               {list(over)}
             </section>
           )}
@@ -107,10 +107,20 @@ function Row({t, now, full}: {t: Task; now: number; full: boolean}) {
   const left = t.done ? (t.late ? 'Хоцорч хийсэн' : full ? 'Хийсэн' : '') : t.over ? (full ? 'Хийгээгүй' : dayLabel(t.due)) : dueLeft(t.due, now);
   return (
     <li className="flex min-w-0">
-      <Link href={t.href} className="row min-w-0 flex-1 flex-wrap gap-y-1 px-1 hover:bg-neutral-900">
+      <Link href={t.href} className="row min-w-0 flex-1 px-1 hover:bg-neutral-900">
         <Icon size={18} className={`shrink-0 ${t.done ? 'text-green-400' : 'text-neutral-400'}`} aria-hidden />
-        <span className="max-w-full flex-1 basis-40">
-          <span className={`block font-semibold leading-snug break-words ${t.done ? 'text-neutral-300' : ''}`}>{t.title}</span>
+        <span className="min-w-0 flex-1">
+          {/* A short name has the rest beside it, a long one under it. */}
+          <span className="flex flex-wrap items-baseline gap-x-3">
+            <span className={`max-w-full flex-auto font-semibold leading-snug break-words ${t.done ? 'text-neutral-300' : ''}`}>{t.title}</span>
+            {!full && !t.done && t.count > 0 && (
+              <span className="type-sub shrink-0 tabular-nums">
+                {t.count}/{t.total}
+                <span className="sr-only"> бодсон</span>
+              </span>
+            )}
+            {left && <span className={`shrink-0 text-sm ${soon ? 'font-semibold text-amber-300' : t.over ? 'text-red-400' : 'text-neutral-300'}`}>{left}</span>}
+          </span>
           {full && (
             <>
               <span className="type-sub mt-0.5 block">
@@ -121,13 +131,6 @@ function Row({t, now, full}: {t: Task; now: number; full: boolean}) {
             </>
           )}
         </span>
-        {!full && !t.done && t.count > 0 && (
-          <span className="type-sub shrink-0 tabular-nums">
-            {t.count}/{t.total}
-            <span className="sr-only"> бодсон</span>
-          </span>
-        )}
-        {left && <span className={`shrink-0 text-sm ${soon ? 'font-semibold text-amber-300' : t.over ? 'text-red-400' : 'text-neutral-300'}`}>{left}</span>}
         <ChevronRight size={16} className="shrink-0 text-neutral-500" aria-hidden />
       </Link>
     </li>

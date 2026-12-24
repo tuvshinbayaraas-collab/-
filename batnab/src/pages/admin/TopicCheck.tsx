@@ -17,17 +17,6 @@ interface Entry {
 /** Problems whose answers a teacher checks: those without a key, and written answers (put another way than the key). */
 export const checked = (p: Problem, key?: string) => !key || p.kind === 'answer';
 
-/** How many answers wait for the teacher in this topic, among these students. */
-export function waitingIn(topic: Topic, students: Student[], progress: Record<string, Progress>, marks: Record<string, Marks>, keys: Record<string, string>) {
-  let n = 0;
-  for (const s of students)
-    for (const p of topic.problems) {
-      const a = progress[s.uid]?.[topic.id]?.[p.id];
-      if (a && verdict(a.a, keys[p.id], marks[s.uid]?.[topic.id]?.[p.id]) === null) n++;
-    }
-  return n;
-}
-
 /**
  * "Шалгах": the students' answers to the problems the teacher checks, the same answers together, so a whole group is
  * marked right or wrong at once (or one student, with a note). For an А–Д problem the right letter can simply be
@@ -67,7 +56,7 @@ export default function TopicCheck(props: {topic: Topic; students: Student[]; pr
         <p className="min-w-0 flex-1 text-sm text-neutral-300">
           {total ? (
             <>
-              <span className="font-semibold text-violet-200">{total} хариулт</span> таныг шалгахыг хүлээж байна. Ижил хариултууд нэг мөрөнд байгаа тул нэг дарахад бүгд шалгагдана.
+              <span className="font-semibold text-violet-200">{total} хариулт</span> шалгахыг хүлээж байна. Ижил хариултыг нэг дарж шалгана.
             </>
           ) : (
             'Шалгах хариулт алга.'
@@ -81,7 +70,7 @@ export default function TopicCheck(props: {topic: Topic; students: Student[]; pr
       {error && <p className="text-sm text-red-400">{error}</p>}
       {!list.length && (
         <p className="rounded-2xl bg-neutral-900 p-6 text-center text-sm text-neutral-400">
-          {all ? 'Сурагчид хариулт илгээгээгүй байна.' : 'Бүх хариултыг шалгасан. Зөв хариулт оруулаагүй бодлогын хариулт энд ирнэ.'}
+          {all ? 'Сурагчид хариулт илгээгээгүй байна.' : 'Бүгдийг шалгасан. Түлхүүргүй бодлогын хариулт энд ирнэ.'}
         </p>
       )}
       {list.map(({p, i, entries, waiting}) => (

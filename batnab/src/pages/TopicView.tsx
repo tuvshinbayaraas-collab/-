@@ -1,6 +1,9 @@
-import {ArrowDown, ArrowLeft, BookOpen, ChevronDown, ListChecks, Pencil, RotateCcw} from 'lucide-react';
+import {ArrowDown, ArrowLeft, BookOpen, ChevronDown, ListChecks, NotebookPen, Pencil, RotateCcw} from 'lucide-react';
 import {lazy, Suspense, useEffect, useRef, useState, type MouseEvent} from 'react';
+import {flushSync} from 'react-dom';
 import {loadKatex} from '../components/katexLoad';
+import {AyanNote} from '../components/Ayan';
+import NextUp from '../components/NextUp';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import {isPerfect, PerfectTitle, ResultCard} from '../components/Perfect';
 import {ProblemView, Rich, TopicPicture} from '../components/TopicParts';
@@ -17,7 +20,7 @@ import {forClass, useLive} from '../lib/live';
 import {useSession, type Profile} from '../lib/session';
 import {dueLeft} from '../lib/tasks';
 import {topicTimeKey, useTimeOn} from '../lib/timeOn';
-import {forClassOf, problemNo, readKey, useAllMarks, useAllProgress, useMarks, useProgress, useRounds, useTopics, verdict, type Problem, type Topic} from '../lib/topics';
+import {forClassOf, problemNo, readKey, useAllMarks, useAllProgress, useDone, useMarks, useProgress, useRounds, useTopics, verdict, type Problem, type Topic} from '../lib/topics';
 import Loading from '../components/Loading';
 import {useAllUsers} from '../lib/students';
 
@@ -35,6 +38,10 @@ type State = 'right' | 'wrong' | 'wait' | 'free' | 'todo';
  * each went, a tap goes to it. Every problem answered, the score; then the topic can be done again from the start
  * (time 2, 3…, kept apart: the first time is the one that counts), each time's score kept. The page's frame shows at
  * once, the title and the lesson with the topics, the map and the problems with the student's answers.
+ *
+ * Come back to a topic under way, and it goes on from there: the lesson and the problems answered before are folded away
+ * (not drawn, so their pictures aren't loaded either) and the next problem is on the first screen. The last problem
+ * answered, the score and what to do next stand right under the problems.
  */
 export default function TopicView({id}: {id: string}) {
   const session = useSession();
@@ -54,6 +61,7 @@ export default function TopicView({id}: {id: string}) {
   const list = useRef<HTMLOListElement>(null);
   const lesson = useRef<HTMLElement>(null);
   const work = useRef<HTMLDivElement>(null);
+  const end = useRef<HTMLDivElement>(null);
   // Бодоо in a corner while a student solves (not the teacher): if it is open to them, unless turned off (everywhere, or
   // on topics).
   const prefs = usePrefs();
@@ -77,6 +85,24 @@ export default function TopicView({id}: {id: string}) {
   const misses = useMisses(t0, missed);
   const focused = useRef<string | null>(null);
   const loaded = !!topics && !!progress && !!marks && (!uid || !!rounds) && (!missed || !!misses);
+  // The problems answered (this time) before this visit; the ones answered now stay in sight.
+  const [came, setCame] = useState<{time: number; done: string[]} | null>(null);
+  const saved = (current === 1 ? progress?.[id] : rounds?.[String(current)]) ?? {};
+  const had = uid && loaded && t0 ? t0.problems.filter((p) => saved[p.id]).map((p) => p.id) : null;
+  if (had && came?.time !== current) setCame({time: current, done: had});
+  const before = (came?.time === current && came.done) || [];
+  // Under way: those are folded, until opened (one from the map, or all of them).
+  const isUnderWay = (n: number) => n > 0 && n < (t0?.problems.length ?? 0);
+  const underWay = isUnderWay(before.length);
+  const [opened, setOpened] = useState<{time: number; all?: boolean; ids: string[]}>({time: 1, ids: []});
+  const out = opened.time === current ? opened : {time: current, ids: [] as string[]};
+  // The lesson of a topic under way is folded too: as this device last saw it, when the answers aren't here yet. Settled
+  // at first sight, then only by a tap: nothing folds by itself while it is being read.
+  const counts = useDone(uid, topics, progress);
+  const [reading, setReading] = useState<boolean | null>(null);
+  if (session.ready && t0 && reading === null) setReading(!isUnderWay(had?.length ?? counts?.[id] ?? 0));
+  const lessonShut = reading === false;
+  const isFolded = (pid: string) => underWay && !out.all && pid !== focus && before.includes(pid) && !out.ids.includes(pid);
   useEffect(() => {
     if (!loaded || !focus || focused.current === focus || !t0) return;
     const el = list.current?.children[(misses ? misses.shown.map((x) => x.stat.p) : t0.problems).findIndex((p) => p.id === focus)];
@@ -100,9 +126,16 @@ export default function TopicView({id}: {id: string}) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [uid, id, firstDone]);
+  // One of those folded turned out wrong (the teacher gave the right answer since): into the mistakes notebook, as a
+  // problem on screen puts itself there.
+  const missedBefore = current === 1 && mistakes && loaded ? before.filter((pid) => isFolded(pid) && typeof keys[pid] === 'string' && verdict(progress?.[id]?.[pid]?.a ?? '', keys[pid], marks?.[id]?.[pid]) === false).join(',') : '';
+  useEffect(() => {
+    if (missedBefore) addMistakes(missedBefore.split(',').map((q) => ({s: 'p' as const, t: id, q})), mistakes, true).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [missedBefore]);
 
   if (!session.ready) return <Loading />;
-  if (!session.user) return <LockedNote text="Сэдвийг үзэхийн тулд нэвтэрнэ үү." />;
+  if (!session.user) return <LockedNote />;
   if (!session.admin && (!session.profile || session.profile.disabled)) return <InactiveNote blocked={!!session.profile?.disabled} />;
 
   // The teacher came from the topic's results to show this problem to the class: back there, to the same problem.
@@ -182,7 +215,11 @@ export default function TopicView({id}: {id: string}) {
     setView(null);
     setTimeout(() => list.current?.scrollIntoView({behavior: 'smooth', block: 'start'}), 50);
   };
-  const jump = (i: number) => (list.current?.children[i] as HTMLElement | undefined)?.scrollIntoView({behavior: 'smooth', block: 'start'});
+  const jump = (i: number) => {
+    const pid = t.problems[i]?.id;
+    if (pid && isFolded(pid)) flushSync(() => setOpened({...out, ids: [...out.ids, pid]}));
+    (list.current?.children[i] as HTMLElement | undefined)?.scrollIntoView({behavior: 'smooth', block: 'start'});
+  };
   const map = !session.admin && total > 0;
   const task = student ? assignments?.find((a) => a.kind === 'topic' && a.ref === t.id && a.due > Date.now() && forClass(a.classes, session.profile?.class)) : undefined;
   // The next problem not answered this time, after the `i`-th one (then from the start): -1 when none is left.
@@ -196,6 +233,13 @@ export default function TopicView({id}: {id: string}) {
   // Every problem answered this time: the card says the score and offers the time again (while the teacher still has
   // answers to check the first time, the map does).
   const card = complete && !session.admin && (current > 1 || now.wait === 0);
+  // Finished on this visit: the card stands under the problems, where the last one was answered (once the right answers
+  // are in: one the teacher checks has none).
+  const finished = complete && !!uid && came?.time === current && before.length < total;
+  const settled = finished && t.problems.every((p) => p.id in keys);
+  const wrong = total - now.right - now.wait;
+  const folded = t.problems.filter((p) => isFolded(p.id)).length;
+  const foldable = underWay ? before.filter((pid) => pid !== focus).length : 0;
   const shown = misses ? misses.shown.map((x) => ({p: x.stat.p, i: x.i, miss: x})) : t.problems.map((p, i) => ({p, i, miss: null}));
 
   return (
@@ -208,16 +252,11 @@ export default function TopicView({id}: {id: string}) {
               {t.title}
               {!t.published && <span className="ml-2 inline-block rounded-full bg-amber-500/15 px-2 py-0.5 align-middle text-xs font-medium text-amber-300">Ноорог</span>}
             </h1>
-            {have && !session.admin && total > 0 && (
-              <span className="text-sm tabular-nums text-neutral-400">
-                {now.done}/{total} бодсон
-              </span>
-            )}
             {have && task && !complete && <span className={`text-sm font-medium ${task.due - Date.now() < 86_400_000 ? 'text-amber-300' : 'text-neutral-300'}`}>Даалгавар: {dueLeft(task.due, Date.now()).toLowerCase()}</span>}
           </div>
           {t.intro && <p className="mt-1 text-sm text-neutral-400">{t.intro}</p>}
           {/* The lesson stands above the problems: one tap past it, to the problem they are at. */}
-          {map && t.lesson.length > 0 && (
+          {map && t.lesson.length > 0 && !lessonShut && (
             <button type="button" onClick={() => (upNext < 0 ? work.current?.scrollIntoView({behavior: 'smooth', block: 'start'}) : jump(upNext))} className="btn btn-quiet press mt-3" data-to-problems>
               <ArrowDown size={17} /> {upNext >= 0 && now.done > 0 ? `Үргэлжлүүлэх: ${problemNo(t.problems, upNext)}-р бодлого` : 'Бодлого руу очих'}
             </button>
@@ -236,14 +275,19 @@ export default function TopicView({id}: {id: string}) {
 
         {t.lesson.length > 0 && !missed && (
           <section ref={lesson} className="mt-6 scroll-mt-20 rounded-2xl bg-neutral-900 p-4 sm:p-6">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-violet-300">
-              <BookOpen size={16} /> Хичээл
+            <h2 className="text-sm font-semibold text-violet-300">
+              <button type="button" onClick={() => setReading(lessonShut)} aria-expanded={!lessonShut} className="hit flex w-full items-center gap-2 text-left">
+                <BookOpen size={16} /> Хичээл
+                <ChevronDown size={18} className={`ml-auto shrink-0 text-neutral-500 transition-transform ${lessonShut ? '' : 'rotate-180'}`} aria-hidden />
+              </button>
             </h2>
-            <div className="mt-3 space-y-4">
-              {t.lesson.map((b, i) =>
-                b.t === 'text' ? <Rich key={i} text={b.text} className="text-[15px] text-neutral-100" /> : b.t === 'img' ? <TopicPicture key={i} tid={t.id} iid={b.img} className="w-full" /> : <VideoEmbed key={i} link={b.url} title="Видео хичээл" />,
-              )}
-            </div>
+            {!lessonShut && (
+              <div className="mt-3 space-y-4">
+                {t.lesson.map((b, i) =>
+                  b.t === 'text' ? <Rich key={i} text={b.text} className="text-[15px] text-neutral-100" /> : b.t === 'img' ? <TopicPicture key={i} tid={t.id} iid={b.img} className="w-full" /> : <VideoEmbed key={i} link={b.url} title="Видео хичээл" />,
+                )}
+              </div>
+            )}
           </section>
         )}
       </div>
@@ -281,7 +325,12 @@ export default function TopicView({id}: {id: string}) {
                 </h2>
                 {/* (How far, and the score: in the map.) Answers the teacher has yet to check, said here. */}
                 {!session.admin && now.wait > 0 && current === 1 && <span className="text-sm text-violet-300">{now.wait} нь багш шалгаж байна</span>}
-                {map && t.lesson.length > 0 && (
+                {foldable > 0 && (
+                  <button type="button" onClick={() => setOpened({...out, ids: [], all: folded > 0})} aria-expanded={!folded} className="hit ml-auto flex items-center gap-1 text-sm font-medium text-blue-400" data-answered>
+                    Бодсон {foldable} бодлого <ChevronDown size={16} className={`transition-transform ${folded ? '' : 'rotate-180'}`} aria-hidden />
+                  </button>
+                )}
+                {map && t.lesson.length > 0 && !lessonShut && (
                   <button type="button" onClick={() => lesson.current?.scrollIntoView({behavior: 'smooth', block: 'start'})} className="hit ml-auto text-sm font-medium text-blue-400 hover:underline">
                     Хичээл рүү буцах
                   </button>
@@ -290,7 +339,7 @@ export default function TopicView({id}: {id: string}) {
               {/* What becomes of the answer, said once (not under every problem) until the first one is in. */}
               {!session.admin && now.done === 0 && <p className="mt-1 text-xs text-neutral-500">{current === 1 ? 'Эхний хариулт багшид харагдана.' : `${current} дахь удаагийн хариулт хадгалагдана.`}</p>}
             </div>
-            {card && (
+            {card && !finished && (
               <ResultCard perfect={isPerfect(grade) ? 'test' : null} id={`topic-${t.id}-${current}`} className="mb-4">
                 {isPerfect(grade) && <PerfectTitle kind="test" />}
                 <p className="text-lg font-semibold">{current === 1 ? 'Бүх бодлогыг бодлоо!' : `${current} дахь удаагаа бүгдийг бодлоо!`}</p>
@@ -305,47 +354,77 @@ export default function TopicView({id}: {id: string}) {
               </ResultCard>
             )}
             <ol ref={list} className="space-y-4 [&>li]:scroll-mt-20">
-              {shown.map(({p, i, miss}) => (
-                <ProblemView
-                  key={`${current}/${p.id}`}
-                  tid={t.id}
-                  p={p}
-                  num={problemNo(t.problems, i)}
-                  first={mine[p.id]}
-                  mark={current === 1 ? marked[p.id] : undefined}
-                  round={current > 1 ? current : undefined}
-                  teacher={session.admin}
-                  quiet
-                  onNext={map && nextTodo(i) >= 0 ? () => jump(nextTodo(i)) : undefined}
-                  ask={`${t.title} · ${problemNo(t.problems, i)}-р бодлого`}
-                  note={
-                    miss && (
-                      <div className="mt-4 space-y-3 border-t border-neutral-800 pt-3">
-                        <StatHead x={miss.stat} />
-                        <StatBody x={miss.stat} keyed={misses?.keys[p.id]} asked={misses?.asked[p.id]} go={navigate} fold />
-                      </div>
-                    )
-                  }
-                  onOutcome={(o) => {
-                    setKeys((m) => (m[p.id] === o.key ? m : {...m, [p.id]: o.key}));
-                    // A wrong first answer goes into the mistakes notebook (once): wrong by the teacher's mark, else the key.
-                    if (current === 1 && !session.admin && mistakes && o.key !== null && verdict(o.a, o.key, marked[p.id]) === false) addMistakes([{s: 'p', t: t.id, q: p.id}], mistakes).catch(() => {});
-                  }}
-                  onTry={
-                    buddyOn
-                      ? (r) => {
-                          // `now` is from before this answer: the last problem answered ends this time at the topic.
-                          const end = !r.practice && now.done + 1 >= total ? {all: now.right + (r.ok ? 1 : 0) === total, wait: current === 1 && now.wait + (r.ok === null ? 1 : 0) > 0} : null;
-                          buddy.current?.tried(p.id, r.ok, r.practice, end, current > 1);
-                        }
-                      : undefined
-                  }
-                />
-              ))}
+              {shown.map(({p, i, miss}) =>
+                // (Hidden, not left out: the places in the list are counted by problem.)
+                isFolded(p.id) ? (
+                  <li key={`${current}/${p.id}`} hidden />
+                ) : (
+                  <ProblemView
+                    key={`${current}/${p.id}`}
+                    tid={t.id}
+                    p={p}
+                    num={problemNo(t.problems, i)}
+                    first={mine[p.id]}
+                    mark={current === 1 ? marked[p.id] : undefined}
+                    round={current > 1 ? current : undefined}
+                    teacher={session.admin}
+                    quiet
+                    onNext={map && nextTodo(i) >= 0 ? () => jump(nextTodo(i)) : settled ? () => end.current?.scrollIntoView({behavior: 'smooth', block: 'center'}) : undefined}
+                    nextLabel={settled ? 'Дүнгээ харах' : undefined}
+                    ask={`${t.title} · ${problemNo(t.problems, i)}-р бодлого`}
+                    note={
+                      miss && (
+                        <div className="mt-4 space-y-3 border-t border-neutral-800 pt-3">
+                          <StatHead x={miss.stat} />
+                          <StatBody x={miss.stat} keyed={misses?.keys[p.id]} asked={misses?.asked[p.id]} go={navigate} fold />
+                        </div>
+                      )
+                    }
+                    onOutcome={(o, now) => {
+                      setKeys((m) => (m[p.id] === o.key ? m : {...m, [p.id]: o.key}));
+                      // A wrong first answer goes into the mistakes notebook (once): wrong by the teacher's mark, else the key.
+                      if (current === 1 && !session.admin && mistakes && o.key !== null && verdict(o.a, o.key, marked[p.id]) === false) addMistakes([{s: 'p', t: t.id, q: p.id}], mistakes, !now).catch(() => {});
+                    }}
+                    onTry={
+                      buddyOn
+                        ? (r) => {
+                            // `now` is from before this answer: the last problem answered ends this time at the topic.
+                            const end = !r.practice && now.done + 1 >= total ? {all: now.right + (r.ok ? 1 : 0) === total, wait: current === 1 && now.wait + (r.ok === null ? 1 : 0) > 0} : null;
+                            buddy.current?.tried(p.id, r.ok, r.practice, end, current > 1);
+                          }
+                        : undefined
+                    }
+                  />
+                ),
+              )}
             </ol>
+            {settled && uid && (
+              <div ref={end} className="mt-4 space-y-3" data-topic-end>
+                <ResultCard perfect={isPerfect(grade) ? 'test' : null} id={`topic-${t.id}-${current}`}>
+                  {isPerfect(grade) && <PerfectTitle kind="test" />}
+                  <p className="text-lg font-semibold">{current === 1 ? 'Бүх бодлогыг бодлоо!' : `${current} дахь удаагаа бүгдийг бодлоо!`}</p>
+                  <p className="text-sm text-neutral-400">
+                    {current === 1 ? `${total} бодлогоос ${now.right} зөв.` : `Энэ удаа ${now.right}/${total} зөв. Дүнд эхний удаагийнх ${firstTime.right}/${total} орно.`}
+                    {current === 1 && now.wait > 0 && ` ${now.wait} нь багш шалгаж байна.`}
+                  </p>
+                  <div className="mt-4 flex flex-wrap gap-2.5">
+                    {current === 1 && wrong > 0 && (
+                      <Link href="/mistakes" className="btn btn-quiet press">
+                        <NotebookPen size={16} /> Алдсан {wrong} бодлогоо давтах
+                      </Link>
+                    )}
+                    <button type="button" onClick={restart} className="btn btn-quiet press">
+                      <RotateCcw size={15} /> Дахин эхнээс нь бодох
+                    </button>
+                  </div>
+                  {current === 1 && <AyanNote uid={uid} href={`/topics/${t.id}`} />}
+                </ResultCard>
+                <NextUp uid={uid} not={`/topics/${t.id}`} />
+              </div>
+            )}
           </section>
         )}
-        {!t.lesson.length && !t.problems.length && <p className="mt-8 rounded-2xl bg-neutral-900 p-6 text-center text-neutral-400">Энэ сэдэвт одоогоор агуулга алга.</p>}
+        {!t.lesson.length && !t.problems.length && <p className="mt-8 rounded-2xl bg-neutral-900 p-6 text-center text-neutral-400">Энэ сэдэв одоогоор хоосон.</p>}
       </div>
       {buddyOn && (
         <Suspense fallback={null}>

@@ -53,7 +53,7 @@ export default function VideoTab() {
   return (
     <div className="space-y-4" data-video-tab>
       <Intro>
-          Видеогоо YouTube-д «Жагсаалтад харагдахгүй» (Unlisted) байдлаар эсвэл Google Drive, Facebook-т хуулаад холбоосыг нь энд тавина. Хавтсаа «Нийтлэх» бол сурагчид цэсний «Видео»-оос үзнэ.
+          Видеогоо YouTube-д Unlisted болгож, эсвэл Google Drive, Facebook-т хуулаад линкийг нь тавина. Нийтэлсэн хавтас «Видео»-д гарна.
       </Intro>
       {at && !folder ? (
         <p className="rounded-2xl bg-neutral-900 p-6 text-center text-sm text-neutral-400">
@@ -284,8 +284,8 @@ function VideoForm({v, onSave, onCancel}: {v?: Video; onSave: (d: VideoDraft) =>
         <span className="mb-1 block font-medium">Видеоны холбоос</span>
         <input value={url} onChange={(e) => setUrl(e.target.value.slice(0, 500))} placeholder="https://youtu.be/… эсвэл Google Drive, Facebook-ийн холбоос" className={field} inputMode="url" />
         {url.trim() && (!source || source.kind === 'link') && <span className="mt-1 block text-xs text-amber-200">Энэ YouTube, Google Drive, Facebook, Vimeo-гийн видео биш байна.</span>}
-        {source?.kind === 'facebook' && <span className="mt-1 block text-xs text-neutral-400">Facebook-ийн видео «Нийтийн» (Public) байх ёстой, үгүй бол сурагчдад тоглохгүй. Цэг дээр нь үсрүүлж чадахгүй.</span>}
-        {source?.kind === 'drive' && <span className="mt-1 block text-xs text-neutral-400">Drive дээр файлаа «Холбоостой хэн бүхэн үзэх» болгоно уу. Drive-ийн видеог цэг дээр нь үсрүүлж чадахгүй.</span>}
+        {source?.kind === 'facebook' && <span className="mt-1 block text-xs text-neutral-400">Facebook-ийн видео Public байх ёстой. Цэг рүү нь үсрэхгүй.</span>}
+        {source?.kind === 'drive' && <span className="mt-1 block text-xs text-neutral-400">Drive дээр «Холбоостой хэн бүхэн үзэх» болгоно. Цэг рүү нь үсрэхгүй.</span>}
       </label>
       <label className="block text-sm">
         <span className="mb-1 block font-medium">Гарчиг</span>
@@ -407,7 +407,7 @@ function VideoAdmin({
                   <span className="font-semibold tabular-nums text-rose-300">{timeLabel(m.t)}</span> {m.label}
                 </li>
               ))}
-              {!canSeek(videoSource(v.url)) && <li className="px-1 py-1 text-xs text-neutral-500">(Drive, Facebook-ийн видеог цэг дээр нь үсрүүлэхгүй)</li>}
+              {!canSeek(videoSource(v.url)) && <li className="px-1 py-1 text-xs text-neutral-500">(Drive, Facebook-ийн видео цэг рүү үсрэхгүй)</li>}
             </ul>
           )}
           <div>
@@ -434,7 +434,7 @@ function VideoAdmin({
           {error && <p className="text-sm text-red-300">Болсонгүй: {error}</p>}
         </div>
       )}
-      {picking && <BankPicker sub="Видеоны доор бодох бодлогуудаа сонгоно. Зураг, зөв хариулттай нь хуулагдана." onPick={(ps) => linkProblems(v, ps)} onClose={() => setPicking(false)} />}
+      {picking && <BankPicker sub="Видеоны доор бодох бодлогоо сонгоно." onPick={(ps) => linkProblems(v, ps)} onClose={() => setPicking(false)} />}
     </li>
   );
 }

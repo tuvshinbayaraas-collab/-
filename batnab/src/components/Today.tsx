@@ -7,14 +7,15 @@ import {liveOn, useLiveQuiz} from '../lib/liveQuiz';
 import {dueCount, useMistakes} from '../lib/mistakes';
 import {usePrefs} from '../lib/prefs';
 import {useWide} from '../lib/wide';
+import {AyanCard} from './Ayan';
 import ClassGoal from './ClassGoal';
 import ClassPolls from './ClassPolls';
 import Polls from './Polls';
 import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
 import {useSettings} from '../lib/settings';
-import {doneToday, liveStreak, useStats} from '../lib/stats';
-import {dueLeft, toDo, useTasks} from '../lib/tasks';
+import {doneToday, liveStreak, rested, useStats} from '../lib/stats';
+import {dueLeft, nextTask, toDo, useTasksSeen, type Task} from '../lib/tasks';
 import {dayLabel, useNow} from '../lib/time';
 import {useTopics} from '../lib/topics';
 
@@ -60,13 +61,14 @@ export default function Today({uid, classId, examOn}: {uid: string; classId?: st
   };
 
   const liveNow = liveOn(live, now) && forClass(live.classes, classId) ? live : null;
+  const tasks = useTasksSeen(uid, classId);
   return (
     <div className="mt-4 space-y-3">
       {liveNow && (
         <Link href="/live" className={`flex flex-wrap items-center gap-3 ${examOn ? 'card' : 'card-main'}`}>
           <Zap size={24} className="shrink-0 text-neutral-300" />
           <span className="min-w-0 flex-1">
-            <span className="type-section block">Шууд тэмцээн эхэллээ!</span>
+            <span className="type-section block">Live тэмцээн эхэллээ!</span>
             <span className="type-sub block break-words">{liveNow.title}</span>
           </span>
           <span className={`btn ${examOn ? 'btn-quiet' : 'btn-main'}`}>
@@ -107,7 +109,7 @@ export default function Today({uid, classId, examOn}: {uid: string; classId?: st
           <BadgeCheck size={22} className="shrink-0 text-neutral-400" />
           <span className="min-w-0 flex-1">
             <span className="block font-semibold">Ангийн даргын самбар</span>
-            <span className="type-sub block">{toHelp > 0 ? `${toHelp} асуулт таны тайлбарыг хүлээж байна` : 'Сануулга, зарлал, ангийнхандаа туслах, бодлогын алдаа'}</span>
+            <span className="type-sub block">{toHelp > 0 ? `${toHelp} асуулт тайлбар хүлээж байна` : 'Сануулга, зарлал, асуултад туслах'}</span>
           </span>
           {toHelp > 0 && <span className="min-w-6 rounded-full bg-blue-500 px-1.5 text-center text-xs font-bold leading-6 text-black">{toHelp}</span>}
           <ChevronRight size={18} className="shrink-0 text-neutral-500" />
@@ -117,9 +119,10 @@ export default function Today({uid, classId, examOn}: {uid: string; classId?: st
       <Polls uid={uid} classId={classId} />
       <ClassPolls uid={uid} classId={classId} />
 
-      <TasksLine uid={uid} classId={classId} />
+      {tasks && <TasksLine tasks={tasks} />}
 
       <DailyCard uid={uid} classId={classId} quiet={examOn || !!liveNow} />
+      {!examOn && <AyanCard uid={uid} />}
 
       {/* On a computer they're down the side of the page, with their names (Home). */}
       {!wide && <Shortcuts uid={uid} full={prefs.fullCards} />}
@@ -128,33 +131,31 @@ export default function Today({uid, classId, examOn}: {uid: string; classId?: st
 }
 
 /**
- * The assignments in one line: how many are left, the next one due and how many are past their time (straight to it when it is the only one, else to
- * «Даалгавар», which has them all). Every one done: that, until their time is over; none given: nothing.
+ * The homework in one small line: the one due first and straight to it (the menu's «Даалгавар», with how many are left,
+ * has them all), and how many are past their time. Every one done: that, until their time is over; none given: nothing.
  */
-function TasksLine({uid, classId}: {uid: string; classId?: string}) {
+function TasksLine({tasks}: {tasks: Task[]}) {
   const now = useNow(60_000);
-  const tasks = useTasks(uid, classId);
-  const left = tasks ? toDo(tasks, now) : [];
-  const first = left.find((t) => !t.over) ?? left[0];
-  const over = left.filter((t) => t.over && t !== first).length;
-  if (!first && !tasks?.some((t) => t.due > now)) return null;
+  const left = toDo(tasks, now);
+  const task = nextTask(tasks, now);
+  const over = left.filter((t) => t.over && t !== task).length;
+  if (!task && !tasks.some((t) => t.due > now)) return null;
   return (
-    <Link href={left.length === 1 ? first.href : '/tasks'} className="card flex items-center gap-3 hover:bg-neutral-800" data-home-tasks={left.length}>
-      {first ? <ClipboardList size={22} className="shrink-0 text-neutral-400" /> : <CheckCircle2 size={22} className="shrink-0 text-green-400" />}
+    <Link href={task?.href ?? '/tasks'} className="card flex items-center gap-3 hover:bg-neutral-800" data-home-tasks={left.length}>
+      {task ? <ClipboardList size={22} className="shrink-0 text-neutral-400" /> : <CheckCircle2 size={22} className="shrink-0 text-green-400" />}
       <span className="min-w-0 flex-1">
-        <span className="block font-semibold">Даалгавар</span>
-        <span className="type-sub block [overflow-wrap:anywhere]">
-          {first ? (
+        <span className="block font-semibold leading-snug [overflow-wrap:anywhere]">{task?.title ?? 'Даалгавар'}</span>
+        <span className="type-sub block">
+          {task ? (
             <>
-              {first.title}: <span className={first.over ? 'text-red-400' : ''}>{dueLeft(first.due, now).toLowerCase()}</span>
-              {over > 0 && !first.over && <span className="text-red-400">, {over} нь хэтэрсэн</span>}
+              Даалгавар: <span className={task.over ? 'text-red-400' : ''}>{dueLeft(task.due, now).toLowerCase()}</span>
+              {over > 0 && !task.over && <span className="text-red-400">, {over} нь хэтэрсэн</span>}
             </>
           ) : (
             'Бүгдийг нь хийсэн'
           )}
         </span>
       </span>
-      {left.length > 1 && <span className="min-w-6 rounded-full bg-blue-500 px-1.5 text-center text-xs font-bold leading-6 text-black">{left.length}</span>}
       <ChevronRight size={18} className="shrink-0 text-neutral-500" />
     </Link>
   );
@@ -173,25 +174,30 @@ function DailyCard({uid, classId, quiet}: {uid: string; classId?: string; quiet?
   const main = !done && !quiet;
   return (
     <section aria-labelledby="daily-card" className={main ? 'card-main' : 'card'} data-today={done ? 'done' : 'todo'}>
-      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-        <h2 id="daily-card" className="type-section flex items-center gap-2">
-          {done && <CheckCircle2 size={20} className="shrink-0 text-green-400" />}
-          Өдрийн дасгал
-        </h2>
-        {streak > 0 && (
-          <span className="flex items-center gap-1 text-base font-bold tabular-nums text-orange-300">
-            <Flame size={18} aria-hidden /> <span className="sr-only">Цуваа </span>
-            {streak}
-          </span>
+      {/* (The button beside the name where it fits, under it on a narrow phone.) */}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="max-w-full flex-auto">
+          <div className="flex flex-wrap items-center gap-x-3">
+            <h2 id="daily-card" className="type-section flex items-center gap-2">
+              {done && <CheckCircle2 size={20} className="shrink-0 text-green-400" />}
+              Өдрийн дасгал
+            </h2>
+            {streak > 0 && (
+              <span className="flex items-center gap-1 text-base font-bold tabular-nums text-orange-300">
+                <Flame size={18} aria-hidden /> <span className="sr-only">Streak </span>
+                {streak}
+              </span>
+            )}
+          </div>
+          <p className="type-sub mt-0.5">{done ? (goal ? 'Өнөөдөр хийсэн. Ангидаа 1 өдөр нэмсэн.' : 'Өнөөдөр хийсэн.') : rested(stats) ? 'Өчигдөр амарсан. Өнөөдөр хийвэл streak үргэлжилнэ.' : goal ? 'Хийвэл ангидаа +1 өдөр' : 'Өдөр бүр хэдэн бодлого'}</p>
+        </div>
+        {!done && (
+          <Link href="/daily" className={`btn press ml-auto ${main ? 'btn-main' : 'btn-quiet'}`}>
+            Эхлэх
+            <ChevronRight size={18} />
+          </Link>
         )}
       </div>
-      <p className="type-sub mt-0.5">{done ? (goal ? 'Өнөөдөр хийсэн. Ангидаа 1 өдөр нэмсэн.' : 'Өнөөдөр хийсэн.') : goal ? 'Хийвэл ангидаа +1 өдөр' : 'Өдөр бүр хэдэн бодлого'}</p>
-      {!done && (
-        <Link href="/daily" className={`btn press mt-3 w-full ${main ? 'btn-main' : 'btn-quiet'}`}>
-          Эхлэх
-          <ChevronRight size={18} />
-        </Link>
-      )}
       {goal && <ClassGoal uid={uid} cls={classId} />}
     </section>
   );

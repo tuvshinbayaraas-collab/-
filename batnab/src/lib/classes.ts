@@ -3,6 +3,7 @@
 import {get, push, ref, serverTimestamp, set, update} from 'firebase/database';
 import {useSyncExternalStore} from 'react';
 import {db} from './firebase';
+import {season} from './ayan';
 import {outOfClass} from './lead';
 import {sharedLive} from './live';
 import {changed} from './students';
@@ -44,7 +45,7 @@ export const renameClass = (id: string, name: string) => set(ref(db, `classes/${
 /**
  * Removes a class; its students stay (without a class), with all their results. Its class polls go with it, and the
  * class leaders' things for it (notes, reminders, questions shown to them, who has started what, its list), and its
- * days of practice (lib/classGoal).
+ * days of practice (lib/classGoal), its road and who picked whom (lib/ayan).
  */
 export async function deleteClass(id: string, members: string[]) {
   return update(ref(db), {
@@ -57,6 +58,8 @@ export async function deleteClass(id: string, members: string[]) {
     [`classWork/${id}`]: null,
     [`classRoster/${id}`]: null,
     [`classDays/${id}`]: null,
+    [`ayanRoad/${season.id}/${id}`]: null,
+    [`ayanPal/${season.id}/${id}`]: null,
     [`helpQueue/${id}`]: null,
     ...changed(members, 'u'),
     ...Object.fromEntries(members.map((uid) => [`users/${uid}/class`, null])),

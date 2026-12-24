@@ -4,12 +4,13 @@ import {
   EmailAuthProvider,
   onAuthStateChanged,
   reauthenticateWithCredential,
+  reload,
   signInWithEmailAndPassword,
   signOut,
   updatePassword,
   type User,
 } from 'firebase/auth';
-import {onValue, ref} from 'firebase/database';
+import {onValue, ref, set} from 'firebase/database';
 import {useSyncExternalStore} from 'react';
 import {auth, db} from './firebase';
 import type {PrefKey} from './prefs';
@@ -42,6 +43,8 @@ export interface Profile {
   goal?: string;
   fav?: string;
   createdAt?: number;
+  /** When the password was last changed (the sign-in that changed it, ms): every sign-in from before is over. */
+  out?: number;
   disabled?: boolean;
   /** The class the teacher put the student in (classes/{id}). */
   class?: string;
@@ -115,6 +118,19 @@ function remember(s: Session) {
   }
 }
 
+/** When this device signed in (ms, by Firebase's clock): the same for as long as the sign-in lasts. */
+export const signedInAt = async (user: User) => Date.parse((await user.getIdTokenResult()).authTime);
+
+// The password changed on another device: Firebase has ended this sign-in, but a page already open would only find out
+// when its hour is up. So it is asked now, and its answer signs this page out, or leaves it in. (A moment later: it may
+// be another tab here that changed it, and this one is about to share its new sign-in.)
+let asked = 0;
+async function stillIn(user: User, out: unknown) {
+  if (typeof out !== 'number' || out === asked || (await signedInAt(user)) >= out) return;
+  asked = out;
+  setTimeout(() => auth.currentUser?.uid === user.uid && void reload(auth.currentUser).catch(() => {}), 3000);
+}
+
 let stop: (() => void)[] = [];
 onAuthStateChanged(auth, (user) => {
   stop.forEach((f) => f());
@@ -128,7 +144,7 @@ onAuthStateChanged(auth, (user) => {
   stop.push(
     onValue(
       ref(db, `users/${user.uid}`),
-      (s) => ((profile = s.val()), update()),
+      (s) => ((profile = s.val()), update(), void stillIn(user, profile?.out).catch(() => {})),
       () => ((profile = null), update()),
     ),
     onValue(
@@ -172,8 +188,8 @@ export function authError(e: unknown) {
   const code = (e as {code?: string}).code ?? '';
   if (['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email', 'auth/invalid-login-credentials'].includes(code))
     return 'Нэвтрэх нэр эсвэл нууц үг буруу байна.';
-  if (code === 'auth/too-many-requests') return 'Хэт олон удаа оролдлоо. Хэсэг хүлээгээд дахин оролдоно уу.';
-  if (code === 'auth/network-request-failed') return 'Интернэт холболтоо шалгана уу.';
+  if (code === 'auth/too-many-requests') return 'Олон удаа буруу орууллаа. Хэдэн минут хүлээгээд дахин оролдоорой.';
+  if (code === 'auth/network-request-failed') return 'Интернэтээ шалгаарай.';
   if (code === 'auth/weak-password') return 'Нууц үг хамгийн багадаа 6 тэмдэгт байна.';
   if (code === 'auth/email-already-in-use') return 'Энэ нэвтрэх нэр бүртгэлтэй байна.';
   if (code === 'auth/operation-not-allowed')
@@ -198,7 +214,10 @@ export async function provePassword(current: string) {
 
 export async function changePassword(current: string, next: string) {
   const user = await provePassword(current);
+  const at = await signedInAt(user);
   await updatePassword(user, next);
+  // Every other device is out: the pages open there hear it from here (stillIn).
+  if (at) set(ref(db, `users/${user.uid}/out`), at).catch(() => {});
 }
 
 /** What the student calls themselves, falling back to the real name. */

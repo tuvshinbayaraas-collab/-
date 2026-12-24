@@ -69,14 +69,14 @@ export default function AskButton({ctx}: {ctx: Question['ctx']}) {
                 maxLength={600}
                 rows={4}
                 onChange={(e) => setText(e.target.value)}
-                placeholder="Юуг нь ойлгосонгүй вэ? Жишээ нь: 2-р алхам яагаад ийм болсон бэ?"
+                placeholder="Жишээ нь: 2-р алхам яагаад ийм болсон бэ?"
                 className="w-full resize-y rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 outline-none focus:border-blue-500"
               />
               {helpOn && (
                 <label className="mt-2 flex cursor-pointer items-start gap-2 text-sm text-neutral-300">
                   <input type="checkbox" checked={share} onChange={(e) => setShare(e.target.checked)} className="mt-0.5 h-4 w-4 shrink-0 accent-blue-500" />
                   <span>
-                    Ангийн дарга ч тайлбарлаж болно <span className="text-neutral-500">Таны нэр, асуулт ангийн даргад харагдана. Тайлбар нь шууд танд ирнэ.</span>
+                    Ангийн дарга ч тайлбарлаж болно <span className="text-neutral-500">Нэр, асуулт чинь ангийн даргад харагдана.</span>
                   </span>
                 </label>
               )}

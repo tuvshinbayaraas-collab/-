@@ -50,7 +50,7 @@ export function ReasonPicker({
         maxLength={400}
         rows={2}
         onChange={(e) => setWords(e.target.value)}
-        placeholder={reason === 'Өөр' ? 'Юу нь буруу вэ?' : 'Нэмж хэлэх зүйл байвал бичнэ үү. Жишээ нь: В сонголтод хасах тэмдэг дутуу.'}
+        placeholder={reason === 'Өөр' ? 'Юу нь буруу вэ?' : 'Жишээ нь: В сонголтод хасах тэмдэг дутуу.'}
         aria-label="Алдааны тайлбар"
         className="w-full resize-y rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm outline-none focus:border-amber-400"
       />
@@ -105,7 +105,7 @@ export default function ReportButton({what}: {what: Pick<Report, 'kind' | 'ref' 
                 <Check size={28} />
               </span>
               <p className="mt-3 font-semibold">Багшид илгээлээ. Баярлалаа!</p>
-              <p className="mt-1 text-sm text-neutral-400">Багш зассан эсэхийг ангийн даргын самбарын «Алдаа» хэсгээс харна.</p>
+              <p className="mt-1 text-sm text-neutral-400">Зассан эсэх нь самбарын «Алдаа» хэсэгт гарна.</p>
               <button onClick={close} className="mt-5 w-full rounded-full bg-neutral-800 py-2.5 text-sm font-semibold hover:bg-neutral-700">
                 Хаах
               </button>

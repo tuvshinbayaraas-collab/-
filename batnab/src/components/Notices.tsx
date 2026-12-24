@@ -24,10 +24,10 @@ export function LoginButton({next, label = 'Нэвтрэх'}: {next?: string; la
 }
 
 /** For guests on a page that needs an account. */
-export function LockedNote({title = 'Нэвтэрнэ үү', text, trial}: {title?: string; text?: string; trial?: string}) {
+export function LockedNote({title = 'Эхлээд нэвтрээрэй', text, trial}: {title?: string; text?: string; trial?: string}) {
   return (
     <CenterNote icon={<Lock size={36} />} title={title}>
-      <p>{text ?? 'Бүртгэлийг багш үүсгэж өгнө. Нэвтрэх нэр, нууц үгээ багшаасаа аваарай.'}</p>
+      <p>{text ?? 'Нэвтрэх нэр, нууц үгээ багшаасаа аваарай.'}</p>
       <div className="mt-5 flex flex-wrap justify-center gap-3">
         <LoginButton />
         {trial && (
@@ -43,8 +43,8 @@ export function LockedNote({title = 'Нэвтэрнэ үү', text, trial}: {titl
 /** Signed in, but the teacher hasn't made (or has blocked) this account's profile. */
 export function InactiveNote({blocked}: {blocked?: boolean}) {
   return (
-    <CenterNote icon={<UserX size={36} />} title={blocked ? 'Таны бүртгэл түр хаагдсан байна' : 'Бүртгэл идэвхгүй байна'}>
-      <p>Багшдаа хандана уу.</p>
+    <CenterNote icon={<UserX size={36} />} title={blocked ? 'Бүртгэл түр хаалттай байна' : 'Бүртгэл идэвхгүй байна'}>
+      <p>Багшдаа хэлээрэй.</p>
       <button onClick={logOut} className="mt-5 rounded-full border border-neutral-700 px-5 py-2 text-sm font-medium hover:bg-neutral-800">
         Гарах
       </button>

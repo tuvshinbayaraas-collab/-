@@ -114,8 +114,7 @@ function ScheduleForm({data, now}: {data: AdminData; now: number}) {
         <CalendarClock size={18} /> Шалгалт товлох
       </h2>
       <p className="mt-1 text-sm text-neutral-400">
-        Эхлэх цагаас өмнө сурагчид тестийг нээж чадахгүй. Шалгалтын үеэр нэг л удаа өгнө. Дуусах цагт хариулт нь өөрөө илгээгдэнэ. Дүн, алдсан бодлого нь шалгалт дууссаны дараа
-        харагдана.
+        Тест эхлэх цагтаа нээгдэнэ, нэг л удаа өгнө. Хариулт дуусах цагт өөрөө илгээгдэж, дүн гарна.
       </p>
       <div className="mt-4 grid gap-3 sm:grid-cols-4">
         <label className="block text-sm text-neutral-300">
@@ -306,7 +305,7 @@ function ExamDetail({data, test, exam, now}: {data: AdminData; test: string; exa
                   </div>
                   {open === uid && (
                     <div className="px-4 pb-3 pl-14">
-                      {w.times.length ? <AwayList times={w.times} now={now} until={w.until} /> : <p className="text-xs text-neutral-500">Хуучин хувилбараар өгсөн тул хэзээ гарсан нь бүртгэгдээгүй.</p>}
+                      {w.times.length ? <AwayList times={w.times} now={now} until={w.until} /> : <p className="text-xs text-neutral-500">Хэзээ гарсан нь бүртгэгдээгүй.</p>}
                       <p className="mt-1 text-xs text-neutral-500">Нийт {formatDuration(w.ms / 1000)} гадуур.</p>
                     </div>
                   )}
@@ -315,12 +314,11 @@ function ExamDetail({data, test, exam, now}: {data: AdminData; test: string; exa
             })}
         </ul>
         <p className="mt-2 text-xs text-neutral-500">
-          «Хуудаснаас гарсан» нь шалгалтын үеэр өөр апп, таб руу шилжсэн, хуудсаа хаасан эсвэл дахин ачаалсан тоо. Дээр нь дарж хэзээ, хэр удаан
-          гадуур байсныг харна. Одоо гадуур байгаа сурагч улаанаар хамгийн дээр гарна.
+          «Хуудаснаас гарсан» нь өөр апп, таб руу шилжсэн, хуудсаа хаасан тоо. Дарвал хэзээ, хэр удаан гарсан нь гарна.
         </p>
       </section>
 
-      {state !== 'ended' && started.length > 0 && <p className="text-sm text-neutral-500">Онооны тархалт, бодлого бүрийн анализ шалгалт дууссаны дараа гарна.</p>}
+      {state !== 'ended' && started.length > 0 && <p className="text-sm text-neutral-500">Анализ шалгалт дууссаны дараа гарна.</p>}
 
       {state === 'ended' && report.rows.length > 0 && key && (
         <div className="grid gap-4 lg:grid-cols-2">

@@ -178,7 +178,7 @@ export default function EssayPage({uid, sets, learn, goal}: {uid: string; sets: 
     try {
       await sendEssay(uid, level.goal, body.trim(), total, found);
     } catch {
-      setErr('Илгээж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.');
+      setErr('Илгээж чадсангүй. Интернэтээ шалгаад дахин оролдоорой.');
     } finally {
       setBusy(false);
     }
@@ -218,7 +218,7 @@ export default function EssayPage({uid, sets, learn, goal}: {uid: string; sets: 
           data-essay-status={essay.status}
         >
           <p className="font-semibold">{statusText(essay)}</p>
-          {essay.status === 'sent' && <p className="mt-1">{reading ? 'Ихэвчлэн хэдэн минутаас нэг өдрийн дотор хариу ирнэ.' : 'Хариу удаж байна. Дахин илгээж болно.'}</p>}
+          {essay.status === 'sent' && <p className="mt-1">{reading ? 'Хариу нэг өдрийн дотор ирнэ.' : 'Хариу удаж байна. Дахин илгээж болно.'}</p>}
           {essay.status !== 'sent' && essay.note && (
             <p className="mt-1 whitespace-pre-wrap" data-essay-note>
               {essay.note}
@@ -244,7 +244,7 @@ export default function EssayPage({uid, sets, learn, goal}: {uid: string; sets: 
 
       {!essay && (
         <p className="text-sm text-neutral-300">
-          Давтаж байгаа үгсээсээ {NEED}-г хэрэглээд дор хаяж {MIN_TOTAL} үгтэй зохион бичлэг англиар бич. Бичих явцад үг чинь автоматаар тоологдоно. Claude уншаад зөвшөөрвөл цол нээгдэнэ.
+          Давтаж байгаа үгсээсээ {NEED}-г хэрэглээд дор хаяж {MIN_TOTAL} үгтэй essay бич. Claude уншаад зөвшөөрвөл цол нээгдэнэ.
         </p>
       )}
 
@@ -314,7 +314,7 @@ export default function EssayPage({uid, sets, learn, goal}: {uid: string; sets: 
               <span className="text-xs text-neutral-400" data-essay-why>
                 {!open
                   ? before && essays?.[before.goal]?.status !== 'ok'
-                    ? `Эхлээд «${before.name}»-ийн зохион бичлэг`
+                    ? `Эхлээд «${before.name}»-ийн essay`
                     : `${level.at} үг сурмагц илгээнэ. Одоо ${t.learned}.`
                   : reading
                     ? 'Claude шалгаж байна'
@@ -342,9 +342,9 @@ export default function EssayPage({uid, sets, learn, goal}: {uid: string; sets: 
       )}
 
       {!locked && (
-        <section className="space-y-3 rounded-2xl bg-neutral-900 p-4" aria-label="Таны үгс" data-essay-bank>
+        <section className="space-y-3 rounded-2xl bg-neutral-900 p-4" aria-label="Миний үгс" data-essay-bank>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="mr-auto font-semibold">Таны үгс</h2>
+            <h2 className="mr-auto font-semibold">Миний үгс</h2>
             {(
               [
                 ['left', 'Хэрэглээгүй'],
@@ -365,7 +365,7 @@ export default function EssayPage({uid, sets, learn, goal}: {uid: string; sets: 
           {pool === null ? (
             <p className="text-sm text-neutral-400">Үгсийг ачаалж байна…</p>
           ) : !pool.length ? (
-            <p className="text-sm text-neutral-400">Давтаж эхэлсэн үг алга. Эхлээд «Өнөөдөр» хэсэгт үгээ давт. Зөвхөн давтаж эхэлсэн үг тоологдоно.</p>
+            <p className="text-sm text-neutral-400">Давтсан үг алга. Эхлээд «Өнөөдөр» хэсэгт үгээ давтаарай.</p>
           ) : (
             <>
               <p className="text-xs text-neutral-500">
@@ -430,7 +430,7 @@ export default function EssayPage({uid, sets, learn, goal}: {uid: string; sets: 
                 <b>Дүгнэлт</b> (1 догол мөр). Гол санаагаа өөр үгээр давтаад өөрийн бодлоо хэл.
               </li>
             </ol>
-            <p>Богино, ойлгомжтой өгүүлбэр бич. Үгээ зүгээр жагсааж болохгүй, өгүүлбэр дотор утгатай нь хэрэглэ. Claude уншиж шалгана.</p>
+            <p>Богино өгүүлбэр бич. Үгээ жагсаахгүй, өгүүлбэрт утгатай нь хэрэглэ.</p>
             <div className="space-y-1.5">
               <p className="font-semibold text-neutral-200">Холбох үгс</p>
               {LINKS.map(([k, v]) => (
@@ -449,7 +449,7 @@ export default function EssayPage({uid, sets, learn, goal}: {uid: string; sets: 
             AI-аар алдаагаа шалгуулах <ChevronRight size={16} className="ml-auto transition-transform group-open:rotate-90" />
           </summary>
           <div className="space-y-2 px-4 pb-4">
-            <p className="text-xs text-neutral-400">Хуулаад Claude эсвэл өөр AI чатад буулгана. AI алдааг чинь заана, засахыг чамд үлдээнэ.</p>
+            <p className="text-xs text-neutral-400">Хуулаад AI чатад буулгана. Алдааг чинь заана, засахыг чамд үлдээнэ.</p>
             <textarea ref={ai} readOnly value={prompt} rows={6} aria-label="AI-д өгөх бичвэр" className="w-full rounded-xl bg-neutral-950 px-3 py-2 font-mono text-xs leading-relaxed outline-none ring-1 ring-neutral-800" />
             <div className="flex flex-wrap items-center gap-2">
               <button type="button" onClick={copy} className="flex items-center gap-2 rounded-full bg-neutral-800 px-4 py-2 text-sm font-semibold hover:bg-neutral-700" data-essay-ai-copy>
@@ -459,7 +459,7 @@ export default function EssayPage({uid, sets, learn, goal}: {uid: string; sets: 
                 Claude нээх <ExternalLink size={12} className="opacity-70" />
               </a>
             </div>
-            {copied === 'no' && <p className="text-xs text-amber-300">Хуулж чадсангүй. Бичвэрийг сонгосон, удаан дараад хуулна уу.</p>}
+            {copied === 'no' && <p className="text-xs text-amber-300">Хуулж чадсангүй. Сонгосон бичвэр дээр удаан дараад хуулаарай.</p>}
           </div>
         </details>
       )}

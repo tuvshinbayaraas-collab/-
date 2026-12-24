@@ -5,9 +5,6 @@ import {
   Check,
   ChevronLeft,
   ChevronRight,
-  Circle,
-  Eye,
-  EyeOff,
   KeyRound,
   Lock,
   MessageSquareText,
@@ -16,64 +13,52 @@ import {
   Target,
   X,
 } from 'lucide-react';
-import {useEffect, useState, type CSSProperties, type FormEvent, type ReactNode} from 'react';
+import {useEffect, useState, type FormEvent, type ReactNode} from 'react';
+import Activity from '../components/Activity';
 import Avatar from '../components/Avatar';
-import {LooksName, TitleChip} from '../components/Looks';
+import {ColorPanel, ColorSheet, PatternGrid, RingGrid, startPair} from '../components/ColorMaker';
+import {accentVars, LooksName, TitleChip} from '../components/Looks';
 import ProfileBanner, {BANNER_SHAPE} from '../components/ProfileBanner';
 import {ProfileCard, ProfileEffect, themeVars} from '../components/ProfileCard';
+import {keepLook, prevOf, PrevRow, Pulse, SaveRow, Tabs, useGate, WAIT, wear, Why, type Saved} from '../components/ProfileParts';
 import {BadgeGrid, useBadgeFacts, useEarned} from '../components/Badges';
 import {InactiveNote, LockedNote} from '../components/Notices';
 import PageHeader from '../components/PageHeader';
+import PasswordSheet from '../components/PasswordSheet';
 import PhotoPicker from '../components/PhotoPicker';
 import {ProgressChart, useWeeks} from '../components/Progress';
 import Sheet from '../components/Sheet';
 import {PIN_GRID, PinArt, pinName, pinSays, ProfileTags} from '../components/Showcase';
 import Track from '../components/Track';
 import {saveBanner, saveFrame, saveLooks, saveNickname, savePhoto, saveShown, saveStyle} from '../lib/accounts';
-import {ACCENTS, MOODS, titleOf} from '../lib/looks';
+import {ACCENTS, accentOf, MOODS, titleOf} from '../lib/looks';
+import {DEFAULT_PATTERN, DEFAULT_RING, keepPair, ownId, parseOwn} from '../lib/own';
 import {EFFECTS, effectOf, isOpenTo, THEMES, themeOf, type Effect, type Theme} from '../lib/themes';
-import {BADGES} from '../lib/stats';
-import {BANNERS, bannerOf, type Banner} from '../lib/banners';
+import {offered} from '../lib/ayan';
+import {lookOf, sameLook, SETS} from '../lib/looksets';
+import {ALL_BADGES, liveStreak, useStats} from '../lib/stats';
+import {bannerOf} from '../lib/bannerArt';
+import {BANNERS, type Banner} from '../lib/banners';
 import {FRAMES, frameOf, isOpen, type Frame} from '../lib/frames';
 import {useClasses} from '../lib/classes';
 import {useKeys} from '../lib/keys';
 import {medalPeriod, publicName, refreshMine} from '../lib/leaderboard';
 import {useMedals} from '../lib/medals';
 import {ABOUT_MAX, saveAbout, syncMine} from '../lib/people';
-import {keepPrev, loadPrev, type PrevPart, type PrevValues} from '../lib/profilePrev';
+import {keepPrev} from '../lib/profilePrev';
 import {useMyResults} from '../lib/results';
 import {favText, GOALS, goalText, PINS_MAX, pinnable, pinsOf, showcased, type Pin} from '../lib/showcase';
 import {SKILLS} from '../tests/skills';
 import {navigate, useLocation} from '../lib/router';
-import {authError, changePassword, shownName, useSession, type Profile as ProfileData} from '../lib/session';
+import {authError, shownName, useSession, type Profile as ProfileData} from '../lib/session';
 import Loading from '../components/Loading';
 import PublicProfile from './PublicProfile';
 
 const field = 'w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 outline-none focus:border-blue-500';
 const card = 'rounded-2xl bg-neutral-900';
-const primary = 'btn btn-main';
-const secondary = 'btn btn-quiet';
-
-const WAIT = 'Холбогдож байна. Хэдэн секундын дараа дахин дарна уу.';
-const CHECKING = 'Нээсэн зүйлээ шалгаж байна…';
-const Pulse = ({className}: {className: string}) => <span aria-hidden className={`inline-block animate-pulse rounded bg-neutral-500/25 align-middle motion-reduce:animate-none ${className}`} />;
-
-/**
- * A change is written only once the database has answered (session.live). Before it the profile here is what this phone
- * kept, and a write made from it (the directory entry, the name on the board) could put old values back. `go` says
- * whether to write; if not it keeps the sentence for the sheet to show, and the sheet stays as it is.
- */
-function useGate() {
-  const {live} = useSession();
-  const [said, setSaid] = useState(false);
-  return {wait: !live, said: !live && said, go: () => live || (setSaid(true), false)};
-}
-type Gate = ReturnType<typeof useGate>;
 
 type Status = {ok: boolean; text: string} | null;
-/** A change just saved: what it was, and how to put back what was there before. */
-type Saved = (text: string, undo: () => Promise<unknown>) => void;
-type Open = 'nickname' | 'password' | 'frame' | 'banner' | 'looks' | 'style' | 'about' | 'pins' | 'goal' | 'fav' | null;
+type Open = 'set' | 'color' | 'nickname' | 'password' | 'frame' | 'banner' | 'looks' | 'style' | 'about' | 'pins' | 'goal' | 'fav' | null;
 
 // «Профайл засах» pressed on the profile as others see it: «Болсон» goes back to it (else it is opened).
 let fromView = false;
@@ -153,7 +138,7 @@ export default function Profile() {
           top: undoBar,
           below: (
             <>
-              <p className="type-sub pt-2">Доорх нь зөвхөн танд харагдана.</p>
+              <p className="type-sub pt-2">Доорхыг зөвхөн чи харна.</p>
               <Growth uid={session.user.uid} />
             </>
           ),
@@ -161,7 +146,7 @@ export default function Profile() {
       />
     );
   const about = profile.about?.trim();
-  const looks = [ACCENTS.find((x) => x.id === profile.accent)?.name, MOODS.find((x) => x.id === profile.mood)?.emoji, titleOf(profile.title)?.name].filter(Boolean).join(' · ');
+  const looks = [accentOf(profile.accent)?.name, MOODS.find((x) => x.id === profile.mood)?.emoji, titleOf(profile.title)?.name].filter(Boolean).join(' · ');
   const style = [themeOf(profile.theme)?.name, effectOf(profile.effect)?.name].filter(Boolean).join(' · ');
   return (
     <div className="mx-auto max-w-xl space-y-3 py-3 sm:py-6">
@@ -195,10 +180,12 @@ export default function Profile() {
         </h2>
         {/* Two columns; one where they would be too narrow (a small phone, large text). */}
         <div className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(min(100%,max(8rem,calc(50%-0.25rem))),1fr))] gap-2">
-          <Tile label="Хүрээ" value={frameOf(profile.frame)?.name} round onClick={() => setOpen('frame')}>
+          {!session.admin && <SetsTile onClick={() => setOpen('set')} />}
+          {!session.admin && <ColorTile profile={profile} onClick={() => setOpen('color')} />}
+          <Tile label="Frame" value={frameOf(profile.frame)?.name} round onClick={() => setOpen('frame')}>
             <Avatar name={shownName(profile)} photo={profile.photo} frame={profile.frame} size={40} />
           </Tile>
-          <Tile label="Баннер" value={bannerOf(profile.banner)?.name} onClick={() => setOpen('banner')}>
+          <Tile label="Banner" value={bannerOf(profile.banner)?.name} onClick={() => setOpen('banner')}>
             <ProfileBanner id={profile.banner} className="h-10 w-full rounded-xl" />
           </Tile>
           {!session.admin && (
@@ -232,6 +219,8 @@ export default function Profile() {
           <Row icon={<KeyRound size={18} />} label="Нууц үг" value={<span className="tracking-widest">••••••</span>} onClick={() => setOpen('password')} />
         </div>
       </section>
+      {open === 'set' && <SetSheet uid={session.user.uid} profile={profile} onClose={() => setOpen(null)} onSaved={saved} />}
+      {open === 'color' && <ColorSheet uid={session.user.uid} profile={profile} onClose={() => setOpen(null)} onSaved={saved} />}
       {open === 'nickname' && <NicknameSheet key={session.user.uid} uid={session.user.uid} profile={profile} onClose={() => setOpen(null)} onSaved={saved} />}
       {open === 'password' && <PasswordSheet onClose={() => setOpen(null)} />}
       {open === 'frame' && <FrameSheet uid={session.user.uid} profile={profile} onClose={() => setOpen(null)} onSaved={saved} />}
@@ -244,7 +233,7 @@ export default function Profile() {
         <ChoiceSheet
           field="goal"
           title="Зорилго"
-          sub="ЭЕШ-д авах гэсэн оноо. Картан дээр нэрийн доор гарна."
+          sub="ЭЕШ-д авах гэсэн оноо."
           options={GOALS.map((g) => [g, goalText(g)!])}
           profile={profile}
           onClose={() => setOpen(null)}
@@ -252,23 +241,25 @@ export default function Profile() {
         />
       )}
       {open === 'fav' && (
-        <ChoiceSheet field="fav" title="Дуртай сэдэв" sub="Картан дээр нэрийн доор гарна." options={Object.entries(SKILLS)} profile={profile} onClose={() => setOpen(null)} onSaved={saved} />
+        <ChoiceSheet field="fav" title="Дуртай сэдэв" sub="" options={Object.entries(SKILLS)} profile={profile} onClose={() => setOpen(null)} onSaved={saved} />
       )}
     </div>
   );
 }
 
-/** The progress chart, then the badges. */
+/** The days worked, the badge to go for next (and all of them), then the progress chart. */
 function Growth({uid}: {uid: string}) {
   const results = useMyResults();
   const keys = useKeys(results ? results.map((r) => r.test) : []);
   const weeks = useWeeks(uid, results, keys);
   const facts = useBadgeFacts(uid, results, keys);
+  const stats = useStats(uid);
   return (
     <>
-      {weeks && <ProgressChart points={weeks} />}
+      <Activity uid={uid} />
       {/* All of them, how each is earned (the card above has those earned). */}
-      {facts && <BadgeGrid facts={facts} title="Бүх амжилт" />}
+      {facts && stats && <BadgeGrid facts={facts} title="Бүх амжилт" streak={liveStreak(stats)} />}
+      {weeks && <ProgressChart points={weeks} />}
     </>
   );
 }
@@ -313,14 +304,123 @@ function Tile({label, value, round, onClick, children}: {label: string; value?: 
   );
 }
 
-/** A student's medals and badges, as a pick of «Онцлох» is made from them (`all`: null while they are on their way). */
+/** A student's medals and badges, as a pick of the Showcase is made from them (`all`: null while they are on their way). */
 function useMyPins(uid: string): {all: Pin[] | null; badges?: string[]} {
   const medals = useMedals(uid, true);
   const earned = useEarned(uid);
   return {all: medals && earned ? pinnable(medals, earned.all) : null, badges: earned?.all};
 }
 
-/** «Онцлох», the whole width under the other tiles: the four places as the card shows them, a dashed one empty. */
+/** The ready looks: a few of their banners, one over the other. */
+function SetsTile({onClick}: {onClick: () => void}) {
+  return (
+    <button type="button" onClick={onClick} className="card flex min-w-0 flex-col gap-1.5 p-2.5 text-left hover:bg-neutral-800" data-tile="Бэлэн загвар">
+      <span className="flex h-9 items-center -space-x-3" aria-hidden>
+        {SETS.slice(0, 5).map((s) => (
+          <span key={s.id} className="h-8 w-8 rounded-full ring-2 ring-neutral-900" style={{background: bannerOf(s.look.banner)?.bg, backgroundSize: 'cover'}} />
+        ))}
+      </span>
+      <span className="text-sm font-semibold leading-tight">Бэлэн загвар</span>
+    </button>
+  );
+}
+
+/** Colours of one's own (components/ColorMaker): the two worn now, or every colour there is. */
+function ColorTile({profile, onClick}: {profile: ProfileData; onClick: () => void}) {
+  const own = [profile.theme, profile.banner, profile.frame, profile.accent].map(parseOwn).find(Boolean);
+  return (
+    <button type="button" onClick={onClick} className="card flex min-w-0 flex-col gap-1.5 p-2.5 text-left hover:bg-neutral-800" data-tile="Өөрийн өнгө">
+      <span
+        className="block h-9 w-full rounded-xl"
+        style={{background: own ? bannerOf(ownId(own.a, own.b, 'glow'))!.bg : 'linear-gradient(90deg, #f43f5e, #fb923c, #facc15, #4ade80, #22d3ee, #6366f1, #d946ef)'}}
+        aria-hidden
+      />
+      <span className="text-sm font-semibold leading-tight">Өөрийн өнгө</span>
+    </button>
+  );
+}
+
+/**
+ * The ready looks (lib/looksets): the profile's own card in the one picked, on top; under it all of them, small. Saved at
+ * once; every part's own sheet then offers what was there before («Өмнөх нь»), as after a change of its own.
+ */
+function SetSheet({uid, profile, onClose, onSaved}: {uid: string; profile: ProfileData; onClose: () => void; onSaved: Saved}) {
+  const gate = useGate();
+  const was = lookOf(profile);
+  const worn = SETS.find((s) => sameLook(s.look, was)) ?? null;
+  const [pick, setPick] = useState(worn);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const name = shownName(profile);
+  const shown = pick?.look ?? was;
+  const save = async () => {
+    if (!pick || !gate.go()) return;
+    setBusy(true);
+    setError('');
+    try {
+      await wear(profile, pick.look);
+      keepLook(uid, profile, was);
+      onSaved(`Загвар: ${pick.name}.`, async () => {
+        await wear(profile, was);
+        keepLook(uid, profile, pick.look);
+      });
+      onClose();
+    } catch (e) {
+      setError(authError(e));
+      setBusy(false);
+    }
+  };
+  return (
+    <Sheet title="Бэлэн загвар" onClose={onClose} stay>
+      <div className="sheet-top">
+        <ProfileCard as="div" theme={shown.theme} effect={shown.effect} className="rounded-2xl" banner={<ProfileBanner id={shown.banner} seed={publicName(profile)} className="aspect-[4/1] w-full" />}>
+          <div className="relative flex flex-wrap items-end gap-x-3 px-4 pb-3" data-set-preview={pick?.id ?? ''}>
+            <span className="profile-ring -mt-8 inline-block shrink-0 rounded-full p-1">
+              <Avatar name={name} photo={profile.photo} frame={shown.frame} size={64} />
+            </span>
+            <span className="min-w-[7rem] flex-1 pt-1 text-lg font-bold leading-tight [overflow-wrap:anywhere]">
+              <LooksName name={name} accent={shown.accent} mood={profile.mood} />
+            </span>
+          </div>
+        </ProfileCard>
+      </div>
+      <div className="mt-1 grid grid-cols-[repeat(auto-fill,minmax(min(100%,8.5rem),1fr))] gap-2" role="group" aria-label="Бэлэн загвар">
+        {SETS.map((s) => {
+          const on = pick?.id === s.id;
+          return (
+            <button
+              key={s.id}
+              type="button"
+              onClick={() => setPick(s)}
+              aria-pressed={on}
+              className={`relative rounded-2xl border p-1 text-left ${on ? 'border-blue-400 bg-blue-500/10' : 'border-transparent hover:bg-neutral-800/60'}`}
+              data-set={s.id}
+            >
+              <ProfileCard as="div" theme={s.look.theme} effect={s.look.effect} count={5} className="rounded-xl" banner={<ProfileBanner id={s.look.banner} className="aspect-[4/1] w-full" />}>
+                <span className="relative flex items-center gap-2 px-2 pb-2">
+                  <span className="profile-ring -mt-3 inline-block shrink-0 rounded-full p-0.5">
+                    <Avatar name={name} photo={profile.photo} frame={s.look.frame} size={32} />
+                  </span>
+                  <span className="min-w-0 pt-1 text-sm font-bold leading-tight">
+                    <LooksName name={s.name} accent={s.look.accent} />
+                  </span>
+                </span>
+              </ProfileCard>
+              {on && (
+                <span className="absolute right-2.5 top-2.5 flex h-5 w-5 items-center justify-center rounded-full bg-blue-500 text-black">
+                  <Check size={12} strokeWidth={3} />
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      <SaveRow stay busy={busy} same={!pick || pick.id === worn?.id} gate={gate} onCancel={onClose} onSave={save} error={error} />
+    </Sheet>
+  );
+}
+
+/** The Showcase, the whole width under the other tiles: the four places as the card shows them, a dashed one empty. */
 function PinsTile({uid, profile, onClick}: {uid: string; profile: ProfileData; onClick: () => void}) {
   const {all} = useMyPins(uid);
   const {list, chosen} = showcased(profile.pins, all ?? []);
@@ -329,12 +429,12 @@ function PinsTile({uid, profile, onClick}: {uid: string; profile: ProfileData; o
     <button
       type="button"
       onClick={onClick}
-      aria-label={!all ? 'Онцлох: солих' : list.length ? `Онцлох: ${list.map(pinName).join(', ')}, солих` : 'Онцлох: Нэмэх'}
+      aria-label={!all ? 'Showcase: солих' : list.length ? `Showcase: ${list.map(pinName).join(', ')}, солих` : 'Showcase: Нэмэх'}
       className="card col-span-full flex min-w-0 flex-col gap-1.5 p-2.5 text-left hover:bg-neutral-800"
-      data-tile="Онцлох"
+      data-tile="Showcase"
     >
       <span className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <span className="text-sm font-semibold leading-tight">Онцлох</span>
+        <span className="text-sm font-semibold leading-tight">Showcase</span>
         <span className={`text-xs ${says === 'Нэмэх' ? 'font-medium text-blue-300' : 'text-neutral-400'}`}>{says}</span>
       </span>
       <span className={PIN_GRID} aria-hidden>
@@ -357,7 +457,7 @@ function PinsTile({uid, profile, onClick}: {uid: string; profile: ProfileData; o
 }
 
 /**
- * «Онцлох»: the four places on top, what they have earned under them. A tap puts one in the first free place or takes it
+ * The Showcase: the four places on top, what they have earned under them. A tap puts one in the first free place or takes it
  * out; a tap on a place picks it, to move left or right. None chosen: the card fills the places itself (lib/showcase).
  */
 function PinsSheet({uid, profile, onClose, onSaved}: {uid: string; profile: ProfileData; onClose: () => void; onSaved: Saved}) {
@@ -381,7 +481,7 @@ function PinsSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Prof
     if (now.includes(key)) {
       setPicks(now.filter((k) => k !== key));
       if (at === key) setAt(null);
-    } else if (now.length >= PINS_MAX) setSaid('4 сонгосон. Эхлээд нэгийг ав.');
+    } else if (now.length >= PINS_MAX) setSaid('4 болсон. Эхлээд нэгийг нь ав.');
     else setPicks([...now, key]);
   };
   const move = (by1: -1 | 1) => {
@@ -404,7 +504,7 @@ function PinsSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Prof
     setError('');
     try {
       await apply(now);
-      onSaved(now.length ? 'Онцлох хадгалагдлаа.' : 'Онцлох автоматаар гарна.', () => apply(was));
+      onSaved(now.length ? 'Showcase хадгалагдлаа.' : 'Showcase автоматаар гарна.', () => apply(was));
       onClose();
     } catch (e) {
       setError(authError(e));
@@ -413,8 +513,8 @@ function PinsSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Prof
   };
   const moveBtn = (ok: boolean) => `btn btn-quiet ${ok ? '' : 'text-neutral-500'}`;
   return (
-    <Sheet title="Онцлох" sub="Картан дээр гарах 4 хүртэлх медаль, амжилт." onClose={onClose}>
-      <ul className={PIN_GRID} aria-label="Онцлох нүднүүд" data-pin-slots>
+    <Sheet title="Showcase" sub="4 хүртэл медаль, амжилт сонгоно." onClose={onClose}>
+      <ul className={PIN_GRID} aria-label="Showcase" data-pin-slots>
         {Array.from({length: PINS_MAX}, (_, i) => {
           const p = by.get(now[i]);
           return (
@@ -449,7 +549,7 @@ function PinsSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Prof
           </button>
         </div>
       ) : (
-        <p className="mt-2 text-sm text-neutral-400">{now.length ? 'Байр солих бол нүдэн дээр дар.' : 'Сонгохгүй бол хамгийн сайн нь автоматаар гарна.'}</p>
+        <p className="mt-2 text-sm text-neutral-400">{now.length ? 'Байрыг нь солих бол нүдэн дээр нь дар.' : 'Сонгоогүй бол сайн нь өөрөө гарна.'}</p>
       )}
 
       <h3 className="mt-4 text-sm font-semibold">Медаль, амжилт</h3>
@@ -481,7 +581,7 @@ function PinsSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Prof
           })}
         </ul>
       ) : (
-        <p className="mt-2 text-sm text-neutral-300">Тест өгч, өдөр бүр дасгал хийж анхныхаа амжилтыг ав</p>
+        <p className="mt-2 text-sm text-neutral-300">Анхны тестээ өгвөл эхний амжилт нээгдэнэ.</p>
       )}
       {/* At the foot of the sheet however long the list is, with why a tap did nothing. */}
       <div className="sticky -bottom-5 -mx-5 -mb-5 bg-neutral-900 px-5 pb-5 pt-1">
@@ -543,75 +643,13 @@ function ChoiceSheet({field: key, title, sub, options, profile, onClose, onSaved
   );
 }
 
-/** In a sheet: what was there before the last change («Өмнөх нь»), to pick it again with one tap. */
-function PrevRow({text, onPick}: {text: ReactNode; onPick: () => void}) {
-  return (
-    <button type="button" onClick={onPick} className="mt-3 flex min-h-11 w-full items-center gap-3 rounded-xl border border-neutral-700 px-3 py-2.5 text-left text-sm hover:bg-neutral-800/60" data-prev>
-      <RotateCcw size={16} className="shrink-0 text-neutral-400" />
-      <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-        Өмнөх нь: <b className="font-semibold">{text}</b>
-      </span>
-      <span className="shrink-0 font-semibold text-blue-300">Буцааж сонгох</span>
-    </button>
-  );
-}
-
-/**
- * A sheet's foot: «Болих» and «Хадгалах». Nothing changed yet, or the database not answered yet (`gate`), «Хадгалах» looks
- * quiet and, pressed, says so (it isn't greyed out unexplained).
- */
-function SaveRow({busy, same, gate, onCancel, onSave, cancel = 'Болих', submit}: {busy: boolean; same: boolean; gate: Gate; onCancel: () => void; onSave?: () => void; cancel?: string; submit?: boolean}) {
-  const [need, setNeed] = useState(false);
-  const quiet = same || gate.wait;
-  return (
-    <>
-      {need && same && (
-        <p role="status" className="mt-3 text-sm text-amber-300">
-          Юу ч өөрчлөөгүй байна. Нэгийг сонгоод хадгална.
-        </p>
-      )}
-      {gate.said && (
-        <p role="status" className="mt-3 text-sm text-amber-300">
-          {WAIT}
-        </p>
-      )}
-      <div className="mt-4 grid grid-cols-2 gap-2 border-t border-neutral-800 pt-4">
-        <button type="button" disabled={busy} onClick={onCancel} className={secondary}>
-          {cancel}
-        </button>
-        <button
-          type={submit ? 'submit' : 'button'}
-          disabled={busy}
-          aria-disabled={quiet || undefined}
-          onClick={(e) => {
-            if (same) {
-              e.preventDefault();
-              return setNeed(true);
-            }
-            if (gate.wait) {
-              e.preventDefault();
-              return void gate.go();
-            }
-            onSave?.();
-          }}
-          className={quiet ? 'btn btn-quiet text-neutral-400' : primary}
-        >
-          {busy ? 'Хадгалж байна…' : 'Хадгалах'}
-        </button>
-      </div>
-    </>
-  );
-}
-
-/** The values kept from before the last change of a part, if any. */
-const prevOf = (uid: string, part: PrevPart): PrevValues | undefined => loadPrev(uid)[part];
-
 /**
  * The top of the profile card as others see it (PublicProfile), short: the banner, the picture over its edge, the name,
  * the class, the title, «Зорилго» and «Дуртай сэдэв»; in the student's colours, their effect over it. A tap on the picture changes it.
  */
 function Identity({profile, onSaved}: {profile: ProfileData; onSaved: Saved}) {
   const [picking, setPicking] = useState(false);
+  const earned = useEarned(useSession().user?.uid);
   const myClass = useClasses()?.find((c) => c.id === profile.class)?.name;
   const [status, setStatus] = useState<Status>(null);
   const gate = useGate();
@@ -628,7 +666,7 @@ function Identity({profile, onSaved}: {profile: ProfileData; onSaved: Saved}) {
     if (sent) {
       setStatus(null);
       onSaved(photo ? 'Зураг солигдлоо.' : 'Зураг арилгалаа.', () => apply(was));
-    } else setStatus({ok: true, text: 'Интернэт орж ирэхэд хадгалагдана.'});
+    } else setStatus({ok: true, text: 'Интернэт орохоор хадгална.'});
     write.catch((e) => setStatus({ok: false, text: authError(e)}));
   };
   const pick = () => {
@@ -663,7 +701,7 @@ function Identity({profile, onSaved}: {profile: ProfileData; onSaved: Saved}) {
             {status.ok && <Check size={16} />} {status.text}
           </p>
         )}
-        {picking && <PhotoPicker name={name} photo={profile.photo} frame={profile.frame} wait={gate.wait ? WAIT : undefined} onSave={save} onClose={() => setPicking(false)} />}
+        {picking && <PhotoPicker name={name} photo={profile.photo} frame={profile.frame} earned={earned} wait={gate.wait ? WAIT : undefined} onSave={save} onClose={() => setPicking(false)} />}
       </div>
     </ProfileCard>
   );
@@ -684,38 +722,40 @@ function Completeness({profile}: {profile: ProfileData}) {
   );
 }
 
-/**
- * What a tap on a special one says: how to earn it (a lock beside it), or, while what is open to the student is still
- * on its way, that it is being looked up (nothing is locked or open until it has come).
- */
-function Why({known, what, hint}: {known: boolean; what: string; hint: string}) {
-  return (
-    <p role="status" className="mt-3 flex items-start gap-2 rounded-xl bg-neutral-800/60 px-3 py-2 text-sm text-neutral-300">
-      {known ? (
-        <>
-          <Lock size={15} className="mt-0.5 shrink-0 text-neutral-400" />
-          <span>
-            {what} нээгдэх нь: {hint}.
-          </span>
-        </>
-      ) : (
-        <span>{CHECKING}</span>
-      )}
-    </p>
-  );
+type Kind = 'plain' | 'special' | 'own';
+const KINDS = [
+  ['plain', 'Энгийн'],
+  ['special', 'Тусгай'],
+  ['own', 'Өөрийн'],
+] as const;
+const kindOf = (id: string | null | undefined, earn: unknown): Kind => (parseOwn(id) ? 'own' : earn ? 'special' : 'plain');
+/** Beside one's own colours the look on top stays in sight while they are tried. */
+const stay = (own: boolean) => (own ? 'sheet-top' : '');
+
+/** One's own two colours for one part of the profile (`id`): the ones it has, else the ones it last had here (another tab
+ * looked at in between), else the ones the rest of the profile wears. */
+function useOwn(profile: ProfileData, id: string | null, plain: string) {
+  const o = parseOwn(id);
+  const now = o && {a: o.a, b: o.b, style: o.style ?? plain};
+  const [last, setLast] = useState(() => {
+    const [a, b] = startPair(profile);
+    return now ?? {a, b, style: plain};
+  });
+  return {...(now ?? last), keep: () => now && setLast(now)};
 }
 
 /**
- * «Хүрээ сонгох»: the frame picked shows big at the top (and small, as in a list, at the bottom); the plain ones and
- * the special ones on two tabs. A special one not earned yet shows with a lock beside its name; a tap on it says how to
- * earn it.
+ * The frames: the one picked shows big at the top (and small, as in a list, at the bottom); the plain ones, the special
+ * ones and one's own two colours on three tabs. A special one not earned yet shows with a lock beside its name; a tap on
+ * it says how to earn it.
  */
 function FrameSheet({uid, profile, onClose, onSaved}: {uid: string; profile: ProfileData; onClose: () => void; onSaved: Saved}) {
   const earned = useEarned(uid);
   const gate = useGate();
   const now = frameOf(profile.frame)?.id ?? null;
   const [pick, setPick] = useState<string | null>(now);
-  const [tab, setTab] = useState<'plain' | 'special'>(frameOf(now)?.earn ? 'special' : 'plain');
+  const [tab, setTab] = useState<Kind>(kindOf(now, frameOf(now)?.earn));
+  const own = useOwn(profile, pick, DEFAULT_RING);
   const [why, setWhy] = useState<Frame | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -723,6 +763,12 @@ function FrameSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
   const got = earned?.open ?? new Set<string>();
   const open = (f: Frame) => isOpen(f, got, !!profile.lead);
   const picked = frameOf(pick);
+  const turn = (to: Kind) => {
+    own.keep();
+    setTab(to);
+    setWhy(null);
+    if (to === 'own') setPick(ownId(own.a, own.b, own.style));
+  };
   // The one before the last change, while it can still be worn.
   const before = prevOf(uid, 'frame');
   const prev = before ? (frameOf(before.frame)?.id ?? null) : undefined;
@@ -738,13 +784,14 @@ function FrameSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
     try {
       await apply(pick);
       keepPrev(uid, 'frame', {frame: now});
-      onSaved(`Хүрээ: ${picked?.name ?? 'Хүрээгүй'}.`, async () => {
+      if (parseOwn(pick)) keepPair(uid, own.a, own.b);
+      onSaved(`Frame: ${picked?.name ?? 'байхгүй'}.`, async () => {
         await apply(now);
         keepPrev(uid, 'frame', {frame: pick});
       });
       onClose();
     } catch (e) {
-      setError(/permission/i.test((e as Error).message) ? 'Энэ хүрээ танд хараахан нээгдээгүй байна.' : authError(e));
+      setError(/permission/i.test((e as Error).message) ? 'Энэ frame нээгдээгүй байна.' : authError(e));
       setBusy(false);
     }
   };
@@ -760,7 +807,7 @@ function FrameSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
         type="button"
         onClick={() => (shut || checking ? setWhy(f) : (setPick(id), setWhy(null)))}
         aria-pressed={on}
-        aria-label={`${f?.name ?? 'Хүрээгүй'}${shut ? ' (түгжээтэй)' : ''}`}
+        aria-label={`${f?.name ?? 'Байхгүй'}${shut ? ' (түгжээтэй)' : ''}`}
         className={`relative flex flex-col items-center gap-1.5 rounded-2xl border px-1 pb-2.5 pt-4 ${on ? 'border-blue-400 bg-blue-500/10' : 'border-transparent hover:bg-neutral-800/60'}`}
       >
         {on && (
@@ -769,9 +816,9 @@ function FrameSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
           </span>
         )}
         <Avatar name={name} photo={profile.photo} frame={id} size={64} />
-        <span className={`mt-1 flex items-center gap-1 text-sm font-medium ${shut ? 'text-neutral-300' : 'text-neutral-100'}`}>
-          {f?.name ?? 'Хүрээгүй'}
-          {shut && <Lock size={13} className="text-neutral-400" />}
+        <span className={`mt-1 text-center text-sm font-medium leading-snug ${shut ? 'text-neutral-300' : 'text-neutral-100'}`}>
+          {f?.name ?? 'Байхгүй'}
+          {shut && <Lock size={13} className="ml-1 inline text-neutral-400" />}
         </span>
         {id === now && <span className="rounded-full bg-blue-500/15 px-2 py-0.5 text-[11px] font-semibold text-blue-200">Одоогийн</span>}
         {id === prev && id !== now && <span className="rounded-full bg-neutral-700 px-2 py-0.5 text-[11px] font-semibold text-neutral-200">Өмнөх</span>}
@@ -779,57 +826,47 @@ function FrameSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
     );
   };
   return (
-    <Sheet title="Хүрээ сонгох" sub="Зургийн эргэн тойронд гарах чимэглэл." onClose={onClose}>
+    <Sheet title="Frame" onClose={onClose} stay>
       {/* The one picked, as it will look. */}
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-neutral-800/50 p-4">
-        <span className="shrink-0 p-2">
-          <Avatar name={name} photo={profile.photo} frame={pick} size={88} />
-        </span>
-        {/* (With big text the words go under the picture.) */}
-        <span className="min-w-[6rem] flex-1 border-l border-neutral-700 pl-4">
-          <span className="flex flex-wrap items-center gap-2">
-            <span className="text-lg font-semibold">{picked?.name ?? 'Хүрээгүй'}</span>
-            <span className="rounded-full bg-blue-500/20 px-2 py-0.5 text-xs font-semibold text-blue-200">Сонгосон</span>
+      <div className={stay(tab === 'own')}>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl bg-neutral-800/50 p-4">
+          <span className="shrink-0 p-2">
+            <Avatar name={name} photo={profile.photo} frame={pick} size={88} />
           </span>
-          <span className="mt-0.5 block text-sm text-neutral-400">Таны профайл дээр ингэж харагдана</span>
-        </span>
+          {/* (With big text the words go under the picture.) */}
+          <span className="min-w-[6rem] flex-1 border-l border-neutral-700 pl-4">
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="text-lg font-semibold">{picked?.name ?? 'Байхгүй'}</span>
+              <span className="rounded-full bg-blue-500/20 px-2 py-0.5 text-xs font-semibold text-blue-200">Сонгосон</span>
+            </span>
+          </span>
+        </div>
       </div>
       {prev !== undefined && prevOk && prev !== pick && (
         <PrevRow
-          text={frameOf(prev)?.name ?? 'Хүрээгүй'}
+          text={frameOf(prev)?.name ?? 'Байхгүй'}
           onPick={() => {
             setPick(prev);
-            setTab(frameOf(prev)?.earn ? 'special' : 'plain');
+            setTab(kindOf(prev, frameOf(prev)?.earn));
             setWhy(null);
           }}
         />
       )}
 
-      <div className="mt-4 grid grid-cols-2 rounded-full bg-neutral-800/60 p-1 text-sm font-medium" role="tablist" aria-label="Хүрээний төрөл">
-        {(
-          [
-            ['plain', 'Энгийн'],
-            ['special', 'Тусгай'],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={tab === id}
-            onClick={() => (setTab(id), setWhy(null))}
-            className={`hit rounded-full py-2 ${tab === id ? 'bg-blue-500 text-white' : 'text-neutral-300 hover:text-neutral-100'}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <Tabs value={tab} items={KINDS} onChange={turn} />
 
-      <div className="mt-3 grid grid-cols-3 gap-2">
-        {/* «Хүрээгүй» on both tabs: a frame is taken off from wherever one looks. */}
-        {[option(null), ...FRAMES.filter((f) => (tab === 'plain' ? !f.earn : !!f.earn)).map(option)]}
-      </div>
-      {why?.earn && !open(why) && <Why known={!!earned} what={`«${why.name}» хүрээ`} hint={why.earn.hint} />}
+      {tab === 'own' ? (
+        <div className="mt-3 space-y-3">
+          <RingGrid a={own.a} b={own.b} value={own.style} name={name} photo={profile.photo} onChange={(style) => setPick(ownId(own.a, own.b, style))} />
+          <ColorPanel a={own.a} b={own.b} uid={uid} photo={profile.photo} onChange={(a, b) => setPick(ownId(a, b, own.style))} />
+        </div>
+      ) : (
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          {/* «Байхгүй» on both tabs: a frame is taken off from wherever one looks. */}
+          {[option(null), ...FRAMES.filter((f) => (tab === 'plain' ? !f.earn : !!f.earn && (offered(f, got) || f.id === now))).map(option)]}
+        </div>
+      )}
+      {why?.earn && !open(why) && <Why earned={earned} what={`«${why.name}» frame`} earn={why.earn} />}
 
       {/* Small, as in the students' list. */}
       <p className="mt-4 border-t border-neutral-800 pt-3 text-sm font-semibold">Жижиг хэмжээнд</p>
@@ -842,25 +879,31 @@ function FrameSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
         <ChevronRight size={18} className="shrink-0 text-neutral-500" />
       </div>
 
-      {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
-      <SaveRow busy={busy} same={pick === now} gate={gate} onCancel={onClose} onSave={save} />
+      <SaveRow stay busy={busy} same={pick === now} gate={gate} onCancel={onClose} onSave={save} error={error} />
     </Sheet>
   );
 }
 
-/** «Баннер сонгох»: as the frames are picked — the plain ones and the special ones on two tabs, a lock on one not earned. */
+/** The banners, picked as the frames are: the plain ones, the special ones (a lock on one not earned), one's own colours. */
 function BannerSheet({uid, profile, onClose, onSaved}: {uid: string; profile: ProfileData; onClose: () => void; onSaved: Saved}) {
   const earned = useEarned(uid);
   const gate = useGate();
   const now = bannerOf(profile.banner)?.id ?? null;
   const [pick, setPick] = useState<string | null>(now);
-  const [tab, setTab] = useState<'plain' | 'special'>(bannerOf(now)?.earn ? 'special' : 'plain');
+  const [tab, setTab] = useState<Kind>(kindOf(now, bannerOf(now)?.earn));
+  const own = useOwn(profile, pick, DEFAULT_PATTERN);
   const [why, setWhy] = useState<Banner | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const name = shownName(profile);
   const got = earned?.open ?? new Set<string>();
   const open = (b: Banner) => isOpen(b, got, !!profile.lead);
+  const turn = (to: Kind) => {
+    own.keep();
+    setTab(to);
+    setWhy(null);
+    if (to === 'own') setPick(ownId(own.a, own.b, own.style));
+  };
   const before = prevOf(uid, 'banner');
   const prev = before ? (bannerOf(before.banner)?.id ?? null) : undefined;
   const prevOk = prev === null || (!!prev && open(bannerOf(prev)!));
@@ -875,13 +918,14 @@ function BannerSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pr
     try {
       await apply(pick);
       keepPrev(uid, 'banner', {banner: now});
-      onSaved(`Баннер: ${bannerOf(pick)?.name ?? 'Баннергүй'}.`, async () => {
+      if (parseOwn(pick)) keepPair(uid, own.a, own.b);
+      onSaved(`Banner: ${bannerOf(pick)?.name ?? 'байхгүй'}.`, async () => {
         await apply(now);
         keepPrev(uid, 'banner', {banner: pick});
       });
       onClose();
     } catch (e) {
-      setError(/permission/i.test((e as Error).message) ? 'Энэ баннер танд хараахан нээгдээгүй байна.' : authError(e));
+      setError(/permission/i.test((e as Error).message) ? 'Энэ banner нээгдээгүй байна.' : authError(e));
       setBusy(false);
     }
   };
@@ -896,7 +940,7 @@ function BannerSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pr
         type="button"
         onClick={() => (shut || checking ? setWhy(b) : (setPick(id), setWhy(null)))}
         aria-pressed={on}
-        aria-label={`${b?.name ?? 'Баннергүй'}${shut ? ' (түгжээтэй)' : ''}`}
+        aria-label={`${b?.name ?? 'Байхгүй'}${shut ? ' (түгжээтэй)' : ''}`}
         className={`relative flex flex-col gap-1.5 rounded-2xl border p-1.5 pb-2 text-left ${on ? 'border-blue-400 bg-blue-500/10' : 'border-transparent hover:bg-neutral-800/60'}`}
       >
         <ProfileBanner id={id} className={`${BANNER_SHAPE} rounded-xl`} />
@@ -906,7 +950,7 @@ function BannerSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pr
           </span>
         )}
         <span className="flex flex-wrap items-center gap-1.5 px-1 text-sm font-medium">
-          {b?.name ?? 'Баннергүй'}
+          {b?.name ?? 'Байхгүй'}
           {shut && <Lock size={13} className="text-neutral-400" />}
           {id === now && <span className="rounded-full bg-blue-500/15 px-2 py-0.5 text-[11px] font-semibold text-blue-200">Одоогийн</span>}
           {id === prev && id !== now && <span className="rounded-full bg-neutral-700 px-2 py-0.5 text-[11px] font-semibold text-neutral-200">Өмнөх</span>}
@@ -915,73 +959,70 @@ function BannerSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pr
     );
   };
   return (
-    <Sheet title="Баннер сонгох" sub="Профайлын дээд талд, зургийн ард гарна." onClose={onClose}>
+    <Sheet title="Banner" onClose={onClose} stay>
       {/* The one picked, as the profile will look. */}
-      <ProfileCard as="div" theme={profile.theme} className="rounded-2xl" banner={<ProfileBanner id={pick} seed={publicName(profile)} className={BANNER_SHAPE} />}>
-        <div className="relative flex items-end gap-3 px-4 pb-3">
-          <span className="profile-ring relative -mt-8 shrink-0 rounded-full p-1">
-            <Avatar name={name} photo={profile.photo} frame={profile.frame} size={60} />
-          </span>
-          <span className="min-w-0 pb-0.5">
-            <span className="flex flex-wrap items-center gap-2">
-              <span className="font-semibold">{bannerOf(pick)?.name ?? 'Баннергүй'}</span>
-              <span className="rounded-full bg-blue-500/20 px-2 py-0.5 text-xs font-semibold text-blue-200">Сонгосон</span>
+      <div className={stay(tab === 'own')}>
+        <ProfileCard as="div" theme={profile.theme} className="rounded-2xl" banner={<ProfileBanner id={pick} seed={publicName(profile)} className={BANNER_SHAPE} />}>
+          <div className="relative flex items-end gap-3 px-4 pb-3">
+            <span className="profile-ring relative -mt-8 shrink-0 rounded-full p-1">
+              <Avatar name={name} photo={profile.photo} frame={profile.frame} size={60} />
             </span>
-            <span className="block text-sm text-neutral-400">Таны профайл дээр ингэж харагдана</span>
-          </span>
-        </div>
-      </ProfileCard>
+            <span className="min-w-0 pb-0.5">
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold">{bannerOf(pick)?.name ?? 'Байхгүй'}</span>
+                <span className="rounded-full bg-blue-500/20 px-2 py-0.5 text-xs font-semibold text-blue-200">Сонгосон</span>
+              </span>
+            </span>
+          </div>
+        </ProfileCard>
+      </div>
       {prev !== undefined && prevOk && prev !== pick && (
         <PrevRow
-          text={bannerOf(prev)?.name ?? 'Баннергүй'}
+          text={bannerOf(prev)?.name ?? 'Байхгүй'}
           onPick={() => {
             setPick(prev);
-            setTab(bannerOf(prev)?.earn ? 'special' : 'plain');
+            setTab(kindOf(prev, bannerOf(prev)?.earn));
             setWhy(null);
           }}
         />
       )}
 
-      <div className="mt-4 grid grid-cols-2 rounded-full bg-neutral-800/60 p-1 text-sm font-medium" role="tablist" aria-label="Баннерын төрөл">
-        {(
-          [
-            ['plain', 'Энгийн'],
-            ['special', 'Тусгай'],
-          ] as const
-        ).map(([id, label]) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={tab === id}
-            onClick={() => (setTab(id), setWhy(null))}
-            className={`hit rounded-full py-2 ${tab === id ? 'bg-blue-500 text-white' : 'text-neutral-300 hover:text-neutral-100'}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <Tabs value={tab} items={KINDS} onChange={turn} />
 
-      <div className="mt-3 grid grid-cols-2 gap-2">
-        {[option(null), ...BANNERS.filter((b) => (tab === 'plain' ? !b.earn : !!b.earn)).map(option)]}
-      </div>
-      {why?.earn && !open(why) && <Why known={!!earned} what={`«${why.name}» баннер`} hint={why.earn.hint} />}
-      {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
-      <SaveRow busy={busy} same={pick === now} gate={gate} onCancel={onClose} onSave={save} />
+      {tab === 'own' ? (
+        <div className="mt-3 space-y-3">
+          <ColorPanel a={own.a} b={own.b} uid={uid} photo={profile.photo} onChange={(a, b) => setPick(ownId(a, b, own.style))} />
+          <PatternGrid a={own.a} b={own.b} value={own.style} onChange={(style) => setPick(ownId(own.a, own.b, style))} />
+        </div>
+      ) : (
+        <div className="mt-3 grid grid-cols-2 gap-2">
+          {[option(null), ...BANNERS.filter((b) => (tab === 'plain' ? !b.earn : !!b.earn && (offered(b, got) || b.id === now))).map(option)]}
+        </div>
+      )}
+      {why?.earn && !open(why) && <Why earned={earned} what={`«${why.name}» banner`} earn={why.earn} />}
+      <SaveRow stay busy={busy} same={pick === now} gate={gate} onCancel={onClose} onSave={save} error={error} />
     </Sheet>
   );
 }
 
+const READY = [
+  ['ready', 'Бэлэн'],
+  ['own', 'Өөрийн'],
+] as const;
+
 /**
- * «Профайлын өнгө, эффект», as Discord's profile themes and effects: the card in two colours (top and bottom) and bits
- * drifting over it, with the profile as it will look at the top. The special ones open with a badge (a lock beside
- * their name; a tap says how).
+ * «Картын өнгө, effect», as Discord's profile themes and effects: the card in two colours (top and bottom), ready or
+ * one's own, and bits drifting over it, with the profile as it will look at the top. The special ones open with a badge
+ * (a lock beside their name; a tap says how).
  */
 function StyleSheet({uid, profile, onClose, onSaved}: {uid: string; profile: ProfileData; onClose: () => void; onSaved: Saved}) {
   const earned = useEarned(uid);
   const gate = useGate();
   const [theme, setTheme] = useState<string | null>(themeOf(profile.theme)?.id ?? null);
   const [effect, setEffect] = useState<string | null>(effectOf(profile.effect)?.id ?? null);
+  const own = useOwn(profile, theme, '');
+  const mine = !!parseOwn(theme);
+  const [ready, setReady] = useState(mine ? null : theme);
   const [why, setWhy] = useState<Theme | Effect | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -990,7 +1031,7 @@ function StyleSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
   const nowTheme = themeOf(profile.theme)?.id ?? null;
   const nowEffect = effectOf(profile.effect)?.id ?? null;
   const same = theme === nowTheme && effect === nowEffect;
-  const named = (t: string | null, e: string | null) => `${themeOf(t)?.name ?? 'Энгийн өнгө'} · ${effectOf(e)?.name ?? 'Эффектгүй'}`;
+  const named = (t: string | null, e: string | null) => `${themeOf(t)?.name ?? 'Энгийн өнгө'} · ${effectOf(e)?.name ?? 'effect байхгүй'}`;
   // Before the last change, while both can still be had.
   const before = prevOf(uid, 'style');
   const prevTheme = before ? (themeOf(before.theme)?.id ?? null) : null;
@@ -1008,13 +1049,14 @@ function StyleSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
     try {
       await apply(theme, effect);
       keepPrev(uid, 'style', {theme: nowTheme, effect: nowEffect});
-      onSaved(`Профайлын өнгө, эффект: ${named(theme, effect)}.`, async () => {
+      if (mine) keepPair(uid, own.a, own.b);
+      onSaved(`Картын өнгө: ${named(theme, effect)}.`, async () => {
         await apply(nowTheme, nowEffect);
         keepPrev(uid, 'style', {theme, effect});
       });
       onClose();
     } catch (e) {
-      setError(/permission/i.test((e as Error).message) ? 'Энэ нь танд хараахан нээгдээгүй байна.' : authError(e));
+      setError(/permission/i.test((e as Error).message) ? 'Энэ нь нээгдээгүй байна.' : authError(e));
       setBusy(false);
     }
   };
@@ -1035,10 +1077,10 @@ function StyleSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
   // The tiles of the effects show them on the colours picked.
   const ground = theme ? 'profile-theme' : 'bg-neutral-800';
   return (
-    <Sheet title="Профайлын өнгө, эффект" sub="Профайлын картаа хоёр өнгөөр будаж, эффект нэмж болно." onClose={onClose}>
+    <Sheet title="Картын өнгө, effect" onClose={onClose} stay>
       {/* The profile as it will look. */}
-      <div data-style-preview>
-        <ProfileCard as="div" theme={theme} effect={effect} className="rounded-2xl" banner={<ProfileBanner id={profile.banner} seed={publicName(profile)} className={BANNER_SHAPE} />}>
+      <div className={stay(mine)} data-style-preview>
+        <ProfileCard as="div" theme={theme} effect={effect} className="rounded-2xl" banner={<ProfileBanner id={profile.banner} seed={publicName(profile)} className={mine ? 'aspect-[4/1] w-full' : BANNER_SHAPE} />}>
           <div className="relative px-4 pb-4">
             <span className="profile-ring relative -mt-9 inline-block rounded-full p-1">
               <Avatar name={name} photo={profile.photo} frame={profile.frame} size={64} />
@@ -1049,7 +1091,7 @@ function StyleSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
             <p className="text-sm text-neutral-400">@{profile.username}</p>
             <div className="on-card mt-2 rounded-xl px-3 py-2">
               <p className="text-xs font-semibold text-neutral-300">Миний тухай</p>
-              <p className="mt-0.5 whitespace-pre-wrap break-words text-sm">{profile.about?.trim() || 'Энд таны тухай бичвэр гарна.'}</p>
+              <p className="mt-0.5 whitespace-pre-wrap break-words text-sm">{profile.about?.trim() || 'Өөрийнхөө тухай энд бичнэ.'}</p>
             </div>
           </div>
         </ProfileCard>
@@ -1065,14 +1107,33 @@ function StyleSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
         />
       )}
 
-      <p className={head}>Профайлын өнгө</p>
-      <div className="mt-2 grid grid-cols-4 gap-1.5 sm:grid-cols-6" role="group" aria-label="Профайлын өнгө">
+      <p className={head}>Картын өнгө</p>
+      <Tabs
+        className="mt-2"
+        value={mine ? 'own' : 'ready'}
+        items={READY}
+        label="Картын өнгө"
+        onChange={(to) => {
+          setWhy(null);
+          own.keep();
+          if (to === 'own') {
+            if (!mine) setReady(theme);
+            setTheme(ownId(own.a, own.b));
+          } else if (mine) setTheme(ready);
+        }}
+      />
+      {mine && (
+        <div className="mt-3">
+          <ColorPanel a={own.a} b={own.b} uid={uid} photo={profile.photo} onChange={(a, b) => setTheme(ownId(a, b))} />
+        </div>
+      )}
+      <div className={`${mine ? 'hidden' : 'grid'} mt-3 grid-cols-4 gap-1.5 sm:grid-cols-6`} role="group" aria-label="Картын өнгө">
         <button type="button" onClick={() => (setTheme(null), setWhy(null))} aria-pressed={!theme} aria-label="Энгийн өнгө" className={tile(!theme)}>
           <span className="block h-11 rounded-lg border border-neutral-700 bg-neutral-900" />
           {label('Энгийн', false)}
           {!theme && tick}
         </button>
-        {THEMES.map((t) => {
+        {THEMES.filter((t) => !t.earn || offered(t, got) || t.id === nowTheme).map((t) => {
           const shut = !!earned && !isOpenTo(t, got);
           const on = theme === t.id;
           return (
@@ -1092,14 +1153,14 @@ function StyleSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
         })}
       </div>
 
-      <p className={head}>Эффект</p>
-      <div className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-5" role="group" aria-label="Эффект">
-        <button type="button" onClick={() => (setEffect(null), setWhy(null))} aria-pressed={!effect} aria-label="Эффектгүй" className={tile(!effect)}>
+      <p className={head}>Effect</p>
+      <div className="mt-2 grid grid-cols-3 gap-1.5 sm:grid-cols-5" role="group" aria-label="Effect">
+        <button type="button" onClick={() => (setEffect(null), setWhy(null))} aria-pressed={!effect} aria-label="Байхгүй" className={tile(!effect)}>
           <span className={`${ground} block h-14 rounded-lg`} style={themeVars(theme)} />
-          {label('Эффектгүй', false)}
+          {label('Байхгүй', false)}
           {!effect && tick}
         </button>
-        {EFFECTS.map((e) => {
+        {EFFECTS.filter((e) => !e.earn || offered(e, got) || e.id === nowEffect).map((e) => {
           const shut = !!earned && !isOpenTo(e, got);
           const on = effect === e.id;
           return (
@@ -1120,12 +1181,18 @@ function StyleSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
           );
         })}
       </div>
-      {why?.earn && !isOpenTo(why, got) && <Why known={!!earned} what={`«${why.name}»`} hint={why.earn.hint} />}
-      {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
-      <SaveRow busy={busy} same={same} gate={gate} onCancel={onClose} onSave={save} />
+      {why?.earn && !isOpenTo(why, got) && <Why earned={earned} what={`«${why.name}»`} earn={why.earn} />}
+      <SaveRow stay busy={busy} same={same} gate={gate} onCancel={onClose} onSave={save} error={error} />
     </Sheet>
   );
 }
+
+/** The little lock on a round thing not opened yet. */
+const LockDot = () => (
+  <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-neutral-800 text-neutral-200 ring-2 ring-neutral-900">
+    <Lock size={11} />
+  </span>
+);
 
 /** The colour of the name, a sign beside it and a title under it (a badge earned): each picked from what is there. */
 function LooksSheet({uid, profile, onClose, onSaved}: {uid: string; profile: ProfileData; onClose: () => void; onSaved: Saved}) {
@@ -1134,19 +1201,26 @@ function LooksSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
   const [accent, setAccent] = useState<string | null>(profile.accent ?? null);
   const [mood, setMood] = useState<string | null>(profile.mood ?? null);
   const [title, setTitle] = useState<string | null>(profile.title ?? null);
+  const own = useOwn(profile, accent, '');
+  const mine = !!parseOwn(accent);
+  const [ready, setReady] = useState(mine ? null : accent);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // A season's colour or sign tapped before its gift is opened: how it is had.
+  const [why, setWhy] = useState<{what: string; earn: {badge: string; season?: true; hint: string}} | null>(null);
+  const got = earned?.open ?? new Set<string>();
+  const shutTo = (x: {earn?: {badge: string}}) => !!x.earn && !got.has(x.earn.badge);
   const name = shownName(profile);
   // (A medal's title once the medal is given: the rules check it.)
-  const titles = BADGES.filter((b) => earned?.open.has(b.id));
+  const titles = ALL_BADGES.filter((b) => earned?.open.has(b.id));
   const was = {accent: profile.accent ?? null, mood: profile.mood ?? null, title: profile.title ?? null};
   const same = accent === was.accent && mood === was.mood && title === was.title;
   const named = (l: {accent: string | null; mood: string | null; title: string | null}) =>
-    [ACCENTS.find((x) => x.id === l.accent)?.name ?? 'Энгийн өнгө', MOODS.find((x) => x.id === l.mood)?.emoji ?? 'тэмдэггүй', titleOf(l.title)?.name ?? 'цолгүй'].join(' · ');
+    [accentOf(l.accent)?.name ?? 'Энгийн өнгө', MOODS.find((x) => x.id === l.mood)?.emoji ?? 'тэмдэггүй', titleOf(l.title)?.name ?? 'цолгүй'].join(' · ');
   // Before the last change: what is still there of it (a title no longer had is left off); once the titles have come.
   const before = earned && prevOf(uid, 'looks');
   const prev = before && {
-    accent: ACCENTS.find((x) => x.id === before.accent)?.id ?? null,
+    accent: accentOf(before.accent)?.id ?? null,
     mood: MOODS.find((x) => x.id === before.mood)?.id ?? null,
     title: titles.find((b) => b.id === before.title)?.id ?? null,
   };
@@ -1162,7 +1236,8 @@ function LooksSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
       const next = {accent, mood, title};
       await apply(next);
       keepPrev(uid, 'looks', was);
-      onSaved(`Нэрийн өнгө, тэмдэг, цол: ${named(next)}.`, async () => {
+      if (mine) keepPair(uid, own.a, own.b);
+      onSaved(`Нэрийн өнгө: ${named(next)}.`, async () => {
         await apply(was);
         keepPrev(uid, 'looks', next);
       });
@@ -1175,13 +1250,15 @@ function LooksSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
   const chip = (on: boolean) => `hit rounded-full border px-3 py-1.5 text-sm ${on ? 'border-blue-400 bg-blue-500/15 text-neutral-50' : 'border-neutral-700 text-neutral-300 hover:border-neutral-500'}`;
   const head = 'mt-4 text-xs font-semibold text-neutral-400';
   return (
-    <Sheet title="Нэрийн өнгө, тэмдэг, цол" sub="Профайл дээр нэр ингэж харагдана." onClose={onClose}>
-      <div className="flex flex-col items-center rounded-2xl bg-neutral-800/50 px-4 py-4 text-center" data-looks-preview>
-        <Avatar name={name} photo={profile.photo} frame={profile.frame} size={64} />
-        <p className="mt-2 max-w-full break-words text-xl font-bold">
-          <LooksName name={name} accent={accent} mood={mood} />
-        </p>
-        <TitleChip id={title} className="mt-1" />
+    <Sheet title="Нэрийн өнгө, тэмдэг, цол" onClose={onClose} stay>
+      <div className={stay(mine)}>
+        <div className="flex flex-col items-center rounded-2xl bg-neutral-800/50 px-4 py-4 text-center" data-looks-preview>
+          <Avatar name={name} photo={profile.photo} frame={profile.frame} size={64} />
+          <p className="mt-2 max-w-full break-words text-xl font-bold">
+            <LooksName name={name} accent={accent} mood={mood} />
+          </p>
+          <TitleChip id={title} className="mt-1" />
+        </div>
       </div>
       {prev && (prev.accent !== accent || prev.mood !== mood || prev.title !== title) && (
         <PrevRow
@@ -1194,41 +1271,72 @@ function LooksSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
         />
       )}
       <p className={head}>Нэрийн өнгө</p>
-      <div className="mt-2 flex flex-wrap gap-x-2 gap-y-2.5" role="group" aria-label="Нэрийн өнгө">
-        <button type="button" onClick={() => setAccent(null)} aria-pressed={!accent} className={chip(!accent)}>
+      <Tabs
+        className="mt-2"
+        value={mine ? 'own' : 'ready'}
+        items={READY}
+        label="Нэрийн өнгө"
+        onChange={(to) => {
+          setWhy(null);
+          own.keep();
+          if (to === 'own') {
+            if (!mine) setReady(accent);
+            setAccent(ownId(own.a, own.b));
+          } else if (mine) setAccent(ready);
+        }}
+      />
+      {mine && (
+        <div className="mt-3">
+          <ColorPanel a={own.a} b={own.b} uid={uid} photo={profile.photo} onChange={(a, b) => setAccent(ownId(a, b))} />
+        </div>
+      )}
+      <div className={`${mine ? 'hidden' : 'flex'} mt-3 flex-wrap gap-x-2 gap-y-2.5`} role="group" aria-label="Нэрийн өнгө">
+        <button type="button" onClick={() => (setAccent(null), setWhy(null))} aria-pressed={!accent} className={chip(!accent)}>
           Энгийн
         </button>
-        {ACCENTS.map((a) => (
-          <button
-            key={a.id}
-            type="button"
-            onClick={() => setAccent(a.id)}
-            aria-pressed={accent === a.id}
-            aria-label={a.name}
-            title={a.name}
-            className={`accent-swatch hit h-9 w-9 rounded-full ${accent === a.id ? 'ring-2 ring-blue-400 ring-offset-2 ring-offset-neutral-900' : ''}`}
-            style={{'--accent': a.color, '--accent-light': a.light} as CSSProperties}
-          />
-        ))}
+        {/* (A season's while it can be earned, with a lock until then.) */}
+        {ACCENTS.filter((a) => !a.earn || offered(a, got) || a.id === was.accent).map((a) => {
+          const shut = shutTo(a) && a.id !== was.accent;
+          return (
+            <button
+              key={a.id}
+              type="button"
+              onClick={() => (shut ? setWhy({what: `«${a.name}» нэрийн өнгө`, earn: a.earn!}) : (setAccent(a.id), setWhy(null)))}
+              aria-pressed={accent === a.id}
+              aria-label={`${a.name}${shut ? ' (түгжээтэй)' : ''}`}
+              title={a.name}
+              className={`accent-swatch hit relative h-9 w-9 rounded-full ${accent === a.id ? 'ring-2 ring-blue-400 ring-offset-2 ring-offset-neutral-900' : ''}`}
+              style={a.stops ? {background: `linear-gradient(120deg, ${a.stops.join(', ')})`} : accentVars(a)}
+            >
+              {shut && <LockDot />}
+            </button>
+          );
+        })}
       </div>
+      {why && ACCENTS.some((a) => a.earn === why.earn) && <Why earned={earned} {...why} />}
       <p className={head}>Тэмдэг</p>
       <div className="mt-2 flex flex-wrap gap-x-2 gap-y-2.5" role="group" aria-label="Тэмдэг">
-        <button type="button" onClick={() => setMood(null)} aria-pressed={!mood} className={chip(!mood)}>
+        <button type="button" onClick={() => (setMood(null), setWhy(null))} aria-pressed={!mood} className={chip(!mood)}>
           Тэмдэггүй
         </button>
-        {MOODS.map((m) => (
-          <button
-            key={m.id}
-            type="button"
-            onClick={() => setMood(m.id)}
-            aria-pressed={mood === m.id}
-            aria-label={`Тэмдэг ${m.emoji}`}
-            className={`hit h-9 w-9 rounded-full text-lg ${mood === m.id ? 'bg-blue-500/20 ring-2 ring-blue-400' : 'bg-neutral-800 hover:bg-neutral-700'}`}
-          >
-            {m.emoji}
-          </button>
-        ))}
+        {MOODS.filter((m) => !m.earn || offered(m, got) || m.id === was.mood).map((m) => {
+          const shut = shutTo(m) && m.id !== was.mood;
+          return (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => (shut ? setWhy({what: `${m.emoji} тэмдэг`, earn: m.earn!}) : (setMood(m.id), setWhy(null)))}
+              aria-pressed={mood === m.id}
+              aria-label={`Тэмдэг ${m.emoji}${shut ? ' (түгжээтэй)' : ''}`}
+              className={`hit relative h-9 w-9 rounded-full text-lg ${mood === m.id ? 'bg-blue-500/20 ring-2 ring-blue-400' : 'bg-neutral-800 hover:bg-neutral-700'}`}
+            >
+              {m.emoji}
+              {shut && <LockDot />}
+            </button>
+          );
+        })}
       </div>
+      {why && MOODS.some((m) => m.earn === why.earn) && <Why earned={earned} {...why} />}
       <p className={head}>Цол</p>
       <div className="mt-2 flex flex-wrap gap-x-2 gap-y-2.5" role="group" aria-label="Цол" aria-busy={!earned}>
         <button type="button" onClick={() => setTitle(null)} aria-pressed={!title} className={chip(!title)}>
@@ -1252,13 +1360,12 @@ function LooksSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
         {!earned ? (
           <Pulse className="h-4 w-52 max-w-full" />
         ) : titles.length ? (
-          'Амжилт авах бүрд шинэ цол нээгдэнэ.'
+          'Амжилт бүр нэг цол нээнэ.'
         ) : (
-          'Цол амжилтаар нээгдэнэ. Эхний тестээ өгөхөд «Анхны алхам» цол нээгдэнэ.'
+          'Эхний тестээ өгвөл «First Step» цол нээгдэнэ.'
         )}
       </p>
-      {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
-      <SaveRow busy={busy} same={same} gate={gate} onCancel={onClose} onSave={save} />
+      <SaveRow stay busy={busy} same={same} gate={gate} onCancel={onClose} onSave={save} error={error} />
     </Sheet>
   );
 }
@@ -1289,7 +1396,7 @@ function AboutSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
     }
   };
   return (
-    <Sheet title="Миний тухай" sub="Бусад сурагчид профайл дээрээс уншина. Зохисгүй зүйлийг багш арилгана." onClose={onClose}>
+    <Sheet title="Миний тухай" sub="Бусад сурагч уншина. Зохисгүй бол багш арилгана." onClose={onClose}>
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -1355,7 +1462,7 @@ function NicknameSheet({uid, profile, onClose, onSaved}: {uid: string; profile: 
   const unchanged = nickname.trim() === (profile.nickname ?? '').trim();
 
   return (
-    <Sheet title="Nickname" sub="Бусад сурагчид энэ нэрийг харна. Багш жинхэнэ нэрийг тань бас харна." onClose={onClose}>
+    <Sheet title="Nickname" sub="Бусад сурагч энэ нэрийг харна. Багш жинхэнэ нэрийг бас харна." onClose={onClose}>
       <form onSubmit={submit}>
         <div className="relative">
           <input
@@ -1379,130 +1486,6 @@ function NicknameSheet({uid, profile, onClose, onSaved}: {uid: string; profile: 
         {prev && prev !== nickname.trim() && <PrevRow text={prev} onPick={() => setNickname(prev)} />}
         {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
         <SaveRow busy={busy} same={unchanged} gate={gate} onCancel={profile.nickname ? () => save('') : onClose} cancel={profile.nickname ? 'Арилгах' : 'Болих'} submit />
-      </form>
-    </Sheet>
-  );
-}
-
-/** A password field with its own show/hide eye. */
-function Secret({
-  label,
-  value,
-  onChange,
-  autoComplete,
-  autoFocus,
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  autoComplete: string;
-  autoFocus?: boolean;
-}) {
-  const [show, setShow] = useState(false);
-  return (
-    <label className="block">
-      <span className="text-sm text-neutral-300">{label}</span>
-      <span className="relative mt-1 block">
-        <input
-          autoFocus={autoFocus}
-          className={`${field} pr-11`}
-          type={show ? 'text' : 'password'}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          autoComplete={autoComplete}
-        />
-        <button
-          type="button"
-          onClick={() => setShow((s) => !s)}
-          aria-label={show ? 'Нууц үгийг нуух' : 'Нууц үгийг харах'}
-          className="absolute inset-y-0 right-0 flex w-11 items-center justify-center text-neutral-400 hover:text-neutral-200"
-        >
-          {show ? <EyeOff size={18} /> : <Eye size={18} />}
-        </button>
-      </span>
-    </label>
-  );
-}
-
-function PasswordSheet({onClose}: {onClose: () => void}) {
-  const [current, setCurrent] = useState('');
-  const [next, setNext] = useState('');
-  const [again, setAgain] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [done, setDone] = useState(false);
-  // «Солих» pressed with something missing: it says what, in one line.
-  const [need, setNeed] = useState(false);
-
-  const rules = [
-    {ok: next.length >= 6, text: 'Хамгийн багадаа 6 тэмдэгт', fix: 'Шинэ нууц үг хамгийн багадаа 6 тэмдэгт байна.'},
-    {ok: !!next && next === again, text: 'Хоёр шинэ нууц үг таарч байна', fix: 'Хоёр шинэ нууц үг таарахгүй байна.'},
-    {ok: !!next && next !== current, text: 'Одоогийнхоосоо өөр', fix: 'Шинэ нууц үг одоогийнхоосоо өөр байна.'},
-  ];
-  const ready = !!current && rules.every((r) => r.ok);
-  const missing = !current ? 'Одоогийн нууц үгээ бичнэ үү.' : rules.find((r) => !r.ok)?.fix;
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!ready) return setNeed(true);
-    setBusy(true);
-    setError('');
-    try {
-      await changePassword(current, next);
-      setDone(true);
-    } catch (err) {
-      const code = (err as {code?: string}).code ?? '';
-      setError(
-        ['auth/invalid-credential', 'auth/wrong-password', 'auth/invalid-login-credentials'].includes(code) ? 'Одоогийн нууц үг буруу байна.' : authError(err),
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  if (done)
-    return (
-      <Sheet title="Нууц үг солих" onClose={onClose}>
-        <div className="flex flex-col items-center py-4 text-center">
-          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-green-500/15 text-green-400">
-            <Check size={32} />
-          </span>
-          <p className="mt-4 text-lg font-semibold">Нууц үг солигдлоо</p>
-          <p className="mt-1 text-sm text-neutral-400">Дараагийн удаа шинэ нууц үгээрээ нэвтэрнэ.</p>
-          <button onClick={onClose} className={`${primary} mt-6 w-full`}>
-            Болсон
-          </button>
-        </div>
-      </Sheet>
-    );
-
-  return (
-    <Sheet title="Нууц үг солих" sub="Шинэ нууц үгээ хэнд ч бүү хэлээрэй." onClose={onClose}>
-      <form onSubmit={submit} className="space-y-3">
-        <Secret label="Одоогийн нууц үг" value={current} onChange={setCurrent} autoComplete="current-password" autoFocus />
-        <Secret label="Шинэ нууц үг" value={next} onChange={setNext} autoComplete="new-password" />
-        <Secret label="Шинэ нууц үг дахин" value={again} onChange={setAgain} autoComplete="new-password" />
-        <ul className="space-y-1 pt-1 text-sm">
-          {rules.map((r) => (
-            <li key={r.text} className={`flex items-center gap-2 ${r.ok ? 'text-green-400' : 'text-neutral-500'}`}>
-              {r.ok ? <Check size={16} /> : <Circle size={16} />} {r.text}
-            </li>
-          ))}
-        </ul>
-        {need && missing && (
-          <p role="status" className="text-sm text-amber-300">
-            {missing}
-          </p>
-        )}
-        {error && <p className="rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
-        <div className="grid grid-cols-2 gap-2 pt-2">
-          <button type="button" onClick={onClose} className={secondary}>
-            Болих
-          </button>
-          <button disabled={busy} aria-disabled={!ready || undefined} className={ready ? primary : 'hit rounded-full bg-neutral-800 py-2.5 text-sm font-semibold text-neutral-400'}>
-            {busy ? 'Сольж байна…' : 'Солих'}
-          </button>
-        </div>
       </form>
     </Sheet>
   );

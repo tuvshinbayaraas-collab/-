@@ -57,7 +57,8 @@ export default function NewMedal({uid}: {uid: string}) {
   const one = fresh.length === 1;
   return (
     <Sheet title={one ? 'Шинэ медаль' : `${fresh.length} шинэ медаль`} sub="Баяр хүргэе!" onClose={close}>
-      <ul className={`grid gap-4 ${one ? '' : 'grid-cols-2 sm:grid-cols-3'}`} data-new-medals>
+      {/* (The glow behind a medal is wider than its column with large text: cut at the window's edge, no sideways scroll.) */}
+      <ul className={`-mx-5 grid gap-4 overflow-x-clip px-5 ${one ? '' : 'grid-cols-2 sm:grid-cols-3'}`} data-new-medals>
         {fresh.slice(0, 6).map((m, i) => (
           <li key={m.key} className="flex flex-col items-center text-center">
             <span className="relative flex items-center justify-center">

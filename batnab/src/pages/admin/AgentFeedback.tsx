@@ -77,10 +77,10 @@ export function AgentFeedback({task}: {task: AgentTask}) {
       <NoteBox value={text} onChange={setText} label="Юу буруу байсан, цаашид яаж хуваах вэ?" />
       {full ? (
         <p className="text-sm text-amber-200">
-          Заавар {MAX_NOTES} болсон. «Agent» хэсгээс хэрэггүй болсныг устгаад дахин бичнэ үү.
+          Заавар {MAX_NOTES} болсон. «Agent» хэсгээс хэрэггүйг нь устгаад дахин бичнэ үү.
         </p>
       ) : (
-        <p className="text-xs text-neutral-500">Agent дараагийн хуудас бүрийг хуваахдаа үүнийг дагана.</p>
+        <p className="text-xs text-neutral-500">Agent дараагийн хуудаснаас эхлэн дагана.</p>
       )}
       <div className="flex flex-wrap gap-2">
         {canRedo && (
@@ -132,8 +132,7 @@ export function AgentNotes() {
     <section className="rounded-2xl bg-neutral-900 p-4 sm:p-5" data-notes>
       <h2 className="font-semibold">Agent-д өгсөн заавар</h2>
       <p className="mt-1 text-sm text-neutral-400">
-        Agent хуудас бүрийг хуваахдаа эндхийг бүгдийг нь дагана. Буруу хуваасан бол юу буруу байсныг, яаж хуваахыг бичээрэй: дараагийн удаа анхаарна. Хуваасан
-        хуудас бүрийн «Шүүмж өгөх»-өөс ч нэмэгдэнэ.
+        Agent эндхийг бүгдийг нь дагана. Буруу хуваасан бол яаж хуваахыг бичнэ.
       </p>
       {notes.length > 0 && (
         <ul className="mt-3 space-y-2">
@@ -143,7 +142,7 @@ export function AgentNotes() {
               <span className="shrink-0 text-xs text-neutral-500">{n.at ? dayLabel(n.at) : ''}</span>
               <button
                 type="button"
-                onClick={() => confirm('Энэ зааврыг устгах уу? Agent цаашид үүнийг дагахгүй.') && void removeNote(n.id).catch((e: Error) => setError(e.message))}
+                onClick={() => confirm('Энэ зааврыг устгах уу?') && void removeNote(n.id).catch((e: Error) => setError(e.message))}
                 aria-label="Зааврыг устгах"
                 className="-my-1 shrink-0 rounded-full p-1.5 text-neutral-400 hover:bg-neutral-700 hover:text-red-300"
               >
@@ -155,7 +154,7 @@ export function AgentNotes() {
       )}
       <div className="mt-3 space-y-2">
         {full ? (
-          <p className="text-sm text-amber-200">Заавар {MAX_NOTES} болсон. Шинийг нэмэхийн өмнө хэрэггүй болсныг устгана уу.</p>
+          <p className="text-sm text-amber-200">Заавар {MAX_NOTES} болсон. Шинийг нэмэх бол нэгийг нь устгана.</p>
         ) : (
           <>
             <NoteBox value={text} onChange={setText} label="Шинэ заавар" />

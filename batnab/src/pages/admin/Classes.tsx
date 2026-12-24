@@ -86,7 +86,7 @@ function CreateClass({loose, first, onClose}: {loose: string[]; first: boolean; 
     }
   };
   return (
-    <Sheet title="Шинэ анги үүсгэх" sub={first ? 'Эхний ангиа үүсгэхэд одоо бүртгэлтэй сурагчид бүгд тэр ангид орно.' : undefined} onClose={onClose}>
+    <Sheet title="Шинэ анги үүсгэх" sub={first ? 'Одоо бүртгэлтэй сурагчид бүгд энэ ангид орно.' : undefined} onClose={onClose}>
       <form onSubmit={submit}>
         <label className="block">
           <span className="text-sm text-neutral-300">Ангийн нэр</span>
@@ -97,7 +97,7 @@ function CreateClass({loose, first, onClose}: {loose: string[]; first: boolean; 
             <input type="checkbox" checked={take} onChange={(e) => setTake(e.target.checked)} className="mt-0.5 h-4 w-4 accent-blue-500" />
             <span>
               {first ? `Одоо бүртгэлтэй ${loose.length} сурагчийг` : `Ангигүй ${loose.length} сурагчийг`} энэ ангид оруулах
-              <span className="mt-0.5 block text-xs text-neutral-400">Дараа нь сурагч бүрийн хуудаснаас өөр анги руу шилжүүлж болно.</span>
+              <span className="mt-0.5 block text-xs text-neutral-400">Сурагчийн хуудаснаас өөр анги руу шилжүүлж болно.</span>
             </span>
           </label>
         )}
