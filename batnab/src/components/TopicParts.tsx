@@ -8,7 +8,7 @@ import {auth} from '../lib/firebase';
 import {answer, answerRound, LETTER_LABELS, lettersOf, normalize, readKey, sendWork, useTopicImage, useWork, verdict, type Letter, type Mark, type Problem} from '../lib/topics';
 import VideoEmbed from './VideoEmbed';
 import MathText from './MathText';
-import HelpLadder from './HelpLadder';
+import HelpLadder, {HintBefore, type EarlyHint} from './HelpLadder';
 import ZoomView from './ZoomView';
 import {trimmed, trimmedNow, type Trimmed} from '../lib/trim';
 
@@ -222,6 +222,8 @@ export function ProblemView(props: {
    * the whole solution, with a try again first.
    */
   stepped?: boolean;
+  /** The notebook's: the hint (the same one) can be opened before answering. */
+  early?: EarlyHint;
   /** With `review`: the first check counts (it isn't marked «дасгал» until it is done). */
   counts?: boolean;
   /** The topic done again from the start (2, 3…): `first` is this time's answer, and answering records it for this
@@ -237,9 +239,9 @@ export function ProblemView(props: {
   /** The page's own small controls (the notebook's), in the row with «Багшаас асуух». */
   tools?: ReactNode;
 }) {
-  const {tid, p, num, teacher, onOutcome, onTry, review, ask, heading, mark, stepped, round, note, quiet, tools, onNext} = props;
+  const {tid, p, num, teacher, onOutcome, onTry, review, ask, heading, mark, stepped, early, round, note, quiet, tools, onNext} = props;
   const again2 = !!round && round > 1;
-  const [help, setHelp] = useState(0);
+  const [help, setHelp] = useState(early?.opened ? 1 : 0);
   const first = review ? undefined : props.first;
   const [pick, setPick] = useState<string>('');
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -355,6 +357,8 @@ export function ProblemView(props: {
   // The notebook, wrong: help a step at a time before the answer.
   const ladder = !!(review && stepped && v === false && help < 2);
   const firstStep = p.sol ? p.sol.split(/(?<=[.!?])\s+|\n+/).find((x) => x.trim()) : undefined;
+  // Only a part of the solution is a hint, never the whole of it.
+  const hint = firstStep && firstStep.trim() !== p.sol?.trim() ? firstStep : undefined;
   const fromTeacher = counted && mark;
 
   return (
@@ -466,6 +470,17 @@ export function ProblemView(props: {
               >
                 {busy ? (byTeacher ? 'Илгээж байна…' : 'Шалгаж байна…') : byTeacher ? 'Багшид илгээх' : 'Шалгах'}
               </button>
+              {early && hint && (
+                <HintBefore
+                  hint={hint}
+                  open={help >= 1}
+                  counts={early.counts}
+                  onOpen={() => {
+                    setHelp(1);
+                    early.onOpen();
+                  }}
+                />
+              )}
               {need && empty ? (
                 <span role="status" className="text-sm text-amber-300">
                   {p.kind === 'choice' ? 'Эхлээд хариултаа сонгоорой.' : 'Эхлээд хариултаа бичээрэй.'}
@@ -527,7 +542,7 @@ export function ProblemView(props: {
           )}
           {review && stepped && v === false && (
             <HelpLadder
-              hint={firstStep && firstStep.trim() !== p.sol?.trim() ? firstStep : undefined}
+              hint={hint}
               help={help}
               setHelp={setHelp}
               onRetry={again}
