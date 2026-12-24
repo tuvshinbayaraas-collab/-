@@ -433,15 +433,19 @@ async function rules(o) {
   if ((await put(theirs('theme'), pair)) !== 200 || (await put(theirs('theme'), 'cffffff-000000')) !== 401) refused.push('the directory');
   check("rules: own colours: just their form (two colours, a pattern or a ring where one belongs), one's own only, in the directory only what the profile has", !refused.length, refused.join(', '));
   // A season's looks and points, the streak's day off, the evening reminder's switch (lib/ayan, lib/stats, scripts/remind.mjs).
-  const looks = {frame: 'frost', banner: 'winter', theme: 'ice', effect: 'flakes', mood: 'snow', title: 'w26s5', 'prefs/remindOff': true};
+  // (The ids of every look a level gives, as lib/ayan lists them.)
+  const gives = [...fs.readFileSync(path.join(ROOT, 'src/lib/ayan.ts'), 'utf8').matchAll(/gives: \{([^}]+)\}/g)].flatMap((m) => [...m[1].matchAll(/(\w+): '(\w+)'/g)].map((x) => (x[1] === 'avatar' ? ['photo', `avatar:${x[2]}`] : [x[1], x[2]])));
+  const looks = [...gives, ['prefs/remindOff', true]];
   const said = [];
-  for (const [k, v] of Object.entries(looks)) said.push((await put(mine(k), v)) === 200);
-  check('rules: season: its looks and the reminder switch are taken', said.every(Boolean), said.join());
+  for (const [k, v] of looks) if ((await put(mine(k), v)) !== 200) said.push(`${k} ${v}`);
+  check('rules: season: every look of its road and the reminder switch are taken', gives.length === 27 && !said.length, `${gives.length}; ${said.join()}`);
   const stats = await owner('GET', `stats/${o.A.localId}`);
   await owner('DELETE', `stats/${o.A.localId}/ayan`);
   const points = (v, of = 'w26', who = o.A.localId) => put(`stats/${who}/ayan/${of}`, v);
   const got = [await points(40), await points(85), await points(80), await points(1001), await points(90.5), await points('99'), await points(10, 'w99'), await points(10, 'w26', o.C.localId)];
   check('rules: season: a student keeps their own points, only more of them, up to 1000', got.join() === '200,200,401,401,401,401,401,401', got.join());
+  const gifts = [await points(5, 'w26g'), await points(7, 'w26g'), await points(3, 'w26g'), await points(2 ** 24 - 1, 'w26g'), await points(2 ** 24, 'w26g'), await points(1.5, 'w26g'), await points(1, 'w26x'), await points(1, 'w26g', o.C.localId)];
+  check('rules: season: the gifts opened: their own, only more of them, 24 at most', gifts.join() === '200,200,401,200,401,401,401,401', gifts.join());
   const rest = [await put(`stats/${o.A.localId}/rest`, '2026-12-27'), await put(`stats/${o.A.localId}/rest`, 'x'), await put(`stats/${o.C.localId}/rest`, '2026-12-27')];
   check("rules: streak: the day off is a date, one's own", rest.join() === '200,401,401', rest.join());
   await (stats === null ? owner('DELETE', `stats/${o.A.localId}`) : owner('PUT', `stats/${o.A.localId}`, stats));
@@ -5097,14 +5101,16 @@ async function introFlow(b, o) {
 // each and «Дэлгэрэнгүй» for more (kept). A test done before the weekly reset still counts as done, for the student and the
 // teacher. C++ under «Бусад», on a phone and a computer. And a topic: straight to the problem to do, then on to the next.
 // «Winter Pass» (lib/ayan) on other days (`batnab.ayan.from`: against the emulators only): its points from the work done,
-// kept; its rewards opened and put on; the home page's card before, in and after it, nothing outside it; the teacher's
-// list. And the streak's one day off a week (lib/stats).
+// kept; the home page's strip before, in and after it, nothing outside it; the gifts opened one after the other and noted,
+// put on and taken off again; the road and its parts; the note after a practice; the profile's locks; the teacher's try-out
+// (nothing written) and list. And the streak's one day off a week (lib/stats).
 async function ayanFlow(b, o) {
   const A = o.A.localId;
   const day = (n) => new Date(Date.now() + 8 * 3600e3 + n * DAY).toISOString().slice(0, 10);
+  const nth = (n) => Math.floor((Date.now() + 8 * 3600e3) / DAY) + n;
   const from = (n) => ({'batnab.ayan.from': day(n)});
   const days = (...ns) => Object.fromEntries(ns.map((n) => [day(n), 5]));
-  const paths = [`stats/${A}`, `mistakes/${A}`, `users/${A}`, `people/${A}`, `pub/${A}`, `topicProgress/${A}`, `topicRounds/${A}`, 'classDays/CA', 'assignments'];
+  const paths = [`stats/${A}`, `mistakes/${A}`, `users/${A}`, `people/${A}`, `pub/${A}`, `topicProgress/${A}`, `topicRounds/${A}`, `englishDays/${A}`, `gameTries/${A}`, 'classDays/CA', 'assignments'];
   const was = {};
   for (const x of paths) was[x] = await owner('GET', x);
   const phone = devices['Pixel 7'];
@@ -5113,69 +5119,146 @@ async function ayanFlow(b, o) {
     errs.push(...p.errs);
     await p.context().close();
   };
+  const kept = (n, of = 'w26') => until(() => owner('GET', `stats/${A}/ayan/${of}`), (v) => v === n, 12000);
   try {
     const now = Date.now();
     await owner('PUT', 'assignments', {chkA: {kind: 'topic', ref: 'CHK', due: now + DAY, createdAt: now - 3 * DAY, classes: {CA: true}}});
     await owner('PUT', `topicProgress/${A}/CHK`, {c1: {a: '4', at: now - DAY}});
     await owner('PUT', `mistakes/${A}`, {pchk1: {s: 'p', t: 'CHK', q: 'c1', box: 3, next: now, at: now - 5 * DAY, done: now - DAY}, pchk2: {s: 'p', t: 'CHK', q: 'c2', box: 3, next: now, at: now - 40 * DAY, done: now - 30 * DAY}});
+    await owner('PUT', `englishDays/${A}`, {[nth(-30)]: {n: 90}, [nth(0)]: {n: 25}});
+    await owner('PUT', `gameTries/${A}`, {[nth(-30)]: {s: 5}, [nth(-1)]: {s: 12}});
+    await owner('PATCH', `users/${A}`, {frame: 'aqua'});
     // Yesterday was missed, the week's day off: the streak stands, and goes on with today's practice.
     await owner('PUT', `stats/${A}`, {streak: 4, best: 9, last: day(-2), learned: 2, days: days(-30, -8, -7, -5, -4, -3, -2)});
     let p = await login(b, 'chk1', phone, 'dark', from(-9));
     await p.goto(`${B}/`);
     const card = p.locator('[data-ayan]');
     await card.waitFor({timeout: 15000});
-    const shown = await until(() => card.getAttribute('data-points'), (v) => v === '65');
+    // Six days practised (two of them twice as many), today's English, yesterday's challenge, a star each for the days and a mistake learned.
+    const shown = await until(() => card.getAttribute('data-points'), (v) => v === '110', 15000);
     const box = await card.boundingBox();
-    check('flow: ayan: the home page counts the days practised and the mistakes learned in it, in one low card', shown === '65' && box.height < 110 && /Дараагийн шагнал хүртэл 10/.test(await textOf(card)), `${shown}; ${box.height}; ${await textOf(card)}`);
+    check("flow: ayan: the home page counts the season's days, quests and stars, in one low strip with the gifts waiting", shown === '110' && box.height < 110 && /9 бэлэг нээгээгүй байна/.test(await textOf(card)) && (await card.getAttribute('href')) === '/ayan?gift=1', `${shown}; ${box.height}; ${await textOf(card)}`);
     const today = await textOf(p.locator('[data-today]'));
     check('flow: streak: a day missed in the week is a day off: it stands, and the card says so', /Streak 4/.test(today) && /Өчигдөр амарсан/.test(today), today);
-    const kept = await until(() => owner('GET', `stats/${A}/ayan/w26`), (v) => v === 65, 12000);
-    check('flow: ayan: the points are kept', kept === 65, String(kept));
-    // The homework done: its points; the reward they open can be put on from the page.
-    await owner('PUT', `topicProgress/${A}/CHK`, {c1: {a: '4', at: now - DAY}, c2: {a: 'A', at: now - 5000}, c3: {a: 'B', at: now - 4000}});
-    await p.goto(`${B}/ayan`);
+    check('flow: ayan: the points are kept', (await kept(110)) === 110);
+    // From the strip straight to opening them: the box, then what was in it, put on and taken off again.
+    await card.click();
+    const gift = p.locator('[data-gift-open]');
+    await gift.waitFor({timeout: 15000});
+    const [firstOf, boxed] = [await gift.getAttribute('data-gift-open'), await gift.getAttribute('data-phase')];
+    await gift.click({position: {x: 20, y: 300}});
+    const said = await until(() => textOf(gift), (v) => /«Pine» frame/.test(v));
+    check('flow: ayan: a gift opens by itself, and at once with a tap', firstOf === '1' && boxed === 'box' && (await gift.getAttribute('data-phase')) === 'done' && /Level 1 /.test(`${said} `), `${firstOf}; ${boxed}; ${said}`);
+    await gift.getByRole('button', {name: 'Зүүх'}).click();
+    const on = await until(() => owner('GET', `users/${A}/frame`), (v) => v === 'pine');
+    await gift.getByRole('button', {name: 'Буцаах'}).click();
+    const off = await until(() => owner('GET', `users/${A}/frame`), (v) => v === 'aqua');
+    check('flow: ayan: what was in it is put on with one press, and what was there comes back with one more', on === 'pine' && off === 'aqua', `${on}; ${off}`);
+    for (let i = 2; i <= 9; i++) {
+      await gift.getByRole('button', {name: /Дараагийн бэлэг/}).click();
+      await p.locator(`[data-gift-open="${i}"]`).waitFor({timeout: 5000});
+      await p.keyboard.press('Shift+Tab');
+      await gift.click({position: {x: 20, y: 300}});
+      await p.locator(`[data-gift-open="${i}"][data-phase="done"]`).waitFor({timeout: 5000});
+    }
+    await gift.getByRole('button', {name: 'Болсон'}).click();
+    await gift.waitFor({state: 'detached', timeout: 5000});
     const road = p.locator('[data-road]');
-    await until(() => road.getAttribute('data-road', {timeout: 2000}).catch(() => null), (v) => v === '3', 15000);
-    const reward = p.locator('[data-reward]');
-    const first = await reward.getAttribute('data-reward');
-    check('flow: ayan: homework done counts; the page shows the next reward first', (await road.getAttribute('data-road')) === '3' && /80 оноо/.test(await textOf(p.locator('main header'))) && first === '110' && /30 дутуу/.test(await textOf(reward)), `${await textOf(p.locator('main header'))}; ${first}; ${await textOf(reward)}`);
-    const shut = await reward.getByRole('button', {name: 'Зүүх'}).count();
-    await p.locator('[data-step="40"]').click();
-    await reward.getByRole('button', {name: 'Зүүх'}).click();
-    const worn = await until(() => textOf(reward), (v) => /Профайлд байна/.test(v));
-    check('flow: ayan: a reward opened is put on with one press, one not opened has no button', !shut && /Профайлд байна/.test(worn) && (await owner('GET', `users/${A}/frame`)) === 'snow', `${shut}; ${worn}`);
-    await until(() => owner('GET', `stats/${A}/ayan/w26`), (v) => v === 80, 12000);
-    // The day's practice: the note under it; the streak goes on, the day off is written down.
+    const states = () => p.locator('[data-step]').evaluateAll((all) => all.map((x) => x.dataset.state[0]).join(''));
+    const line = await until(states, (v) => v === `${'o'.repeat(9)}n${'l'.repeat(14)}`);
+    check('flow: ayan: the gifts opened one after the other are noted; the road shows what is open, next and to come', (await kept(511, 'w26g')) === 511 && line === `${'o'.repeat(9)}n${'l'.repeat(14)}` && (await road.getAttribute('data-road')) === '9', `${line}; ${await road.getAttribute('data-road')}`);
+    // The stage under it: the next one first; one opened can be worn, one to come says how far; a part, all of it at once.
+    const stage = p.locator('[data-stage]');
+    const next = [await stage.getAttribute('data-stage'), await textOf(stage)];
+    await p.locator('[data-step="12"]').evaluate((e) => e.click());
+    const far = [await until(() => textOf(stage), (v) => /Ice Horse/.test(v)), await stage.getByRole('button').count()];
+    await p.locator('[data-part="0"]').click();
+    const set = await until(() => textOf(stage), (v) => /бүтэн загвар/.test(v));
+    await stage.getByRole('button', {name: 'Зүүх'}).click();
+    const whole = await until(() => owner('GET', `users/${A}`), (v) => v?.photo === 'avatar:reindeer');
+    await stage.getByRole('button', {name: 'Буцаах'}).click();
+    const back = await until(() => owner('GET', `users/${A}`), (v) => v?.frame === 'aqua' && !v?.theme);
+    check('flow: ayan: the next gift is shown first with how far it is; one to come has no button', next[0] === '10' && /«Crystal» frame Level 10 хүртэл 8 оноо/.test(next[1]) && /Level 12 хүртэл 32 оноо/.test(far[0]) && !far[1], `${next.join('; ')}; ${far.join('; ')}`);
+    check('flow: ayan: a whole part is worn at once, and taken off at once', /8 бэлгийг нь бүгдийг нээсэн/.test(set) && ['frame', 'banner', 'theme', 'effect', 'accent', 'mood'].map((k) => whole?.[k]).join() === 'snow,taiga,ice,flakes,frost,snow' && back?.frame === 'aqua' && !back.banner && !back.photo && !back.mood, `${set}; ${JSON.stringify(whole)}; ${JSON.stringify(back)}`);
+    // (Where a level stands across the road's window: 0 its left edge, 1 its right.)
+    const across = (n) => p.locator(`[data-step="${n}"]`).evaluate((e) => (e.getBoundingClientRect().left + e.offsetWidth / 2) / innerWidth);
+    const before = await across(20);
+    await p.locator('[data-part="2"]').click();
+    const there = await until(() => across(20), (v) => v > 0 && v < 1, 4000);
+    await p.locator('[data-step="24"]').focus();
+    await p.keyboard.press('Home');
+    const home = [await p.evaluate(() => document.activeElement?.dataset.step), await stage.getAttribute('data-stage')];
+    check('flow: ayan: a part pressed takes the road there; the arrows and Home go along its levels', before > 1 && there > 0 && there < 1 && home.join() === '1,1', `${before} → ${there}; ${home}`);
+    // The quests: today's, and those of the whole season with their stars.
+    const quests = await p.locator('[data-quest]').evaluateAll((all) => all.map((x) => `${x.dataset.quest}${x.dataset.done ? '+' : ''} ${x.innerText.replace(/\s+/g, ' ')}`));
+    check("flow: ayan: today's quests and the season's, how far each is", quests.length === 9 && /^words\+/.test(quests[2]) && /^task .*Шалгах сэдэв/.test(quests[3]) && /6\/10/.test(quests[4]) && /1\/3/.test(quests[6]) && /25\/100/.test(quests[7]), quests.join(' | '));
+    // The homework done: its points; the next level's gift waits on the road.
+    await owner('PUT', `topicProgress/${A}/CHK`, {c1: {a: '4', at: now - DAY}, c2: {a: 'A', at: now - 5000}, c3: {a: 'B', at: now - 4000}});
+    const ten = await until(() => p.locator('[data-step="10"]').getAttribute('data-state'), (v) => v === 'gift', 15000);
+    const wait = await until(() => p.locator('[data-open-gifts]').textContent({timeout: 1000}).catch(() => ''), (v) => /Бэлгээ нээх/.test(v));
+    check('flow: ayan: homework done counts, and its gift waits to be opened', ten === 'gift' && /Бэлгээ нээх/.test(wait) && (await kept(125)) === 125, `${ten}; ${wait}`);
+    // The profile: one waiting says to open it, one to come its level; the ones opened are there to wear.
+    await p.goto(`${B}/profile?edit=1`);
+    await p.locator('main [data-tile="Frame"]').click();
+    const sheet = p.locator('[role=dialog]');
+    await p.getByRole('tab', {name: 'Тусгай'}).click();
+    await sheet.getByRole('button', {name: /^Crystal/}).click();
+    const waits = await until(() => textOf(sheet.locator('[role=status]')), (v) => /Crystal/.test(v));
+    await sheet.getByRole('button', {name: /^Ice Crown/}).click();
+    const later = await until(() => textOf(sheet.locator('[role=status]')), (v) => /Ice Crown/.test(v));
+    const names = await sheet.getByRole('button', {name: /^(Pine|Snow|Crystal|Ice Crown)/}).evaluateAll((all) => all.map((x) => x.getAttribute('aria-label')));
+    check("flow: ayan: the profile's sheet: how a season's frame is had, and which are theirs", /Winter Pass-ийн бэлгээ нээх/.test(waits) && /Winter Pass, level 24/.test(later) && names.join() === 'Pine,Snow,Crystal (түгжээтэй),Snow Leopard (түгжээтэй),Ice Crown (түгжээтэй)', `${waits}; ${later}; ${names}`);
+    // The day's practice: the note under it, its gift opened right there; the streak goes on, the day off is written down.
     await p.evaluate(([k, v]) => localStorage.setItem(k, v), [`batnab.daily.${A}.${day(0)}`, JSON.stringify({items: ['a:CHK/c1'], done: []})]);
     await p.goto(`${B}/daily`);
     const one = p.locator('main ol > li').first();
     await one.locator('form button', {hasText: '4'}).click();
     await one.getByRole('button', {name: 'Шалгах', exact: true}).click();
     const note = p.locator('[data-ayan-note]');
-    const noted = await until(() => textOf(note), (v) => /90/.test(v), 15000);
+    const noted = [await until(() => note.getAttribute('data-ayan-note', {timeout: 2000}).catch(() => ''), (v) => v === '135', 15000), await textOf(note)];
     const stats = await until(() => owner('GET', `stats/${A}`), (v) => v?.last === day(0), 10000);
-    check('flow: ayan: the day\'s practice says what it brought', /Winter Pass \+10, нийт 90 оноо/.test(noted), noted);
+    check("flow: ayan: the day's practice says what it brought", noted[0] === '135' && /Winter Pass \+10 Level 11 боллоо\. Бэлгээ нээгээрэй\./.test(noted[1]), noted.join('; '));
     check('flow: streak: practised after the day off: one more, the day off written down', stats?.streak === 5 && stats?.rest === day(-1) && stats?.best === 9, JSON.stringify({...stats, days: undefined}));
+    await note.getByRole('button').click();
+    await p.locator('[data-gift-open="10"][data-phase="done"]').waitFor({timeout: 8000});
+    await p.keyboard.press('Escape');
+    const after1 = [await gift.count(), await kept(1023, 'w26g'), await textOf(note)];
+    check('flow: ayan: its gift is opened right there; Escape leaves the next one waiting', after1[0] === 0 && after1[1] === 1023 && /1 бэлэг нээгээгүй|Бэлгээ нээгээрэй/.test(after1[2]), after1.join('; '));
     // Something taken down since doesn't take the points back.
-    await until(() => owner('GET', `stats/${A}/ayan/w26`), (v) => v === 90, 12000);
+    await kept(135);
     await owner('DELETE', 'assignments/chkA');
     await owner('DELETE', `mistakes/${A}`);
     await p.goto(`${B}/ayan`);
     await sleep(1500);
-    const after = await textOf(p.locator('main header'));
-    check('flow: ayan: homework taken down later: the points stay', /90 оноо/.test(after), after);
+    const after = await until(() => road.getAttribute('data-points', {timeout: 2000}).catch(() => null), (v) => v === '135', 15000);
+    check('flow: ayan: homework taken down later: the points stay', after === '135', String(after));
     await closed(p);
     // A second day missed within the week: the streak is over.
     await owner('PATCH', `stats/${A}`, {streak: 5, last: day(-2), rest: day(-4)});
+    await owner('PUT', `stats/${A}/ayan`, null);
     p = await login(b, 'chk1', phone, 'light', from(3));
     await p.goto(`${B}/`);
     await p.locator('[data-ayan="soon"]').waitFor({timeout: 15000});
     await sleep(800);
     const [soon, broken] = [await textOf(p.locator('[data-ayan]')), await textOf(p.locator('[data-today]'))];
-    check('flow: ayan: the week before it: when it begins', /3 өдрийн дараа эхэлнэ/.test(soon), soon);
     check('flow: streak: a second day missed within the week ends it', !/Streak|амарсан/.test(broken), broken);
+    // Before it: shown once from the top back to the start; all of it to look at, the first day's quests, nothing counted.
+    await p.locator('[data-ayan="soon"]').click();
+    const scroll = p.locator('[data-road-scroll]');
+    await scroll.waitFor({timeout: 15000});
+    const top = await scroll.evaluate((e) => e.scrollLeft);
+    const start = await until(() => scroll.evaluate((e) => e.scrollLeft), (v) => v < 40, 9000);
+    await p.locator('[data-step="16"]').evaluate((e) => e.click());
+    const ahead = await until(() => textOf(p.locator('[data-stage]')), (v) => /Ice Breaker/.test(v));
+    const plan = await p.locator('[data-quest="day"], [data-quest="game"]').allInnerTexts();
+    check('flow: ayan: the week before it: when it begins, the road seen once from its top, its gifts and first quests to look at', /3 өдрийн дараа эхэлнэ/.test(soon) && top > 1500 && start < 40 && /Level 16, 190 оноо/.test(ahead) && /Эхний өдрийн quest/.test(await textOf(p.locator('main'))) && plan.length === 3 && (await p.locator('[data-quest] a').count()) === 0 && (await owner('GET', `stats/${A}/ayan`)) === null, `${soon}; ${top} → ${start}; ${ahead}; ${plan.length}`);
+    await p.goto(`${B}/ayan`);
+    await scroll.waitFor({timeout: 15000});
+    await sleep(300);
+    check('flow: ayan: the road is shown whole only the first time', (await scroll.evaluate((e) => e.scrollLeft)) < 40);
     await closed(p);
-    // Long over: nothing on the home page; the reward had stays to pick, those not had are not offered.
+    // Long over: nothing on the home page; what was reached is theirs (opened or not), what wasn't is not offered.
+    await owner('PUT', `stats/${A}/ayan`, {w26: 120, w26g: 3});
     p = await login(b, 'chk1', phone, 'dark', from(-60));
     await p.goto(`${B}/`);
     await p.locator('[data-home-tests]').waitFor({timeout: 15000});
@@ -5185,14 +5268,23 @@ async function ayanFlow(b, o) {
     await p.locator('main [data-tile="Frame"]').click();
     await p.getByRole('tab', {name: 'Тусгай'}).click();
     const frames = await until(() => textOf(p.locator('[role=dialog]')), (v) => /Flame/.test(v));
-    check('flow: ayan: over: no card; the frame had is still theirs, the one not had is not offered', !gone && /Snow/.test(frames) && !/Ice Crown/.test(frames), `${gone}; ${frames.slice(0, 300)}`);
+    check('flow: ayan: over: no strip; the frames reached are still theirs, those not reached are not offered', !gone && /Pine/.test(frames) && /Crystal/.test(frames) && !/Ice Crown|Leopard/.test(frames), `${gone}; ${frames.slice(0, 300)}`);
     await closed(p);
-    // The teacher: a line on the dashboard, and who is how far.
+    // The teacher: a line on the dashboard, a try-out that writes nothing, and who is how far.
+    await owner('PUT', `stats/${A}/ayan`, {w26: 135, w26g: 1023});
     const t = await login(b, 'chkt', {viewport: {width: 1280, height: 900}}, 'light', from(-9));
     await t.goto(`${B}/admin`);
     await t.locator('[data-ayan-line="on"]').click();
-    const list = await until(() => textOf(t.locator('main')), (v) => /90 оноо/.test(v), 15000);
-    check('flow: ayan: the teacher sees who is how far', /Нэг Сурагч 11_1, \d+ өдөр/.test(list) && /90 оноо/.test(list) && /1 нь явж байна/.test(list), list.slice(0, 400));
+    const list = await until(() => textOf(t.locator('main')), (v) => /135 оноо/.test(v), 15000);
+    check('flow: ayan: the teacher sees who is how far', /Нэг Сурагч 11_1, \d+ өдөр, 135 оноо Level 11/.test(list) && /1 нь явж байна/.test(list), list.slice(0, 600));
+    await t.locator('#ayan-try').fill('8');
+    const tried = await until(() => t.locator('[data-road]').getAttribute('data-road'), (v) => v === '8');
+    await t.getByRole('button', {name: 'Бэлгийг нь нээж үзэх'}).click();
+    await t.locator('[data-gift-open="8"][data-phase="done"]').waitFor({timeout: 8000});
+    const demo = await t.locator('[data-gift-open]').getByRole('button', {name: 'Зүүх'}).count();
+    await t.getByRole('button', {name: 'Болсон'}).click();
+    await sleep(500);
+    check("flow: ayan: the teacher tries any level and its gift; nothing is written", tried === '8' && !demo && (await owner('GET', `stats/${o.T.localId}/ayan`)) === null && (await owner('GET', `stats/${A}/ayan/w26g`)) === 1023, `${tried}; ${demo}`);
     await closed(t);
     check('flow: ayan: no errors on the page', !errs.length, errs.join(' | '));
   } finally {
@@ -5820,9 +5912,9 @@ async function reminders() {
     chkr1: {user: {class: 'CR'}, line: /^Даалгавар дуусаагүй байна: Шалгах гэрийн даалгавар, маргааш 21:00 хүртэл\.$/},
     chkr2: {stats: {streak: 5, last: day(-1), rest: day(-4), days: days(-1)}, line: /^5 өдрийн streak чинь тасрах гэж байна\. Өнөөдөр 5 бодлого хийвэл үлдэнэ\.$/},
     chkr3: {stats: {streak: 5, last: day(-2), days: days(-2)}, line: /^5 өдрийн streak чинь тасрах гэж байна/},
-    chkr4: {stats: {streak: 5, last: day(-1), days: days(-3, -2, -1)}, line: /^Winter Pass: өнөөдрийн дасгалаа хийвэл «Snow» frame нээгдэнэ\.$/},
-    chkr5: {line: /^Winter Pass: өнөөдрийн дасгалаа хийвэл ❄️ тэмдэг нээгдэнэ\.$/},
-    chkr6: {stats: {streak: 9, last: day(-9), ayan: {w26: 80}}, line: /^Winter Pass: «Ice» өнгө, «Snowflakes» effect хүртэл 30 оноо дутуу\. Өдрийн дасгал 10 оноо\.$/},
+    chkr4: {stats: {streak: 5, last: day(-1), days: days(-3, -2, -1)}, line: /^Winter Pass: 3 бэлэг чинь нээгээгүй байна\.$/},
+    chkr5: {line: /^Winter Pass: өнөөдрийн дасгалаа хийвэл дараагийн бэлэг нээгдэнэ: «Pine» frame\.$/},
+    chkr6: {stats: {streak: 9, last: day(-9), ayan: {w26: 107, w26g: 511}}, line: /^Winter Pass: дараагийн бэлэг хүртэл 11 оноо\. Өдрийн дасгал 10 оноо\.$/},
     chkr7: {stats: {streak: 5, last: day(0), days: days(0)}, line: null}, // practised today
     chkr8: {timeOn: {pX: {all: 60, at: now - 3600e3}}, line: null}, // at a topic today
     chkr9: {line: null}, // signed in today

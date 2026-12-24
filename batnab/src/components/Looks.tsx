@@ -18,7 +18,7 @@ export function LooksName({name, accent, mood}: {name: string; accent?: string |
   const sign = moodOf(mood);
   return (
     <>
-      <span className={a ? (a.stops ? 'accent-two' : 'accent-name') : undefined} style={a ? accentVars(a) : undefined}>
+      <span className={a ? (a.stops ? `accent-two ${a.earn ? 'accent-live' : ''}` : 'accent-name') : undefined} style={a ? accentVars(a) : undefined}>
         {a?.stops && EMOJI.test(name)
           ? name.split(EMOJI).map((t, i) =>
               i % 2 ? (

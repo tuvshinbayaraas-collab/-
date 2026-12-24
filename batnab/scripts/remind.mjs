@@ -1,7 +1,7 @@
 // The evening's reminder on the phones: at 19:00 in Mongolia, once a day, to a student who hasn't been on the site that
 // day and has notifications on, unless «Оройн сануулга» is off (Тохиргоо: users/{uid}/prefs/remindOff). One line, the
-// first of these that is so: homework not done and due tonight or tomorrow; a streak that ends tonight; how far the next
-// reward of the season is (src/lib/ayan.ts); today's practice. Not to one who got something else in the last 2 hours,
+// first of these that is so: homework not done and due tonight or tomorrow; a streak that ends tonight; the season's gifts
+// not opened yet, or how far the next one is (src/lib/ayan.ts); today's practice. Not to one who got something else in the last 2 hours,
 // nor on New Year's Eve. One who doesn't come: 3 evenings, then once a week 3 times, then no more until they do.
 // Run by .github/workflows/batnab-remind.yml. GitHub starts its schedules hours late, so the runs are set early: one that
 // comes before the hour waits for it here, sending what is new meanwhile (scripts/push.mjs, every 10 minutes: those are
@@ -21,9 +21,8 @@ const DAY = 24 * HOUR;
 /** Every evening this many times, then every week up to so many in all. */
 const DAILY = 3;
 const IN_ALL = 6;
-/** The daily practice: its problems (src/pages/Daily.tsx SIZE) and points (src/lib/ayan.ts POINTS). */
+/** The daily practice: its problems (src/pages/Daily.tsx SIZE). */
 const PROBLEMS = 5;
-const POINTS = 10;
 
 const dayOf = (at) => new Date(at + 8 * HOUR).toISOString().slice(0, 10);
 /** "23:59" in Mongolia; a time that is midnight, the end of the day before it. */
@@ -40,12 +39,16 @@ async function lineFor(uid, cls, stats, work, now) {
   const ends = last === today - DAY ? !free(today) : last === today - 2 * DAY && free(today - DAY);
   if (ends && num(stats.streak) >= 2) return [`${stats.streak} өдрийн streak чинь тасрах гэж байна. Өнөөдөр ${PROBLEMS} бодлого хийвэл үлдэнэ.`, '/daily'];
   if (now >= midnight(SEASON.from) && now < midnight(SEASON.to) + DAY) {
-    const days = entries(stats?.days).filter(([d]) => d >= SEASON.from && d <= SEASON.to).length;
-    const points = Math.max(num(stats?.ayan?.[SEASON.id]), days * POINTS);
+    // (A day's practice: its points, twice as many over New Year.)
+    const ofDay = (at) => SEASON.day * (SEASON.double.includes(Math.round((at - midnight(SEASON.from)) / DAY)) ? 2 : 1);
+    const days = entries(stats?.days).filter(([d]) => d >= SEASON.from && d <= SEASON.to);
+    const points = Math.max(num(stats?.ayan?.[SEASON.id]), days.reduce((n, [d]) => n + ofDay(midnight(d)), 0));
+    const waiting = SEASON.steps.filter((s, i) => points >= s.at && !(num(stats?.ayan?.[`${SEASON.id}g`]) & (1 << i))).length;
+    if (waiting) return [`${SEASON.name}: ${waiting} бэлэг чинь нээгээгүй байна.`, '/ayan?gift=1'];
     const next = SEASON.steps.find((s) => points < s.at);
     if (next)
       return [
-        points + POINTS >= next.at ? `${SEASON.name}: өнөөдрийн дасгалаа хийвэл ${next.name} нээгдэнэ.` : `${SEASON.name}: ${next.name} хүртэл ${next.at - points} оноо дутуу. Өдрийн дасгал ${POINTS} оноо.`,
+        points + ofDay(today) >= next.at ? `${SEASON.name}: өнөөдрийн дасгалаа хийвэл дараагийн бэлэг нээгдэнэ: ${next.name}.` : `${SEASON.name}: дараагийн бэлэг хүртэл ${next.at - points} оноо. Өдрийн дасгал ${ofDay(today)} оноо.`,
         '/daily',
       ];
   }

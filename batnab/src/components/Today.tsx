@@ -122,7 +122,7 @@ export default function Today({uid, classId, examOn}: {uid: string; classId?: st
       {tasks && <TasksLine tasks={tasks} />}
 
       <DailyCard uid={uid} classId={classId} quiet={examOn || !!liveNow} />
-      {!examOn && <AyanCard uid={uid} classId={classId} />}
+      {!examOn && <AyanCard uid={uid} />}
 
       {/* On a computer they're down the side of the page, with their names (Home). */}
       {!wide && <Shortcuts uid={uid} full={prefs.fullCards} />}

@@ -361,6 +361,20 @@
 .pe-glow {
   filter: drop-shadow(0 0 3px currentColor);
 }
+/* The season's two (lib/ayan): snow blown across, each bit's row as wide as the card, moved by its own width; and
+   fireworks, each going off in its place (still, with less motion, they stand open). */
+.pe-blow .pe-p {
+  top: var(--y);
+  left: 0 !important;
+  width: 100%;
+  height: auto;
+  transform: translateX(var(--l));
+}
+.pe-burst .pe-p {
+  top: var(--y);
+  height: auto;
+  transform: translate(-50%, -50%);
+}
 :root[data-theme='light'] :not(.pe-night) > .pe .pe-g {
   opacity: 0.9;
   filter: brightness(0.72) saturate(1.5);
@@ -370,6 +384,8 @@
   .pe-rise .pe-p { animation: pe-rise var(--d) linear var(--dl) infinite; }
   .pe-twinkle .pe-g { animation: pe-twinkle var(--d) ease-in-out var(--dl) infinite; }
   .pe-shoot .pe-p { animation: pe-shoot var(--d) ease-in var(--dl) infinite; }
+  .pe-blow .pe-p { animation: pe-blow var(--d) linear var(--dl) infinite; }
+  .pe-burst .pe-g { animation: pe-burst var(--d) ease-out var(--dl) infinite; }
   .pe-sway .pe-g { animation: pe-sway 3.2s ease-in-out var(--dl) infinite; }
   .pe-spin .pe-g { animation: pe-spin 2.4s linear var(--dl) infinite; }
 }
@@ -390,6 +406,16 @@
   8% { opacity: 1; }
   35% { transform: translate(220px, 80px); opacity: 0; }
   100% { transform: translate(220px, 80px); opacity: 0; }
+}
+@keyframes pe-blow {
+  from { transform: translate(-6%, -34px); }
+  to { transform: translate(106%, 40px); }
+}
+@keyframes pe-burst {
+  0% { transform: scale(0.08); opacity: 0; }
+  8% { opacity: 1; }
+  34% { transform: scale(1); opacity: 0.85; }
+  58%, 100% { transform: scale(1.12); opacity: 0; }
 }
 @keyframes pe-sway {
   0%, 100% { transform: translateX(-5px); }
@@ -415,6 +441,43 @@
   -webkit-box-decoration-break: clone;
   box-decoration-break: clone;
   color: transparent;
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* A season's colours go back and forth along the name, on the profile's own card. */
+  [data-profile-theme] .accent-live {
+    background-size: 260% 100%;
+    animation: accent-flow 5s ease-in-out infinite alternate;
+  }
+}
+@keyframes accent-flow {
+  to { background-position: 100% 0; }
+}
+/* The season (components/Ayan, Gift): a gift waiting shakes now and then; new points fill the line from where it was. */
+@media (prefers-reduced-motion: no-preference) {
+  .gift-live {
+    transform-origin: 50% 90%;
+    animation: gift-live 3.4s ease-in-out infinite;
+  }
+  .ayan-fill {
+    animation: ayan-fill 900ms cubic-bezier(0.22, 1, 0.36, 1) 300ms backwards;
+  }
+  .ayan-art {
+    animation: ayan-art 220ms ease-out;
+  }
+}
+@keyframes gift-live {
+  0%, 60%, 100% { transform: rotate(0); }
+  66% { transform: rotate(-8deg); }
+  72% { transform: rotate(8deg) scale(1.05); }
+  78% { transform: rotate(-6deg) scale(1.05); }
+  84% { transform: rotate(5deg); }
+  91% { transform: rotate(-2deg); }
+}
+@keyframes ayan-art {
+  from { opacity: 0; }
+}
+@keyframes ayan-fill {
+  from { transform: translateX(var(--from)); }
 }
 :root[data-theme='light'] .accent-two {
   --accents-now: var(--accents-light);

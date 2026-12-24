@@ -13,6 +13,8 @@ export interface Accent {
   /** Of two colours, left to right: on the dark look and on the light one. */
   stops?: [string, string, string];
   lightStops?: [string, string, string];
+  /** A season's (lib/ayan): on the profile's card its colours move. */
+  earn?: {badge: string; season: true; hint: string};
 }
 
 export const ACCENTS: readonly Accent[] = [
@@ -24,6 +26,9 @@ export const ACCENTS: readonly Accent[] = [
   {id: 'orange', name: 'Улбар шар', color: '#fb923c', light: '#c2410c'},
   {id: 'red', name: 'Улаан', color: '#f87171', light: '#b91c1c'},
   {id: 'teal', name: 'Оюу', color: '#2dd4bf', light: '#0f766e'},
+  {id: 'frost', name: 'Frost', color: '#7dd3fc', light: '#0369a1', stops: ['#e0f2fe', '#38bdf8', '#a5b4fc'], lightStops: ['#075985', '#0369a1', '#4338ca'], earn: {badge: 'w26n3', season: true, hint: 'Winter Pass, level 3'}},
+  {id: 'aurora', name: 'Aurora', color: '#34d399', light: '#047857', stops: ['#34d399', '#22d3ee', '#c4b5fd'], lightStops: ['#047857', '#0e7490', '#6d28d9'], earn: {badge: 'w26n11', season: true, hint: 'Winter Pass, level 11'}},
+  {id: 'sunrise', name: 'Sunrise', color: '#fb923c', light: '#c2410c', stops: ['#fde047', '#fb923c', '#f9a8d4'], lightStops: ['#92400e', '#b91c1c', '#9d174d'], earn: {badge: 'w26n19', season: true, hint: 'Winter Pass, level 19'}},
 ];
 
 export const MOODS = [
@@ -39,7 +44,9 @@ export const MOODS = [
   {id: 'smile', emoji: '😎'},
   {id: 'heart', emoji: '💙'},
   {id: 'clover', emoji: '🍀'},
-  {id: 'snow', emoji: '❄️', earn: {badge: 'w26s1', season: true, hint: 'Winter Pass-д 10 оноо цуглуулах'}},
+  {id: 'snow', emoji: '❄️', earn: {badge: 'w26n2', season: true, hint: 'Winter Pass, level 2'}},
+  {id: 'skate', emoji: '⛸️', earn: {badge: 'w26n9', season: true, hint: 'Winter Pass, level 9'}},
+  {id: 'peak', emoji: '🏔️', earn: {badge: 'w26n17', season: true, hint: 'Winter Pass, level 17'}},
 ] as {id: string; emoji: string; earn?: {badge: string; season?: true; hint: string}}[];
 
 /** The colour on the dark look; `light` is the same hue, deep enough to read on the light look's white. */

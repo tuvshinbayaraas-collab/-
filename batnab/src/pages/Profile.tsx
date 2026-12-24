@@ -37,7 +37,8 @@ import {EFFECTS, effectOf, isOpenTo, THEMES, themeOf, type Effect, type Theme} f
 import {offered} from '../lib/ayan';
 import {lookOf, sameLook, SETS} from '../lib/looksets';
 import {ALL_BADGES, liveStreak, useStats} from '../lib/stats';
-import {BANNERS, bannerOf, type Banner} from '../lib/banners';
+import {bannerOf} from '../lib/bannerArt';
+import {BANNERS, type Banner} from '../lib/banners';
 import {FRAMES, frameOf, isOpen, type Frame} from '../lib/frames';
 import {useClasses} from '../lib/classes';
 import {useKeys} from '../lib/keys';
@@ -648,6 +649,7 @@ function ChoiceSheet({field: key, title, sub, options, profile, onClose, onSaved
  */
 function Identity({profile, onSaved}: {profile: ProfileData; onSaved: Saved}) {
   const [picking, setPicking] = useState(false);
+  const earned = useEarned(useSession().user?.uid);
   const myClass = useClasses()?.find((c) => c.id === profile.class)?.name;
   const [status, setStatus] = useState<Status>(null);
   const gate = useGate();
@@ -699,7 +701,7 @@ function Identity({profile, onSaved}: {profile: ProfileData; onSaved: Saved}) {
             {status.ok && <Check size={16} />} {status.text}
           </p>
         )}
-        {picking && <PhotoPicker name={name} photo={profile.photo} frame={profile.frame} wait={gate.wait ? WAIT : undefined} onSave={save} onClose={() => setPicking(false)} />}
+        {picking && <PhotoPicker name={name} photo={profile.photo} frame={profile.frame} earned={earned} wait={gate.wait ? WAIT : undefined} onSave={save} onClose={() => setPicking(false)} />}
       </div>
     </ProfileCard>
   );
@@ -814,9 +816,9 @@ function FrameSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
           </span>
         )}
         <Avatar name={name} photo={profile.photo} frame={id} size={64} />
-        <span className={`mt-1 flex items-center gap-1 text-sm font-medium ${shut ? 'text-neutral-300' : 'text-neutral-100'}`}>
+        <span className={`mt-1 text-center text-sm font-medium leading-snug ${shut ? 'text-neutral-300' : 'text-neutral-100'}`}>
           {f?.name ?? 'Байхгүй'}
-          {shut && <Lock size={13} className="text-neutral-400" />}
+          {shut && <Lock size={13} className="ml-1 inline text-neutral-400" />}
         </span>
         {id === now && <span className="rounded-full bg-blue-500/15 px-2 py-0.5 text-[11px] font-semibold text-blue-200">Одоогийн</span>}
         {id === prev && id !== now && <span className="rounded-full bg-neutral-700 px-2 py-0.5 text-[11px] font-semibold text-neutral-200">Өмнөх</span>}
@@ -864,7 +866,7 @@ function FrameSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
           {[option(null), ...FRAMES.filter((f) => (tab === 'plain' ? !f.earn : !!f.earn && (offered(f, got) || f.id === now))).map(option)]}
         </div>
       )}
-      {why?.earn && !open(why) && <Why known={!!earned} what={`«${why.name}» frame`} hint={why.earn.hint} />}
+      {why?.earn && !open(why) && <Why earned={earned} what={`«${why.name}» frame`} earn={why.earn} />}
 
       {/* Small, as in the students' list. */}
       <p className="mt-4 border-t border-neutral-800 pt-3 text-sm font-semibold">Жижиг хэмжээнд</p>
@@ -997,7 +999,7 @@ function BannerSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pr
           {[option(null), ...BANNERS.filter((b) => (tab === 'plain' ? !b.earn : !!b.earn && (offered(b, got) || b.id === now))).map(option)]}
         </div>
       )}
-      {why?.earn && !open(why) && <Why known={!!earned} what={`«${why.name}» banner`} hint={why.earn.hint} />}
+      {why?.earn && !open(why) && <Why earned={earned} what={`«${why.name}» banner`} earn={why.earn} />}
       <SaveRow stay busy={busy} same={pick === now} gate={gate} onCancel={onClose} onSave={save} error={error} />
     </Sheet>
   );
@@ -1179,11 +1181,18 @@ function StyleSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
           );
         })}
       </div>
-      {why?.earn && !isOpenTo(why, got) && <Why known={!!earned} what={`«${why.name}»`} hint={why.earn.hint} />}
+      {why?.earn && !isOpenTo(why, got) && <Why earned={earned} what={`«${why.name}»`} earn={why.earn} />}
       <SaveRow stay busy={busy} same={same} gate={gate} onCancel={onClose} onSave={save} error={error} />
     </Sheet>
   );
 }
+
+/** The little lock on a round thing not opened yet. */
+const LockDot = () => (
+  <span className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-neutral-800 text-neutral-200 ring-2 ring-neutral-900">
+    <Lock size={11} />
+  </span>
+);
 
 /** The colour of the name, a sign beside it and a title under it (a badge earned): each picked from what is there. */
 function LooksSheet({uid, profile, onClose, onSaved}: {uid: string; profile: ProfileData; onClose: () => void; onSaved: Saved}) {
@@ -1197,6 +1206,10 @@ function LooksSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
   const [ready, setReady] = useState(mine ? null : accent);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // A season's colour or sign tapped before its gift is opened: how it is had.
+  const [why, setWhy] = useState<{what: string; earn: {badge: string; season?: true; hint: string}} | null>(null);
+  const got = earned?.open ?? new Set<string>();
+  const shutTo = (x: {earn?: {badge: string}}) => !!x.earn && !got.has(x.earn.badge);
   const name = shownName(profile);
   // (A medal's title once the medal is given: the rules check it.)
   const titles = ALL_BADGES.filter((b) => earned?.open.has(b.id));
@@ -1264,6 +1277,7 @@ function LooksSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
         items={READY}
         label="Нэрийн өнгө"
         onChange={(to) => {
+          setWhy(null);
           own.keep();
           if (to === 'own') {
             if (!mine) setReady(accent);
@@ -1277,41 +1291,52 @@ function LooksSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
         </div>
       )}
       <div className={`${mine ? 'hidden' : 'flex'} mt-3 flex-wrap gap-x-2 gap-y-2.5`} role="group" aria-label="Нэрийн өнгө">
-        <button type="button" onClick={() => setAccent(null)} aria-pressed={!accent} className={chip(!accent)}>
+        <button type="button" onClick={() => (setAccent(null), setWhy(null))} aria-pressed={!accent} className={chip(!accent)}>
           Энгийн
         </button>
-        {ACCENTS.map((a) => (
-          <button
-            key={a.id}
-            type="button"
-            onClick={() => setAccent(a.id)}
-            aria-pressed={accent === a.id}
-            aria-label={a.name}
-            title={a.name}
-            className={`accent-swatch hit h-9 w-9 rounded-full ${accent === a.id ? 'ring-2 ring-blue-400 ring-offset-2 ring-offset-neutral-900' : ''}`}
-            style={accentVars(a)}
-          />
-        ))}
+        {/* (A season's while it can be earned, with a lock until then.) */}
+        {ACCENTS.filter((a) => !a.earn || offered(a, got) || a.id === was.accent).map((a) => {
+          const shut = shutTo(a) && a.id !== was.accent;
+          return (
+            <button
+              key={a.id}
+              type="button"
+              onClick={() => (shut ? setWhy({what: `«${a.name}» нэрийн өнгө`, earn: a.earn!}) : (setAccent(a.id), setWhy(null)))}
+              aria-pressed={accent === a.id}
+              aria-label={`${a.name}${shut ? ' (түгжээтэй)' : ''}`}
+              title={a.name}
+              className={`accent-swatch hit relative h-9 w-9 rounded-full ${accent === a.id ? 'ring-2 ring-blue-400 ring-offset-2 ring-offset-neutral-900' : ''}`}
+              style={a.stops ? {background: `linear-gradient(120deg, ${a.stops.join(', ')})`} : accentVars(a)}
+            >
+              {shut && <LockDot />}
+            </button>
+          );
+        })}
       </div>
+      {why && ACCENTS.some((a) => a.earn === why.earn) && <Why earned={earned} {...why} />}
       <p className={head}>Тэмдэг</p>
       <div className="mt-2 flex flex-wrap gap-x-2 gap-y-2.5" role="group" aria-label="Тэмдэг">
-        <button type="button" onClick={() => setMood(null)} aria-pressed={!mood} className={chip(!mood)}>
+        <button type="button" onClick={() => (setMood(null), setWhy(null))} aria-pressed={!mood} className={chip(!mood)}>
           Тэмдэггүй
         </button>
-        {/* (A season's sign only once it is opened, or worn.) */}
-        {MOODS.filter((m) => !m.earn || earned?.open.has(m.earn.badge) || m.id === profile.mood).map((m) => (
-          <button
-            key={m.id}
-            type="button"
-            onClick={() => setMood(m.id)}
-            aria-pressed={mood === m.id}
-            aria-label={`Тэмдэг ${m.emoji}`}
-            className={`hit h-9 w-9 rounded-full text-lg ${mood === m.id ? 'bg-blue-500/20 ring-2 ring-blue-400' : 'bg-neutral-800 hover:bg-neutral-700'}`}
-          >
-            {m.emoji}
-          </button>
-        ))}
+        {MOODS.filter((m) => !m.earn || offered(m, got) || m.id === was.mood).map((m) => {
+          const shut = shutTo(m) && m.id !== was.mood;
+          return (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => (shut ? setWhy({what: `${m.emoji} тэмдэг`, earn: m.earn!}) : (setMood(m.id), setWhy(null)))}
+              aria-pressed={mood === m.id}
+              aria-label={`Тэмдэг ${m.emoji}${shut ? ' (түгжээтэй)' : ''}`}
+              className={`hit relative h-9 w-9 rounded-full text-lg ${mood === m.id ? 'bg-blue-500/20 ring-2 ring-blue-400' : 'bg-neutral-800 hover:bg-neutral-700'}`}
+            >
+              {m.emoji}
+              {shut && <LockDot />}
+            </button>
+          );
+        })}
       </div>
+      {why && MOODS.some((m) => m.earn === why.earn) && <Why earned={earned} {...why} />}
       <p className={head}>Цол</p>
       <div className="mt-2 flex flex-wrap gap-x-2 gap-y-2.5" role="group" aria-label="Цол" aria-busy={!earned}>
         <button type="button" onClick={() => setTitle(null)} aria-pressed={!title} className={chip(!title)}>

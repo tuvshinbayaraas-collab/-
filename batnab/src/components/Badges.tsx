@@ -8,7 +8,7 @@ import {useHistory} from '../lib/history';
 import {useMedals} from '../lib/medals';
 import {useLive} from '../lib/live';
 import {useMyResults, type Result} from '../lib/results';
-import {openedKeys} from '../lib/ayan';
+import {openedKeys, waitingKeys} from '../lib/ayan';
 import {badges, MEDAL_BADGES, nextBadge, useStats, type BadgeFacts} from '../lib/stats';
 import {BANNERS} from '../lib/banners';
 import {FRAMES} from '../lib/frames';
@@ -74,6 +74,7 @@ export function useBadgeFacts(uid: string | undefined, results: Result[] | null,
     wordMedals: (medals ?? []).filter((m) => m.english).length,
     wordGold: (medals ?? []).some((m) => m.english && m.place === 1),
     season: openedKeys(stats.ayan),
+    waiting: waitingKeys(stats.ayan),
   };
 }
 
@@ -81,10 +82,10 @@ export function useBadgeFacts(uid: string | undefined, results: Result[] | null,
  * The signed-in student's badges, as ids: `all` every one earned (shown, and published on their profile), `open` the
  * ones that count for a title or for opening a frame or banner — «medal» only once a medal (a test's, a game's or an
  * English season's) is awarded to them, the English season ones once such a medal is, as the rules check that (a
- * finished week's medal can show before the teacher's page has awarded it) — and the steps of a season (lib/ayan).
- * Null while loading.
+ * finished week's medal can show before the teacher's page has awarded it) — and the gifts of a season opened (lib/ayan;
+ * `waiting`: those that could be). Null while loading.
  */
-export function useEarned(uid: string | undefined): {all: string[]; open: Set<string>} | null {
+export function useEarned(uid: string | undefined): {all: string[]; open: Set<string>; waiting: Set<string>} | null {
   const results = useMyResults();
   const keys = useKeys(results ? results.map((r) => r.test) : []);
   const facts = useBadgeFacts(uid, results, keys);
@@ -100,12 +101,13 @@ export function useEarned(uid: string | undefined): {all: string[]; open: Set<st
         .join(',')
     : null;
   const season = facts?.season.join(',') ?? '';
+  const waiting = facts?.waiting.join(',') ?? '';
   return useMemo(() => {
     if (sig === null || loading) return null;
     const all = sig ? sig.split(',') : [];
     const given = {any, english};
-    return {all, open: new Set([...all.filter((id) => !(id in MEDAL_BADGES) || given[MEDAL_BADGES[id as keyof typeof MEDAL_BADGES]]), ...(season ? season.split(',') : [])])};
-  }, [sig, loading, any, english, season]);
+    return {all, open: new Set([...all.filter((id) => !(id in MEDAL_BADGES) || given[MEDAL_BADGES[id as keyof typeof MEDAL_BADGES]]), ...(season ? season.split(',') : [])]), waiting: new Set(waiting ? waiting.split(',') : [])};
+  }, [sig, loading, any, english, season, waiting]);
 }
 
 const OPEN_KEY = 'batnab.badges.open';
