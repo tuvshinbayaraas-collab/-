@@ -677,6 +677,26 @@ async function flows(b, o) {
   check('flow: daily: the number line shows 2 of 3', at === '2/3', at);
   const dailyText = await textOf(p.locator('main'));
   check('flow: home and daily: no 🔥, the streak is an icon with a name', !/🔥/.test(todoText + dailyText) && /Цуваа 1/.test(todoText) && (await p.getByRole('button', {name: /^Цуваа 1 өдөр/}).count()) === 1, `${todoText.slice(0, 150)} | ${dailyText.slice(0, 150)}`);
+  // Come back to it: those done before are folded, the one to do is on the first screen. The last one answered: what it
+  // earned and what to do next stand right under it. (Answered again, «a:», so the topic's own answers stay as they are.)
+  const today1 = `batnab.daily.${o.A.localId}.${date}`;
+  await p.evaluate(([k, v]) => localStorage.setItem(k, v), [today1, JSON.stringify({items: ['n:CHK/c2', 'a:CHK/c1'], done: ['n:CHK/c2']})]);
+  await p.reload();
+  const folds = p.locator('[data-answered]');
+  await folds.waitFor({timeout: 15000});
+  const forms = p.locator('main ol > li');
+  const alone = await forms.count();
+  await folds.click();
+  const both = await forms.count();
+  await folds.click();
+  check('flow: daily: come back to it: the ones done are folded («Хийсэн 1 бодлого» opens them), the next one is there', alone === 1 && both === 2 && (await forms.count()) === 1 && /Хийсэн 1 бодлого/.test(await textOf(folds)), `${alone} ${both} ${await textOf(folds)}`);
+  await forms.first().locator('form button', {hasText: '4'}).click();
+  await forms.first().getByRole('button', {name: 'Шалгах', exact: true}).click();
+  const fin = p.locator('[data-daily-end]');
+  await fin.locator('[data-next-up]').waitFor({timeout: 15000}).catch(() => {});
+  const [lastAt, finAt] = [await forms.first().boundingBox(), await fin.boundingBox().catch(() => null)];
+  check('flow: daily: the last one answered: done, and the next homework to go to, right under it', !!finAt && finAt.y > lastAt.y + lastAt.height && finAt.y - lastAt.y - lastAt.height < 40 && /дууслаа/.test(await textOf(fin)) && /Дараагийн даалгавар/.test(await textOf(fin)), `${JSON.stringify([lastAt, finAt])} ${await textOf(fin).catch(() => '')}`);
+  await p.evaluate((k) => localStorage.removeItem(k), today1);
   await owner('PUT', `stats/${o.A.localId}`, {streak: 1, best: 1, last: date, days: {[date]: 5}});
   await p.goto(`${B}/`);
   await p.locator('[data-home-tests]').waitFor();
@@ -740,9 +760,9 @@ async function flows(b, o) {
   await late.getByRole('button', {name: 'Дэлгэрэнгүй'}).click();
   check('flow: /topics: «Дэлгэрэнгүй» shows what the topic holds', await row.getByText('3 бодлого').waitFor({timeout: 3000}).then(() => true, () => false), (await row.innerText().catch(() => '')).replace(/\s+/g, ' '));
   await late.close();
-  // The topic page with the same answers 6s late: the title and the lesson show at once; the problems, the count and the map
-  // wait for the answers (drawn from none, a topic begun would look new). Then they come with the answer saved, the map folded
-  // to one line on a phone (a tap opens it).
+  // The topic page with the same answers 6s late: the title and the lesson show at once (the lesson folded: this device
+  // knows the topic is under way); the problems, the count and the map wait for the answers (drawn from none, a topic begun
+  // would look new). Then they come, the ones answered folded with their answers, the map in one line on a phone (a tap opens it).
   const answers = Object.keys((await owner('GET', `topicProgress/${o.A.localId}/CHK`)) ?? {}).length;
   const wait = await p.context().newPage();
   wait.errs = [];
@@ -757,20 +777,44 @@ async function flows(b, o) {
     lesson && asked2.size > 0 && !/Нэгдүгээр|Бодлогууд$|\d+\/\d+/.test(early2) && (await wait.locator('main ol > li').count()) === 0 && (await wait.getByRole('heading', {name: 'Бодлого', exact: true}).count()) === 0,
     `lesson: ${lesson}; asked: ${asked2.size}; the page: ${early2}`,
   );
+  const lessonFold = topic.locator('h2').getByRole('button', {name: 'Хичээл'});
+  const wasFolded = await lessonFold.getAttribute('aria-expanded', {timeout: 2000}).catch(() => null);
   const saved1 = wait.locator('main ol > li').first();
-  const came = await saved1.waitFor({timeout: 15000}).then(() => true, () => false);
+  const folds1 = wait.locator('[data-answered]');
+  const came = await folds1.waitFor({timeout: 15000}).then(() => true, () => false);
+  const toDo1 = await wait.locator('main ol > li:not([hidden])').count();
+  await folds1.click({timeout: 3000}).catch(() => {});
   // (Whether it was right comes a moment after the answers: its key is read once they are here.)
   await saved1.getByText('Зөв!').waitFor({timeout: 5000}).catch(() => {});
   const saved1Text = came ? (await saved1.innerText()).replace(/\s+/g, ' ') : '';
-  const count = came ? await textOf(topic.locator('header')) : '';
-  check('flow: /topics/CHK: then the problems come with the answer saved, and the count of them answered', came && answers > 0 && /Зөв!/.test(saved1Text) && count.includes(`${answers}/3`), `${answers} answered; the first: ${saved1Text.slice(0, 120)}; the head: ${count}`);
   const map = wait.getByRole('button', {name: /^Бодлогууд/});
+  const count = came ? await textOf(map) : '';
+  check('flow: /topics/CHK: then the problems come: those to do in sight, the answered ones folded with their answers, how many in the map', came && answers > 0 && toDo1 === 3 - answers && /Зөв!/.test(saved1Text) && count.includes(`${answers}/3`), `${answers} answered; ${toDo1} in sight; the first: ${saved1Text.slice(0, 120)}; the map: ${count}`);
+  check('flow: /topics/CHK: the lesson of a topic under way is folded from the start, and stays so when the answers come', wasFolded === 'false' && (await lessonFold.getAttribute('aria-expanded', {timeout: 2000}).catch(() => null)) === 'false', String(wasFolded));
   const cells = wait.locator('[role=list][aria-label=Бодлогууд] button');
   const expanded = () => map.getAttribute('aria-expanded', {timeout: 3000}).catch(() => null);
   const folded = (await expanded()) === 'false' && (await cells.count()) === 0 && (wait.viewportSize()?.width ?? 0) < 1024;
   await map.click({timeout: 3000}).catch(() => {});
   const opened = (await expanded()) === 'true' && (await cells.count()) === 3;
   check('flow: /topics/CHK: on a phone the map is folded to one line, and a tap opens it', folded && opened, `folded: ${folded}; opened: ${opened}; ${await map.innerText().catch(() => '')}`.replace(/\s+/g, ' '));
+  // A mistake learned since doesn't come back into the notebook because its topic was opened again (its old, wrong answer
+  // is only shown); one never put there does.
+  const wrongOnes = [`mistakes/${o.A.localId}/${mid('p', 'CHK', 'c3')}`, `topicProgress/${o.A.localId}/CHK/c3`];
+  const wereThey = await Promise.all(wrongOnes.map((x) => owner('GET', x)));
+  await owner('PUT', wrongOnes[1], {a: 'B', at: Date.now() - 5 * DAY});
+  await owner('PUT', wrongOnes[0], {s: 'p', t: 'CHK', q: 'c3', box: 3, next: Date.now() + DAY, at: Date.now() - 20 * DAY, done: Date.now() - DAY});
+  for (const all of [false, true]) {
+    await p.goto(`${B}/topics/CHK`);
+    await p.locator('main ol > li:not([hidden])').first().waitFor({timeout: 20000}).catch(() => {});
+    if (all) await p.locator('[data-answered]').click({timeout: 8000}).catch(() => {});
+    await sleep(1500);
+  }
+  const learned = await owner('GET', wrongOnes[0]);
+  await owner('DELETE', wrongOnes[0]);
+  await p.goto(`${B}/topics/CHK`);
+  const put = await until(() => owner('GET', wrongOnes[0]), (v) => v?.box === 0, 10000);
+  check('flow: /topics/CHK: opening a topic again leaves a learned mistake learned; one missing from the notebook goes in', !!learned?.done && learned.box === 3 && put?.box === 0, JSON.stringify([learned, put]));
+  for (const [i, x] of wrongOnes.entries()) await (wereThey[i] === null ? owner('DELETE', x) : owner('PUT', x, wereThey[i]));
   check('flow: /topics/CHK: no page errors', !wait.errs.length, wait.errs.join(' | '));
   await wait.close();
   // The teacher's ?missed with the answers 6s late: the lesson is not part of that view, so it never shows, not even until the
@@ -4189,6 +4233,15 @@ async function keptFlow(b, o) {
       if (text && orders[orders.length - 1] !== rows) orders.push(rows);
     }
     check('flow: kept: Home\'s topics stand in their order before the answers come, and don\'t move after', orders.length === 1 && /Хадгалах сэдэв 2 2\/20 \|.*Хадгалах сэдэв 9(?! 0)/.test(begins), JSON.stringify({begins, orders}));
+    // «Сэдвүүд» the same: the one under way first, then the ones not begun, the newest first.
+    await s.goto(B + '/topics');
+    let tops = [];
+    await until(async () => {
+      tops = (await s.locator('[data-topics-list] li').allInnerTexts()).map((x) => x.replace(/\s+/g, ' ').trim());
+      return /Хадгалах сэдэв 2 2\/20/.test(tops.join()) && /Шинэ/.test(tops.join());
+    }, 12000);
+    const at = (x) => tops.findIndex((t) => t.startsWith(x));
+    check('flow: kept: /topics: the one under way stands before those not begun, and those newest first', at('Хадгалах сэдэв 2') >= 0 && at('Хадгалах сэдэв 2') < at('Хадгалах сэдэв 9') && at('Хадгалах сэдэв 9') < at('Хадгалах сэдэв 8') && at('Хадгалах сэдэв 8') < at('Хадгалах сэдэв 1'), tops.join(' | '));
     await owner('DELETE', mine);
     await s.goto(B + '/topics');
     await until(() => shows(/Хадгалах сэдэв 9/), 5000);
@@ -4501,14 +4554,29 @@ async function tasksFlow(b, o) {
     const line = p.locator('[data-home-tasks]');
     await line.waitFor({timeout: 15000});
     const box = await line.boundingBox();
-    check('flow: tasks: the home page has them in one line: how many are left and the first one', (await line.count()) === 1 && (await line.getAttribute('data-home-tasks')) === '2' && box.height < 100 && /Шалгах сэдэв: \d+ цаг үлдсэн, 1 нь хэтэрсэн/.test(await textOf(line)), `${box.height}px ${await textOf(line)}`);
+    check('flow: tasks: the home page has them in one small line: the one due first, how many are over; straight to it', (await line.count()) === 1 && (await line.getAttribute('data-home-tasks')) === '2' && (await line.getAttribute('href')) === '/topics/CHK' && box.height < 100 && /Шалгах сэдэв\s*Даалгавар: \d+ цаг үлдсэн, 1 нь хэтэрсэн/.test(await textOf(line)), `${box.height}px ${await line.getAttribute('href')} ${await textOf(line)}`);
+    await p.locator('[data-home-topics]').waitFor({timeout: 10000});
+    const places = await p.evaluate(() => ['[data-home-topics]', '[data-home-tests]'].map((x) => Math.round(document.querySelector(x)?.getBoundingClientRect().top ?? -1)));
+    check('flow: tasks: the home page has the topics above the tests', places[0] > 0 && places[0] < places[1], places.join());
+    // Opened again: there before the database answers (as this device last saw them), so nothing moves down when it does.
+    const again = await p.context().newPage();
+    const held = await holdBack(again, 'assignments', 4000);
+    await again.goto(`${B}/`);
+    const kept1 = again.locator('[data-home-tasks="2"]');
+    const soon = await kept1.waitFor({timeout: 3500}).then(() => true, () => false);
+    await until(() => held.size, (n) => n > 0, 5000);
+    const place = async () => JSON.stringify(await kept1.boundingBox({timeout: 1000}).catch(() => null));
+    const placed = await place();
+    await sleep(4500);
+    check('flow: tasks: opened again, the line is there before the database answers, and stays where it is after', soon && held.size > 0 && placed !== 'null' && placed === (await place()), `${soon} ${held.size} ${placed} ${await place()}`);
+    await again.close();
     const tabs = await p.locator('[data-bottom-bar] [data-tab]').evaluateAll((els) => els.map((e) => e.dataset.tab).join());
     const n = await p.locator('[data-tab=tasks] [data-task-count]').waitFor({timeout: 10000}).then(() => p.locator('[data-tab=tasks] [data-task-count]').getAttribute('data-task-count'), () => null);
     await p.locator('[data-tab=more]').click();
     const inMore = await p.locator('[data-bar-sheet] a').evaluateAll((els) => els.map((e) => e.getAttribute('href')).join());
     await p.keyboard.press('Escape');
     check('flow: tasks: «Даалгавар» in the bottom bar with the number left, C++ under «Бусад»', tabs === 'home,math,english,tasks,more' && n === '2' && inMore.startsWith('/books,/code,/games'), `${tabs} ${n} ${inMore}`);
-    await line.click();
+    await p.locator('[data-tab=tasks]').click();
     await p.waitForURL(/\/tasks$/);
     const page = p.locator('[data-tasks]');
     await page.locator('li').first().waitFor();
@@ -4521,8 +4589,46 @@ async function tasksFlow(b, o) {
     await p.reload();
     await page.locator('li').first().waitFor();
     check('flow: tasks: «Дэлгэрэнгүй» says the day and how far, and stays so', /хүртэл/.test(full) && /3 бодлогоос 1 бодсон/.test(full) && /хүртэл/.test(await textOf(page)), full);
-    // The topic: to the first problem to do, then on to the next one.
+    await page.getByRole('button', {name: 'Дэлгэрэнгүй'}).click();
+    // A long name on a narrow phone: it has the row's width, and the arrow stays at the row's end beside it.
+    await owner('PUT', 'topics/CHKL', {title: 'Үнэлгээний нэгж 3: Прогресс ба бином задаргаа, координатын арга', published: true, order: 91, createdAt: now, problems: [{id: 'l1', kind: 'answer', text: 'Шалгах $x$'}]});
+    await owner('PUT', 'assignments/chkL', {kind: 'topic', ref: 'CHKL', due: now + 3 * DAY, createdAt: now - DAY, classes: {CA: true}});
+    await p.setViewportSize({width: 320, height: 700});
+    const long = page.locator('li', {hasText: 'бином задаргаа'});
+    await long.waitFor({timeout: 20000}).catch(() => {});
+    const parts = await long
+      .evaluate((li) => {
+        const box = (x) => x.getBoundingClientRect();
+        const signs = [...li.querySelectorAll('svg')].map(box);
+        const [icon, arrow, row] = [signs[0], signs[signs.length - 1], box(li)];
+        return {off: Math.abs((icon.top + icon.bottom - arrow.top - arrow.bottom) / 2), end: row.right - arrow.right, name: box(li.querySelector('.font-semibold')).width / row.width};
+      })
+      .catch((e) => ({off: 99, why: e.message.slice(0, 100)}));
+    check('flow: tasks: a long name on a narrow phone has the row\'s width, the arrow at the end beside it', parts.off < 2 && parts.end < 10 && parts.name > 0.6, JSON.stringify(parts));
+    await owner('DELETE', 'assignments/chkL');
+    await owner('DELETE', 'topics/CHKL');
+    await p.setViewportSize(devices['Pixel 7'].viewport);
+    // A topic under way opens at the problem to do: the answered one and the lesson are folded away, each a tap from open.
     await page.locator('a[href="/topics/CHK"]').click();
+    const ones = p.locator('main ol > li');
+    await ones.first().locator('form').waitFor({timeout: 15000});
+    await sleep(600);
+    const firstTop = (await ones.first().boundingBox()).y;
+    const inSight = () => ones.evaluateAll((els) => els.map((e) => Number(!e.hidden)).join(''));
+    const lesson = p.locator('[data-topic] h2').getByRole('button', {name: 'Хичээл'});
+    const under = [await inSight(), await lesson.getAttribute('aria-expanded'), await p.locator('[data-to-problems]').count()];
+    check('flow: tasks: a topic under way opens at the problem to do, the answered one and the lesson folded', under.join() === '110,false,0' && firstTop < p.viewportSize().height * 0.6, `${under.join()} ${firstTop}px`);
+    const answeredBefore = p.locator('[data-answered]');
+    await answeredBefore.click();
+    const opened = [await inSight(), await answeredBefore.getAttribute('aria-expanded')].join();
+    await answeredBefore.click();
+    const shut = [await inSight(), await answeredBefore.getAttribute('aria-expanded')].join();
+    await p.getByRole('button', {name: /^Бодлогууд/}).click();
+    await p.locator('[role=list][aria-label=Бодлогууд] button').nth(2).click();
+    await sleep(900);
+    const third = await ones.nth(2).boundingBox();
+    check('flow: tasks: «Бодсон 1 бодлого» opens and folds them; a number in the map opens that one and goes to it', opened === '111,true' && shut === '110,false' && (await inSight()) === '111' && !!third && third.y > 0 && third.y < p.viewportSize().height, `${opened} ${shut} ${await inSight()} ${JSON.stringify(third)}`);
+    await lesson.click();
     const go = p.locator('[data-to-problems]', {hasText: 'Үргэлжлүүлэх: 1-р бодлого'});
     await go.waitFor({timeout: 15000});
     check('flow: tasks: the topic says when it is due', /Даалгавар: .*үлдсэн/.test(await textOf(p.locator('[data-topic] header'))));
@@ -4540,7 +4646,20 @@ async function tasksFlow(b, o) {
     await p.locator('main ol > li').nth(1).locator('input').fill('25');
     await p.locator('main ol > li').nth(1).getByRole('button', {name: 'Шалгах', exact: true}).click();
     await p.locator('main ol > li').nth(1).getByText('Зөв!').waitFor({timeout: 15000});
-    check('flow: tasks: every problem answered: no «Дараагийн бодлого» left', !(await p.locator('main ol > li').nth(1).locator('[data-next]').count()));
+    // The last one: the score and the next homework stand right under the problems, a tap away.
+    const score = p.locator('main ol > li').nth(1).locator('[data-next]', {hasText: 'Дүнгээ харах'});
+    await score.click({timeout: 10000}).catch(() => {});
+    const end = p.locator('[data-topic-end]');
+    const endAt = await until(async () => (await end.boundingBox({timeout: 1000}).catch(() => null))?.y ?? 9999, (y) => y > 40 && y < view, 5000);
+    const upNext = end.locator('[data-next-up]');
+    check('flow: tasks: every problem answered: «Дүнгээ харах» goes to the score and the next homework', endAt < view && /3 бодлогоос \d зөв/.test(await textOf(end)) && (await upNext.getAttribute('href', {timeout: 5000}).catch(() => '')) === '/test/2A' && !(await p.locator('[data-next]', {hasText: 'Дараагийн бодлого'}).count()), `${endAt} ${await textOf(end).catch(() => '')}`);
+    // «Сэдвүүд»: finished, it is folded away at the end, not among those to do.
+    await p.goto(`${B}/topics`);
+    const finished = p.locator('[data-topics-done]');
+    await finished.waitFor({timeout: 15000}).catch(() => {});
+    const wasShut = !(await finished.getByText('Шалгах сэдэв').isVisible().catch(() => true));
+    await finished.locator('summary').click({timeout: 3000}).catch(() => {});
+    check('flow: tasks: /topics: a finished topic is folded under «Хийсэн»', wasShut && (await finished.getByText('Шалгах сэдэв').isVisible().catch(() => false)) && !(await p.locator('[data-topics-list] li', {hasText: 'Шалгах сэдэв'}).count()), await textOf(p.locator('[data-topics]')));
     await p.goto(`${B}/`);
     const left = await until(() => line.getAttribute('data-home-tasks', {timeout: 1000}).catch(() => null), (v) => v === '1', 15000);
     check('flow: tasks: the topic done, one is left, and the line goes straight to it', left === '1' && (await line.getAttribute('href')) === '/test/2A', `${left} ${await line.getAttribute('href')}`);
@@ -4565,6 +4684,39 @@ async function tasksFlow(b, o) {
     const seen = await until(() => textOf(row), (v) => /1\/\d+ хийсэн/.test(v), 10000);
     await sleep(1500);
     check('flow: tasks: the teacher sees a test done before the reset as done, and leaves it so', /1\/\d+ хийсэн/.test(seen) && (await owner('GET', `classWork/CA/chkB/${uid}`)) === 'done', seen);
+    // The dashboard's first page: what waits for the teacher and the homework nearest its time, each a tap away; the tests
+    // nobody took this week only by name; on a phone «Даалгавар» and «Асуулт» are among the tabs in sight.
+    const asked = `questions/${uid}/chkW`;
+    await owner('PUT', asked, {text: 'Яаж бодох вэ?', at: now, ctx: {s: 'p', t: 'CHK', q: 'c1', label: 'Шалгах сэдэв · 1-р бодлого'}});
+    await t.setViewportSize({width: 412, height: 839});
+    await t.goto(`${B}/admin`);
+    const nowTasks = t.locator('[data-now-tasks]');
+    await nowTasks.locator('li').first().waitFor({timeout: 20000}).catch(() => {});
+    const asks = await until(() => textOf(t.locator('[data-asks]')).catch(() => ''), (v) => /асуулт хариулаагүй/.test(v), 8000);
+    const three = await nowTasks.locator('li').allInnerTexts();
+    const tabsAt = await t.locator('[data-teacher] nav a').evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().right <= innerWidth).map((e) => new URL(e.href).searchParams.get('tab')).join());
+    check('flow: tasks: the teacher\'s first page: the questions waiting, and the homework nearest its time with how many did it', /\d+ асуулт хариулаагүй байна/.test(asks) && (await t.locator('[data-asks] a[href="/admin?tab=questions"]').count()) === 1 && three.length > 0 && three.length <= 3 && three.some((x) => /Шалгах сэдэв[^]*сурагчаас \d+ хийсэн/.test(x)), `${asks} || ${three.join(' | ')}`);
+    check('flow: tasks: the teacher\'s tabs on a phone: homework and questions are in sight', /^overview,tasks,questions/.test(tabsAt), tabsAt);
+    const tests = t.locator('[data-tests-taken]');
+    const [taken, tiles, named] = [Number(await tests.getAttribute('data-tests-taken')), await tests.locator('.grid a[href*="tab=overview&test="]').count(), await tests.locator('a[href*="tab=overview&test="]').count()];
+    check('flow: tasks: the teacher\'s first page: a tile for each test taken this week, the rest by name', taken === tiles && named === 9, `${taken} ${tiles} ${named}`);
+    // A mistake a class leader reported: a tap goes to where it is listed, even with that part folded away.
+    const told = `reports/${uid}/chkR`;
+    await t.evaluate(() => localStorage.setItem('batnab.folded', JSON.stringify(['admin.leads'])));
+    await owner('PUT', told, {kind: 'topic', ref: 'CHK', q: 'c1', label: 'Шалгах сэдэв · 1-р бодлого', text: 'Хариулт нь буруу юм шиг байна.', at: now});
+    await t.reload();
+    await t.locator('[data-asks] a', {hasText: '1 алдаа мэдээлсэн'}).click({timeout: 15000}).catch(() => {});
+    const listed = t.getByText('Хариулт нь буруу юм шиг байна.');
+    const listedAt = await until(async () => (await listed.boundingBox({timeout: 1000}).catch(() => null))?.y ?? 9999, (y) => y > 56 && y < 839, 8000);
+    check('flow: tasks: the teacher\'s first page: a reported mistake is a tap away, unfolded and in sight', listedAt < 839, `${listedAt} ${t.url()}`);
+    await owner('DELETE', told);
+    await t.goto(`${B}/admin`);
+    await nowTasks.locator('li').first().waitFor({timeout: 20000}).catch(() => {});
+    await nowTasks.locator('a', {hasText: 'Шалгах сэдэв'}).click();
+    check('flow: tasks: a homework there opens who has done it', await t.waitForURL(/\/admin\/report\?task=chkA/, {timeout: 5000}).then(() => true, () => false), t.url());
+    await owner('DELETE', asked);
+    await t.setViewportSize({width: 1280, height: 900});
+    await t.goto(`${B}/admin?tab=tasks`);
     // The report: who did which, all at once; one of them with the score, the day; the class's own number says the same.
     await t.locator('main a[href="/admin/report?view=tasks"]').click();
     const grid = t.locator('[data-task-report]');

@@ -49,17 +49,18 @@ const TopicEditor = lazy(PARTS.topic);
 const Report = lazy(PARTS.report);
 const fetchPart = (id: keyof typeof PARTS) => void PARTS[id]().catch(() => {});
 
+// (In the order they are used: on a phone the first five are in sight.)
 const TABS = [
   {id: 'overview', label: 'Анализ', icon: BarChart3},
-  {id: 'exams', label: 'Шалгалт', icon: CalendarClock},
+  {id: 'tasks', label: 'Даалгавар', icon: ClipboardList},
+  {id: 'questions', label: 'Асуулт', icon: MessageCircleQuestion},
   {id: 'students', label: 'Сурагчид', icon: Users},
   {id: 'topics', label: 'Сэдэв', icon: BookOpen},
   {id: 'bank', label: 'Бодлого', icon: Library},
+  {id: 'exams', label: 'Шалгалт', icon: CalendarClock},
   {id: 'video', label: 'Видео', icon: PlayCircle},
   {id: 'lessons', label: 'Хичээл', icon: Footprints},
   {id: 'code', label: 'C++', icon: Code2},
-  {id: 'tasks', label: 'Даалгавар', icon: ClipboardList},
-  {id: 'questions', label: 'Асуулт', icon: MessageCircleQuestion},
   {id: 'keys', label: 'Түлхүүр', icon: KeyRound},
   {id: 'agent', label: 'Agent', icon: Bot},
   {id: 'settings', label: 'Тохиргоо', icon: Settings2},

@@ -35,13 +35,14 @@ export function sectionsFor(on: Turned): Section[] {
       label: 'Математик',
       icon: BookOpen,
       places: [
+        // (What is done every day first, then where to learn.)
         {href: '/topics', label: 'Сэдвүүд', icon: BookOpen},
-        {href: '/lessons', label: 'Алхамт хичээл', short: 'Хичээл', icon: Footprints},
-        {href: '/bank', label: 'Бодлогын сан', icon: Library},
-        {href: '/videos', label: 'Видео хичээл', short: 'Видео', icon: PlayCircle},
         {href: '/daily', label: 'Өдрийн дасгал', icon: Flame},
-        ...(on.learn ? [{href: '/learn', label: 'Сурах', icon: BookOpenCheck}] : []),
         {href: '/mistakes', label: 'Алдааны дэвтэр', icon: NotebookPen},
+        {href: '/bank', label: 'Бодлогын сан', icon: Library},
+        {href: '/lessons', label: 'Алхамт хичээл', short: 'Хичээл', icon: Footprints},
+        {href: '/videos', label: 'Видео хичээл', short: 'Видео', icon: PlayCircle},
+        ...(on.learn ? [{href: '/learn', label: 'Сурах', icon: BookOpenCheck}] : []),
         {href: '/live', label: 'Шууд тэмцээн', icon: Zap},
         {href: '/results', label: 'Миний дүн', icon: ListChecks},
       ],

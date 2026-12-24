@@ -4,7 +4,7 @@ import {useClasses} from '../../lib/classes';
 import {Link, navigate} from '../../lib/router';
 import {createTopic, setTopicOrder, useAllMarks, useAllProgress, useLiveTopics} from '../../lib/topics';
 import type {AdminData} from './data';
-import {waitingIn} from './TopicCheck';
+import {waitingIn} from './waiting';
 import {useAllTopicKeys} from './WeakTopics';
 import Loading from '../../components/Loading';
 

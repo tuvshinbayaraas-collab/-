@@ -14,6 +14,7 @@ import {gradeOf, mean, reports, testReport, timeAgo, type AdminData, type Questi
 import {useTest} from './useTest';
 import WeekBanner from './WeekBanner';
 import ClassGoals from './ClassGoals';
+import NowList from './NowList';
 import CopyCheck from './CopyCheck';
 import TestsNow from './TestsNow';
 import WeakTopics from './WeakTopics';
@@ -84,6 +85,8 @@ export default function Overview({data, test}: {data: AdminData; test?: string})
   const takers = new Set(data.results.map((r) => r.uid));
   const graded = all.flatMap((r) => r.firstPercents);
   const keyless = all.filter((r) => r.rows.length && !r.key);
+  const taken = all.filter((r) => r.rows.length);
+  const rest = all.filter((r) => !r.rows.length);
 
   if (!data.students.length)
     return (
@@ -118,74 +121,90 @@ export default function Overview({data, test}: {data: AdminData; test?: string})
           </Link>
         );
       })}
-      <WeekBanner data={data} />
       <TestsNow data={data} />
-
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Сурагч" value={active.length} sub={data.students.length > active.length ? `${data.students.length - active.length} хаалттай` : 'идэвхтэй'} />
-        <Stat label="Тест өгсөн" value={`${takers.size}/${active.length}`} sub="энэ долоо хоногт" />
-        <Stat label="Оролдлого" value={data.results.length} sub="энэ долоо хоногт" />
-        <Stat label="Дундаж оноо" value={pct(mean(graded))} sub="эхний оролдлогоор" />
-      </div>
+      <NowList data={data} />
 
       <ClassGoals />
 
-      {keyless.map((r) => (
-        <Link key={r.info.id} href={`/admin?tab=keys&test=${r.info.id}`} className="flex items-center gap-3 rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-amber-200 hover:bg-amber-500/15">
-          <KeyRound size={18} className="shrink-0" />
-          <span className="flex-1">
-            {r.info.title}-ийн түлхүүр оруулаагүй байна: {r.rows.length} сурагчийн дүн гараагүй.
-          </span>
-          <ChevronRight size={16} />
-        </Link>
-      ))}
-
-      <section>
-        <h2 className="mb-2 font-semibold">Тестүүд</h2>
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          {all.map((r) => {
-            const filled = r.key ? r.key.replace(/-/g, '').length : 0;
-            const total = r.rows.length + r.missing.length;
-            return (
-              <Link key={r.info.id} href={`/admin?tab=overview&test=${r.info.id}`} className="group rounded-2xl bg-neutral-900 p-4 hover:bg-neutral-800/70">
-                <div className="flex flex-wrap items-center justify-between gap-x-2">
-                  <span className="font-semibold">{r.info.title}</span>
-                  <span className="text-xs">
-                    {filled === r.info.count ? (
-                      <span className="flex items-center gap-1 text-neutral-400">
-                        <Check size={13} className="text-green-400" /> Түлхүүртэй
-                      </span>
-                    ) : filled ? (
-                      <span className="text-amber-300">
-                        Түлхүүр {filled}/{r.info.count}
-                      </span>
-                    ) : (
-                      <span className="text-neutral-500">Түлхүүргүй</span>
-                    )}
-                  </span>
-                </div>
-                <p className="mt-2 text-3xl font-semibold">{pct(mean(r.firstPercents))}</p>
-                <p className="text-xs text-neutral-500">дундаж оноо</p>
-                <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-400">
-                  <span className="min-w-16 flex-1">
-                    <Meter value={total ? (r.rows.length / total) * 100 : 0} label={`${r.rows.length}/${total} өгсөн`} />
-                  </span>
-                  <span className="tabular-nums">
-                    {r.rows.length}/{total} өгсөн
-                  </span>
-                </div>
+      {/* The week's tests: the numbers and a tile for each one taken; the rest by name, in a line. */}
+      <section className="space-y-3" data-tests-taken={taken.length}>
+        <h2 className="font-semibold">Тестүүд</h2>
+        <WeekBanner data={data} />
+        {taken.length > 0 && (
+          <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <Stat label="Сурагч" value={active.length} sub={data.students.length > active.length ? `${data.students.length - active.length} хаалттай` : 'идэвхтэй'} />
+            <Stat label="Тест өгсөн" value={`${takers.size}/${active.length}`} sub="энэ долоо хоногт" />
+            <Stat label="Оролдлого" value={data.results.length} sub="энэ долоо хоногт" />
+            <Stat label="Дундаж оноо" value={pct(mean(graded))} sub="эхний оролдлогоор" />
+          </div>
+        )}
+        {keyless.map((r) => (
+          <Link key={r.info.id} href={`/admin?tab=keys&test=${r.info.id}`} className="flex items-center gap-3 rounded-xl bg-amber-500/10 px-4 py-3 text-sm text-amber-200 hover:bg-amber-500/15">
+            <KeyRound size={18} className="shrink-0" />
+            <span className="flex-1">
+              {r.info.title}-ийн түлхүүр оруулаагүй байна: {r.rows.length} сурагчийн дүн гараагүй.
+            </span>
+            <ChevronRight size={16} />
+          </Link>
+        ))}
+        {taken.length > 0 && (
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {taken.map((r) => {
+              const filled = r.key ? r.key.replace(/-/g, '').length : 0;
+              const total = r.rows.length + r.missing.length;
+              return (
+                <Link key={r.info.id} href={`/admin?tab=overview&test=${r.info.id}`} className="group rounded-2xl bg-neutral-900 p-4 hover:bg-neutral-800/70">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2">
+                    <span className="font-semibold">{r.info.title}</span>
+                    <span className="text-xs">
+                      {filled === r.info.count ? (
+                        <span className="flex items-center gap-1 text-neutral-400">
+                          <Check size={13} className="text-green-400" /> Түлхүүртэй
+                        </span>
+                      ) : filled ? (
+                        <span className="text-amber-300">
+                          Түлхүүр {filled}/{r.info.count}
+                        </span>
+                      ) : (
+                        <span className="text-neutral-500">Түлхүүргүй</span>
+                      )}
+                    </span>
+                  </div>
+                  <p className="mt-2 text-3xl font-semibold">{pct(mean(r.firstPercents))}</p>
+                  <p className="text-xs text-neutral-500">дундаж оноо</p>
+                  <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-400">
+                    <span className="min-w-16 flex-1">
+                      <Meter value={total ? (r.rows.length / total) * 100 : 0} label={`${r.rows.length}/${total} өгсөн`} />
+                    </span>
+                    <span className="tabular-nums">
+                      {r.rows.length}/{total} өгсөн
+                    </span>
+                  </div>
+                </Link>
+              );
+            })}
+          </div>
+        )}
+        {rest.length > 0 && (
+          <div className="flex flex-wrap items-center gap-x-1 text-sm">
+            <span className="mr-1 text-neutral-400">{taken.length ? 'Өгөөгүй:' : 'Энэ долоо хоногт тест өгсөн сурагч алга.'}</span>
+            {rest.map((r) => (
+              <Link key={r.info.id} href={`/admin?tab=overview&test=${r.info.id}`} aria-label={r.info.title} className="flex min-h-11 min-w-11 items-center justify-center rounded-full px-2 font-medium text-neutral-300 hover:bg-neutral-900">
+                {short(r.info)}
               </Link>
-            );
-          })}
-        </div>
+            ))}
+          </div>
+        )}
       </section>
       <WeakTopics data={data} />
 
       {/* On a wide screen the class table and the latest attempts sit side by side. */}
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-        <ClassTable data={data} />
-        <Recent data={data} />
-      </div>
+      {taken.length > 0 && (
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+          <ClassTable data={data} />
+          <Recent data={data} />
+        </div>
+      )}
     </div>
   );
 }

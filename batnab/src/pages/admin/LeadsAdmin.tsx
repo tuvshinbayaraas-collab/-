@@ -1,13 +1,14 @@
 import {BadgeCheck, Bell, Bug, Check, ChevronDown, ExternalLink, HandHelping, Megaphone, Trash2, X} from 'lucide-react';
-import {useState, type ReactNode} from 'react';
+import {useEffect, useRef, useState, type ReactNode, type Ref} from 'react';
 import Switch from '../../components/Switch';
 import {setLead} from '../../lib/accounts';
 import {useAssignments} from '../../lib/classroom';
 import {useClasses} from '../../lib/classes';
-import {useFolded} from '../../lib/fold';
+import {focusOn} from '../../lib/focus';
+import {setFolded, useFolded} from '../../lib/fold';
 import {deleteClassNote, deleteReport, markReport, useAllClassNotes, useAllReports} from '../../lib/lead';
 import {useLive} from '../../lib/live';
-import {Link} from '../../lib/router';
+import {Link, useLocation} from '../../lib/router';
 import {saveSetting, useSettings, type Settings} from '../../lib/settings';
 import {clock, dayLabel, useNow} from '../../lib/time';
 import {useTopics} from '../../lib/topics';
@@ -22,6 +23,11 @@ const btn = 'flex items-center gap-1 rounded-full px-3 py-1.5 text-sm';
  */
 export default function LeadsAdmin({data, picked}: {data: AdminData; picked: string}) {
   const [folded, fold] = useFolded('admin.leads');
+  // Opened at the mistakes reported (?reports: the dashboard's first page, the bell): unfolded, and there (ReportsList).
+  const asked = useLocation().query.has('reports');
+  useEffect(() => {
+    if (asked) setFolded('admin.leads', false);
+  }, [asked]);
   const reports = useAllReports(!folded);
   const open = (reports ?? []).filter((r) => !r.done && (!picked || data.students.find((s) => s.uid === r.uid)?.profile.class === picked)).length;
   return (
@@ -83,9 +89,15 @@ function ReportsList({data, picked}: {data: AdminData; picked: string}) {
   const name = (uid: string) => data.students.find((s) => s.uid === uid)?.profile.name ?? 'устгагдсан сурагч';
   const mine = (reports ?? []).filter((r) => !picked || data.students.find((s) => s.uid === r.uid)?.profile.class === picked);
   const list = mine.filter((r) => showDone || !r.done);
-  if (!mine.length) return null;
+  const asked = useLocation().query.has('reports');
+  const box = useRef<HTMLDivElement>(null);
+  const some = mine.length > 0;
+  useEffect(() => {
+    if (asked && some && box.current) focusOn(box.current);
+  }, [asked, some]);
+  if (!some) return null;
   return (
-    <Block icon={<Bug size={16} className="text-amber-300" />} title={`Бодлогын алдааны мэдээлэл (${mine.filter((r) => !r.done).length})`}>
+    <Block box={box} icon={<Bug size={16} className="text-amber-300" />} title={`Бодлогын алдааны мэдээлэл (${mine.filter((r) => !r.done).length})`}>
       {list.map((r) => (
         <li key={`${r.uid}/${r.rid}`} className={`rounded-2xl bg-neutral-900 p-4 text-sm ${r.done ? 'opacity-70' : ''}`}>
           <p className="flex flex-wrap items-center gap-x-2 text-xs text-neutral-500">
@@ -181,9 +193,9 @@ function RemindersList({data, picked}: {data: AdminData; picked: string}) {
   );
 }
 
-function Block({icon, title, children}: {icon: ReactNode; title: string; children: ReactNode}) {
+function Block({box, icon, title, children}: {box?: Ref<HTMLDivElement>; icon: ReactNode; title: string; children: ReactNode}) {
   return (
-    <div className="space-y-2">
+    <div ref={box} className="scroll-mt-20 space-y-2 rounded-2xl">
       <h3 className="flex items-center gap-2 pt-1 text-sm font-semibold">
         {icon} {title}
       </h3>

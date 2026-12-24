@@ -210,7 +210,8 @@ export function ProblemView(props: {
   first?: {a: string; w?: boolean};
   mark?: Mark | null;
   teacher?: boolean;
-  onOutcome?: (o: Outcome) => void;
+  /** How the answer that counts came out; `now`: answered just now, not one from before shown again. */
+  onOutcome?: (o: Outcome, now: boolean) => void;
   /** An answer put in just now (not one shown from before): right by the key or not (null: no key, the teacher
    * checks it), and whether it was practice (a try after the one that counts). Not for the teacher. */
   onTry?: (t: {ok: boolean | null; practice: boolean}) => void;
@@ -232,12 +233,13 @@ export function ProblemView(props: {
   /** The page says once what happens to the first answer, so the problem doesn't repeat it («Эхний хариулт багшид
    * харагдана.»; the line about a photo and the teacher's checking stays). */
   quiet?: boolean;
-  /** Goes to the next problem still to do: offered once this one is answered here (not on one answered before). */
+  /** Goes to the next problem still to do (`nextLabel`: or elsewhere): offered once this one is answered here (not on one answered before). */
   onNext?: () => void;
+  nextLabel?: string;
   /** The page's own small controls (the notebook's), in the row with «Багшаас асуух». */
   tools?: ReactNode;
 }) {
-  const {tid, p, num, teacher, onOutcome, onTry, review, ask, heading, mark, stepped, round, note, quiet, tools, onNext} = props;
+  const {tid, p, num, teacher, onOutcome, onTry, review, ask, heading, mark, stepped, round, note, quiet, tools, onNext, nextLabel = 'Дараагийн бодлого'} = props;
   const again2 = !!round && round > 1;
   const [help, setHelp] = useState(0);
   const first = review ? undefined : props.first;
@@ -275,7 +277,7 @@ export function ProblemView(props: {
         // Practising meanwhile: that try stays on screen.
         if (!retried) setOutcome(o);
         setRec(o);
-        onOutcome?.(o);
+        onOutcome?.(o, false);
       },
       () => {},
     );
@@ -317,7 +319,7 @@ export function ProblemView(props: {
         setOutcome(o);
         setRec(o);
         setJustDone(true);
-        onOutcome?.(o);
+        onOutcome?.(o, true);
         onTry?.({ok: key === null ? null : verdict(value, key, null) === true, practice: false});
       }
     } catch (err) {
@@ -546,7 +548,7 @@ export function ProblemView(props: {
             <div className="flex flex-wrap gap-2.5">
               {justDone && onNext && (
                 <button type="button" onClick={onNext} className="btn btn-main press" data-next>
-                  Дараагийн бодлого <ArrowDown size={17} />
+                  {nextLabel} <ArrowDown size={17} />
                 </button>
               )}
               {outcome.key !== null && !review && (

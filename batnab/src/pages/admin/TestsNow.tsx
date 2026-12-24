@@ -64,8 +64,7 @@ export default function TestsNow({data}: {data: AdminData}) {
       </h2>
       {!folded && (
         <>
-          {!rows.length && <p className="rounded-2xl bg-neutral-900 px-4 py-3 text-sm text-neutral-400">Одоо тест өгч буй хүн алга.</p>}
-          <ul className={`divide-y divide-neutral-800 rounded-2xl bg-neutral-900 ${rows.length ? '' : 'hidden'}`}>
+          <ul className={`divide-y divide-neutral-800 overflow-hidden rounded-2xl bg-neutral-900 ${rows.length ? '' : 'hidden'}`}>
             {rows.map((x) => {
               const away = x.away + (x.out ? Math.max(0, now - x.out) : 0);
               return (
@@ -80,7 +79,7 @@ export default function TestsNow({data}: {data: AdminData}) {
                   )}
                   {x.leaves > 0 ? (
                     <span className="flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-300" title="Тест өгөх үеэр хуудаснаас гарсан тоо, нийт хугацаа. Сурагчид харагдахгүй.">
-                      <AlertTriangle size={12} /> {x.leaves} удаа гарсан{away >= 1000 ? ` · ${formatDuration(away / 1000)}` : ''}
+                      <AlertTriangle size={12} className="shrink-0" /> {x.leaves} удаа гарсан{away >= 1000 ? ` · ${formatDuration(away / 1000)}` : ''}
                     </span>
                   ) : (
                     <span className="text-xs text-neutral-500">гараагүй</span>
@@ -90,9 +89,9 @@ export default function TestsNow({data}: {data: AdminData}) {
             })}
           </ul>
           {stopped.length > 0 && (
-            <div className="mt-2 rounded-2xl border border-dashed border-neutral-700 px-4 py-2.5">
+            <div className={`rounded-2xl border border-dashed border-neutral-700 px-4 py-2.5 ${rows.length ? 'mt-2' : ''}`}>
               <p className="flex items-center gap-1.5 text-xs font-semibold text-neutral-400">
-                <CircleSlash size={13} /> Бодохоо больсон, 30 минутаас удаан гарсан. Хагас цагийн дараа эндээс алга болно
+                <CircleSlash size={13} className="shrink-0" /> Бодохоо больсон, 30 минутаас удаан гарсан. Хагас цагийн дараа эндээс алга болно
               </p>
               <ul className="mt-1.5 space-y-1 text-sm">
                 {stopped.map((x) => (

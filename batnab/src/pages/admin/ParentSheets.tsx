@@ -17,7 +17,8 @@ import {useAllMarks, useAllProgress, useTopics, type Progress} from '../../lib/t
 import {weekStart} from '../../lib/week';
 import {forClass} from './Classes';
 import {gradeOf, mean, useAllDays, useAllHistory, type AdminData, type Student} from './data';
-import {Bar, isDone, useTaskRows, type Row} from './TaskReport';
+import {Bar} from './TaskReport';
+import {isDone, useTaskRows, type Row} from './taskRows';
 import {pctOf, topicScores, useAllTopicKeys} from './WeakTopics';
 
 const DAY = 86_400_000;

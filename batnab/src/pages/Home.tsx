@@ -195,13 +195,14 @@ export default function Home() {
 
             {student ? (
               <>
+                {/* (Above the tests: what students open the most.) */}
+                <TopicsSection classId={session.profile?.class} uid={session.user!.uid} />
                 {/* A student's tests: small tiles, each with its best score or what to do (the details are in the test
                     and «Миний дүн»). Columns by the text's size, so big text gets fewer, wider ones. */}
                 <section className="mt-6" data-home-tests>
                   <h2 className="type-section mb-2">Тестүүд</h2>
                   <div className="grid grid-cols-[repeat(auto-fill,minmax(6rem,1fr))] gap-2">{TESTS.map(testTile)}</div>
                 </section>
-                <TopicsSection classId={session.profile?.class} uid={session.user!.uid} />
               </>
             ) : (
               /* Without the side column (a guest, the teacher) the three tests stand side by side on a computer. */

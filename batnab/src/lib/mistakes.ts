@@ -73,8 +73,11 @@ export const dueCount = (mistakes: Mistake[] | null, topics: Topic[] | null) =>
 /** Still in the notebook (not learned yet). */
 export const open = (m: Mistake) => !m.done;
 
-/** Puts problems in the notebook (those already there stay as they are; one learned before comes back in). */
-export async function addMistakes(items: {s: 'p' | 't'; t: string; q: string}[], have: Mistake[] | null) {
+/**
+ * Puts problems in the notebook. Those already there stay as they are; one learned before comes back in, unless `onlyNew`:
+ * an old answer only shown again (its topic opened) doesn't undo what was learned since.
+ */
+export async function addMistakes(items: {s: 'p' | 't'; t: string; q: string}[], have: Mistake[] | null, onlyNew = false) {
   const uid = auth.currentUser?.uid;
   if (!uid || !items.length) return;
   const known = new Map((have ?? []).map((m) => [m.id, m]));
@@ -83,7 +86,7 @@ export async function addMistakes(items: {s: 'p' | 't'; t: string; q: string}[],
   for (const it of items) {
     const id = mistakeId(it.s, it.t, it.q);
     const was = known.get(id);
-    if ((was && !was.done) || ops[`mistakes/${uid}/${id}`] || ops[`mistakes/${uid}/${id}/box`]) continue;
+    if ((was && (onlyNew || !was.done)) || ops[`mistakes/${uid}/${id}`] || ops[`mistakes/${uid}/${id}/box`]) continue;
     if (was) Object.assign(ops, {[`mistakes/${uid}/${id}/box`]: 0, [`mistakes/${uid}/${id}/next`]: now, [`mistakes/${uid}/${id}/done`]: null});
     else ops[`mistakes/${uid}/${id}`] = {s: it.s, t: it.t, q: it.q, box: 0, next: now, at: now};
   }

@@ -17,17 +17,6 @@ interface Entry {
 /** Problems whose answers a teacher checks: those without a key, and written answers (put another way than the key). */
 export const checked = (p: Problem, key?: string) => !key || p.kind === 'answer';
 
-/** How many answers wait for the teacher in this topic, among these students. */
-export function waitingIn(topic: Topic, students: Student[], progress: Record<string, Progress>, marks: Record<string, Marks>, keys: Record<string, string>) {
-  let n = 0;
-  for (const s of students)
-    for (const p of topic.problems) {
-      const a = progress[s.uid]?.[topic.id]?.[p.id];
-      if (a && verdict(a.a, keys[p.id], marks[s.uid]?.[topic.id]?.[p.id]) === null) n++;
-    }
-  return n;
-}
-
 /**
  * "Шалгах": the students' answers to the problems the teacher checks, the same answers together, so a whole group is
  * marked right or wrong at once (or one student, with a note). For an А–Д problem the right letter can simply be
