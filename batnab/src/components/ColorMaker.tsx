@@ -1,12 +1,14 @@
 import {ArrowLeftRight, Check, Dices, Plus, X} from 'lucide-react';
 import {useEffect, useState, type CSSProperties, type ReactNode} from 'react';
-import {colorName, contrast, fromHsl, goWith, hueAt, parseHex, stepOf, toHsl, type Hsl} from '../lib/color';
+import {colorName, contrast, fromHsl, goWith, hueAt, parseHex, stepOf, toHsl, type Hsl} from '../lib/colorPick';
 import {frameOf} from '../lib/frames';
 import {bannerOf} from '../lib/bannerArt';
 import {publicName} from '../lib/leaderboard';
 import {lookOf, sameLook, type Look} from '../lib/looksets';
 import {accentOf} from '../lib/looks';
-import {DEFAULT_PATTERN, DEFAULT_RING, keepPair, ownId, PAIRS, pairsFrom, parseOwn, PATTERNS, randomPair, recentPairs, RINGS} from '../lib/own';
+import {DEFAULT_RING, ownId, parseOwn, RINGS} from '../lib/own';
+import {DEFAULT_PATTERN, PATTERNS} from '../lib/ownBanner';
+import {keepPair, PAIRS, pairsFrom, randomPair, recentPairs} from '../lib/ownPairs';
 import {authError, shownName, type Profile} from '../lib/session';
 import {useSettings} from '../lib/settings';
 import {themeOf} from '../lib/themes';

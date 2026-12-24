@@ -1,5 +1,5 @@
 import type {CSSProperties} from 'react';
-import {feastNow, levelOf, nextStep, PART, season, type Gives} from '../lib/ayan';
+import {feastNow, GIFTS, levelOf, nextStep, PART, season, type Gives} from '../lib/ayan';
 import {bannerOf} from '../lib/bannerArt';
 import type {Profile} from '../lib/session';
 import type {Side} from './Ayan';
@@ -42,7 +42,7 @@ export default function AyanArt({points, side, me}: {points: number; side: Side;
           ? [season.steps[3], season.steps[15], season.steps[21]].map((s, i) => <span key={s.key}>{mini(s.gives, 42, '#dff3ff', i ? '-ml-3 block' : 'block')}</span>)
           : 'gift' in side
             ? <GiftBox level={side.gift} size={50} live />
-            : mini((nextStep(side.next) ?? season.steps[season.steps.length - 1]).gives, 46, '#ffc53d')}
+            : mini((nextStep(side.next) ?? GIFTS[GIFTS.length - 1]).gives, 46, '#ffc53d')}
       </span>
     </span>
   );

@@ -1,5 +1,5 @@
 import {Check} from 'lucide-react';
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {saveSome} from '../lib/accounts';
 import type {Gives} from '../lib/ayan';
 import {refreshMine} from '../lib/leaderboard';
@@ -13,9 +13,10 @@ export const wears = (g: Gives, p: Profile) => Object.entries(valuesOf(g)).every
 
 /**
  * Puts a season's gift on the profile with one press (only what it is; the rest stays), then «Буцаах» puts back what was
- * there. Written only once the database has answered (`live`): before that the profile here could be an old one.
+ * there. Written only once the database has answered (`live`): before that the profile here could be an old one. `auto`:
+ * put on by itself.
  */
-export default function WearButton({gives, me, live}: {gives: Gives; me: Profile; live: boolean}) {
+export default function WearButton({gives, me, live, auto}: {gives: Gives; me: Profile; live: boolean; auto?: boolean}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [before, setBefore] = useState<Values | null>(null);
@@ -39,6 +40,11 @@ export default function WearButton({gives, me, live}: {gives: Gives; me: Profile
     const v = valuesOf(gives);
     void save(v, Object.fromEntries(Object.keys(v).map((k) => [k, me[k as keyof Values] ?? null])));
   };
+  useEffect(() => {
+    if (auto && live && !on) put();
+    // (Once.)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <span className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1" data-wear={on ? 'on' : 'off'}>
       {on ? (

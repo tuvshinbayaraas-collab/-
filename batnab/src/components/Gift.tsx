@@ -1,5 +1,5 @@
 import type {CSSProperties, ReactNode} from 'react';
-import {PART, isBig, season, type Gives} from '../lib/ayan';
+import {isBig, LEVELS, PART, type Gives} from '../lib/ayan';
 import {bannerOf} from '../lib/bannerArt';
 import {accentOf, moodOf} from '../lib/looks';
 import {shownName, type Profile} from '../lib/session';
@@ -11,11 +11,12 @@ import {ProfileCard, themeVars} from './ProfileCard';
 
 // The season's gifts (lib/ayan): the box each comes in, what is in it as a small round picture, and on the student's own card.
 
-/** The paper and the ribbon of each part of the road: the taiga's, the ice's, the mountain's. */
+/** The paper and the ribbon of each part of the road: the taiga's, the ice's, the mountain's; and of the crown's treasures. */
 const PAPER = [
   {box: '#15803d', shade: '#0d5b2b', lid: '#22a552', ribbon: '#ef4444', fold: '#b01c1c'},
   {box: '#0e93b8', shade: '#0a6a8c', lid: '#38bfdc', ribbon: '#f8fafc', fold: '#b9d3e6'},
   {box: '#6d3fd6', shade: '#4c24a6', lid: '#9268f0', ribbon: '#fbbf24', fold: '#c77a06'},
+  {box: '#1e3a8a', shade: '#111f57', lid: '#2f55c4', ribbon: '#fcd34d', fold: '#b45309'},
 ];
 
 /**
@@ -23,7 +24,7 @@ const PAPER = [
  * other (components/GiftOpen); `live`: it shakes a little now and then, waiting.
  */
 export function GiftBox({level, size, live, className = ''}: {level: number; size: number; live?: boolean; className?: string}) {
-  const c = PAPER[Math.min(2, Math.floor(level / PART))];
+  const c = PAPER[level < LEVELS ? Math.floor(level / PART) : 3];
   const big = isBig(level);
   return (
     <svg viewBox="0 0 100 100" width={size} height={size} className={`shrink-0 ${live ? 'gift-live' : ''} ${className}`} aria-hidden data-gift={level + 1}>
@@ -173,5 +174,3 @@ export function LookCard({gives: g, me, className = '', count = 10}: {gives: Giv
 /** The kinds of things, by name: said once over what is in a gift. */
 export const kindOf = (g: Gives) =>
   g.frame ? 'Frame' : g.banner ? 'Banner' : g.theme ? 'Картын өнгө' : g.effect ? 'Effect' : g.accent ? 'Нэрийн өнгө' : g.avatar ? 'Зураг' : g.mood ? 'Тэмдэг' : 'Цол';
-/** Every look of the road, for the whole set at once. */
-export const givesOf = (levels: number[]): Gives => Object.assign({}, ...levels.map((i) => season.steps[i].gives));

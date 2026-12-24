@@ -156,6 +156,7 @@ export default function WinterRoad({
   onToured,
   hold,
   from,
+  quick,
   mates,
   feast,
   ice,
@@ -174,6 +175,8 @@ export default function WinterRoad({
   hold?: boolean;
   /** The points at the last visit. */
   from?: number;
+  /** The points are only tried (the teacher's slider): no walk to look at, straight there. */
+  quick?: boolean;
   /** The class on the road, by the level they are at (0: the first). */
   mates?: Record<number, Mate[]>;
   /** The feast that is on: fireworks in the sky over New Year, beams of light over the ice feast. */
@@ -256,13 +259,20 @@ export default function WinterRoad({
     return () => clearTimeout(t);
   }, [hold, away, rideTo]);
 
-  // New points: the student walks on, the road going with them.
+  // New points: the student walks on, the road going with them. (As the teacher tries the levels: there at once, back too.)
   useEffect(() => {
-    if (tour || still || points <= shown.current) return setAt(points);
-    if (hold || away) return;
-    let raf = 0;
+    if (points === shown.current) return;
     const [a, el] = [shown.current, scroller.current!];
-    const ms = Math.min(3200, 900 + (points - a) * 28);
+    if (still || (!quick && (!toured.current || points < a))) {
+      setAt(points);
+      if (still) el.scrollLeft = leftOf(placeOf(levelOf(points), towardNext(points)));
+      return;
+    }
+    if (hold || away) return;
+    stop();
+    noTour();
+    let raf = 0;
+    const ms = quick ? 480 : Math.min(3200, 900 + (points - a) * 28);
     const wait = setTimeout(() => {
       const t0 = performance.now();
       const step = (t: number) => {
@@ -273,12 +283,12 @@ export default function WinterRoad({
         if (p < 1) raf = requestAnimationFrame(step);
       };
       raf = requestAnimationFrame(step);
-    }, 500);
+    }, quick ? 0 : 500);
     return () => {
       clearTimeout(wait);
       cancelAnimationFrame(raf);
     };
-  }, [points, tour, still, hold, away]);
+  }, [points, quick, still, hold, away, stop, noTour]);
 
   // ---- the layers, and which part of the road is in sight ----
   const layers = useRef<(HTMLDivElement | null)[]>([]);

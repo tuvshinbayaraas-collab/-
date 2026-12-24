@@ -18,7 +18,6 @@ import {usePrefs} from './lib/prefs';
 import {useSession} from './lib/session';
 import {loadTest} from './tests';
 import Loading from './components/Loading';
-import WorkSync from './components/WorkSync';
 import PhoneFullscreen from './components/PhoneFullscreen';
 import PushAsk from './components/PushAsk';
 
@@ -71,6 +70,8 @@ const Sled = lazy(() => import('./pages/Sled'));
 const DuelPage = lazy(() => import('./pages/DuelPage'));
 const NewMedal = lazy(() => import('./components/NewMedal'));
 const AgentKick = lazy(() => import('./components/AgentKick'));
+// (Nothing on screen: it comes once the page is up, and a page isn't lost when it can't.)
+const WorkSync = lazy(() => import('./components/WorkSync').catch(() => ({default: () => null})));
 const Learn = lazy(() => import('./pages/Learn'));
 const Lessons = lazy(() => import('./pages/Lessons'));
 
@@ -186,7 +187,9 @@ export default function App() {
         </footer>
       )}
       <BottomBar />
-      <WorkSync />
+      <Suspense fallback={null}>
+        <WorkSync />
+      </Suspense>
       <GuideHost />
       <InstallHelpHost />
       <MedalMoment path={path} />

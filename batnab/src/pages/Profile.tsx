@@ -32,14 +32,16 @@ import {PIN_GRID, PinArt, pinName, pinSays, ProfileTags} from '../components/Sho
 import Track from '../components/Track';
 import {saveBanner, saveFrame, saveLooks, saveNickname, savePhoto, saveShown, saveStyle} from '../lib/accounts';
 import {ACCENTS, accentOf, MOODS, titleOf} from '../lib/looks';
-import {DEFAULT_PATTERN, DEFAULT_RING, keepPair, ownId, parseOwn} from '../lib/own';
+import {DEFAULT_RING, ownId, parseOwn} from '../lib/own';
+import {DEFAULT_PATTERN} from '../lib/ownBanner';
+import {keepPair} from '../lib/ownPairs';
 import {EFFECTS, effectOf, isOpenTo, THEMES, themeOf, type Effect, type Theme} from '../lib/themes';
 import {offered} from '../lib/ayan';
 import {lookOf, sameLook, SETS} from '../lib/looksets';
 import {ALL_BADGES, liveStreak, useStats} from '../lib/stats';
 import {bannerOf} from '../lib/bannerArt';
 import {BANNERS, type Banner} from '../lib/banners';
-import {FRAMES, frameOf, isOpen, type Frame} from '../lib/frames';
+import {FRAMES, frameOf, isOpen, mine, type Frame} from '../lib/frames';
 import {useClasses} from '../lib/classes';
 import {useKeys} from '../lib/keys';
 import {medalPeriod, publicName, refreshMine} from '../lib/leaderboard';
@@ -863,7 +865,7 @@ function FrameSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
       ) : (
         <div className="mt-3 grid grid-cols-3 gap-2">
           {/* «Байхгүй» on both tabs: a frame is taken off from wherever one looks. */}
-          {[option(null), ...FRAMES.filter((f) => (tab === 'plain' ? !f.earn : !!f.earn && (offered(f, got) || f.id === now))).map(option)]}
+          {[option(null), ...FRAMES.filter((f) => (tab === 'plain' ? !f.earn : !!f.earn && (offered(f, got) || f.id === now))).map((f) => option(mine(f, got)))]}
         </div>
       )}
       {why?.earn && !open(why) && <Why earned={earned} what={`«${why.name}» frame`} earn={why.earn} />}

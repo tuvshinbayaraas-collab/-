@@ -30,7 +30,7 @@ export const weekFirst = (at = serverNow()) => dayNo(weekStart(at));
 /** day → uid → when it was added. */
 export type Days = Record<number, Record<string, number>>;
 
-/** The steps, each a number of days per student. `place` is the medal's (components/MedalBadge METAL). */
+/** The steps, each a number of days per student. `place` is the medal's (lib/metal). */
 export const STEPS = [
   {id: 'bronze', name: 'Хүрэл', to: 'хүрэлд', times: 1, place: 3},
   {id: 'silver', name: 'Мөнгө', to: 'мөнгөнд', times: 2, place: 2},
