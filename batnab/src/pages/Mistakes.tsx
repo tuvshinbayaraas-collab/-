@@ -90,6 +90,8 @@ export default function Mistakes() {
       <p className="text-xs text-neutral-400">{label}</p>
     </button>
   );
+  // (No notes yet: nothing to go to.)
+  const withNotes = tab === 'notes' || there.some((m) => !!m.note);
   const whyName = (m: Mistake) => WHYS.find((w) => w[0] === m.why)?.[1];
 
   return (
@@ -107,13 +109,13 @@ export default function Mistakes() {
         </p>
       </details>
 
-      {/* Four across where the names fit whole, else two by two (a small phone, big text). */}
+      {/* All across where the names fit whole, else two by two (a small phone, big text). */}
       <div className="@container mt-4">
-        <div className="grid grid-cols-2 gap-2 @[20rem]:grid-cols-4 sm:gap-3">
+        <div className={`grid grid-cols-2 gap-2 sm:gap-3 ${withNotes ? '@[20rem]:grid-cols-4' : '@[16rem]:grid-cols-3'}`}>
           {tile('due', 'Өнөөдөр давтах', dueCount)}
           {tile('all', 'Дэвтэрт', there.filter((m) => !m.done).length)}
-          {tile('learned', 'Сурсан', learnedCount, 'text-green-400')}
-          {tile('notes', 'Тэмдэглэл', notes.length)}
+          {tile('learned', 'Сурсан', learnedCount, learnedCount ? 'text-green-400' : '')}
+          {withNotes && tile('notes', 'Тэмдэглэл', notes.length)}
         </div>
       </div>
 

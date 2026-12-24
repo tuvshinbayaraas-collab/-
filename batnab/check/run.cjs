@@ -460,6 +460,21 @@ async function rules(o) {
   const unseen = [await road(305), await as(a, 'DELETE', `ayanRoad/w26/CA/${o.A.localId}`)].join();
   await owner('DELETE', mine('prefs/profileHidden'));
   check('rules: season: the road is read by the class alone, not with the boards off; one who hides their profile only comes off it', open === '200,401,401,401' && closed === '401,401,401,401' && unseen === '401,200', `${open} | ${closed} | ${unseen}`);
+  // The friend picked for the season: one of one's own class who can be seen, one's own to pick; read by the two alone.
+  const mates = {chkp1: {class: 'CA'}, chkp2: {class: 'CB'}, chkp3: {class: 'CA', prefs: {profileHidden: true}}, chkp4: {class: 'CA', disabled: true}, chkp5: {class: 'CA'}};
+  await owner('PATCH', '', Object.fromEntries(Object.entries(mates).map(([u, x]) => [`users/${u}`, {username: u, name: u, ...x}])));
+  const pal = (to, more = {}, who = o.A.localId, cls = 'CA', of = 'w26') => put(`ayanPal/${of}/${cls}/${who}`, {to, at: {'.sv': 'timestamp'}, ...more});
+  const picks = [await pal('chkp1'), await pal('chkp5'), await pal(o.A.localId), await pal('chkp2'), await pal('chkp3'), await pal('chkp4'), await pal('nobody'), await pal('chkp1', {at: 5}), await pal('chkp1', {x: 1}), await pal('chkp1', {}, 'chkp5'), await pal('chkp2', {}, o.A.localId, 'CB'), await pal('chkp1', {}, o.A.localId, 'CA', 'x26')];
+  check("rules: season: the friend picked: any of one's own class who can be seen, not oneself, only one's own to set", picks.join() === `200,200,${Array(10).fill(401)}`, picks.join());
+  await owner('PATCH', 'ayanPal/w26/CA', {chkp1: {to: o.A.localId, at: 5}, chkp5: {to: 'chkp1', at: 6}});
+  const asked = (by, is) => `ayanPal/w26/CA.json?${NS}&orderBy=${encodeURIComponent(JSON.stringify(by))}&equalTo=${encodeURIComponent(JSON.stringify(is))}`;
+  const query = async (t, by, is) => {
+    const r = await fetch(`${DB}/${asked(by, is)}&auth=${t}`);
+    return [r.status, r.ok ? Object.keys((await r.json()) ?? {}).join() : ''].join(':');
+  };
+  const pals = [await as(a, 'GET', `ayanPal/w26/CA/${o.A.localId}`), await as(a, 'GET', 'ayanPal/w26/CA'), await as(a, 'GET', 'ayanPal/w26/CA/chkp5'), await as(null, 'GET', `ayanPal/w26/CA/${o.A.localId}`), await query(a, 'to', o.A.localId), await query(a, 'to', 'chkp1'), await query(a, 'at', 5), await query(o.C.idToken, 'to', o.C.localId), await as(a, 'DELETE', `ayanPal/w26/CA/${o.A.localId}`)];
+  check('rules: season: who picked whom: one\'s own, and those who picked them; nobody else\'s; it can be taken back', pals.join() === '200,401,401,401,200:chkp1,401:,401:,401:,200', pals.join());
+  await owner('PATCH', '', {'ayanPal/w26/CA': null, ...Object.fromEntries(Object.keys(mates).map((u) => [`users/${u}`, null]))});
   const rest = [await put(`stats/${o.A.localId}/rest`, '2026-12-27'), await put(`stats/${o.A.localId}/rest`, 'x'), await put(`stats/${o.C.localId}/rest`, '2026-12-27')];
   check("rules: streak: the day off is a date, one's own", rest.join() === '200,401,401', rest.join());
   await (stats === null ? owner('DELETE', `stats/${o.A.localId}`) : owner('PUT', `stats/${o.A.localId}`, stats));
@@ -5124,7 +5139,7 @@ async function ayanFlow(b, o) {
   const nth = (n) => Math.floor((Date.now() + 8 * 3600e3) / DAY) + n;
   const from = (n) => ({'batnab.ayan.from': day(n)});
   const days = (...ns) => Object.fromEntries(ns.map((n) => [day(n), 5]));
-  const paths = [`stats/${A}`, `mistakes/${A}`, `users/${A}`, `people/${A}`, `pub/${A}`, `topicProgress/${A}`, `topicRounds/${A}`, `englishDays/${A}`, `gameTries/${A}`, 'classDays/CA', 'assignments', 'classRoster/CA', 'ayanRoad', 'pub/chkm1'];
+  const paths = [`stats/${A}`, `mistakes/${A}`, `users/${A}`, `people/${A}`, `pub/${A}`, `topicProgress/${A}`, `topicRounds/${A}`, `englishDays/${A}`, `gameTries/${A}`, 'classDays/CA', 'assignments', 'classRoster/CA', 'ayanRoad', 'ayanPal', 'pub/chkm1', 'people/chkm1', 'users/chkm1'];
   const was = {};
   for (const x of paths) was[x] = await owner('GET', x);
   const phone = devices['Pixel 7'];
@@ -5338,6 +5353,52 @@ async function ayanFlow(b, o) {
     await p.locator('[data-road-picture="made"]').waitFor({timeout: 15000});
     check('flow: ayan: just over: what was done in it, only what there is of, and its picture', /^Чиний өвөл 4 өдөр/.test(said2) && !/(^| )0 /.test(said2) && !(await p.locator('[data-quest]').count()), said2);
     await closed(p);
+    // With a friend. Before it begins: one who picked them is picked back with one press; the bell has said so.
+    await owner('PATCH', '', {'users/chkm1': {username: 'chkm1', name: 'Зам Найз', class: 'CA'}, 'people/chkm1': {name: '@chkm1', cls: 'CA'}, [`users/${A}/prefs/notesCleared`]: null, [`stats/${A}`]: {streak: 1, best: 9, last: day(-1), days: days(-1)}, 'ayanPal/w26/CA': {chkm1: {to: A, at: Date.now() - 60000}}});
+    p = await login(b, 'chk1', phone, 'dark', from(3));
+    await p.goto(`${B}/`);
+    await p.getByRole('button', {name: /^Мэдэгдэл/}).click();
+    const told = p.getByRole('dialog', {name: 'Мэдэгдэл'}).getByText('Зам Найз чамайг Winter Pass-ийн найзаараа сонголоо.');
+    await told.click({timeout: 15000});
+    const card2 = p.locator('[data-pal]');
+    const invited = await until(() => textOf(card2), (v) => /сонголоо/.test(v), 15000);
+    const seenAt = await until(() => card2.evaluate((e) => (e.getBoundingClientRect().top >= 0 && e.getBoundingClientRect().bottom <= innerHeight ? 'in sight' : `${e.getBoundingClientRect().top}`)), (v) => v === 'in sight', 5000);
+    await card2.getByRole('button', {name: 'Хамт явах'}).click();
+    const back2 = await until(() => owner('GET', `ayanPal/w26/CA/${A}`), (v) => v?.to === 'chkm1');
+    const both = await until(() => textOf(card2), (v) => /хамт эхэлнэ/.test(v));
+    check('flow: ayan: a classmate picked them: the bell says so and leads to it; picked back with one press', /^Найзтайгаа .*Зам Найз чамайг сонголоо/.test(invited) && seenAt === 'in sight' && back2?.to === 'chkm1' && /Зам Найз/.test(both), `${invited}; ${seenAt}; ${JSON.stringify(back2)}; ${both}`);
+    // Another picked from the class: only those who can be seen; and the choice taken back.
+    await card2.getByRole('button', {name: 'Найзаа солих'}).click();
+    const who = p.locator('[data-pal-who]');
+    await who.first().waitFor({timeout: 10000});
+    const named = await who.allInnerTexts();
+    await p.getByRole('button', {name: 'Сонголтоо арилгах'}).click();
+    const none = await until(() => owner('GET', `ayanPal/w26/CA/${A}`), (v) => v === null);
+    await card2.getByRole('button', {name: 'Хамт явах'}).waitFor({timeout: 5000});
+    check('flow: ayan: only classmates with an open profile are there to pick; the choice can be taken back', named.length === 1 && /Зам Найз\s+Чамайг сонгосон$/.test(named[0]) && none === null && !(await p.locator('[role=dialog]').count()), `${JSON.stringify(named)}; ${JSON.stringify(none)}`);
+    await closed(p);
+    // On: the days both practised count; the friend has today, so the home page says so; done too, it is the third: a star.
+    await owner('PATCH', '', {[`ayanPal/w26/CA/${A}`]: {to: 'chkm1', at: Date.now()}, [`stats/${A}`]: {streak: 3, best: 9, last: day(-1), days: days(-8, -7, -5, -1), ayan: {w26: 20, w26g: 2 ** 24 - 1}}, ...Object.fromEntries([-8, -7, -6, 0].map((n) => [`classDays/CA/${nth(n)}/chkm1`, 1])), [`classDays/CA/${nth(0)}/${A}`]: null, [`topicProgress/${A}`]: {CHK: {c1: {a: '4', at: Date.now() - 40 * DAY}}}, 'ayanRoad/w26/CA/chkm1': 905});
+    p = await login(b, 'chk1', phone, 'dark', from(-9));
+    await p.goto(`${B}/`);
+    const waits2 = await until(() => textOf(p.locator('[data-ayan]')), (v) => /хүлээж/.test(v), 15000);
+    const had = Number(await until(() => p.locator('[data-ayan]').getAttribute('data-points'), (v) => Number(v) >= 45, 15000));
+    await p.locator('[data-ayan]').click();
+    const card3 = p.locator('[data-pal]');
+    const two = await until(() => card3.getAttribute('data-pal-days', {timeout: 2000}).catch(() => ''), (v) => v === '2', 15000);
+    const turn = [await textOf(card3), await card3.locator('[data-lit]').count(), await card3.getByRole('link', {name: 'Дасгалаа хийх'}).getAttribute('href'), await p.locator('[data-step="5"] .wr-pal').count()];
+    check("flow: ayan: with a friend: the days both practised light the lights; it is the student's turn today; the friend is told apart on the road", /Зам Найз өнөөдөр хийчихсэн\. Чамайг хүлээж байна\./.test(waits2) && two === '2' && /Чи хийвэл 3 дахь гэрэл асна\./.test(turn[0]) && turn.slice(1).join() === '2,/daily,1', `${waits2}; ${two}; ${turn.join('; ')}`);
+    await p.evaluate(([k, v]) => localStorage.setItem(k, v), [`batnab.daily.${A}.${day(0)}`, JSON.stringify({items: ['a:CHK/c1'], done: []})]);
+    await p.goto(`${B}/daily`);
+    const mine2 = p.locator('main ol > li').first();
+    await mine2.locator('form button', {hasText: '4'}).click();
+    await mine2.getByRole('button', {name: 'Шалгах', exact: true}).click();
+    const third = await until(() => textOf(p.locator('[data-pal-note]')), (v) => /бас хийсэн/.test(v), 15000);
+    // (The day 10, five days practised and a third together a star each.)
+    const more2 = await kept(had + 30);
+    check('flow: ayan: done after the friend: the third day together, a star for it', /Зам Найз бас хийсэн\. Хамтын 3 дахь өдөр боллоо\./.test(third) && more2 === had + 30, `${third}; ${had} → ${more2}`);
+    await closed(p);
+    await owner('PUT', 'ayanPal', null);
     // Long over: nothing on the home page; what was reached is theirs (opened or not), what wasn't is not offered.
     await owner('PUT', `stats/${A}/ayan`, {w26: 120, w26g: 3});
     p = await login(b, 'chk1', phone, 'dark', from(-60));
@@ -6007,11 +6068,13 @@ async function reminders() {
     chkr15: {remind: {at: now - 9 * DAY, n: 6}, stats: {streak: 1, last: day(-5)}, line: /./}, // came since
     chkr16: {line: null}, // told something else an hour ago
     chkr17: {admin: true, line: null},
+    chkr18: {user: {class: 'CP'}, stats: {streak: 1, last: day(-1), days: days(-1)}, line: /^Найз Нь өнөөдрийн дасгалаа хийчихсэн\. Чамайг хүлээж байна\.$/}, // the friend has practised today
+    chkr19: {user: {class: 'CP'}, stats: {streak: 1, last: day(-4), days: days(-4)}, line: /^Winter Pass: 1 бэлэг чинь/}, // theirs has not
   };
   const kept = {};
-  for (const x of ['assignments', 'pushTokens', 'pushState', 'pushLog', 'history/chkr1']) kept[x] = await owner('GET', x);
+  for (const x of ['assignments', 'pushTokens', 'pushState', 'pushLog', 'history/chkr1', 'ayanPal', 'classDays/CP', 'classRoster/CP']) kept[x] = await owner('GET', x);
   const each = (path) => Object.keys(who).map((u) => [path(u), null]);
-  const clear = () => owner('PATCH', '', Object.fromEntries([...each((u) => `users/${u}`), ...each((u) => `stats/${u}`), ...each((u) => `timeOn/${u}`), ['admins/chkr17', null], ['signIns/chkr17', null], ['topics/CHKR', null], ['topicSigs', null], ...each((u) => `fresh/${u}`)]));
+  const clear = () => owner('PATCH', '', Object.fromEntries([...each((u) => `users/${u}`), ...each((u) => `stats/${u}`), ...each((u) => `timeOn/${u}`), ['admins/chkr17', null], ['signIns/chkr17', null], ['topics/CHKR', null], ['topicSigs', null], ['people/chkrf', null], ['people/chkrg', null], ...each((u) => `fresh/${u}`)]));
   try {
     const put = {};
     for (const [u, w] of Object.entries(who)) {
@@ -6022,6 +6085,12 @@ async function reminders() {
     await owner('PATCH', '', {
       ...put,
       'admins/chkr17': true,
+      'ayanPal/w26/CP': {chkr18: {to: 'chkrf', at: 1}, chkr19: {to: 'chkrg', at: 1}},
+      'classRoster/CP': {chkrf: 'Найз Нь', chkrg: 'Нөгөө Нь'},
+      'people/chkrf': {name: '@chkrf', cls: 'CP'},
+      'people/chkrg': {name: '@chkrg', cls: 'CP'},
+      [`classDays/CP/${Math.floor((now + 8 * 3600e3) / DAY)}/chkrf`]: 1,
+      [`classDays/CP/${Math.floor((now + 8 * 3600e3) / DAY) - 1}/chkrg`]: 1,
       'topics/CHKR': {title: 'Шалгах гэрийн даалгавар', published: true, order: 1, createdAt: 1, classes: {CR: true}, problems: [{id: 'q0', kind: 'choice', text: '1', choices: ['1', '2'], k: true}]},
       assignments: {
         chkT: {kind: 'test', ref: '1A', due: now + 0.5 * DAY, createdAt: now - 5 * DAY, classes: {CR: true}},
@@ -6042,7 +6111,7 @@ async function reminders() {
     const wrong = Object.entries(who).filter(([u, w]) => (w.line ? lines(u).length !== 1 || !w.line.test(lines(u)[0]) : lines(u).length));
     check('reminder: one line each to those who did not come, the right one; none to the rest', !wrong.length, wrong.map(([u]) => `${u}: ${JSON.stringify(lines(u))}`).join('; '));
     const one = Object.values(log.chkr1 ?? {})[0];
-    check('reminder: it leads where the work is, to every device, not after midnight', one?.href === '/topics/CHKR' && one.ttl === 5 * 3600 && Object.values(log.chkr2 ?? {})[0]?.n === 2 && Object.values(log.chkr2 ?? {})[0]?.href === '/daily' && r.reminded === 8, JSON.stringify([one, r]));
+    check('reminder: it leads where the work is, to every device, not after midnight', one?.href === '/topics/CHKR' && one.ttl === 5 * 3600 && Object.values(log.chkr2 ?? {})[0]?.n === 2 && Object.values(log.chkr2 ?? {})[0]?.href === '/daily' && r.reminded === 10, JSON.stringify([one, r]));
     const state = (await owner('GET', 'pushState')) ?? {};
     check('reminder: counted: once more, or from one again for those who came', state.reminded === '2027-01-05' && state.remind?.chkr13?.n === 4 && state.remind?.chkr15?.n === 1 && state.remind?.chkr5?.n === 1 && state.remind?.chkr14?.n === 6, JSON.stringify(state));
     const again = await remind(db, opts);

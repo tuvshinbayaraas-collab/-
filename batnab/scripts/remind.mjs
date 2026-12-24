@@ -1,8 +1,9 @@
 // The evening's reminder on the phones: at 19:00 in Mongolia, once a day, to a student who hasn't been on the site that
 // day and has notifications on, unless «Оройн сануулга» is off (Тохиргоо: users/{uid}/prefs/remindOff). One line, the
-// first of these that is so: homework not done and due tonight or tomorrow; a streak that ends tonight; the season's gifts
-// not opened yet, or how far the next one is (src/lib/ayan.ts); today's practice. Not to one who got something else in the last 2 hours,
-// nor on New Year's Eve. One who doesn't come: 3 evenings, then once a week 3 times, then no more until they do.
+// first of these that is so: homework not done and due tonight or tomorrow; a streak that ends tonight; the friend picked
+// for the season has practised today (src/lib/ayan.ts); its gifts not opened yet, or how far the next one is; today's
+// practice. Not to one who got something else in the last 2 hours, nor on New Year's Eve. One who doesn't come: 3
+// evenings, then once a week 3 times, then no more until they do.
 // Run by .github/workflows/batnab-remind.yml. GitHub starts its schedules hours late, so the runs are set early: one that
 // comes before the hour waits for it here, sending what is new meanwhile (scripts/push.mjs, every 10 minutes: those are
 // on time too, from the afternoon on) and setting a waiting password (scripts/passwords.mjs); one that comes after sends
@@ -29,7 +30,7 @@ const dayOf = (at) => new Date(at + 8 * HOUR).toISOString().slice(0, 10);
 const until = (at) => (at % DAY === midnight('1970-01-02') % DAY ? '24:00' : new Date(at + 8 * HOUR).toISOString().slice(11, 16));
 
 /** The line for one student: [text, where it leads]. */
-async function lineFor(uid, cls, stats, work, now) {
+async function lineFor(db, uid, cls, stats, work, now) {
   const today = midnight(dayOf(now));
   for (const a of work.theirs(cls).filter((x) => x.due > now && x.due <= today + 2 * DAY).sort((x, y) => x.due - y.due))
     if (!(await work.done(uid, a))) return [`Даалгавар дуусаагүй байна: ${clip(work.title(a), 80)}, ${a.due <= today + DAY ? 'өнөөдөр' : 'маргааш'} ${until(a.due)} хүртэл.`, work.href(a)];
@@ -43,6 +44,13 @@ async function lineFor(uid, cls, stats, work, now) {
     const ofDay = (at) => SEASON.day * (SEASON.double.includes(Math.round((at - midnight(SEASON.from)) / DAY)) ? 2 : 1);
     const days = entries(stats?.days).filter(([d]) => d >= SEASON.from && d <= SEASON.to);
     const points = Math.max(num(stats?.ayan?.[SEASON.id]), days.reduce((n, [d]) => n + ofDay(midnight(d)), 0));
+    const pal = cls && (await val(db, `ayanPal/${SEASON.id}/${cls}/${uid}/to`));
+    // (One who hides their profile or has left the class is not in the directory with it.)
+    if (typeof pal === 'string' && (await val(db, `people/${pal}/cls`)) === cls) {
+      const did = await val(db, `classDays/${cls}/${Math.round((today - midnight('1970-01-01')) / DAY)}/${pal}`);
+      const name = did && (await val(db, `classRoster/${cls}/${pal}`));
+      if (typeof name === 'string') return [`${clip(name, 40)} өнөөдрийн дасгалаа хийчихсэн. Чамайг хүлээж байна.`, '/daily'];
+    }
     const waiting = SEASON.steps.filter((s, i) => points >= s.at && !(num(stats?.ayan?.[`${SEASON.id}g`]) & (1 << i))).length;
     if (waiting) return [`${SEASON.name}: ${waiting} бэлэг чинь нээгээгүй байна.`, '/ayan?gift=1'];
     const next = SEASON.steps.find((s) => points < s.at);
@@ -95,7 +103,7 @@ export async function remind(db, {now = Date.now(), dry = DRY, seen = async () =
       count.resting++;
       continue;
     }
-    const [body, href] = await lineFor(uid, typeof cls === 'string' ? cls : undefined, stats, work, now);
+    const [body, href] = await lineFor(db, uid, typeof cls === 'string' ? cls : undefined, stats, work, now);
     kept[`pushState/remind/${uid}`] = {at: now, n: n + 1};
     count.reminded++;
     // (A phone that is off until tomorrow doesn't get it: «өнөөдөр» would be wrong by then.)

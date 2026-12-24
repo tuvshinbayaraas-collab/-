@@ -464,6 +464,10 @@
   .ayan-art {
     animation: ayan-art 220ms ease-out;
   }
+  /* The newest light between two friends goes on (components/Pal). */
+  .pal-lit > * {
+    animation: pal-lit 420ms cubic-bezier(0.34, 1.56, 0.64, 1) 300ms backwards;
+  }
   /* A number card turned over. */
   .number-in {
     animation: number-in 360ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
@@ -479,6 +483,9 @@
 }
 @keyframes ayan-art {
   from { opacity: 0; }
+}
+@keyframes pal-lit {
+  from { opacity: 0; scale: 0.6; }
 }
 @keyframes number-in {
   from { transform: perspective(600px) rotateY(-88deg); }

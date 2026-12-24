@@ -57,8 +57,8 @@ export const useRoster = (cls: string | undefined, on = true) =>
 
 /**
  * For the teacher taking a student out of a class (moved to another, or deleted): how far they were with its
- * assignments, the reminders to them, their place on its list and on its road go (in a new class their own page marks
- * them again).
+ * assignments, the reminders to them, their place on its list and on its road, and the friend they picked go (in a new
+ * class their own page marks them again).
  */
 export async function outOfClass(uid: string, cls: string | null | undefined): Promise<Record<string, null>> {
   if (!cls) return {};
@@ -68,6 +68,7 @@ export async function outOfClass(uid: string, cls: string | null | undefined): P
     [`classNudges/${cls}/${uid}`]: null,
     [`classRoster/${cls}/${uid}`]: null,
     [`ayanRoad/${season.id}/${cls}/${uid}`]: null,
+    [`ayanPal/${season.id}/${cls}/${uid}`]: null,
   };
 }
 

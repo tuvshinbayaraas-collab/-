@@ -254,12 +254,18 @@
   left: 50%;
   bottom: calc(100% + 5px);
   display: flex;
+  align-items: center;
   transform: translateX(calc(-50% + var(--side)));
 }
 .wr-mate {
   display: flex;
   border-radius: 9999px;
   box-shadow: 0 0 0 2px #ffffff, 0 3px 7px rgb(8 14 44 / 0.5);
+}
+/* (The friend: a little larger, in gold.) */
+.wr-pal {
+  z-index: 1;
+  box-shadow: 0 0 0 2.5px #ffc53d, 0 3px 9px rgb(8 14 44 / 0.6);
 }
 .wr-mate + .wr-mate {
   margin-left: -6px;
