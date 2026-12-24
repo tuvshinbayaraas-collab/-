@@ -17,9 +17,9 @@ export function NewDevice() {
   return (
     <>
       {s && (
-        <section aria-label="Шинэ төхөөрөмж" className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl bg-amber-500/10 p-4 print:hidden" data-new-device={s.k}>
+        <section aria-label="Шинэ төхөөрөмж" className="@container mt-4 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl bg-amber-500/10 p-4 print:hidden" data-new-device={s.k}>
           <span className="flex min-w-0 flex-1 basis-64 items-start gap-3">
-            <Icon size={20} className="mt-0.5 shrink-0 text-amber-300" aria-hidden />
+            <Icon size={20} className="mt-0.5 hidden shrink-0 text-amber-300 @3xs:block" aria-hidden />
             <span className="min-w-0">
               <span className="block font-semibold">Таны бүртгэлээр шинэ төхөөрөмжөөс нэвтэрсэн байна</span>
               <span className="mt-0.5 block text-sm text-neutral-300 [overflow-wrap:anywhere]">

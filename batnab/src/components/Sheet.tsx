@@ -27,7 +27,8 @@ export default function Sheet({title, sub, onClose, children, wide, ask}: {title
     return () => window.removeEventListener('keydown', key);
   }, [close]);
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby={id}>
+    // (m-0: a column's `space-y-*` around it would leave a strip of the page uncovered.)
+    <div className="fixed inset-0 z-50 m-0 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby={id}>
       <div ref={shade} className="backdrop-in absolute inset-0 bg-black/70" {...backdrop} />
       <div
         ref={panel}

@@ -24,7 +24,7 @@ export default function StudentGrowth({uid, data}: {uid: string; data: AdminData
 
   return (
     <div className="space-y-4">
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] gap-3">
         <Tile icon={<Flame size={16} className="text-orange-300" />} label="Өдрийн дасгал" value={`🔥 ${liveStreak(stats)}`} sub={`хамгийн их ${stats?.best ?? 0}`} />
         <Tile icon={<NotebookPen size={16} className="text-rose-300" />} label="Алдааны дэвтэр" value={mistakes?.filter((m) => !m.done).length ?? '—'} sub={`${dueCount(mistakes, topics ?? null)} давтах · ${stats?.learned ?? 0} сурсан`} />
         <Tile icon={<BookOpen size={16} className="text-violet-300" />} label="Сэдэв" value={scores.length} sub="эхэлсэн" />

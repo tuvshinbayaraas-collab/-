@@ -89,6 +89,7 @@ export async function deleteStudent(uid: string) {
   return update(ref(db), {
     [`users/${uid}`]: null,
     [`fresh/${uid}`]: null,
+    [`passwordResets/${uid}`]: null,
     [`results/${uid}`]: null,
     [`questions/${uid}`]: null,
     [`topicProgress/${uid}`]: null,

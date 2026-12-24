@@ -1,4 +1,4 @@
-import {ArrowLeft, Ban, Check, ImageOff, Pencil, Printer, RotateCcw, Trash2, X} from 'lucide-react';
+import {ArrowLeft, Ban, Check, ImageOff, KeyRound, Pencil, Printer, RotateCcw, Trash2, X} from 'lucide-react';
 import {useState} from 'react';
 import Avatar from '../../components/Avatar';
 import {formatDuration} from '../../lib/attempt';
@@ -6,6 +6,7 @@ import {deleteResult, deleteStudent, removePhoto, renameStudent, setBlocked} fro
 import {moveToClass, useClasses} from '../../lib/classes';
 import {removeAbout} from '../../lib/people';
 import {percent} from '../../lib/keys';
+import {useGiven} from '../../lib/passwords';
 import {formatDate} from '../../lib/results';
 import {Link, navigate} from '../../lib/router';
 import {shownName} from '../../lib/session';
@@ -14,6 +15,7 @@ import {TESTS} from '../../tests';
 import {gradeOf, mean, type AdminData} from './data';
 import {Stat} from './Overview';
 import StudentGrowth from './StudentGrowth';
+import StudentPassword, {type NewPassword} from './StudentPassword';
 
 export default function StudentDetail({uid, data}: {uid: string; data: AdminData}) {
   const student = data.students.find((s) => s.uid === uid);
@@ -23,6 +25,10 @@ export default function StudentDetail({uid, data}: {uid: string; data: AdminData
   const settings = useSettings();
   const retakesOff = settings?.retakes === false;
   const classes = useClasses() ?? [];
+  // «Нууц үг солих»: the one just given stays to be read until this page is left.
+  const reset = useGiven(uid);
+  const [resetting, setResetting] = useState(false);
+  const [given, setGiven] = useState<NewPassword | null>(null);
 
   if (!student)
     return (
@@ -119,6 +125,11 @@ export default function StudentDetail({uid, data}: {uid: string; data: AdminData
             </Link>
           </p>
           {p.createdAt && <p className="text-sm text-neutral-500">Бүртгэсэн: {formatDate(p.createdAt)}</p>}
+          {reset && (
+            <p className={`text-sm ${reset.error ? 'text-amber-300' : 'text-neutral-500'}`} data-password-was>
+              {reset.error || (reset.done ? `Нууц үгийг сольсон: ${formatDate(reset.done)}` : 'Нууц үгийг сольж байна…')}
+            </p>
+          )}
           {classes.length > 0 && (
             <label className="mt-1.5 flex flex-wrap items-center gap-2 text-sm text-neutral-400">
               Анги:
@@ -144,6 +155,9 @@ export default function StudentDetail({uid, data}: {uid: string; data: AdminData
               <Printer size={15} /> Эцэг эхэд
             </Link>
           )}
+          <button type="button" onClick={() => setResetting(true)} className="flex items-center gap-2 rounded-full bg-neutral-800 px-4 py-1.5 text-sm font-medium hover:bg-neutral-700">
+            <KeyRound size={15} /> Нууц үг солих
+          </button>
           <button
             disabled={busy}
             onClick={() => act(() => setBlocked(uid, !p.disabled))}
@@ -167,7 +181,7 @@ export default function StudentDetail({uid, data}: {uid: string; data: AdminData
       </section>
       {p.disabled && <p className="rounded-xl bg-red-500/10 px-4 py-2 text-sm text-red-300">Энэ бүртгэл түр хаагдсан. Сурагч нэвтэрсэн ч тест өгч чадахгүй.</p>}
 
-      <div className="grid grid-cols-3 gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(5.5rem,1fr))] gap-3">
         <Stat label="Өгсөн тест" value={`${new Set(results.map((r) => r.test)).size}/${TESTS.length}`} />
         <Stat label="Оролдлого" value={results.length} />
         <Stat label="Дундаж" value={avg === null ? '—' : `${Math.round(avg)}%`} sub="бүх оролдлогоор" />
@@ -222,6 +236,17 @@ export default function StudentDetail({uid, data}: {uid: string; data: AdminData
       </section>
 
       <StudentGrowth uid={uid} data={data} />
+      {resetting && (
+        <StudentPassword
+          uid={uid}
+          name={p.name}
+          username={p.username}
+          state={reset}
+          given={given?.uid === uid ? given : null}
+          onGiven={setGiven}
+          onClose={() => setResetting(false)}
+        />
+      )}
     </div>
   );
 }

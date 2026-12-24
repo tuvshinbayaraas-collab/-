@@ -122,8 +122,7 @@ export default function SettingsTab({data}: {data: AdminData}) {
       <section className="rounded-2xl bg-neutral-900 p-5 text-sm text-neutral-400">
         <h2 className="font-semibold text-neutral-100">Анхаарах зүйл</h2>
         <ul className="mt-2 list-disc space-y-1 pl-5">
-          <li>Мартсан нууц үгийг сэргээх боломжгүй. Шинэ нэрээр бүртгээд хуучныг нь устгана.</li>
-          <li>Сурагч нууц үгээ профайлаасаа сольж болно.</li>
+          <li>Сурагч нууц үгээ профайлаасаа солино. Мартсан бол «Сурагчид» хэсэгт нэр дээр нь дарж «Нууц үг солих»-оор шинийг өгнө.</li>
           <li>Сурагч алдсан бодлогоо харна, зөв хариултыг нь зөвхөн багш харна.</li>
         </ul>
       </section>

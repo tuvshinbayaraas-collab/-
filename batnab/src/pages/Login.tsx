@@ -59,7 +59,7 @@ export default function Login() {
       <BrandPanel />
       <div>
         <h1 className="text-2xl font-bold">Нэвтрэх</h1>
-        <p className="mt-1 text-sm text-neutral-400">Нэвтрэх нэр, нууц үгээ багшаасаа аваарай.</p>
+        <p className="mt-1 text-sm text-neutral-400">Нэвтрэх нэр, нууц үгийг багш өгнө. Мартсан бол багшдаа хэлээрэй.</p>
         <form onSubmit={submit} className="mt-6 space-y-4">
           <label className="block">
             <span className="text-sm text-neutral-300">Нэвтрэх нэр</span>

@@ -82,13 +82,6 @@ const byEmail = (email) =>
     throw e;
   });
 
-/** The password set anew: every device signed in to the account is out, an open page at once (src/lib/session.ts stillIn). */
-async function putBack(uid, password) {
-  await auth.updateUser(uid, {password});
-  await auth.revokeRefreshTokens(uid);
-  await db.ref(`users/${uid}/out`).set(Math.floor(Date.now() / 1000) * 1000);
-}
-
 /** Only the last lines of where a teacher was signed in. */
 async function keepSignIns(uid) {
   const lines = Object.keys((await db.ref(`signIns/${uid}`).get()).val() ?? {}).sort((a, b) => b - a);
@@ -113,7 +106,7 @@ async function teacher() {
   } else if (reset) {
     if (password.length < 6) warn('RESET_ADMIN_PASSWORD is set but BATNAB_ADMIN_PASSWORD is missing or shorter than 6 characters.');
     else {
-      await putBack(user.uid, password);
+      await newPassword(db, auth, user.uid, password);
       console.log('Admin: password reset');
     }
   } else console.log('Admin: exists');
@@ -155,7 +148,7 @@ async function owner() {
     }
     console.log('Owner: created');
   } else if (reset) {
-    await putBack(user.uid, ownerPassword);
+    await newPassword(db, auth, user.uid, ownerPassword);
     console.log('Owner: password reset');
   } else console.log('Owner: exists');
   if (user.disabled) await auth.updateUser(user.uid, {disabled: false});

@@ -25,8 +25,9 @@ const STATUSES: AgentStatus[] = ['new', 'working', 'review', 'done', 'rejected',
 export const REPO = 'https://github.com/tuvshinbayaraas-collab/-';
 /** The agent's page on GitHub, where «Run workflow» starts it now (GitHub's every-5-minutes schedule is often late). */
 export const RUN_NOW = `${REPO}/actions/workflows/batnab-agent.yml`;
-/** GitHub's API for the agent's workflow: started on the default branch, where its schedule is. */
-const WORKFLOW_API = 'https://api.github.com/repos/tuvshinbayaraas-collab/-/actions/workflows/batnab-agent.yml';
+/** GitHub's API for the site's workflows: started on the default branch, where the agent's schedule is. */
+const WORKFLOWS_API = 'https://api.github.com/repos/tuvshinbayaraas-collab/-/actions/workflows';
+type Workflow = 'batnab-agent.yml' | 'batnab-password.yml';
 /** Where the teacher makes the key: a fine-grained token, named, with Actions: write (the rest is chosen there). */
 export const NEW_KEY = 'https://github.com/settings/personal-access-tokens/new?name=Batnab%20agent&description=Starts%20the%20Batnab%20agent&actions=write';
 /** A fine-grained GitHub token (a classic one can do far more than start the agent). */
@@ -39,8 +40,8 @@ export const useAgentDispatch = () =>
     return d && typeof d.token === 'string' ? {at: num(d.at)} : false;
   });
 
-async function dispatch(token: string) {
-  const r = await fetch(`${WORKFLOW_API}/dispatches`, {
+async function dispatch(token: string, file: Workflow) {
+  const r = await fetch(`${WORKFLOWS_API}/${file}/dispatches`, {
     method: 'POST',
     // Only headers GitHub lets a web page send (its default API version, as the runner names).
     headers: {Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}`, 'Content-Type': 'application/json'},
@@ -48,27 +49,30 @@ async function dispatch(token: string) {
   });
   return r.status;
 }
+/** (GitHub's schedule starts the agent anyway, hours later; a password's run too looks in there.) */
+const LATER = 'Удахгүй өөрөө эхэлнэ, эсвэл «Одоо эхлүүлэх» дарна.';
 const keyError = (status: number) =>
   status === 401
     ? 'GitHub түлхүүр буруу эсвэл хугацаа нь дууссан. «Agent» хэсэгт шинийг хадгална.'
     : status === 403 || status === 404
       ? 'Түлхүүр эрхгүй байна (сайтын репо, Actions: Read and write). «Agent» хэсэгт заавар нь бий.'
-      : `GitHub хариу өгсөнгүй (${status}). Удахгүй өөрөө эхэлнэ, эсвэл «Одоо эхлүүлэх» дарна.`;
+      : `GitHub хариу өгсөнгүй (${status}). ${LATER}`;
 
 /**
- * Starts the agent now, with the teacher's key: 'started', 'none' (no key: GitHub's schedule, or «Одоо эхлүүлэх»),
+ * Starts a workflow now, with the teacher's key: 'started', 'none' (no key: GitHub's schedule, or «Одоо эхлүүлэх»),
  * or why it could not.
  */
-export async function startAgent(): Promise<{ok: true; how: 'started' | 'none'} | {ok: false; error: string}> {
+export async function startRun(file: Workflow): Promise<{ok: true; how: 'started' | 'none'} | {ok: false; error: string}> {
   const token = (await get(ref(db, 'agentDispatch/token'))).val();
   if (typeof token !== 'string' || !token) return {ok: true, how: 'none'};
   try {
-    const status = await dispatch(token);
+    const status = await dispatch(token, file);
     return status === 204 ? {ok: true, how: 'started'} : {ok: false, error: keyError(status)};
   } catch {
-    return {ok: false, error: 'GitHub-д хүрч чадсангүй. Удахгүй өөрөө эхэлнэ, эсвэл «Одоо эхлүүлэх» дарна.'};
+    return {ok: false, error: `GitHub-д хүрч чадсангүй. ${LATER}`};
   }
 }
+export const startAgent = () => startRun('batnab-agent.yml');
 
 /** The teacher's key, kept once it has started the agent (so it is known to work). */
 export async function saveDispatchKey(key: string) {
@@ -76,7 +80,7 @@ export async function saveDispatchKey(key: string) {
   if (!isKey(token)) throw new Error('Энэ GitHub-ийн «fine-grained» түлхүүр биш байна: «github_pat_»-аар эхэлдэг.');
   let status: number;
   try {
-    status = await dispatch(token);
+    status = await dispatch(token, 'batnab-agent.yml');
   } catch {
     throw new Error('GitHub-д хүрч чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.');
   }
