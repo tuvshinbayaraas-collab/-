@@ -40,6 +40,8 @@
 //                            the streak's one day off a week, «Winter Pass» (/ayan) before, in and after its days: the points
 //                            counted and kept, a reward put on, the home card, the teacher's list; the phones'
 //                            notifications (scripts/push.mjs) and the evening's reminder (scripts/remind.mjs): to whom and which line;
+//                            a teacher's sign-ins and a changed password (lib/signins, lib/session); a new password the
+//                            teacher gives a student who forgot theirs (scripts/passwords.mjs);
 //                            notes the student's buttons under 44px (not a failure: the list to work down).
 //   CHECK_SEASON=1 …         the same with «Winter Pass» on (it began yesterday), whatever the day is.
 // Needs firebase-tools (npx fetches it) and Playwright with its Chromium. Exit code 1 when anything failed.
@@ -5697,6 +5699,113 @@ async function accountFlow(b, o) {
   }
 }
 
+// A student forgot their password: the teacher gives a new one from the student's page. No page reads it back or sets a
+// teacher's; the run is started with the teacher's key, sets it (scripts/passwords.mjs) and prints counts only; the page
+// says so, the student's open page is out, the old one is refused and the new one signs in, with their work kept.
+async function passwordFlow(b, o) {
+  const W = await account('chkw');
+  const [uid, tok, t, T] = [W.localId, W.idToken, o.T.idToken, o.T.localId];
+  const NOW = {'.sv': 'timestamp'};
+  const env = {...process.env, FIREBASE_DATABASE_EMULATOR_HOST: '127.0.0.1:9000', FIREBASE_AUTH_EMULATOR_HOST: '127.0.0.1:9099'};
+  const run = () => execSync('node scripts/passwords.mjs', {cwd: ROOT, env, encoding: 'utf8'});
+  const signIn = async (email, password) => (await (await fetch(`${AUTH}:signInWithPassword?key=x`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({email, password, returnSecureToken: true})})).json()).localId ?? '';
+  const mail = (name) => `${name}@batnab.web.app`;
+  const at = `passwordResets/${uid}`;
+  const kept = await owner('GET', 'agentDispatch');
+  const boss = (await owner('GET', `users/${T}/username`)) ?? '';
+  const pages = [];
+  try {
+    await owner('PUT', `users/${uid}`, {username: 'chkw', name: 'Шалгах Мартсан', nickname: 'Мартдаг'});
+    await owner('PUT', `stats/${uid}`, {streak: 4});
+    const one = {p: 'shine-7', s: {at: NOW, by: T}};
+    const no = [
+      await as(tok, 'PUT', at, {...one, s: {at: NOW, by: uid}}),
+      await as(t, 'PUT', `passwordResets/${T}`, one),
+      await as(t, 'PUT', 'passwordResets/chkNobodyAtAll', one),
+      await as(t, 'PUT', at, {...one, p: 'abc12'}),
+      await as(t, 'PUT', at, {...one, s: {at: 5, by: T}}),
+      await as(t, 'PUT', at, {...one, s: {at: NOW, by: uid}}),
+      await as(t, 'PUT', at, {...one, s: {at: NOW, by: T, done: NOW}}),
+      await as(t, 'PUT', at, {...one, x: 1}),
+    ];
+    const yes = [await as(t, 'PUT', at, one), await as(t, 'GET', `${at}/s`), await as(t, 'DELETE', at)];
+    check('rules: a new password: only a teacher gives one, to a student, in their own name', no.every((x) => x === 401) && yes.every((x) => x === 200), `${no.join()} ${yes.join()}`);
+    await as(t, 'PUT', at, one);
+    const read = [await as(t, 'GET', `${at}/p`), await as(t, 'GET', at), await as(t, 'GET', 'passwordResets'), await as(tok, 'GET', at), await as(tok, 'GET', `${at}/s`)];
+    check('rules: a new password: no page reads it back', read.every((x) => x === 401), read.join());
+    await owner('DELETE', at);
+
+    // The student is on their phone; the teacher at the computer.
+    const phone = await login(b, 'chkw', devices['Pixel 7'], 'dark');
+    const pc = await login(b, boss, {viewport: {width: 1280, height: 900}}, 'light');
+    pages.push(phone, pc);
+    const started = [];
+    await pc.context().route('https://api.github.com/**', (r) => {
+      if (r.request().method() === 'POST') started.push(r.request().url());
+      return r.fulfill({status: 204, headers: {'access-control-allow-origin': '*', 'access-control-allow-headers': '*'}, body: ''});
+    });
+    await owner('PUT', 'agentDispatch', {token: `github_pat_${'x'.repeat(30)}`, at: Date.now()});
+    await pc.goto(`${B}/admin/student/${uid}`);
+    await pc.getByRole('button', {name: 'Нууц үг солих'}).click();
+    const sheet = pc.getByRole('dialog');
+    const box = sheet.getByLabel('Шинэ нууц үг');
+    const offered = await box.inputValue();
+    // (It covers the page to its edges, whatever column it was opened from.)
+    const whole = await pc.waitForFunction(() => { const r = document.querySelector('[role=dialog]').getBoundingClientRect(); return r.top === 0 && r.left === 0 && r.bottom === innerHeight && r.right === document.documentElement.clientWidth; }, null, {timeout: 3000}).then(() => true, () => false);
+    await sheet.getByRole('button', {name: 'Өөр нууц үг'}).click();
+    const other = await box.inputValue();
+    await box.fill('abc');
+    await sheet.getByRole('button', {name: 'Солих', exact: true}).click();
+    const short = await sheet.getByRole('status').innerText();
+    const none = await owner('GET', at);
+    check('flow: a new password: one is offered, another at a tap; a short one is not taken, and it says why', whole && offered.length >= 6 && other.length >= 6 && offered !== other && /6 тэмдэгтээс/.test(short) && none === null, `${whole} ${offered.length} ${other.length} ${short}`);
+    await box.fill(' shine nuuts 7 ');
+    await sheet.getByRole('button', {name: 'Солих', exact: true}).click();
+    await sheet.locator('[data-password="waiting"]').waitFor({timeout: 10000});
+    const shown = await sheet.innerText();
+    const left = await owner('GET', at);
+    check('flow: a new password: it waits with the login name beside it, and its own run is started', /chkw/.test(shown) && /shine nuuts 7/.test(shown) && left?.p === 'shine nuuts 7' && left?.s?.by === T && started.filter((u) => u.endsWith('/batnab-password.yml/dispatches')).length === 1, `${JSON.stringify(left)} ${started.join()}`);
+    const was = Date.now();
+    const said = run();
+    await sheet.locator('[data-password="done"]').waitFor({timeout: 10000});
+    const out = await phone.waitForFunction(() => !localStorage.getItem('batnab.session'), null, {timeout: 15000}).then(() => Date.now() - was, () => -1);
+    const after = await owner('GET', at);
+    const tries = [await signIn(mail('chkw'), PASS), await signIn(mail('chkw'), 'shine nuuts 7')];
+    const work = await owner('GET', `stats/${uid}/streak`);
+    check('flow: a new password: set, the page says so, the student\'s open page is out, only the new one signs in, their work kept', out > 0 && !after?.p && after?.s?.done > 0 && tries[0] === '' && tries[1] === uid && work === 4, `${out}ms ${JSON.stringify(after)} ${tries.join()}`);
+    check('flow: a new password: the run says only how many', /^passwords: \{"set":1,"not":0,"failed":\[\]\}\s*$/.test(said), said);
+    await sheet.getByRole('button', {name: 'Болсон'}).click();
+    const line = await pc.locator('[data-password-was]').innerText();
+    // Signed in with it on the phone: in, and it stays in.
+    await phone.goto(`${B}/login`);
+    await phone.fill('input[autocomplete=username]', 'chkw');
+    await phone.fill('input[type=password]', 'shine nuuts 7');
+    await phone.click('form button:has-text("Нэвтрэх")');
+    const back = await phone.waitForURL((x) => !x.pathname.startsWith('/login'), {timeout: 15000}).then(() => sleep(5000)).then(() => phone.evaluate(() => !!localStorage.getItem('batnab.session')), () => false);
+    check('flow: a new password: signed in with it, and it stays so; the student\'s page says when it was changed', back && /Нууц үгийг сольсон: \d{4}/.test(line), `${back} ${line}`);
+
+    // What the run doesn't do, whoever put it there: a teacher's, one asked for by someone who isn't a teacher, one from
+    // the day before yesterday, one for a student who is gone (it makes no record of them).
+    await owner('PUT', 'passwordResets', {
+      [T]: {p: 'abuu-owner-1', s: {at: Date.now(), by: T}},
+      [uid]: {p: 'ulaan-7', s: {at: Date.now(), by: o.C.localId}},
+      [o.A.localId]: {p: 'hotsorson-7', s: {at: Date.now() - 2 * DAY, by: T}},
+      chkGoneStudent: {p: 'baihgui-7', s: {at: Date.now(), by: T}},
+    });
+    const none4 = run();
+    const s = (await owner('GET', 'passwordResets')) ?? {};
+    const same = [await signIn(mail(boss), PASS), await signIn(mail('chkw'), 'shine nuuts 7'), await signIn(mail('chk1'), PASS)];
+    check('runner: a new password: never a teacher\'s, nor for someone who isn\'t one, nor a day late, nor a student who is gone', /"set":0,"not":4/.test(none4) && same.every(Boolean) && [T, uid, o.A.localId, 'chkGoneStudent'].map((u) => s[u]?.s?.error).join() === 'no,no,late,gone' && Object.values(s).every((x) => !x.p) && (await owner('GET', 'users/chkGoneStudent')) === null, `${none4} ${same.map(Boolean).join()} ${JSON.stringify(s)}`);
+    const errs = pages.flatMap((p) => p.errs);
+    check('flow: a new password: no script errors', !errs.length, errs.join(' | '));
+  } finally {
+    for (const p of pages) await p.context().close();
+    await owner('PUT', 'agentDispatch', kept);
+    for (const p of ['passwordResets', `users/${uid}`, `stats/${uid}`, `fresh/${uid}`]) await owner('DELETE', p);
+    await fetch(`http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/rgtbn-bb94f/accounts:update`, {method: 'POST', headers: {'content-type': 'application/json', Authorization: 'Bearer owner'}, body: JSON.stringify({localId: uid, password: PASS})});
+  }
+}
+
 // KaTeX (components/katexLoad) is downloaded only for a text with $math$: not on pages without any; a problem reads as
 // plain text and placeholders while it is on its way, and as its source if it never comes (no reload, answers kept), and
 // is typeset once it can be; a math game doesn't start, and takes no daily try or second tap, before it is here.
@@ -5869,6 +5978,7 @@ async function main() {
         [2, () => profileEditFlow(b, o)],
         [2, () => profileMoreFlow(b, o)],
         [2, () => accountFlow(b, o)],
+        [2, () => passwordFlow(b, o)],
         [1, () => bankFlow(b, o)],
         [2, () => questionsFlow(b, o)],
         [2, () => promoFlow(b, o)],
@@ -5905,4 +6015,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {flows, smallTaps, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, playFlow, englishFlow, parentsFlow, teacherPhoneFlow, narrowFlow, profileFlow, profileEditFlow, profileMoreFlow, accountFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, ayanFlow, reminders, rules, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up, mathFlow};
+module.exports = {flows, smallTaps, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, playFlow, englishFlow, parentsFlow, teacherPhoneFlow, narrowFlow, profileFlow, profileEditFlow, profileMoreFlow, accountFlow, passwordFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, ayanFlow, reminders, rules, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up, mathFlow};

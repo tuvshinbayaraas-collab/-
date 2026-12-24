@@ -11,15 +11,17 @@
 // Ids: a split's own («abc123»), an essay «e.<uid>.<level>», a review «r.<uid>».
 // After one is done (read, failed or found without its pages) and more wait, the next run is started at once with the
 // teacher's GitHub key (agentDispatch), so they do not wait for GitHub's schedule, which is often hours late.
-// Each plan also sends what is new to the phones (scripts/push.mjs) and works out the week's problems as numbers for the
-// weekly report (scripts/insights.mjs, at most every 3 hours).
+// Each plan also sets a waiting password (scripts/passwords.mjs), sends what is new to the phones (scripts/push.mjs) and
+// works out the week's problems as numbers for the weekly report (scripts/insights.mjs, at most every 3 hours).
 // The repository and the workflow's logs are public: nothing read from the pages is printed. Against the emulators
 // (FIREBASE_DATABASE_EMULATOR_HOST) it needs no credentials. Outputs go to $GITHUB_OUTPUT (printed when it isn't set).
 import {applicationDefault, initializeApp} from 'firebase-admin/app';
+import {getAuth} from 'firebase-admin/auth';
 import {getDatabase, ServerValue} from 'firebase-admin/database';
 import {appendFileSync, mkdirSync, readFileSync, writeFileSync} from 'node:fs';
 import {dirname, join} from 'node:path';
 import {updateInsights} from './insights.mjs';
+import {setWaiting} from './passwords.mjs';
 import {sendPushes} from './push.mjs';
 
 const PROJECT = 'rgtbn-bb94f';
@@ -424,7 +426,9 @@ if (!job || (cmd !== 'plan' && !ID.test(id ?? '') && !ESSAY_ID.test(id ?? '') &&
   process.exit(2);
 }
 try {
-  // First what is new goes to the phones (scripts/push.mjs); its trouble never stops the agent.
+  // A new password the teacher gave a student, should its own run not have come (scripts/passwords.mjs).
+  if (cmd === 'plan') await setWaiting(db, getAuth());
+  // What is new goes to the phones (scripts/push.mjs); its trouble never stops the agent.
   if (cmd === 'plan')
     await sendPushes(db).then(
       (r) =>

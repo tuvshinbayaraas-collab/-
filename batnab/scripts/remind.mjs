@@ -5,12 +5,15 @@
 // nor on New Year's Eve. One who doesn't come: 3 evenings, then once a week 3 times, then no more until they do.
 // Run by .github/workflows/batnab-remind.yml. GitHub starts its schedules hours late, so the runs are set early: one that
 // comes before the hour waits for it here, sending what is new meanwhile (scripts/push.mjs, every 10 minutes: those are
-// on time too, from the afternoon on); one that comes after sends at once, up to 21:30.
+// on time too, from the afternoon on) and setting a waiting password (scripts/passwords.mjs); one that comes after sends
+// at once, up to 21:30.
 //   pushState = {reminded: the last evening's date, remind/{uid}: {at, n: how many since they last came}}
 // Nothing read is printed (the logs are public): counts only. PUSH_DRY=1, or against the emulators: see scripts/push.mjs.
 import {pathToFileURL} from 'node:url';
 import {applicationDefault, initializeApp} from 'firebase-admin/app';
+import {getAuth} from 'firebase-admin/auth';
 import {getDatabase} from 'firebase-admin/database';
+import {setWaiting} from './passwords.mjs';
 import {clip, devicesOf, DRY, entries, homework, midnight, num, SEASON, sender, sendPushes, sendTo, val} from './push.mjs';
 
 const HOUR = 3_600_000;
@@ -103,7 +106,6 @@ export async function remind(db, {now = Date.now(), dry = DRY, seen = async () =
 async function signedIn(uids) {
   const out = {};
   try {
-    const {getAuth} = await import('firebase-admin/auth');
     for (let i = 0; i < uids.length; i += 100)
       for (const u of (await getAuth().getUsers(uids.slice(i, i + 100).map((uid) => ({uid})))).users) out[u.uid] = Date.parse(u.metadata.lastRefreshTime ?? u.metadata.lastSignInTime ?? '') || 0;
   } catch (e) {
@@ -126,6 +128,7 @@ async function main() {
   const told = new Map();
   for (;;) {
     const at = Date.now();
+    await setWaiting(db, getAuth());
     const r = await sendPushes(db).catch((e) => ({to: [], error: e?.code ?? e?.name ?? 'error'}));
     for (const uid of r.to) told.set(uid, at);
     if (r.error || r.sent) console.log(r.error ? `push: failed (${r.error})` : `push: ${r.accounts} accounts, ${r.sent} sent`);

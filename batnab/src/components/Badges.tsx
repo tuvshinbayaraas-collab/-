@@ -199,7 +199,7 @@ export function BadgeGrid({facts, title = 'Амжилтууд', streak}: {facts:
       <h2>
         <button onClick={toggle} aria-expanded={open} className="flex w-full items-center gap-2 rounded-2xl p-5 text-left font-semibold hover:bg-neutral-800/40">
           <Award size={18} className="shrink-0 text-amber-300" />
-          <span className="flex-auto">
+          <span className="min-w-0 flex-auto [overflow-wrap:anywhere]">
             {title}{' '}
             <span className="text-sm font-normal text-neutral-500">
               {earned.length}/{list.length}
