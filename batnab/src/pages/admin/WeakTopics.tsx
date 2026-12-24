@@ -1,4 +1,5 @@
-import {AlertTriangle, BookOpen} from 'lucide-react';
+import {AlertTriangle, BookOpen, ChevronDown} from 'lucide-react';
+import {useState} from 'react';
 import {Link} from '../../lib/router';
 import {useAllMarks, useAllProgress, useAllTopicKeys, useTopics, verdict, type Marks, type Progress, type Topic} from '../../lib/topics';
 import type {AdminData, Student} from './data';
@@ -52,12 +53,15 @@ export function topicScores(students: Student[], topics: Topic[], progress: Reco
 
 export const pctOf = (right: number, answered: number) => (answered ? Math.round((right / answered) * 100) : null);
 
-/** "Сэдвүүдээр": topics from weakest to strongest, with the students who need help in each. */
+const SHOWN = 5;
+
+/** "Сэдвүүдээр": topics from weakest to strongest (the weakest few, the rest on a tap), with the students who need help in each. */
 export default function WeakTopics({data}: {data: AdminData}) {
   const topics = useTopics();
   const progress = useAllProgress();
   const keys = useAllTopicKeys();
   const marks = useAllMarks();
+  const [all, setAll] = useState(false);
   if (!topics || !progress || !keys || !marks) return null;
   const scores = topicScores(data.students, topics, progress, keys, marks)
     .filter((s) => s.judged)
@@ -70,7 +74,7 @@ export default function WeakTopics({data}: {data: AdminData}) {
         <BookOpen size={18} className="text-violet-300" /> Сэдвүүдээр (сулаас нь эхлээд)
       </h2>
       <ul className="divide-y divide-neutral-800 rounded-2xl bg-neutral-900">
-        {scores.map((s) => {
+        {(all ? scores : scores.slice(0, SHOWN)).map((s) => {
           const pct = pctOf(s.right, s.judged)!;
           const weak = [...s.by].filter(([, [a, r]]) => a >= 2 && r / a < 0.5).map(([uid]) => names.get(uid)).filter(Boolean);
           return (
@@ -99,6 +103,11 @@ export default function WeakTopics({data}: {data: AdminData}) {
           );
         })}
       </ul>
+      {scores.length > SHOWN && (
+        <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className="mt-1 flex min-h-11 items-center gap-1 text-sm font-medium text-blue-400 hover:underline">
+          Бүх {scores.length} сэдэв <ChevronDown size={16} className={`transition-transform ${all ? 'rotate-180' : ''}`} aria-hidden />
+        </button>
+      )}
       <p className="mt-1.5 text-xs text-neutral-500">Сурагч бүрийн эхний хариултаар. «Анхаарах» гэдэг нь тэр сэдэвт хагасаас бага нь зөв бодсон гэсэн үг.</p>
     </section>
   );

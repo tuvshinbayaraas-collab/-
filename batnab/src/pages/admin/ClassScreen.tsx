@@ -10,7 +10,7 @@ import {dayLabel} from '../../lib/time';
 import {useAllMarks, useAllProgress, useTopics} from '../../lib/topics';
 import {mean, type AdminData} from './data';
 import {day, DAYS, useSheets, WEEKS} from './ParentSheets';
-import {isDone, useTaskRows, type TaskRows} from './TaskReport';
+import {isDone, useTaskRows, type TaskRows} from './taskRows';
 import {pctOf, topicScores, useAllTopicKeys} from './WeakTopics';
 
 const DAY = 86_400_000;

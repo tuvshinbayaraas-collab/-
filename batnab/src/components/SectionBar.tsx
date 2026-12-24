@@ -1,4 +1,4 @@
-import {useLayoutEffect, useRef} from 'react';
+import {useLayoutEffect, useRef, useState} from 'react';
 import {Link} from '../lib/router';
 import {sectionsFor, useSections} from '../lib/sections';
 import {looksStudent, useSession} from '../lib/session';
@@ -14,6 +14,8 @@ export default function SectionBar({path}: {path: string}) {
   const session = useSession();
   const sections = useSections();
   const box = useRef<HTMLElement>(null);
+  // Some of them scrolled off at the start: they fade out there too.
+  const [cut, setCut] = useState(false);
   // Found among all the places, so one that shows once the settings come (the leaderboard, «Сурах») has its bar at once.
   const id = ALL.find((s) => s.places.length > 1 && s.places.some((p) => p.href === path))?.id;
   const section = sections.find((s) => s.id === id && s.places.length > 1) ?? ALL.find((s) => s.id === id);
@@ -27,6 +29,7 @@ export default function SectionBar({path}: {path: string}) {
     const a = on.getBoundingClientRect();
     if (a.right > n.right - 24) nav.scrollLeft += a.right - n.right + 40;
     else if (a.left < n.left) nav.scrollLeft -= n.left - a.left + 16;
+    setCut(nav.scrollLeft > 4);
   }, [path, shown]);
   if (!shown) return null;
   return (
@@ -39,7 +42,8 @@ export default function SectionBar({path}: {path: string}) {
       <nav
         ref={box}
         aria-label={section.label}
-        className="relative -mb-0.5 -mt-1.5 flex min-w-0 flex-1 gap-1 overflow-x-auto overscroll-x-contain py-1.5 [mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] [scrollbar-width:none]"
+        onScroll={(e) => setCut(e.currentTarget.scrollLeft > 4)}
+        className={`relative -mb-0.5 -mt-1.5 flex min-w-0 flex-1 gap-1 overflow-x-auto overscroll-x-contain py-1.5 ${cut ? '[mask-image:linear-gradient(to_right,transparent,black_2rem,black_calc(100%-2rem),transparent)]' : '[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)]'} [scrollbar-width:none]`}
       >
         {section.places.map((p) => (
           <Link

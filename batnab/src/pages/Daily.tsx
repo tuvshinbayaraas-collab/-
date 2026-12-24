@@ -1,7 +1,8 @@
-import {Flame} from 'lucide-react';
+import {ChevronDown, Flame} from 'lucide-react';
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {loadKatex} from '../components/katexLoad';
 import {ClassGoalNote} from '../components/ClassGoal';
+import NextUp from '../components/NextUp';
 import PageHeader from '../components/PageHeader';
 import Track from '../components/Track';
 import {InactiveNote, LockedNote} from '../components/Notices';
@@ -51,7 +52,8 @@ function shuffle<T>(xs: T[], seed: string) {
 
 /**
  * /daily: five problems a day — first those due in the mistakes notebook, then topic problems not yet solved, then
- * solved ones again. Finishing them keeps the streak going.
+ * solved ones again. Finishing them keeps the streak going. Those done before this visit are folded away, so the next one
+ * is at the top; finished, what it earned and what to do next stand under the last one.
  */
 export default function Daily() {
   const session = useSession();
@@ -64,6 +66,9 @@ export default function Daily() {
   const day = dayKey();
   const [saved, setSaved] = useState<Saved | null>(null);
   const [best, setBest] = useState(false);
+  const [came, setCame] = useState<string[] | null>(null);
+  if (saved && !came) setCame(saved.done);
+  const [all, setAll] = useState(false);
 
   // Today's set, picked once (and kept on this device for the day).
   useEffect(() => {
@@ -128,6 +133,7 @@ export default function Daily() {
   const streak = liveStreak(stats);
   const total = saved?.items.length ?? 0;
   const doneCount = saved?.done.length ?? 0;
+  const before = came ? (saved?.items ?? []).filter((x) => came.includes(x)) : [];
   return (
     <div className="mx-auto max-w-3xl py-4">
       <PageHeader
@@ -162,14 +168,16 @@ export default function Daily() {
         </div>
       ) : (
         <>
-          {finished && (
-            <ResultCard perfect="exam" id={`daily-${uid}-${day}`} className="mt-4">
-              <p className="text-lg font-bold">Өнөөдрийн дасгал дууслаа. Маргааш дахиад ирээрэй.</p>
-              <ClassGoalNote uid={uid} cls={session.profile?.class} />
-            </ResultCard>
+          {before.length > 0 && (
+            <div className="mt-3 flex justify-end">
+              <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className="hit flex items-center gap-1 text-sm font-medium text-blue-400" data-answered>
+                Хийсэн {before.length} бодлого <ChevronDown size={16} className={`transition-transform ${all ? 'rotate-180' : ''}`} aria-hidden />
+              </button>
+            </div>
           )}
           <div className="mt-4 space-y-5">
             {saved.items.map((item, i) => {
+              if (!all && before.includes(item)) return null;
               const [kind, rest] = [item[0], item.slice(2)];
               if (kind === 'm') {
                 const m = find(rest);
@@ -191,9 +199,9 @@ export default function Daily() {
                     heading={label}
                     first={progress[tid]?.[pid]}
                     ask={label}
-                    onOutcome={(o) => {
+                    onOutcome={(o, now) => {
                       markDone(item);
-                      if (verdict(o.a, o.key, null) === false) addMistakes([{s: 'p', t: tid, q: pid}], mistakes).catch(() => {});
+                      if (verdict(o.a, o.key, null) === false) addMistakes([{s: 'p', t: tid, q: pid}], mistakes, !now).catch(() => {});
                     }}
                   />
                 </ol>
@@ -204,7 +212,17 @@ export default function Daily() {
               );
             })}
           </div>
-          {!finished && <ClassGoalNote uid={uid} cls={session.profile?.class} />}
+          {finished ? (
+            <div className="mt-4 space-y-3" data-daily-end>
+              <ResultCard perfect="exam" id={`daily-${uid}-${day}`}>
+                <p className="text-lg font-bold">Өнөөдрийн дасгал дууслаа. Маргааш дахиад ирээрэй.</p>
+                <ClassGoalNote uid={uid} cls={session.profile?.class} />
+              </ResultCard>
+              <NextUp uid={uid} not="/daily" />
+            </div>
+          ) : (
+            <ClassGoalNote uid={uid} cls={session.profile?.class} />
+          )}
         </>
       )}
     </div>

@@ -8,7 +8,7 @@ import {auth} from '../lib/firebase';
 import {answer, answerRound, LETTER_LABELS, lettersOf, normalize, readKey, sendWork, useTopicImage, useWork, verdict, type Letter, type Mark, type Problem} from '../lib/topics';
 import VideoEmbed from './VideoEmbed';
 import MathText from './MathText';
-import HelpLadder from './HelpLadder';
+import HelpLadder, {HintBefore, type EarlyHint} from './HelpLadder';
 import ZoomView from './ZoomView';
 import {trimmed, trimmedNow, type Trimmed} from '../lib/trim';
 
@@ -210,7 +210,8 @@ export function ProblemView(props: {
   first?: {a: string; w?: boolean};
   mark?: Mark | null;
   teacher?: boolean;
-  onOutcome?: (o: Outcome) => void;
+  /** How the answer that counts came out; `now`: answered just now, not one from before shown again. */
+  onOutcome?: (o: Outcome, now: boolean) => void;
   /** An answer put in just now (not one shown from before): right by the key or not (null: no key, the teacher
    * checks it), and whether it was practice (a try after the one that counts). Not for the teacher. */
   onTry?: (t: {ok: boolean | null; practice: boolean}) => void;
@@ -222,6 +223,8 @@ export function ProblemView(props: {
    * the whole solution, with a try again first.
    */
   stepped?: boolean;
+  /** The notebook's: the hint (the same one) can be opened before answering. */
+  early?: EarlyHint;
   /** With `review`: the first check counts (it isn't marked «дасгал» until it is done). */
   counts?: boolean;
   /** The topic done again from the start (2, 3…): `first` is this time's answer, and answering records it for this
@@ -232,14 +235,15 @@ export function ProblemView(props: {
   /** The page says once what happens to the first answer, so the problem doesn't repeat it («Эхний хариулт багшид
    * харагдана.»; the line about a photo and the teacher's checking stays). */
   quiet?: boolean;
-  /** Goes to the next problem still to do: offered once this one is answered here (not on one answered before). */
+  /** Goes to the next problem still to do (`nextLabel`: or elsewhere): offered once this one is answered here (not on one answered before). */
   onNext?: () => void;
+  nextLabel?: string;
   /** The page's own small controls (the notebook's), in the row with «Багшаас асуух». */
   tools?: ReactNode;
 }) {
-  const {tid, p, num, teacher, onOutcome, onTry, review, ask, heading, mark, stepped, round, note, quiet, tools, onNext} = props;
+  const {tid, p, num, teacher, onOutcome, onTry, review, ask, heading, mark, stepped, early, round, note, quiet, tools, onNext, nextLabel = 'Дараагийн бодлого'} = props;
   const again2 = !!round && round > 1;
-  const [help, setHelp] = useState(0);
+  const [help, setHelp] = useState(early?.opened ? 1 : 0);
   const first = review ? undefined : props.first;
   const [pick, setPick] = useState<string>('');
   const [outcome, setOutcome] = useState<Outcome | null>(null);
@@ -275,7 +279,7 @@ export function ProblemView(props: {
         // Practising meanwhile: that try stays on screen.
         if (!retried) setOutcome(o);
         setRec(o);
-        onOutcome?.(o);
+        onOutcome?.(o, false);
       },
       () => {},
     );
@@ -317,7 +321,7 @@ export function ProblemView(props: {
         setOutcome(o);
         setRec(o);
         setJustDone(true);
-        onOutcome?.(o);
+        onOutcome?.(o, true);
         onTry?.({ok: key === null ? null : verdict(value, key, null) === true, practice: false});
       }
     } catch (err) {
@@ -355,6 +359,8 @@ export function ProblemView(props: {
   // The notebook, wrong: help a step at a time before the answer.
   const ladder = !!(review && stepped && v === false && help < 2);
   const firstStep = p.sol ? p.sol.split(/(?<=[.!?])\s+|\n+/).find((x) => x.trim()) : undefined;
+  // Only a part of the solution is a hint, never the whole of it.
+  const hint = firstStep && firstStep.trim() !== p.sol?.trim() ? firstStep : undefined;
   const fromTeacher = counted && mark;
 
   return (
@@ -466,6 +472,17 @@ export function ProblemView(props: {
               >
                 {busy ? (byTeacher ? 'Илгээж байна…' : 'Шалгаж байна…') : byTeacher ? 'Багшид илгээх' : 'Шалгах'}
               </button>
+              {early && hint && (
+                <HintBefore
+                  hint={hint}
+                  open={help >= 1}
+                  counts={early.counts}
+                  onOpen={() => {
+                    setHelp(1);
+                    early.onOpen();
+                  }}
+                />
+              )}
               {need && empty ? (
                 <span role="status" className="text-sm text-amber-300">
                   {p.kind === 'choice' ? 'Эхлээд хариултаа сонгоорой.' : 'Эхлээд хариултаа бичээрэй.'}
@@ -527,7 +544,7 @@ export function ProblemView(props: {
           )}
           {review && stepped && v === false && (
             <HelpLadder
-              hint={firstStep && firstStep.trim() !== p.sol?.trim() ? firstStep : undefined}
+              hint={hint}
               help={help}
               setHelp={setHelp}
               onRetry={again}
@@ -546,7 +563,7 @@ export function ProblemView(props: {
             <div className="flex flex-wrap gap-2.5">
               {justDone && onNext && (
                 <button type="button" onClick={onNext} className="btn btn-main press" data-next>
-                  Дараагийн бодлого <ArrowDown size={17} />
+                  {nextLabel} <ArrowDown size={17} />
                 </button>
               )}
               {outcome.key !== null && !review && (

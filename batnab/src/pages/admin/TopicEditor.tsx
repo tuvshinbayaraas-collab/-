@@ -49,7 +49,8 @@ import {finishTask, loadPages, pageAdded, type AgentTask} from '../../lib/agents
 import {agentPage} from '../../lib/pageSplit';
 import TextProblems, {applyText} from './TextProblems';
 import ProblemStats, {askedOf, problemStats} from './ProblemStats';
-import TopicCheck, {waitingIn} from './TopicCheck';
+import TopicCheck from './TopicCheck';
+import {waitingIn} from './waiting';
 import Loading from '../../components/Loading';
 import {dayLabel} from '../../lib/time';
 

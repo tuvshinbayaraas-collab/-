@@ -3,68 +3,24 @@
 import {ArrowRight, Check, X} from 'lucide-react';
 import type {ReactNode} from 'react';
 import Loading from '../../components/Loading';
-import {useAssignments, type Assignment} from '../../lib/classroom';
 import type {History} from '../../lib/history';
 import {useLive} from '../../lib/live';
-import {formatDate, type Result} from '../../lib/results';
+import {formatDate} from '../../lib/results';
 import {Link} from '../../lib/router';
-import {assignmentFor, assignmentState, assignmentTitle, beforeReset, KEEP_DAYS} from '../../lib/tasks';
-import {clock, dayLabel, useNow} from '../../lib/time';
+import {beforeReset} from '../../lib/tasks';
+import {clock, dayLabel} from '../../lib/time';
 import {useAllMarks, useAllProgress, useTopics} from '../../lib/topics';
 import {weekOf} from '../../lib/week';
-import {gradeOf, type AdminData, type Student} from './data';
+import {gradeOf, type AdminData} from './data';
+import {isDone, useTaskRows, type Row, type State} from './taskRows';
 import {pctOf, topicScores} from './WeakTopics';
 
-const DAY = 86_400_000;
 export const cell = 'border border-neutral-700 px-2 py-1.5 print:border-neutral-400 print:py-0.5';
 const head = 'bg-neutral-900 text-left print:bg-neutral-100';
 
-type State = 'done' | 'late' | 'part' | 'short' | 'not' | 'wait';
-export type Row = ReturnType<typeof assignmentState> & {student: Student; state: State};
-export interface TaskRows {
-  a: Assignment;
-  title: string;
-  /** Its time is over. */
-  over: boolean;
-  rows: Row[];
-}
 /** In the order they are listed under an assignment: who still has to do it comes first. */
 const STATES: State[] = ['not', 'short', 'wait', 'part', 'late', 'done'];
 export const WORDS: Record<State, string> = {not: 'Хийгээгүй', wait: 'Хараахан хийгээгүй', short: 'Дутуу', part: 'Эхэлсэн', late: 'Хоцорч хийсэн', done: 'Хийсэн'};
-export const isDone = (r: Row) => r.state === 'done' || r.state === 'late';
-
-/**
- * The assignments still open or over within the last month (as the students' own list), each with the students it is for: those
- * due nearest to today first (one open until summer comes last). Null while loading.
- */
-export function useTaskRows(data: AdminData): TaskRows[] | null {
-  const now = useNow(60_000);
-  const assignments = useAssignments();
-  const topics = useTopics();
-  const progress = useAllProgress();
-  // (A test done before Saturday's reset is only in the history.)
-  const need = !!assignments?.some((a) => beforeReset(a, now));
-  const history = useLive(need ? 'history' : null, (v) => (v ?? {}) as Record<string, History>);
-  if (!assignments || !topics || !progress || (need && !history)) return null;
-  const students = data.students.filter((s) => !s.profile.disabled);
-  const results = new Map<string, Result[]>();
-  for (const r of data.results) (results.get(r.uid) ?? results.set(r.uid, []).get(r.uid)!).push(r);
-  return assignments
-    .filter((a) => a.due > now - KEEP_DAYS * DAY)
-    .sort((a, b) => Math.abs(a.due - now) - Math.abs(b.due - now))
-    .map((a) => ({
-      a,
-      title: assignmentTitle(a, topics),
-      over: a.due < now,
-      rows: students
-        .filter((s) => assignmentFor(a, topics, s.profile.class))
-        .map((student): Row => {
-          const st = assignmentState(a, topics, progress[student.uid], results.get(student.uid) ?? [], history?.[student.uid]);
-          return {...st, student, state: st.done ? (st.late ? 'late' : 'done') : st.count ? (a.due < now ? 'short' : 'part') : a.due < now ? 'not' : 'wait'};
-        }),
-    }))
-    .filter((t) => t.rows.length);
-}
 
 /** How far through a topic's problems: thin, under the numbers. */
 export function Bar({row}: {row: Row}) {

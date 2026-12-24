@@ -11,6 +11,7 @@ import {Link} from '../lib/router';
 import {problemNo, useProgress, type Problem, type Topic} from '../lib/topics';
 import {loadTest, testInfo} from '../tests';
 import {hintOf} from '../tests/hints';
+import type {EarlyHint} from './HelpLadder';
 import {SKILLS, skillOf} from '../tests/skills';
 import type {Test} from '../tests/types';
 import AskButton from './Ask';
@@ -18,6 +19,7 @@ import ReportButton from './ReportMistake';
 
 // The problem's body (math typesetting) loads after the notebook's list has painted.
 const HelpLadder = lazy(() => import('./HelpLadder'));
+const HintBefore = lazy(() => import('./HelpLadder').then((m) => ({default: m.HintBefore})));
 const QuestionCard = lazy(() => import('./QuestionCard'));
 const ProblemView = lazy(() => import('./TopicParts').then((m) => ({default: m.ProblemView})));
 const BodyWait = <div className="h-40 animate-pulse rounded-2xl bg-neutral-900" aria-hidden />;
@@ -117,10 +119,12 @@ function useSimilar(m: Mistake, on: boolean, topics: Topic[]) {
 
 /** What a notebook problem showed and how its answer was counted (`right` unknown: counted on another page or device),
  * and the step it moved to. */
-type Counted = {it: {s: 'p' | 't'; t: string; q: string; twin: boolean}; last: boolean; right?: boolean; learned?: boolean; box?: number};
+type Counted = {it: {s: 'p' | 't'; t: string; q: string; twin: boolean}; last: boolean; right?: boolean; hinted?: boolean; learned?: boolean; box?: number};
 // The notebook problems answered during this visit (by student and mistake id). An answer counts once: seen again (on
 // another tile, with a topic picked, back on the page), the problem says how it was counted, and is only practice.
 const countedNow = new Map<string, Counted>();
+// Those whose hint was opened before the answer that counts: right, they don't move up a step.
+const hintedNow = new Set<string>();
 
 /**
  * One notebook problem solved again. Wrong, it says so, then helps on request: a hint, the steps (a test question's
@@ -164,10 +168,11 @@ export function MistakeItem({
   const simKeys = useKeys(it.s === 't' && it.t !== m.t ? [it.t] : []);
   const finish = async (right: boolean) => {
     if (practice || before || countedNow.has(key) || !isDue(m)) return onDone?.(right, false);
-    const c: Counted = {it, last, right, box: right ? Math.min(m.box + 1, STEPS) : 0};
+    const hinted = hintedNow.has(key);
+    const c: Counted = {it, last, right, hinted, box: right ? (hinted ? m.box : Math.min(m.box + 1, STEPS)) : 0};
     countedNow.set(key, c);
     setMine(c);
-    const learned = await reviewed(m, right).catch(() => false);
+    const learned = await reviewed(m, right, hinted).catch(() => false);
     if (learned) {
       c.learned = true;
       setMine({...c});
@@ -176,6 +181,13 @@ export function MistakeItem({
     // Wrong on the similar one: it goes in the notebook too.
     if (!right && last && other) await addMistakes([{s: it.s, t: it.t, q: it.q}], mistakes).catch(() => {});
     onDone?.(right, learned);
+  };
+  const early: EarlyHint = {
+    opened: hintedNow.has(key),
+    counts: !practice && !counted,
+    onOpen: () => {
+      if (!practice && !counted && !countedNow.has(key) && isDue(m)) hintedNow.add(key);
+    },
   };
   const label = mistakeLabel(m, topics);
   // How far on the way to «Сурсан» (learned: every step).
@@ -212,11 +224,14 @@ export function MistakeItem({
   const heading = other ? `Төстэй бодлого · ${mistakeLabel(it, topics)}` : label;
   const tools = <NotebookTools m={m} />;
   // Counted just now: where it went (wrong: the problem itself says tomorrow).
+  const nextAt = (box: number) => whenNext(Date.now() + daysAt(box) * 86_400_000 - 1000, Date.now());
   const moved =
     mine?.right &&
     (mine.learned
       ? 'Сурсанд орлоо. «Сурсан» хэсгээс хүссэн үедээ дахин харж болно.'
-      : `Шат ${mine.box}/${STEPS}. Дараагийн давталт: ${whenNext(Date.now() + daysAt(mine.box ?? 0) * 86_400_000 - 1000, Date.now())}.${mine.box === LAST_BOX ? ' Тэр үед төстэй бодлого гарна, зөв бодвол «Сурсан»-д орно.' : ''}`);
+      : mine.hinted
+        ? `Сануулгатай тул шат ахисангүй. Дараагийн давталт: ${nextAt(mine.box || 1)}.`
+        : `Шат ${mine.box}/${STEPS}. Дараагийн давталт: ${nextAt(mine.box ?? 0)}.${mine.box === LAST_BOX ? ' Тэр үед төстэй бодлого гарна, зөв бодвол «Сурсан»-д орно.' : ''}`);
   return (
     <div className="space-y-2" role="group" aria-label={heading}>
       {was ? (
@@ -228,9 +243,9 @@ export function MistakeItem({
         banner
       )}
       {it.s === 'p' ? (
-        <TopicProblem tid={it.t} pid={it.q} topics={topics} heading={heading} boxes={boxes} tools={tools} onAnswered={finish} practice={practice || !!before} />
+        <TopicProblem tid={it.t} pid={it.q} topics={topics} heading={heading} boxes={boxes} tools={tools} early={early} onAnswered={finish} practice={practice || !!before} />
       ) : (
-        <TestQuestion test={it.t} q={Number(it.q)} label={heading} testKey={it.t === m.t ? testKey : simKeys[it.t]} boxes={boxes} tools={tools} onAnswered={finish} practice={practice || !!before} />
+        <TestQuestion test={it.t} q={Number(it.q)} label={heading} testKey={it.t === m.t ? testKey : simKeys[it.t]} boxes={boxes} tools={tools} early={early} onAnswered={finish} practice={practice || !!before} />
       )}
       {moved && (
         <p role="status" className={`flex items-start gap-2 rounded-xl px-3 py-2 text-sm ${mine?.learned ? 'bg-green-500/10 text-green-200' : 'bg-violet-500/10 text-violet-100'}`}>
@@ -249,6 +264,7 @@ function TopicProblem({
   heading,
   boxes,
   tools,
+  early,
   onAnswered,
   practice,
 }: {
@@ -258,6 +274,7 @@ function TopicProblem({
   heading: string;
   boxes: ReactNode;
   tools: ReactNode;
+  early: EarlyHint;
   onAnswered: (right: boolean) => void;
   practice?: boolean;
 }) {
@@ -269,7 +286,7 @@ function TopicProblem({
       <div className="flex items-center justify-end px-1">{boxes}</div>
       <Suspense fallback={BodyWait}>
         <ol>
-          <ProblemView tid={t.id} p={p} num={0} heading={heading} review={onAnswered} counts={!practice} ask={heading} stepped={!practice} tools={tools} />
+          <ProblemView tid={t.id} p={p} num={0} heading={heading} review={onAnswered} counts={!practice} ask={heading} stepped={!practice} tools={tools} early={early} />
         </ol>
       </Suspense>
     </div>
@@ -288,6 +305,7 @@ function TestQuestion({
   testKey,
   boxes,
   tools,
+  early,
   onAnswered,
   practice,
 }: {
@@ -297,6 +315,7 @@ function TestQuestion({
   testKey?: string | null;
   boxes: ReactNode;
   tools: ReactNode;
+  early: EarlyHint;
   onAnswered: (right: boolean) => void;
   practice?: boolean;
 }) {
@@ -305,7 +324,7 @@ function TestQuestion({
   const [checked, setChecked] = useState(false);
   // The first check is what counts; later tries are practice.
   const [counted, setCounted] = useState(false);
-  const [help, setHelp] = useState(0);
+  const [help, setHelp] = useState(early.opened ? 1 : 0);
   const learn = useLearnIndex();
   // Pressed before picking: says what's missing instead of being greyed out unexplained.
   const [need, setNeed] = useState(false);
@@ -357,6 +376,19 @@ function TestQuestion({
                     >
                       Шалгах
                     </button>
+                    {hint && (
+                      <Suspense fallback={null}>
+                        <HintBefore
+                          hint={hint.hint}
+                          open={help >= 1}
+                          counts={early.counts}
+                          onOpen={() => {
+                            setHelp(1);
+                            early.onOpen();
+                          }}
+                        />
+                      </Suspense>
+                    )}
                     {need && pick === null && right !== null && (
                       <span role="status" className="text-sm text-amber-300">
                         Эхлээд хариултаа сонгоорой.
@@ -366,7 +398,7 @@ function TestQuestion({
                     {right === null ? (
                       <span className="text-sm text-neutral-500">Энэ тестийн хариултыг одоо шалгах боломжгүй.</span>
                     ) : (
-                      pick === null && <span className="text-sm text-neutral-500">Хариултаа сонгоно уу.</span>
+                      pick === null && !hint && <span className="text-sm text-neutral-500">Хариултаа сонгоно уу.</span>
                     )}
                   </>
                 ) : (
