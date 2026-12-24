@@ -57,6 +57,7 @@ export default function WearButton({gives, me, live}: {gives: Gives; me: Profile
           {busy ? 'Зүүж байна…' : 'Зүүх'}
         </button>
       )}
+      {!on && gives.avatar && me.photo?.startsWith('data:') && <span className="w-full text-center text-sm text-amber-300">Зүүвэл оруулсан зураг чинь устана.</span>}
       {error && (
         <span role="alert" className="w-full text-center text-sm text-amber-300">
           {error}

@@ -5219,6 +5219,24 @@ async function ayanFlow(b, o) {
     const back = await until(() => owner('GET', `users/${A}`), (v) => v?.frame === 'aqua' && !v?.theme);
     check('flow: ayan: the next gift is shown first with how far it is; one to come has no button', next[0] === '10' && /«Crystal» frame Level 10 хүртэл 8 оноо/.test(next[1]) && /Level 12 хүртэл 32 оноо/.test(far[0]) && !far[1], `${next.join('; ')}; ${far.join('; ')}`);
     check('flow: ayan: a whole part is worn at once, and taken off at once', /8 бэлгийг нь бүгдийг нээсэн/.test(set) && ['frame', 'banner', 'theme', 'effect', 'accent', 'mood'].map((k) => whole?.[k]).join() === 'snow,taiga,ice,flakes,frost,snow' && back?.frame === 'aqua' && !back.banner && !back.photo && !back.mood, `${set}; ${JSON.stringify(whole)}; ${JSON.stringify(back)}`);
+    // An uploaded picture: a whole part leaves it; a picture's gift alone says first that it would go.
+    const own = 'data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==';
+    const warned = () => stage.getByText('Зүүвэл оруулсан зураг чинь устана.').count();
+    await owner('PUT', `users/${A}/photo`, own);
+    await p.locator('[data-step="4"]').evaluate((e) => e.click());
+    const warn = await until(warned, (v) => v === 1);
+    await p.locator('[data-part="0"]').click();
+    await until(() => stage.getAttribute('data-stage'), (v) => v === 'set0');
+    const quietSet = await warned();
+    await stage.getByRole('button', {name: 'Зүүх'}).click();
+    const mine = await until(() => owner('GET', `users/${A}`), (v) => v?.frame === 'snow');
+    await stage.getByRole('button', {name: 'Буцаах'}).click();
+    const mineBack = await until(() => owner('GET', `users/${A}`), (v) => v?.frame === 'aqua' && !v?.theme);
+    check('flow: ayan: a whole part keeps an uploaded picture and wears the rest', mine?.photo === own && mine.frame === 'snow' && mine.banner === 'taiga' && !quietSet && mineBack?.photo === own, `${mine?.photo?.slice(0, 30)}; ${mine?.frame}; ${mine?.banner}; ${quietSet}; ${mineBack?.photo?.slice(0, 30)}`);
+    await owner('DELETE', `users/${A}/photo`);
+    await p.locator('[data-step="4"]').evaluate((e) => e.click());
+    const unwarned = await until(warned, (v) => v === 0);
+    check("flow: ayan: a picture's gift says that an uploaded picture would go, and only then", warn === 1 && unwarned === 0, `${warn}; ${unwarned}`);
     // (Where a level stands across the road's window: 0 its left edge, 1 its right.)
     const across = (n) => p.locator(`[data-step="${n}"]`).evaluate((e) => (e.getBoundingClientRect().left + e.offsetWidth / 2) / innerWidth);
     const before = await across(20);

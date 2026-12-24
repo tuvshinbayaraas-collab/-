@@ -141,7 +141,9 @@ function Parts({chapter, pick, open, onPick}: {chapter: number; pick: Pick; open
 function Stage({pick, points, open, me, live, mates, onOpen}: {pick: Pick; points: number; open: number; me: Profile; live?: boolean; mates?: Mate[]; onOpen?: (levels: number[]) => void}) {
   const set = 'set' in pick;
   const step = set ? null : season.steps[pick.level];
-  const gives: Gives = set ? setOf(pick.set) : step!.gives;
+  // A part worn whole leaves an uploaded picture as it is: only the rest of it is put on.
+  const {avatar, ...looks}: Gives = set ? setOf(pick.set) : step!.gives;
+  const gives: Gives = avatar && !(set && me.photo?.startsWith('data:')) ? {...looks, avatar} : looks;
   const level = levelOf(points);
   const opened = set ? hasSet(open, pick.set) : !!(open & (1 << pick.level));
   const waiting = !set && !opened && pick.level < level;
