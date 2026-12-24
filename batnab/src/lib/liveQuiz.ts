@@ -1,4 +1,4 @@
-// A live class quiz ("Шууд тэмцээн", like Kahoot): the teacher runs a topic's problems one at a time on the board, the
+// A live class quiz («Live тэмцээн», like Kahoot): the teacher runs a topic's problems one at a time on the board, the
 // students answer on their phones, the quicker right answers get more points. One quiz at a time:
 //   live                {tid, title, pids[], cur, state: lobby|q|reveal|done, qStart, dur, startedAt, classes?,
 //                        closed: the question answers are no longer taken for, key: its right answer once revealed}
@@ -193,7 +193,7 @@ export const quizzable = (t: Topic) => t.problems.filter((p) => p.k);
 async function questionOf(t: Topic, pid: string): Promise<LiveQuestion> {
   const i = t.problems.findIndex((p) => p.id === pid);
   const p = t.problems[i];
-  if (!p) throw new Error('Энэ бодлого сэдвээс устгагдсан байна. Дараагийнх руу шилжинэ үү.');
+  if (!p) throw new Error('Энэ бодлого устсан байна. Дараагийнх руу шилжээрэй.');
   const img = p.img ? await get(ref(db, `topicImages/${t.id}/${p.img}`)).then((s) => (typeof s.val() === 'string' ? (s.val() as string) : null)) : null;
   const choices = p.kind === 'choice' && p.choices ? Object.fromEntries(Object.entries(p.choices).filter(([, c]) => c?.trim())) : null;
   return {no: problemNo(t.problems, i), text: p.text, ...(img ? {img} : {}), kind: p.kind, ...(choices && Object.keys(choices).length ? {choices} : {})};

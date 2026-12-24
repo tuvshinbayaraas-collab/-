@@ -60,7 +60,7 @@ export default function Videos() {
   const watched = useWatched(ok && !session.admin ? session.user!.uid : undefined);
   const topics = useTopics();
   if (!session.ready) return <Loading />;
-  if (!session.user) return <LockedNote text="Видео хичээлийг үзэхийн тулд нэвтэрнэ үү." />;
+  if (!session.user) return <LockedNote />;
   if (!session.admin && (!session.profile || session.profile.disabled)) return <InactiveNote blocked={!!session.profile?.disabled} />;
   const uid = session.admin ? null : session.user.uid;
   const folder = folders?.find((f) => f.id === at);
@@ -77,7 +77,7 @@ export default function Videos() {
         </span>
         <div className="min-w-0">
           <h1 className="text-2xl font-bold">Видео хичээл</h1>
-          <p className="text-sm text-neutral-400">{session.admin ? 'Сурагчид ингэж харна: зөвхөн нийтэлсэн хавтсууд. Засах бол багшийн самбарын «Видео» хэсэгт орно.' : 'Үзээд, доорх бодлогоор шалгаарай.'}</p>
+          <p className="text-sm text-neutral-400">{session.admin ? 'Сурагчид зөвхөн нийтэлсэн хавтсыг харна.' : 'Үзээд доорх бодлогыг нь бодоорой.'}</p>
         </div>
       </header>
       {!folders ? (
@@ -138,7 +138,7 @@ export default function Videos() {
               </ul>
             </section>
           )}
-          {!folders.length && !lessonVideos.length && <p className="rounded-2xl bg-neutral-900 p-6 text-center text-neutral-400">Багш одоогоор видео нийтлээгүй байна.</p>}
+          {!folders.length && !lessonVideos.length && <p className="rounded-2xl bg-neutral-900 p-6 text-center text-neutral-400">Одоогоор видео алга.</p>}
         </>
       )}
     </div>
@@ -149,7 +149,7 @@ function FolderVideos({fid, vid, uid, watched}: {fid: string; vid: string; uid: 
   const videos = useVideos(fid);
   if (!videos) return <Loading small />;
   const v = vid ? videos.find((x) => x.id === vid) : null;
-  if (vid && !v) return <p className="rounded-2xl bg-neutral-900 p-6 text-center text-sm text-neutral-400">Энэ видео устгагдсан байна.</p>;
+  if (vid && !v) return <p className="rounded-2xl bg-neutral-900 p-6 text-center text-sm text-neutral-400">Энэ видео устсан байна.</p>;
   if (v) return <OneVideo v={v} uid={uid} seen={!!watched[v.id]} />;
   if (!videos.length) return <p className="rounded-2xl bg-neutral-900 p-6 text-center text-sm text-neutral-400">Энэ хавтсанд видео алга.</p>;
   const seen = videos.filter((x) => watched[x.id]).length;
@@ -236,7 +236,7 @@ function OneVideo({v, uid, seen}: {v: Video; uid: string | null; seen: boolean})
       {stopped > 0 && !fromStart && now < 0 && (
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-neutral-900 px-3 py-2 text-sm text-neutral-300" data-video-resume>
           <span>
-            Өмнө <b className="tabular-nums">{timeLabel(stopped)}</b> хүртэл үзсэн. Тоглуулахад тэндээс үргэлжилнэ.
+            Өмнө <b className="tabular-nums">{timeLabel(stopped)}</b> хүртэл үзсэн. Тэндээс үргэлжилнэ.
           </span>
           <button type="button" onClick={() => setFromStart(true)} className="font-semibold text-blue-400 hover:underline">
             Эхнээс нь үзэх
@@ -301,7 +301,7 @@ function OneVideo({v, uid, seen}: {v: Video; uid: string | null; seen: boolean})
       {v.problems.length > 0 && (
         <section className="space-y-3 border-t border-neutral-800 pt-4" aria-label="Ойлгосноо шалгах">
           <h3 className="font-semibold">Ойлгосноо шалгах</h3>
-          {!uid && <p className="text-xs text-neutral-500">Сурагч энд хариулаад шууд зөв, буруугаа харна.</p>}
+          {!uid && <p className="text-xs text-neutral-500">Сурагч энд хариулна.</p>}
           <ol className="space-y-3">
             {v.problems.map((p, i) => (
               <SolveCard key={p.id} p={p} num={i + 1} uid={uid} answer={answers?.[p.id]} send={(a) => answerVideo(uid!, v, p.id, a)} readKey={() => videoKey(v, p.id)} />

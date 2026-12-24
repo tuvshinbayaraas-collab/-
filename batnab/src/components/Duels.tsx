@@ -62,7 +62,7 @@ export default function DuelSection() {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Swords size={22} className="shrink-0 text-neutral-400" aria-hidden />
         <div className="min-w-[min(8rem,100%)] flex-1">
-          <h2 className="type-section leading-tight">Тулаан</h2>
+          <h2 className="type-section leading-tight">Duel</h2>
           {duels === null ? (
             <p className="mt-0.5 text-sm">
               <Pulse className="h-4 w-40 max-w-full" />
@@ -72,7 +72,7 @@ export default function DuelSection() {
               <b className="text-green-300">{t.win}</b> ялалт · <b className="text-red-300">{t.lose}</b> ялагдал · <b className="text-neutral-100">{t.draw}</b> тэнцээ
             </p>
           ) : (
-            <p className="text-sm text-neutral-300">Ангийнхантайгаа ижил бодлогоор өрсөл</p>
+            <p className="text-sm text-neutral-300">Ангийнхантайгаа ижил бодлогоор өрсөлдөнө</p>
           )}
         </div>
         <button type="button" onClick={() => setPicking(true)} className="btn btn-quiet shrink-0" data-duel-new>
@@ -88,7 +88,7 @@ export default function DuelSection() {
       </ul>
       <ul ref={rowList} className={going.length ? `divide-y divide-neutral-800 ${invites.length ? '' : 'mt-2 border-t border-neutral-800'}` : ''}>
         {going.map(({d, st}) => (
-          <Row key={d.id} d={d} me={uid} st={st} rival={name(rivalOf(d, uid))} note={st.canPlay ? 'Таны ээлж' : d.p[rivalOf(d, uid)] ? 'Тоглож байна' : 'Хүлээж байна'} hot={st.canPlay} />
+          <Row key={d.id} d={d} me={uid} st={st} rival={name(rivalOf(d, uid))} note={st.canPlay ? 'Чиний ээлж' : d.p[rivalOf(d, uid)] ? 'Тоглож байна' : 'Хүлээж байна'} hot={st.canPlay} />
         ))}
       </ul>
       {over.length > 0 && (
@@ -162,7 +162,7 @@ function Row({d, me, st, rival, note, hot, tone}: {d: Duel; me: string; st: Duel
           <span className="sr-only"> · {game.title}</span>
         </span>
         {(st.played || theirs) && st.outcome !== 'off' && (
-          <span className="shrink-0 font-semibold tabular-nums" aria-label={`Та ${st.played ? st.mine : 'тоглоогүй'}, ${rival ?? 'ангийн сурагч'} ${theirs ? st.theirs : 'тоглоогүй'}`}>
+          <span className="shrink-0 font-semibold tabular-nums" aria-label={`Чи ${st.played ? st.mine : 'тоглоогүй'}, ${rival ?? 'ангийн сурагч'} ${theirs ? st.theirs : 'тоглоогүй'}`}>
             {st.played ? st.mine : '–'} : {theirs ? st.theirs : '–'}
           </span>
         )}
@@ -174,10 +174,11 @@ function Row({d, me, st, rival, note, hot, tone}: {d: Duel; me: string; st: Duel
 }
 
 /**
- * Picking a classmate and a game, then the duel's page (where the challenger can play first). With nobody chosen «Invite» looks
+ * Picking a classmate and a game, then the duel's page (where the challenger can play first). `only`: the classmate is `to`, picked
+ * already (their profile), so only a game is. With nobody chosen «Invite» looks
  * quiet (not greyed out) and, pressed, says what is missing; it is disabled only while the invitation is on its way.
  */
-export function ChallengeSheet({me, roster, onClose, game: first, to}: {me: string; roster: Record<string, string> | null; onClose: () => void; game?: GameId; to?: string}) {
+export function ChallengeSheet({me, roster, onClose, game: first, to, only}: {me: string; roster: Record<string, string> | null; onClose: () => void; game?: GameId; to?: string; only?: boolean}) {
   const [who, setWho] = useState<string | null>(to ?? null);
   const [g, setG] = useState<GameId>(first ?? 'sprint');
   const [q, setQ] = useState('');
@@ -188,7 +189,7 @@ export function ChallengeSheet({me, roster, onClose, game: first, to}: {me: stri
     .filter(([u]) => u !== me)
     .sort((a, b) => a[1].localeCompare(b[1], 'mn'));
   const shown = list.filter(([, n]) => nameHas(q, n));
-  const missing = roster === null ? 'Ангийн жагсаалт ачаалж байна.' : !list.length ? 'Урих сурагч алга.' : 'Хэнийг урихаа сонгоно уу.';
+  const missing = roster === null ? 'Ангийн жагсаалт ачаалж байна.' : !list.length ? 'Урих хүн алга.' : 'Хэнийг урихаа сонгоорой.';
   const go = () => {
     if (busy) return;
     if (!who) return setNeed(true);
@@ -197,13 +198,13 @@ export function ChallengeSheet({me, roster, onClose, game: first, to}: {me: stri
     challenge(who, g).then(
       (did) => navigate(`/games/duel/${did}`),
       () => {
-        setErr('Урьж чадсангүй. Хагас минут хүлээгээд дахин оролдоно уу.');
+        setErr('Урьж чадсангүй. Хагас минутын дараа дахин оролдоорой.');
         setBusy(false);
       },
     );
   };
   return (
-    <Sheet title="Тулаанд урих" onClose={onClose}>
+    <Sheet title={only && to ? `Duel: ${nameIn(roster)(to)}` : 'Duel-д урих'} onClose={onClose}>
       <p className="text-sm font-medium text-neutral-300" id="duel-game">
         Тоглоом
       </p>
@@ -223,19 +224,21 @@ export function ChallengeSheet({me, roster, onClose, game: first, to}: {me: stri
           </button>
         ))}
       </div>
-      <p className="mt-4 text-sm font-medium text-neutral-300" id="duel-who">
-        Хэнийг
-      </p>
-      {list.length > 8 && (
+      {!only && (
+        <p className="mt-4 text-sm font-medium text-neutral-300" id="duel-who">
+          Хэнийг
+        </p>
+      )}
+      {!only && list.length > 8 && (
         <label className="mt-2 flex items-center gap-2 rounded-xl bg-neutral-800/70 px-3">
           <Search size={15} className="shrink-0 text-neutral-500" aria-hidden />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Нэрээр хайх" aria-label="Нэрээр хайх" className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none" />
         </label>
       )}
-      {roster === null ? (
+      {only ? null : roster === null ? (
         <p className="mt-2 text-sm text-neutral-400">Ачаалж байна…</p>
       ) : !list.length ? (
-        <p className="mt-2 text-sm text-neutral-400">Ангид тань өөр сурагч бүртгэгдээгүй байна.</p>
+        <p className="mt-2 text-sm text-neutral-400">Ангид чинь өөр сурагч алга.</p>
       ) : (
         <div className="mt-2 max-h-64 space-y-1 overflow-y-auto" role="radiogroup" aria-labelledby="duel-who">
           {shown.map(([u, n]) => (

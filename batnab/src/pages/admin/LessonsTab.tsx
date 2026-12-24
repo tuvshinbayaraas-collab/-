@@ -209,7 +209,7 @@ function LessonList({list, data, done}: {list: LessonInfo[]; data: AdminData; do
         <h2 className="flex items-center gap-2 font-semibold">
           <Footprints size={18} className="text-teal-300" /> Алхамт хичээл
         </h2>
-        <p className="mt-1 text-sm text-neutral-400">Хичээл бүр 8–12 жижиг алхамтай. Сурагч алхам бүрт хариулаад яагаад гэдгийг нь шууд харна. Нийтэлсэн хичээлийг сурагчид цэсний «Алхамт хичээл»-ээс үзнэ.</p>
+        <p className="mt-1 text-sm text-neutral-400">Хичээл бүр 8–12 жижиг алхамтай. Нийтэлсэн нь «Алхамт хичээл»-д гарна.</p>
       </div>
       {list.length > 0 && (
         <ul className="space-y-2">
@@ -249,7 +249,7 @@ function LessonList({list, data, done}: {list: LessonInfo[]; data: AdminData; do
           })}
         </ul>
       )}
-      {!list.length && <p className="text-sm text-neutral-400">Одоогоор хичээл алга. Жишээ нь «Шугаман функцийн график» гэж нэмээд үзээрэй.</p>}
+      {!list.length && <p className="text-sm text-neutral-400">Хичээл алга. Жишээ нь «Шугаман функцийн график» гэж нэмнэ.</p>}
       {name === null ? (
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => setName('')} className={pill} data-lesson-add>
@@ -305,7 +305,7 @@ function BuddyLearns() {
       </summary>
       {open && (
       <div className="space-y-4 px-4 pb-4">
-        <p className="text-sm text-neutral-400">Бодоо хэлсэн үг бүрийнхээ дараа юу болсныг сурагчдын бүлэг тус бүрээр тоолно. Тусалсан үг, сэтгэл хөдлөлөө тэр бүлэгт илүү олон хэлнэ, шинэ үгээ ч бас үе үе хэлж үзнэ. Хэн гэдгийг хадгалахгүй, зөвхөн тоо. Сэтгэл хөдлөлөө үгээр хэлэхгүй, царай, хөдөлгөөн, дараагийн хариултаараа харуулна.</p>
+        <p className="text-sm text-neutral-400">Бодоо аль үг нь тусалсныг бүлэг бүрээр тоолж, тусалсныг нь олон хэлнэ. Хэн гэдгийг хадгалахгүй.</p>
         {!all ? (
           <Loading small />
         ) : (
@@ -318,7 +318,7 @@ function BuddyLearns() {
               ))}
             </div>
             {kinds.length === 0 ? (
-              <p className="text-sm text-neutral-400">Энэ бүлгийн сурагчидтай Бодоо одоохондоо ярьж амжаагүй байна.</p>
+              <p className="text-sm text-neutral-400">Энэ бүлэгтэй Бодоо ярьж амжаагүй байна.</p>
             ) : (
               kinds.map(({kind, test, lines}) => (
                 <div key={kind} className="space-y-1.5" data-buddy-kind={kind}>
@@ -516,7 +516,7 @@ function Editor({info, data, done}: {info: LessonInfo; data: AdminData; done: Re
       </div>
 
       <h3 className="text-lg font-semibold">Алхмууд ({draft.steps.length})</h3>
-      {!draft.steps.length && <p className="text-sm text-neutral-400">Алхам алга. Доороос нэмнэ үү. Эхлээд бага зэрэг уншуулаад, дараа нь асуулт тавьбал сайн.</p>}
+      {!draft.steps.length && <p className="text-sm text-neutral-400">Алхам алга. Эхлээд бага зэрэг уншуулаад дараа нь асуулт тавьбал сайн.</p>}
       <ol className="space-y-3">
         {draft.steps.map((s, i) => (
           <StepCard
@@ -574,7 +574,7 @@ function Progress({stats, names, lid, n, onError}: {stats: ReturnType<typeof sta
     <section className="space-y-2 rounded-2xl bg-neutral-900 p-4" data-lesson-progress>
       <h3 className="font-semibold">Сурагчдын явц</h3>
       <p className="text-sm text-neutral-400">
-        {stats.started} эхэлсэн, {stats.finished} дуусгасан. Алхам бүрийн дээр эхний оролдлогоор хэдэн хувь нь алдсаныг харуулна.
+        {stats.started} эхэлсэн, {stats.finished} дуусгасан. Хувь нь эхний оролдлогоор алдсан хүн.
       </p>
       <ul className="divide-y divide-neutral-800">
         {stats.rows
@@ -681,7 +681,7 @@ function ChoicesEditor({step, onChange}: {step: DraftStep; onChange: (c: NonNull
   return (
     <fieldset className="space-y-3 text-sm">
       <legend className="mb-1 font-medium">Сонголтууд</legend>
-      <p className="text-xs text-neutral-400">Зөвийг нь тэмдэглэнэ. Буруу сонголт бүрт сурагч яагаад андуурсныг бичвэл тэр шууд харна.</p>
+      <p className="text-xs text-neutral-400">Зөвийг нь тэмдэглэнэ. Буруу сонголтод яагаад буруу болохыг нь бичвэл сурагч шууд харна.</p>
       {choices.map((c, i) => (
         <div key={i} className={`space-y-2 rounded-xl p-3 ${c.ok ? 'bg-green-500/10' : 'bg-neutral-950/60'}`} data-choice-edit={i}>
           <div className="flex items-center gap-2">

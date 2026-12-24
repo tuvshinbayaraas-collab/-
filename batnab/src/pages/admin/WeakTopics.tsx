@@ -108,7 +108,7 @@ export default function WeakTopics({data}: {data: AdminData}) {
           Бүх {scores.length} сэдэв <ChevronDown size={16} className={`transition-transform ${all ? 'rotate-180' : ''}`} aria-hidden />
         </button>
       )}
-      <p className="mt-1.5 text-xs text-neutral-500">Сурагч бүрийн эхний хариултаар. «Анхаарах» гэдэг нь тэр сэдэвт хагасаас бага нь зөв бодсон гэсэн үг.</p>
+      <p className="mt-1.5 text-xs text-neutral-500">Эхний хариултаар. «Анхаарах» нь хагасаас доош зөв бодсон сэдэв.</p>
     </section>
   );
 }

@@ -52,19 +52,19 @@ const GRID = 'repeating-linear-gradient(0deg, rgba(255,255,255,0.08) 0 1px, tran
 const STRIPES = 'repeating-linear-gradient(135deg, rgba(255,255,255,0.07) 0 10px, transparent 10px 20px)';
 
 export const BANNERS: Banner[] = [
-  {id: 'dusk', name: 'Үдэш', bg: `${MOUNTAINS}, linear-gradient(135deg, #1e3a8a, #7c3aed)`},
-  {id: 'sea', name: 'Далай', bg: `${WAVES}, linear-gradient(135deg, #0e7490, #1d4ed8)`},
-  {id: 'forest', name: 'Ой', bg: `${TREES}, linear-gradient(135deg, #065f46, #65a30d)`},
-  {id: 'sunset', name: 'Нар жаргах', bg: `${SUN}, linear-gradient(180deg, #be185d, #f59e0b)`},
-  {id: 'night', name: 'Шөнө', bg: `${MOON}, linear-gradient(135deg, #0b1023, #312e81)`},
-  {id: 'notebook', name: 'Дэвтэр', bg: `${GRID}, linear-gradient(135deg, #1e293b, #334155)`},
-  {id: 'flame', name: 'Галт', fx: 'drift', bg: `${EMBERS}, radial-gradient(circle at 80% 120%, #facc15 0, transparent 45%), linear-gradient(135deg, #7f1d1d, #ea580c)`, earn: {badge: 'streak7', hint: '7 өдөр дараалан өдрийн дасгал хийх'}},
-  {id: 'formulas', name: 'Томьёо', fx: 'drift', bg: `${SYMBOLS}, linear-gradient(135deg, #312e81, #0f766e)`, earn: {badge: 'perfect', hint: 'Тестэд бүх бодлогыг зөв бодох'}},
-  {id: 'aurora', name: 'Туяа', fx: 'glow', bg: 'radial-gradient(ellipse at 20% 0%, #22d3ee 0, transparent 55%), radial-gradient(ellipse at 80% 100%, #a855f7 0, transparent 60%), linear-gradient(135deg, #064e3b, #1e1b4b)', earn: {badge: 'topics5', hint: '5 сэдвийг бүрэн бодох'}},
-  {id: 'gold', name: 'Алтан', fx: 'shine', bg: 'linear-gradient(115deg, transparent 40%, rgba(255,255,255,0.4) 50%, transparent 60%) 160% 0 / 220% 100% no-repeat, linear-gradient(135deg, #92400e, #f59e0b, #fde68a)', earn: {badge: 'medal', hint: 'Тест эсвэл тоглоомоос медаль авах'}},
-  {id: 'stars', name: 'Од эрхэс', fx: 'drift', bg: `${STARS}, radial-gradient(ellipse at 70% 30%, #4c1d95 0, transparent 60%), linear-gradient(135deg, #020617, #1e1b4b)`, earn: {badge: 'streak30', hint: '30 өдөр дараалан өдрийн дасгал хийх'}},
-  {id: 'winter', name: 'Өвлийн шөнө', fx: 'drift', bg: `${SNOW}, ${WINTER}, linear-gradient(180deg, #0a1330, #1d3a7c 62%, #5b7fc0)`, earn: {badge: 'w26s3', season: true, hint: 'Өвлийн аянд 75 оноо цуглуулах'}},
-  {id: 'lead', name: 'Ангийн дарга', bg: `${STRIPES}, linear-gradient(135deg, #134e4a, #0d9488)`, earn: {lead: true, hint: 'Багш таныг ангийн дарга болгоход'}},
+  {id: 'dusk', name: 'Dusk', bg: `${MOUNTAINS}, linear-gradient(135deg, #1e3a8a, #7c3aed)`},
+  {id: 'sea', name: 'Ocean', bg: `${WAVES}, linear-gradient(135deg, #0e7490, #1d4ed8)`},
+  {id: 'forest', name: 'Forest', bg: `${TREES}, linear-gradient(135deg, #065f46, #65a30d)`},
+  {id: 'sunset', name: 'Sunset', bg: `${SUN}, linear-gradient(180deg, #be185d, #f59e0b)`},
+  {id: 'night', name: 'Night', bg: `${MOON}, linear-gradient(135deg, #0b1023, #312e81)`},
+  {id: 'notebook', name: 'Notebook', bg: `${GRID}, linear-gradient(135deg, #1e293b, #334155)`},
+  {id: 'flame', name: 'Flame', fx: 'drift', bg: `${EMBERS}, radial-gradient(circle at 80% 120%, #facc15 0, transparent 45%), linear-gradient(135deg, #7f1d1d, #ea580c)`, earn: {badge: 'streak7', hint: '7 өдөр дараалан өдрийн дасгал хийх'}},
+  {id: 'formulas', name: 'Formula', fx: 'drift', bg: `${SYMBOLS}, linear-gradient(135deg, #312e81, #0f766e)`, earn: {badge: 'perfect', hint: 'Тестэд бүх бодлогыг зөв бодох'}},
+  {id: 'aurora', name: 'Aurora', fx: 'glow', bg: 'radial-gradient(ellipse at 20% 0%, #22d3ee 0, transparent 55%), radial-gradient(ellipse at 80% 100%, #a855f7 0, transparent 60%), linear-gradient(135deg, #064e3b, #1e1b4b)', earn: {badge: 'topics5', hint: '5 сэдвийг бүрэн бодох'}},
+  {id: 'gold', name: 'Gold', fx: 'shine', bg: 'linear-gradient(115deg, transparent 40%, rgba(255,255,255,0.4) 50%, transparent 60%) 160% 0 / 220% 100% no-repeat, linear-gradient(135deg, #92400e, #f59e0b, #fde68a)', earn: {badge: 'medal', hint: 'Тест эсвэл тоглоомоос медаль авах'}},
+  {id: 'stars', name: 'Starlight', fx: 'drift', bg: `${STARS}, radial-gradient(ellipse at 70% 30%, #4c1d95 0, transparent 60%), linear-gradient(135deg, #020617, #1e1b4b)`, earn: {badge: 'streak30', hint: '30 өдөр дараалан өдрийн дасгал хийх'}},
+  {id: 'winter', name: 'Winter Night', fx: 'drift', bg: `${SNOW}, ${WINTER}, linear-gradient(180deg, #0a1330, #1d3a7c 62%, #5b7fc0)`, earn: {badge: 'w26s3', season: true, hint: 'Winter Pass-д 75 оноо цуглуулах'}},
+  {id: 'lead', name: 'Ангийн дарга', bg: `${STRIPES}, linear-gradient(135deg, #134e4a, #0d9488)`, earn: {lead: true, hint: 'Ангийн дарга болоход'}},
 ];
 
 /** A CSS background's layers, split at the commas between them (not those inside a gradient or a picture). */

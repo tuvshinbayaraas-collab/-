@@ -138,7 +138,7 @@ export default function Keys({data, initial}: {data: AdminData; initial?: string
           </span>
         </div>
         <ol className="mt-2 list-decimal space-y-0.5 pl-5 text-sm text-neutral-400">
-          <li>Бодлого бүрийн зөв үсгийг дарна. Дахин дарвал арилна.</li>
+          <li>Зөв үсгийг дарна. Дахин дарвал арилна.</li>
           <li>
             Бодлого нь ямар байсныг <Eye size={14} className="inline" /> дээр дарж харж болно.
           </li>
@@ -194,7 +194,7 @@ export default function Keys({data, initial}: {data: AdminData; initial?: string
           <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-2">
             {changedElsewhere && (
               <p role="alert" className="w-full text-sm text-neutral-300">
-                <span className="font-semibold text-amber-200">Энэ хооронд түлхүүрийг өөр таб, утас эсвэл компьютерээс өөрчилж хадгалжээ.</span> Хадгалбал тэнд хийснийг солино.
+                <span className="font-semibold text-amber-200">Түлхүүрийг өөр төхөөрөмжөөс өөрчилсөн байна.</span> Хадгалбал тэнд хийснийг солино.
               </p>
             )}
             <p className="min-w-0 flex-1 text-sm">

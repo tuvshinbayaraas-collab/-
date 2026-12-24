@@ -143,9 +143,9 @@ function Details({g, uid, name, onClose}: {g: Goal; uid: string; name?: string; 
   return (
     <Sheet title="Ангийн зорилго" sub={`${name ? `${name} · ` : ''}${weekLabel(g.first)} · ${untilReset()} үлдсэн`} onClose={onClose}>
       <p className="text-sm text-neutral-300">
-        Өдрийн дасгалаа дуусгасан өдөр бүр ангидаа 1 өдөр нэмнэ. Анги {g.n} сурагчтай тул хүрэл {b}, мөнгө {s}, алт {au} өдөр. Долоо хоног Баасан гарагийн 24:00-д дуусна.
+        Дасгалаа хийсэн өдөр бүр ангидаа 1 өдөр нэмнэ. Анги {g.n} сурагчтай тул хүрэл {b}, мөнгө {s}, алт {au} өдөр. Долоо хоног Баасан гарагийн шөнө дуусна.
       </p>
-      <p className="mt-2 text-sm text-neutral-400">{g.today.length ? `Өнөөдөр хийсэн: ${todayNames(g, uid)}.` : 'Өнөөдөр хараахан хэн ч хийгээгүй.'}</p>
+      <p className="mt-2 text-sm text-neutral-400">{g.today.length ? `Өнөөдөр хийсэн: ${todayNames(g, uid)}.` : 'Өнөөдөр хэн ч хийгээгүй байна.'}</p>
       <h3 className="mt-5 text-sm font-semibold">Энэ долоо хоногт нэмсэн</h3>
       {by.length ? (
         <ul className="mt-1 divide-y divide-neutral-800" data-class-goal-list>
@@ -157,9 +157,9 @@ function Details({g, uid, name, onClose}: {g: Goal; uid: string; name?: string; 
           ))}
         </ul>
       ) : (
-        <p className="mt-1 text-sm text-neutral-400">Хараахан хэн ч нэмээгүй.</p>
+        <p className="mt-1 text-sm text-neutral-400">Одоогоор хэн ч нэмээгүй.</p>
       )}
-      {missing > 0 && by.length > 0 && <p className="mt-2 text-sm text-neutral-400">{missing} хүн хараахан нэмээгүй.</p>}
+      {missing > 0 && by.length > 0 && <p className="mt-2 text-sm text-neutral-400">{missing} хүн нэмээгүй байна.</p>}
       {past.length > 0 && (
         <>
           <h3 className="mt-5 text-sm font-semibold">Өмнөх долоо хоногууд</h3>

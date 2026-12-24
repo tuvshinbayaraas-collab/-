@@ -191,7 +191,7 @@ export function OneTaskReport({data, picked, name, id}: {data: AdminData; picked
   if (!task || !a)
     return (
       <p className="text-neutral-400" data-one-task>
-        {picked ? `${name} ангид энэ даалгаврыг өгөөгүй байна.` : 'Энэ даалгавар алга. Устгасан, эсвэл хугацаа нь дуусаад удсан байна.'}
+        {picked ? `${name} ангид энэ даалгаврыг өгөөгүй байна.` : 'Энэ даалгавар алга. Устгасан эсвэл хугацаа нь өнгөрсөн.'}
       </p>
     );
   const {rows} = task;

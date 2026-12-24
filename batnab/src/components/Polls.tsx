@@ -134,8 +134,8 @@ function PollCard({poll, uid}: {poll: Poll; uid: string}) {
               value={written}
               onChange={(e) => setText(clip(e.target.value, 500))}
               rows={2}
-              placeholder={poll.options.length ? 'Санаагаа бичиж болно' : 'Хариултаа бичнэ үү'}
-              aria-label="Таны санаа"
+              placeholder={poll.options.length ? 'Санаагаа бичиж болно' : 'Хариултаа бичээрэй'}
+              aria-label="Миний санаа"
               className="w-full resize-y rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm outline-none focus:border-blue-400"
             />
           )}
@@ -151,7 +151,7 @@ function PollCard({poll, uid}: {poll: Poll; uid: string}) {
             ) : (
               <DeclineButton busy={busy} onClick={() => void run(() => decline(poll.id)).then((ok) => ok && setJustDeclined(true))} />
             )}
-            <span className="text-xs text-neutral-500">Таны хариуг зөвхөн багш харна.</span>
+            <span className="text-xs text-neutral-500">Хариуг чинь зөвхөн багш харна.</span>
           </div>
         </div>
       )}
@@ -160,7 +160,7 @@ function PollCard({poll, uid}: {poll: Poll; uid: string}) {
 }
 
 /**
- * One option to tick: its text (and `under` it, e.g. «Таны санаа») takes the room; `end` (a count) stays narrow at the
+ * One option to tick: its text (and `under` it, e.g. «Миний санаа») takes the room; `end` (a count) stays narrow at the
  * right. Words wrap whole (a long one breaks only if it doesn't fit a line), so large text never stands a letter a line.
  */
 function Choice({text, on, multi, onClick, disabled, under, end}: {text: string; on: boolean; multi: boolean; onClick: () => void; disabled?: boolean; under?: ReactNode; end?: ReactNode}) {
@@ -257,7 +257,7 @@ function IdeasCard({poll, uid}: {poll: Poll; uid: string}) {
                 multi
                 onClick={() => toggle(e)}
                 disabled={busy}
-                under={own && <span className="mt-1 block w-fit rounded-full bg-neutral-800 px-2 py-0.5 text-xs text-neutral-200">Таны санаа</span>}
+                under={own && <span className="mt-1 block w-fit rounded-full bg-neutral-800 px-2 py-0.5 text-xs text-neutral-200">Миний санаа</span>}
                 end={
                   <span className="flex shrink-0 flex-col items-end gap-0.5 tabular-nums">
                     <span className="text-neutral-200">{e.count}</span>
@@ -270,7 +270,7 @@ function IdeasCard({poll, uid}: {poll: Poll; uid: string}) {
                 }
               />
               {own && (
-                <button type="button" disabled={busy} onClick={() => confirm('Энэ санаагаа устгах уу? Түүнд өгсөн саналууд устна.') && run(() => deleteIdea(poll.id, e.idea!.iid))} aria-label="Санаагаа устгах" className="hit shrink-0 rounded-lg p-1 text-neutral-500 hover:bg-neutral-800 hover:text-red-400">
+                <button type="button" disabled={busy} onClick={() => confirm('Энэ санаагаа устгах уу? Саналууд нь хамт устна.') && run(() => deleteIdea(poll.id, e.idea!.iid))} aria-label="Санаагаа устгах" className="hit shrink-0 rounded-lg p-1 text-neutral-500 hover:bg-neutral-800 hover:text-red-400">
                   <X size={15} />
                 </button>
               )}
@@ -291,7 +291,7 @@ function IdeasCard({poll, uid}: {poll: Poll; uid: string}) {
           </button>
         </form>
       ) : (
-        <p className="mt-2 text-xs text-neutral-500">Та {IDEAS_EACH} санаа нэмсэн. Шинийг нэмэхийн тулд нэгийг нь устгана уу.</p>
+        <p className="mt-2 text-xs text-neutral-500">{IDEAS_EACH} санаа нэмсэн. Шинийг нэмэх бол нэгийг нь устгаарай.</p>
       )}
       {poll.comment && (
         <div className="mt-2 space-y-1.5">
@@ -305,7 +305,7 @@ function IdeasCard({poll, uid}: {poll: Poll; uid: string}) {
       )}
       {error && <p className="mt-1.5 text-sm text-red-400">{error}</p>}
       <p className="mt-2 text-xs text-neutral-500">
-        {voters ? `${voters} хүн санал өгсөн. ` : ''}Саналын тоог бүгд харна. Хэн юу нэмж, юу сонгосныг зөвхөн багш харна.
+        {voters ? `${voters} хүн санал өгсөн. ` : ''}Хэн юу сонгосныг зөвхөн багш харна.
       </p>
       {!answered && (
         <div className="mt-1 flex justify-end">

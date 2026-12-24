@@ -62,7 +62,7 @@ export default function HelpLadder({hint, steps, help, setHelp, onRetry, last}: 
           <RotateCcw size={15} /> Дахин оролдох
         </button>
       </div>
-      {help === 0 && <p className="text-xs text-neutral-500">Эхлээд сануулгыг хараад өөрөө дахин оролдоорой. Дахин оролдлого дүнд орохгүй.</p>}
+      {help === 0 && <p className="text-xs text-neutral-500">Сануулгыг хараад дахин оролдоорой. Дүнд орохгүй.</p>}
     </div>
   );
 }

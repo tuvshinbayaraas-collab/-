@@ -16,6 +16,7 @@ export function ProfileCard({
   banner,
   theme,
   effect,
+  count,
   className = '',
   children,
   as: Tag = 'section',
@@ -23,6 +24,8 @@ export function ProfileCard({
   banner?: ReactNode;
   theme?: string | null;
   effect?: string | null;
+  /** How many bits of the effect: fewer on a small card, so its words stay clear. */
+  count?: number;
   className?: string;
   children: ReactNode;
   as?: 'section' | 'div';
@@ -31,7 +34,7 @@ export function ProfileCard({
   return (
     <Tag className={`relative overflow-hidden ${t ? 'profile-theme' : 'bg-neutral-900'} ${className}`} style={themeVars(theme)} data-profile-theme={t?.id ?? ''}>
       {banner}
-      <ProfileEffect id={effect} />
+      <ProfileEffect id={effect} count={count} />
       {children}
     </Tag>
   );

@@ -43,7 +43,7 @@ export function sectionsFor(on: Turned): Section[] {
         {href: '/lessons', label: 'Алхамт хичээл', short: 'Хичээл', icon: Footprints},
         {href: '/videos', label: 'Видео хичээл', short: 'Видео', icon: PlayCircle},
         ...(on.learn ? [{href: '/learn', label: 'Сурах', icon: BookOpenCheck}] : []),
-        {href: '/live', label: 'Шууд тэмцээн', icon: Zap},
+        {href: '/live', label: 'Live тэмцээн', icon: Zap},
         {href: '/results', label: 'Миний дүн', icon: ListChecks},
       ],
     },

@@ -126,7 +126,7 @@ function useStudentNotes(uid: string | undefined, classId: string | undefined, o
   for (const a of assignments.filter((x) => assignmentFor(x, topics, classId))) {
     const n = nudges?.[a.id];
     if (!n || now > a.due || assignmentState(a, topics, progress, results ?? [], history).done) continue;
-    notes.push({id: `nu:${a.id}:${n.at}`, kind: 'due', at: n.at, text: `Ангийн дарга ${n.name} танд сануулж байна: ${assignmentTitle(a, topics)} · ${dayLabel(a.due)} ${clock(a.due)} хүртэл`, href: a.kind === 'topic' ? `/topics/${a.ref}` : `/test/${a.ref}`});
+    notes.push({id: `nu:${a.id}:${n.at}`, kind: 'due', at: n.at, text: `Ангийн дарга ${n.name} сануулж байна: ${assignmentTitle(a, topics)} · ${dayLabel(a.due)} ${clock(a.due)} хүртэл`, href: a.kind === 'topic' ? `/topics/${a.ref}` : `/test/${a.ref}`});
   }
   for (const n of classNotes ?? []) if (n.by !== uid && n.at > now - NOTE_DAYS * DAY) notes.push({id: `cn:${n.nid}:${n.at}`, kind: 'news', at: n.at, text: `Ангийн дарга ${n.name}: ${n.text}`, href: '/'});
   for (const h of waitingHelp(helpQueue, uid, now)) notes.push({id: `hq:${h.qid}`, kind: 'question', at: h.at, text: `${h.name || 'Ангийн сурагч'} асуулт асуулаа: ${h.label}`, href: '/lead?tab=help'});
@@ -153,8 +153,8 @@ function useStudentNotes(uid: string | undefined, classId: string | undefined, o
       });
     }
   }
-  for (const q of questions) if (q.reply) notes.push({id: `r:${q.id}`, kind: 'reply', at: q.reply.at, text: `Багш асуултад тань хариуллаа: ${q.ctx.label}`, href: '/questions'});
-  for (const q of questions) if (q.peer) notes.push({id: `pa:${q.id}`, kind: 'reply', at: q.peer.at, text: `Ангийн дарга ${q.peer.name} асуултад тань тайлбар бичлээ: ${q.ctx.label}`, href: '/questions'});
+  for (const q of questions) if (q.reply) notes.push({id: `r:${q.id}`, kind: 'reply', at: q.reply.at, text: `Багш асуултад чинь хариуллаа: ${q.ctx.label}`, href: '/questions'});
+  for (const q of questions) if (q.peer) notes.push({id: `pa:${q.id}`, kind: 'reply', at: q.peer.at, text: `Ангийн дарга ${q.peer.name} асуултад чинь тайлбар бичлээ: ${q.ctx.label}`, href: '/questions'});
   // A special frame or banner just opened to them (lib/cosmetics): those opened together, in one line; for two weeks.
   const groups: {at: number; keys: string[]}[] = [];
   for (const [k, at] of Object.entries(unlocked ?? {})
@@ -187,7 +187,7 @@ function useStudentNotes(uid: string | undefined, classId: string | undefined, o
     });
   for (const d of games ? (duels ?? []) : []) for (const n of duelNotes(d, uid, (u) => roster?.[u] ?? 'Ангийн сурагч', now)) notes.push({...n, kind: 'duel'});
   if (liveOn(live, now) && forClass(live.classes, classId))
-    notes.push({id: `l:${live.startedAt}`, kind: 'live', at: live.startedAt, text: `Шууд тэмцээн эхэллээ: ${live.title}`, href: '/live'});
+    notes.push({id: `l:${live.startedAt}`, kind: 'live', at: live.startedAt, text: `Live тэмцээн эхэллээ: ${live.title}`, href: '/live'});
   return notes.filter((n) => n.at > now - KEEP && n.at <= now + 60_000).sort((a, b) => b.at - a.at);
 }
 

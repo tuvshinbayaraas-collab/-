@@ -72,7 +72,7 @@ function ProblemList({problems, subs}: {problems: CodeProblem[]; subs: Record<st
           <Code2 size={18} className="text-sky-300" /> C++ бодлого
         </h2>
         <p className="mt-1 text-sm text-neutral-400">
-          Бодлогын нөхцөл, тестээ оруулаад нийтэлнэ. Сурагч «C++ › Бодлого» хэсэгт код бичиж «Илгээх» дарахад бүх тестээр шалгаж, давсан тестийн тоог энд харуулна. Код бичих, 11 хичээл нь бүгдэд нээлттэй.
+          Нөхцөл, тестээ оруулаад нийтэлнэ. Сурагч «C++ › Бодлого» хэсэгт бодно, хэдэн тест давсан нь энд гарна.
         </p>
       </section>
       <form
@@ -159,7 +159,7 @@ function ProblemEditor({p, subs, data}: {p: CodeProblem; subs: Record<string, Re
         {p.published ? <Eye size={18} className="text-green-300" /> : <EyeOff size={18} className="text-neutral-400" />}
         <p className="min-w-0 flex-1 text-sm">
           {p.published ? <span className="font-semibold text-green-200">Нийтэлсэн. Сурагчид бодож байна.</span> : <span className="text-neutral-300">Нийтлээгүй. Зөвхөн та харна.</span>}
-          {!tests.length && <span className="block text-amber-200">Тест алга: сурагч илгээж чадахгүй. Доор тест нэмнэ үү.</span>}
+          {!tests.length && <span className="block text-amber-200">Тест алга, сурагч илгээж чадахгүй.</span>}
         </p>
         <button
           type="button"
@@ -227,8 +227,7 @@ function Tests({p, tests, outs, onError}: {p: CodeProblem; tests: CodeTest[]; ou
         Тест ({tests.length}/{MAX_TESTS}): {samples} жишээ, {tests.length - samples} далд
       </h3>
       <p className="text-xs text-neutral-500">
-        <span className="font-semibold text-sky-300">Жишээ</span> тестийн оролт, гаралт нөхцлийн доор харагдана. <span className="font-semibold text-violet-300">Далд</span> тестийг сурагч харахгүй: кодыг нь
-        шалгахад л ашиглана, хариуг нь сурагчийн хөтөч ч мэдэхгүй. Гаралтыг хоосон зай, мөрийн төгсгөлөөс үл хамааран харьцуулна.
+        <span className="font-semibold text-sky-300">Жишээ</span> тестийн оролт, гаралт нөхцлийн доор харагдана. <span className="font-semibold text-violet-300">Далд</span> тестийг сурагч харахгүй. Гаралтын илүү зай, хоосон мөрийг тооцохгүй.
       </p>
       <ol className="space-y-2">
         {tests.map((t, i) => (
@@ -344,7 +343,7 @@ function Solution({p, tests, outs, onError}: {p: CodeProblem; tests: CodeTest[];
       </button>
       {open && (
         <div className="mt-3 space-y-2">
-          <p className="text-xs text-neutral-400">Өөрийн шийдлийг энд бичээд дарахад тест бүрийн оролтоор ажиллуулж, гаралтыг нь «Зөв гаралт» болгоно. Шийдэл энэ компьютер дээр л хадгалагдана, сайтад орохгүй.</p>
+          <p className="text-xs text-neutral-400">Өөрийн шийдлийг бичээд дарвал тест бүрийн «Зөв гаралт»-ыг бөглөнө. Шийдэл сайтад орохгүй.</p>
           <CodeEditor value={code} onChange={setCode} rows={10} label="Багшийн шийдэл" />
           <button type="button" onClick={() => void fill()} disabled={busy || !tests.length} className="flex items-center gap-2 rounded-full bg-violet-500 px-4 py-2 text-sm font-semibold text-black hover:bg-violet-400 disabled:opacity-50" data-fill-outputs>
             {busy ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} {tests.length} тестийн гаралтыг бөглөх

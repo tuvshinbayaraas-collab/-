@@ -123,7 +123,7 @@ export default function Header() {
   const nav: NavEntry[] = admin
     ? [
         {href: '/admin', label: 'Багшийн самбар'},
-        {href: '/live', label: 'Шууд тэмцээн'},
+        {href: '/live', label: 'Live тэмцээн'},
         {href: '/admin/report', label: 'Тайлан'},
       ]
     : active

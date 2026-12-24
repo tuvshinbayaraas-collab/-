@@ -65,7 +65,7 @@ export function AgentSplitButton({target, className}: {target: AgentTarget; clas
             ? {ok: true, warn: true, text: `${what} ${start.error}`}
             : start.how === 'started'
               ? {ok: true, text: `${what} Agent эхэллээ: хэдэн минутын дараа энд гарна.`}
-              : {ok: true, text: `${what} Agent уншаад энд гаргана. Удвал «Одоо эхлүүлэх» дарна («Agent» хэсэгт автоматаар эхлүүлэхийг тохируулж болно).`},
+              : {ok: true, text: `${what} Agent уншаад энд гаргана. Удвал «Одоо эхлүүлэх» дарна.`},
         );
       }
     } catch (e) {
@@ -183,7 +183,7 @@ export function AgentSplits({target, onOpen}: {target: {topic: string} | {folder
         </li>
       ))}
       <li className="px-1 text-xs text-neutral-500">
-        {tasks.some(byHand) && 'Agent өөрөө эхлээгүй байна. «Одоо эхлүүлэх» нь GitHub-ийг нээнэ: тэнд «Run workflow», дараа нь ногоон «Run workflow» дарна. '}
+        {tasks.some(byHand) && 'Agent эхлээгүй байна. «Одоо эхлүүлэх» дараад GitHub дээр «Run workflow» гэдгийг хоёр удаа дарна. '}
         Agent-ийн ажлыг{' '}
         <Link href="/admin?tab=agent" className="hit text-blue-400 underline">
           «Agent» хэсгээс

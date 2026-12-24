@@ -53,8 +53,7 @@ export default function BackupSection() {
         <DatabaseBackup size={18} className="text-sky-300" /> Нөөц
       </h2>
       <p className="mt-1 text-sm text-neutral-400">
-        Сайтын бүх мэдээллийг нэг файлаар компьютертээ хадгална. Ямар нэг зүйл санамсаргүй уствал
-        тэр файлаас буцааж сэргээнэ.
+        Сайтын бүх мэдээллийг нэг файлаар татна. Юм уствал тэндээс сэргээнэ.
       </p>
       <p className={`mt-2 text-sm ${old ? 'text-amber-300' : 'text-neutral-400'}`}>
         {last ? `Энэ төхөөрөмжөөс сүүлд ${timeAgo(last)} татсан, ${when(last)}.` : 'Энэ төхөөрөмжөөс нөөц татаж байгаагүй.'}
@@ -122,14 +121,14 @@ function Restore({file, onClose, onDone}: {file: Backup; onClose: () => void; on
       if (failed.length) setError(`${written} зүйл сэргээгдсэн. Сэргээж чадаагүй: ${failed.map(([part, why]) => `${part} (${why})`).join('; ')}`);
       else onDone(written);
     } catch (e) {
-      setError(`Сэргээж чадсангүй: ${(e as Error).message}. Зарим нь сэргээгдсэн байж болох тул дахин оролдоорой.`);
+      setError(`Сэргээж чадсангүй: ${(e as Error).message}. Дахин оролдоно уу.`);
     } finally {
       setBusy('');
     }
   };
   return (
     <Sheet title="Нөөцөөс сэргээх" sub={`Нөөц: ${when(file.at)}`} onClose={() => !busy && onClose()}>
-      <p className="text-sm text-neutral-400">Сэргээх хэсгээ сонгоно. Сонгосон хэсэг нөөц татсан үеийнхээ байдалд буцна. Нөөцөөс хойш нэмсэн зүйлс хэвээр үлдэнэ.</p>
+      <p className="text-sm text-neutral-400">Сонгосон хэсэг нөөц татсан үеийнхээ байдалд буцна. Түүнээс хойш нэмсэн нь үлдэнэ.</p>
       <ul className="mt-3 divide-y divide-neutral-800 rounded-xl bg-neutral-800/40">
         {PARTS.map((p) => (
           <li key={p.id}>
@@ -144,7 +143,7 @@ function Restore({file, onClose, onDone}: {file: Backup; onClose: () => void; on
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-xs text-neutral-500">Сурагчдын алдааны дэвтэр, дасгалын цуваа нөөцөд хадгалагдах ч эндээс сэргээгдэхгүй. Тэдгээрийг сурагч өөрөө бичдэг.</p>
+      <p className="mt-2 text-xs text-neutral-500">Алдааны дэвтэр, streak нөөцөд бий, гэхдээ эндээс сэргээхгүй.</p>
       {busy && (
         <p className="mt-3 flex items-center gap-2 text-sm text-neutral-300" role="status">
           <Loader2 size={15} className="animate-spin" /> {busy}

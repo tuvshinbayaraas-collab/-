@@ -1,4 +1,4 @@
-import {Award, BookOpen, ChevronDown} from 'lucide-react';
+import {Award, BookOpen, ChevronDown, Flame} from 'lucide-react';
 import {useState} from 'react';
 import {medalName, type Medal} from '../lib/leaderboard';
 import {medalFor} from '../lib/medals';
@@ -12,14 +12,19 @@ import Sheet from './Sheet';
 /** Where a value will be while it is on its way: never a sentence that may turn out wrong. */
 const Pulse = ({className}: {className: string}) => <span aria-hidden className={`inline-block animate-pulse rounded bg-neutral-500/25 align-middle motion-reduce:animate-none ${className}`} />;
 
-/** Under the name on a profile card: the title, «Зорилго 700+» and «Дуртай сэдэв», on one line while they fit. */
-export function ProfileTags({title, goal, fav}: {title?: string; goal?: string; fav?: string}) {
+/** Under the name on a profile card: the title, the streak going on (from two days), «Зорилго 700+» and «Дуртай сэдэв», on one line while they fit. */
+export function ProfileTags({title, goal, fav, streak = 0}: {title?: string; goal?: string; fav?: string; streak?: number}) {
   const aim = goalText(goal);
   const topic = favText(fav);
   const tag = 'on-card inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold text-neutral-200';
   return (
     <p className="mt-2 flex flex-wrap items-center gap-1 empty:hidden" data-profile-tags>
       <TitleChip id={title} />
+      {streak > 1 && (
+        <span className={tag} data-streak-tag={streak}>
+          <Flame size={12} className="shrink-0 text-orange-400" fill="currentColor" aria-hidden /> {streak}-Day Streak
+        </span>
+      )}
       {aim && <span className={tag}>Зорилго {aim}</span>}
       {topic && (
         <span className={tag}>
@@ -66,7 +71,7 @@ function BadgeList({ids}: {ids: string[]}) {
 }
 
 /**
- * The achievements on a profile card: the 4 picked («Онцлох», lib/showcase) large in a row, each opening a card that says
+ * The achievements on a profile card: the 4 picked («Showcase», lib/showcase) large in a row, each opening a card that says
  * what it was for; under them «Бүх медаль, амжилт (N)», opening to every badge and medal. `medals` and `badges` (ids) are
  * null while on their way. Nothing earned: one line to the student themself (`mine`), nothing at all to others.
  * `withMedals`: the medals are shown here (not while the leaderboard and the games are off, for others). `withBadges`: not
@@ -86,10 +91,10 @@ export default function Achievements({pins, medals, badges, withMedals, withBadg
   // (A season's own counts only for those who have it.)
   const of = BADGES.length + earned - BADGES.filter((b) => badges.includes(b.id)).length;
   const total = medals.length + earned;
-  if (!total) return mine ? <p className="mt-4 text-sm text-neutral-300">Тест өгч, өдөр бүр дасгал хийж анхныхаа амжилтыг ав</p> : null;
+  if (!total) return mine ? <p className="mt-4 text-sm text-neutral-300">Анхны тестээ өгвөл эхний амжилт нээгдэнэ.</p> : null;
   return (
     <div className="mt-4">
-      <ul className={PIN_GRID} aria-label="Онцлох">
+      <ul className={PIN_GRID} aria-label="Showcase">
         {list.map((p) => (
           <li key={p.key} className="min-w-0" data-pin={p.key}>
             <button type="button" onClick={() => setOpen(p)} aria-label={pinSays(p)} className="on-card flex h-full w-full flex-col items-center gap-1.5 rounded-xl px-0.5 py-2.5 text-center hover:brightness-125">
@@ -126,7 +131,7 @@ export default function Achievements({pins, medals, badges, withMedals, withBadg
               <h3 className="font-semibold">
                 Медалиуд {!!medals.length && <span className="text-sm font-normal text-neutral-300">{medals.length}</span>}
               </h3>
-              {medals.length ? <MedalCase medals={medals} detail={self} first={self ? 3 : undefined} /> : <p className="mt-1 text-sm text-neutral-400">Одоогоор медаль аваагүй байна.</p>}
+              {medals.length ? <MedalCase medals={medals} detail={self} first={self ? 3 : undefined} /> : <p className="mt-1 text-sm text-neutral-400">Одоогоор медаль алга.</p>}
             </div>
           )}
         </>

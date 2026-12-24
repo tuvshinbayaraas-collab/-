@@ -67,9 +67,9 @@ async function duelNotes(id, d, me, now, name) {
   const their = go(rival);
   const title = GAME_TITLES[d.g] ?? d.g;
   const href = `/games/duel/${id}`;
-  if (d.no) return d.no.by === d.b && me === d.a ? [{id: `dr:${id}`, at: num(d.no.at), text: `${await name(d.b)} тулаанаас татгалзлаа: ${title}`, href}] : [];
+  if (d.no) return d.no.by === d.b && me === d.a ? [{id: `dr:${id}`, at: num(d.no.at), text: `${await name(d.b)} duel-ээс татгалзлаа: ${title}`, href}] : [];
   const open = now < d.at + DUEL_OPEN;
-  if (!my && open && me === d.b) return [{id: `du:${id}`, at: d.at, text: `${await name(d.a)} таныг тулаанд урилаа: ${title}`, href}];
+  if (!my && open && me === d.b) return [{id: `du:${id}`, at: d.at, text: `${await name(d.a)} duel-д урилаа: ${title}`, href}];
   const myEnd = goEnd(my, now);
   const theirEnd = goEnd(their, now);
   const mine = num(my?.s);
@@ -88,16 +88,16 @@ async function duelNotes(id, d, me, now, name) {
   // Not to the one who saw it end: the last to finish, or within a minute of the other.
   if (!forfeit && myEnd !== undefined && myEnd + 60_000 >= decided) return [];
   const rn = await name(rival);
-  const score = `Та ${mine}, ${rn} ${theirs}`;
+  const score = `Чи ${mine}, ${rn} ${theirs}`;
   const text = forfeit
     ? outcome === 'win'
-      ? `${rn} тоглоогүй тул тулаанд яллаа: ${title}`
-      : `Тоглоогүй тул тулаанд ялагдлаа: ${title}`
+      ? `${rn} тоглоогүй тул duel-д яллаа: ${title}`
+      : `Тоглоогүй тул duel-д ялагдлаа: ${title}`
     : outcome === 'win'
-      ? `Тулаанд яллаа! ${score}`
+      ? `Duel-д яллаа! ${score}`
       : outcome === 'lose'
-        ? `Тулаанд ялагдлаа. ${score}`
-        : `Тулаан тэнцлээ. ${score}`;
+        ? `Duel-д ялагдлаа. ${score}`
+        : `Duel тэнцлээ. ${score}`;
   return [{id: `dr:${id}`, at: decided, text, href}];
 }
 
@@ -184,7 +184,7 @@ async function notesOf(db, users, now) {
       if (await work.done(uid, a)) continue;
       if (soon) notes.push({id: `d:${id}`, at: a.due - DAY, text: `Маргаашаас өмнө дуусгах: ${title} · ${due}`, href});
       if (r && r.by !== uid) notes.push({id: `cr:${id}:${r.at}`, at: num(r.at), text: `Ангийн дарга сануулж байна: ${title} · ${due}`, href});
-      if (n) notes.push({id: `nu:${id}:${n.at}`, at: num(n.at), text: `Ангийн дарга ${clip(n.name, 40)} танд сануулж байна: ${title} · ${due}`, href});
+      if (n) notes.push({id: `nu:${id}:${n.at}`, at: num(n.at), text: `Ангийн дарга ${clip(n.name, 40)} сануулж байна: ${title} · ${due}`, href});
     }
     for (const [id, n] of entries(announcements)) if (n && forClass(n.classes, cls)) notes.push({id: `n:${id}`, at: num(n.at), text: `Багшийн мэдээ: ${clip(n.text)}`, href: '/'});
     for (const [id, p] of entries(polls)) if (p && !p.closed && forClass(p.classes, cls)) notes.push({id: `p:${id}`, at: num(p.at), text: `Санал асуулга: ${clip(p.q)}`, href: '/'});
@@ -199,7 +199,7 @@ async function notesOf(db, users, now) {
     }
     // The season's first morning (as the bell: src/lib/ayan.ts startNote).
     if (now < midnight(SEASON.to) + DAY)
-      notes.push({id: `ay:${SEASON.id}`, at: midnight(SEASON.from) + 10 * 3_600_000, text: `${SEASON.name} эхэллээ. Дасгал, даалгавар бүр оноо өгч, ${SEASON.steps.length} шагнал нээнэ.`, href: '/ayan'});
+      notes.push({id: `ay:${SEASON.id}`, at: midnight(SEASON.from) + 10 * 3_600_000, text: `${SEASON.name} эхэллээ. Дасгал, даалгавраа хийгээд ${SEASON.steps.length} шагнал нээнэ.`, href: '/ayan'});
     // The teacher's checks: one line a topic (how many since the last time).
     for (const [tid, byPid] of entries(marks)) {
       const ats = entries(byPid).map(([, m]) => num(m?.at)).filter((at) => at > (u.since ?? 0) && at <= now);
@@ -209,8 +209,8 @@ async function notesOf(db, users, now) {
       notes.push({id: `mk:${tid}`, at: Math.max(...ats), text: `Багш ${ats.length} хариултыг тань шалгалаа: ${title}`, href: `/topics/${tid}`});
     }
     for (const [qid, q] of entries(questions)) {
-      if (q?.reply) notes.push({id: `r:${qid}`, at: num(q.reply.at), text: `Багш асуултад тань хариуллаа: ${clip(q.ctx?.label, 80)}`, href: '/questions'});
-      if (q?.peer) notes.push({id: `pa:${qid}`, at: num(q.peer.at), text: `Ангийн дарга ${clip(q.peer.name, 40)} асуултад тань тайлбар бичлээ: ${clip(q.ctx?.label, 80)}`, href: '/questions'});
+      if (q?.reply) notes.push({id: `r:${qid}`, at: num(q.reply.at), text: `Багш асуултад чинь хариуллаа: ${clip(q.ctx?.label, 80)}`, href: '/questions'});
+      if (q?.peer) notes.push({id: `pa:${qid}`, at: num(q.peer.at), text: `Ангийн дарга ${clip(q.peer.name, 40)} асуултад чинь тайлбар бичлээ: ${clip(q.ctx?.label, 80)}`, href: '/questions'});
     }
     // Duels of the last two days: an invitation, how one went, a no.
     if (games)

@@ -68,7 +68,7 @@ export default function Today({uid, classId, examOn}: {uid: string; classId?: st
         <Link href="/live" className={`flex flex-wrap items-center gap-3 ${examOn ? 'card' : 'card-main'}`}>
           <Zap size={24} className="shrink-0 text-neutral-300" />
           <span className="min-w-0 flex-1">
-            <span className="type-section block">Шууд тэмцээн эхэллээ!</span>
+            <span className="type-section block">Live тэмцээн эхэллээ!</span>
             <span className="type-sub block break-words">{liveNow.title}</span>
           </span>
           <span className={`btn ${examOn ? 'btn-quiet' : 'btn-main'}`}>
@@ -109,7 +109,7 @@ export default function Today({uid, classId, examOn}: {uid: string; classId?: st
           <BadgeCheck size={22} className="shrink-0 text-neutral-400" />
           <span className="min-w-0 flex-1">
             <span className="block font-semibold">Ангийн даргын самбар</span>
-            <span className="type-sub block">{toHelp > 0 ? `${toHelp} асуулт таны тайлбарыг хүлээж байна` : 'Сануулга, зарлал, ангийнхандаа туслах, бодлогын алдаа'}</span>
+            <span className="type-sub block">{toHelp > 0 ? `${toHelp} асуулт тайлбар хүлээж байна` : 'Сануулга, зарлал, асуултад туслах'}</span>
           </span>
           {toHelp > 0 && <span className="min-w-6 rounded-full bg-blue-500 px-1.5 text-center text-xs font-bold leading-6 text-black">{toHelp}</span>}
           <ChevronRight size={18} className="shrink-0 text-neutral-500" />
@@ -184,12 +184,12 @@ function DailyCard({uid, classId, quiet}: {uid: string; classId?: string; quiet?
             </h2>
             {streak > 0 && (
               <span className="flex items-center gap-1 text-base font-bold tabular-nums text-orange-300">
-                <Flame size={18} aria-hidden /> <span className="sr-only">Цуваа </span>
+                <Flame size={18} aria-hidden /> <span className="sr-only">Streak </span>
                 {streak}
               </span>
             )}
           </div>
-          <p className="type-sub mt-0.5">{done ? (goal ? 'Өнөөдөр хийсэн. Ангидаа 1 өдөр нэмсэн.' : 'Өнөөдөр хийсэн.') : rested(stats) ? 'Өчигдөр амарсан. Өнөөдөр хийвэл цуваа үргэлжилнэ.' : goal ? 'Хийвэл ангидаа +1 өдөр' : 'Өдөр бүр хэдэн бодлого'}</p>
+          <p className="type-sub mt-0.5">{done ? (goal ? 'Өнөөдөр хийсэн. Ангидаа 1 өдөр нэмсэн.' : 'Өнөөдөр хийсэн.') : rested(stats) ? 'Өчигдөр амарсан. Өнөөдөр хийвэл streak үргэлжилнэ.' : goal ? 'Хийвэл ангидаа +1 өдөр' : 'Өдөр бүр хэдэн бодлого'}</p>
         </div>
         {!done && (
           <Link href="/daily" className={`btn press ml-auto ${main ? 'btn-main' : 'btn-quiet'}`}>

@@ -172,8 +172,8 @@ export function authError(e: unknown) {
   const code = (e as {code?: string}).code ?? '';
   if (['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-email', 'auth/invalid-login-credentials'].includes(code))
     return 'Нэвтрэх нэр эсвэл нууц үг буруу байна.';
-  if (code === 'auth/too-many-requests') return 'Хэт олон удаа оролдлоо. Хэсэг хүлээгээд дахин оролдоно уу.';
-  if (code === 'auth/network-request-failed') return 'Интернэт холболтоо шалгана уу.';
+  if (code === 'auth/too-many-requests') return 'Олон удаа буруу орууллаа. Хэдэн минут хүлээгээд дахин оролдоорой.';
+  if (code === 'auth/network-request-failed') return 'Интернэтээ шалгаарай.';
   if (code === 'auth/weak-password') return 'Нууц үг хамгийн багадаа 6 тэмдэгт байна.';
   if (code === 'auth/email-already-in-use') return 'Энэ нэвтрэх нэр бүртгэлтэй байна.';
   if (code === 'auth/operation-not-allowed')

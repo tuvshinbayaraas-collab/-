@@ -17,6 +17,7 @@ import {gamePathsOf} from './games';
 import {duelPathsOf} from './duels';
 import {pollPathsOf} from './polls';
 import {leadPathsOf, outOfClass} from './lead';
+import type {Look} from './looksets';
 import {changed} from './students';
 
 /**
@@ -26,9 +27,9 @@ import {changed} from './students';
 export async function createStudent(name: string, username: string, password: string, classId?: string) {
   name = name.trim().replace(/\s+/g, ' ');
   username = username.trim().toLowerCase();
-  if (!name || name.length > 60) throw new Error('Нэрээ оруулна уу (60 хүртэл тэмдэгт).');
+  if (!name || name.length > 60) throw new Error('Нэр оруулна уу (60 хүртэл тэмдэгт).');
   if (!USERNAME_RE.test(username)) throw new Error('Нэвтрэх нэр 3–30 тэмдэгт: латин жижиг үсэг, тоо, _ . -');
-  if (password.length < 6) throw new Error('Нууц үг хамгийн багадаа 6 тэмдэгт байна.');
+  if (password.length < 6) throw new Error('Нууц үг 6 тэмдэгтээс багагүй байна.');
 
   const app = initializeApp(firebaseConfig, `creator-${Date.now()}-${Math.random().toString(36).slice(2)}`);
   try {
@@ -130,7 +131,9 @@ export const saveLooks = (l: {accent: string | null; mood: string | null; title:
   update(ref(db), {[`users/${me()}/accent`]: l.accent, [`users/${me()}/mood`]: l.mood, [`users/${me()}/title`]: l.title});
 /** The profile's colours and the effect over it (lib/themes); null takes one off. */
 export const saveStyle = (st: {theme: string | null; effect: string | null}) => update(ref(db), {[`users/${me()}/theme`]: st.theme, [`users/${me()}/effect`]: st.effect});
-/** What the card shows of the student's choosing (lib/showcase): «Онцлох», «Зорилго», «Дуртай сэдэв»; null takes it off. */
+/** A ready look (lib/looksets): frame, banner, colours, effect and the name's colour at once; null takes one off. */
+export const saveSet = (l: Look) => update(ref(db), Object.fromEntries(Object.entries(l).map(([k, v]) => [`users/${me()}/${k}`, v])));
+/** What the card shows of the student's choosing (lib/showcase): «Showcase», «Зорилго», «Дуртай сэдэв»; null takes it off. */
 export const saveShown = (key: 'pins' | 'goal' | 'fav', value: string | null) => set(ref(db, `users/${me()}/${key}`), value);
 /** The banner across the top of the profile (lib/banners), or none. */
 export const saveBanner = (banner: string | null) => set(ref(db, `users/${me()}/banner`), banner);

@@ -23,7 +23,7 @@ import {useTest} from './admin/useTest';
 export default function Learn({test}: {test?: string}) {
   const session = useSession();
   const allowed = session.ready && !!session.user && (session.admin || (!!session.profile && !session.profile.disabled));
-  if (session.ready && !session.user) return <LockedNote text="Бодолтыг харахын тулд нэвтэрнэ үү." />;
+  if (session.ready && !session.user) return <LockedNote />;
   if (session.ready && !allowed) return <InactiveNote blocked={!!session.profile?.disabled} />;
   if (!allowed) return <Loading />;
   return test ? <TestSolutions id={test} /> : <Hub />;
@@ -68,7 +68,7 @@ function Hub() {
         </ul>
       ) : (
         <p className="mt-4 rounded-2xl bg-neutral-900 p-4 text-sm text-neutral-400">
-          {session.admin ? 'Бодолт оруулаагүй байна. Багшийн самбарын Түлхүүр хэсгээс тест бүрийн бодолтыг оруулна.' : 'Одоогоор бодолт алга.'}
+          {session.admin ? 'Бодолт алга. Багшийн самбарын «Түлхүүр» хэсгээс оруулна.' : 'Одоогоор бодолт алга.'}
         </p>
       )}
     </div>
@@ -95,7 +95,7 @@ function TestSolutions({id}: {id: string}) {
   const learnt = useLearnDone(student ? uid : undefined);
   const done = learnt?.[id] ?? new Set<number>();
   const toggleDone = (n: number) => {
-    if (student && uid) setLearnDone(uid, id, n, !done.has(n)).catch(() => alert('Хадгалж чадсангүй. Дахин оролдоно уу.'));
+    if (student && uid) setLearnDone(uid, id, n, !done.has(n)).catch(() => alert('Хадгалж чадсангүй. Дахин оролдоорой.'));
   };
   // The student's last go at the test this week, against the key: what they got, and the problems they missed.
   const results = useMyResults();
@@ -131,7 +131,7 @@ function TestSolutions({id}: {id: string}) {
           <Lock size={28} className="mx-auto text-neutral-500" />
           <h1 className="mt-2 text-lg font-semibold">{info.title} · бодолт</h1>
           <p className="mt-1 text-sm text-neutral-400">
-            {examOn ? 'Энэ тестээр шалгалт явагдаж байна. Шалгалт дууссаны дараа бодолт нээгдэнэ.' : `${info.title}-г өгсний дараа бодолт энд нээгдэнэ.`}
+            {examOn ? 'Шалгалт явж байна. Дуусахаар бодолт нээгдэнэ.' : `Тестээ өгсний дараа бодолт нээгдэнэ.`}
           </p>
           {!examOn && (
             <Link href={`/test/${id}`} className="mt-4 inline-block rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400">
@@ -409,7 +409,7 @@ function SolutionPanel(props: {
         {topic && <span>Сэдэв: {topic}</span>}
         {theirs !== undefined && (
           <span className="font-medium text-red-300" data-theirs>
-            {theirs === '-' ? 'Хариулаагүй' : `Таны хариулт: ${LETTERS[CODES.indexOf(theirs)] ?? theirs}`}
+            {theirs === '-' ? 'Хариулаагүй' : `Миний хариулт: ${LETTERS[CODES.indexOf(theirs)] ?? theirs}`}
           </span>
         )}
       </p>

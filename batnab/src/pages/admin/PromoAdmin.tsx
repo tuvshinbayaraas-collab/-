@@ -45,7 +45,7 @@ export function PromoCodes() {
   return (
     <section aria-label="Найзуудын код" data-promo-codes>
       <h2 className="type-section">Найзуудын код</h2>
-      <p className="type-sub">Нэг код нэг хүнд үйлчилнэ. Линкийг нь илгээхэд код нь бичигдсэн байна.</p>
+      <p className="type-sub">Нэг код нэг хүнийх. Линкэнд нь код нь бичигдсэн байдаг.</p>
       <form onSubmit={add} className="mt-3 flex flex-wrap items-end gap-2">
         <label className="min-w-0 flex-[1_1_10rem] text-sm font-medium">
           Найзын нэр
@@ -303,7 +303,7 @@ export function EditShow({show, inSecret, top, onClose}: {show: Show | null; inS
           <h3 id="promo-edit-kinds" className="text-sm font-medium">
             Төрөл
           </h3>
-          <p className="type-sub">Заавал биш. Олон цувралтай болоход төрлөөр нь шүүж үзнэ.</p>
+          <p className="type-sub">Заавал биш. Төрлөөр нь шүүхэд хэрэгтэй.</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {KINDS.map(([k, name]) => (
               <button key={k} type="button" aria-pressed={kinds.includes(k)} onClick={() => setKinds(KINDS.map(([x]) => x).filter((x) => (x === k) !== kinds.includes(x)))} className={chip(kinds.includes(k))}>
@@ -314,7 +314,7 @@ export function EditShow({show, inSecret, top, onClose}: {show: Show | null; inS
         </div>
         <label className="block text-sm font-medium">
           Зургийн линк
-          <span className="type-sub block font-normal">Заавал биш. Хоосон бол видеоных нь зураг, эсвэл зурсан тэнгэр гарна.</span>
+          <span className="type-sub block font-normal">Заавал биш. Хоосон бол видеоных нь зураг гарна.</span>
           <input value={cover} onChange={(e) => setCover(e.target.value.slice(0, 1000))} inputMode="url" autoCapitalize="off" autoComplete="off" spellCheck={false} className={field} />
         </label>
         <div className="space-y-2">

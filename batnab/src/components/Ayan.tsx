@@ -43,10 +43,10 @@ export function AyanCard({uid, classId}: {uid: string; classId?: string}) {
       : p === 'over'
         ? `Дууслаа. ${got ? `${got} шагнал авсан.` : `${points} оноо авсан.`}`
         : !points
-          ? 'Өдрийн дасгалаа хийвэл эхний шагнал нээгдэнэ.'
+          ? 'Дасгалаа хийвэл эхний шагнал нээгдэнэ.'
           : next
             ? `${points} оноо. Дараагийн шагнал хүртэл ${next.at - points}.`
-            : `${points} оноо. ${got} шагналыг бүгдийг авсан.`;
+            : `${points} оноо. ${got} шагналаа бүгдийг авсан.`;
   return (
     <Link
       href="/ayan"

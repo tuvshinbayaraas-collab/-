@@ -152,7 +152,7 @@ export default function ExamRunner({id, exam, uid, saved}: {id: string; exam: Ex
   // Going to another page of the site, closing or reloading this one: asked first (and counted if so).
   useEffect(() => {
     if (!counting) return;
-    setNavGuard(() => ask('Шалгалт дуусаагүй байна. Одоо гарвал багшид «хуудаснаас гарсан» гэж харагдана. Гарах уу?'));
+    setNavGuard(() => ask('Шалгалт дуусаагүй байна. Гарвал багшид харагдана. Гарах уу?'));
     const unload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = '';
@@ -182,7 +182,7 @@ export default function ExamRunner({id, exam, uid, saved}: {id: string; exam: Ex
     return (
       <div className="py-24 text-center">
         <p className="font-semibold">Шалгалтыг ачаалж чадсангүй</p>
-        <p className="mt-1 text-sm text-neutral-400">Интернэтээ шалгаад дахин оролдоно уу. Шалгалтын цаг явсаар байна.</p>
+        <p className="mt-1 text-sm text-neutral-400">Интернэтээ шалгаад дахин оролдоорой. Шалгалтын цаг явсаар байна.</p>
         <button onClick={() => location.reload()} className="mt-4 rounded-full bg-blue-500 px-5 py-2 font-semibold text-black hover:bg-blue-400">
           Дахин оролдох
         </button>
@@ -236,7 +236,7 @@ export default function ExamRunner({id, exam, uid, saved}: {id: string; exam: Ex
             <span className="text-xs text-neutral-500" aria-live="polite">
               {status === 'error' ? (
                 <span className="flex items-center gap-1 text-red-400">
-                  <CloudOff size={13} /> Хадгалагдаагүй. Интернэтээ шалгана уу
+                  <CloudOff size={13} /> Хадгалагдаагүй. Интернэтээ шалгаарай
                 </span>
               ) : status === 'saved' ? (
                 <span className="flex items-center gap-1">
@@ -282,7 +282,7 @@ export default function ExamRunner({id, exam, uid, saved}: {id: string; exam: Ex
             status === 'error' ? (
               <div>
                 <p className="flex items-center gap-2 text-red-400">
-                  <CloudOff size={18} /> Шалгалтыг илгээж чадсангүй. Интернэтээ шалгаад дахин оролдоно уу.
+                  <CloudOff size={18} /> Илгээж чадсангүй. Интернэтээ шалгаад дахин оролдоорой.
                 </p>
                 <button onClick={() => send(true)} className="mt-3 rounded-full bg-blue-500 px-5 py-1.5 text-sm font-semibold text-black hover:bg-blue-400">
                   Дахин илгээх
@@ -305,7 +305,7 @@ export default function ExamRunner({id, exam, uid, saved}: {id: string; exam: Ex
           ) : answerKey === undefined ? (
             <p className="text-neutral-400">Дүнг тооцож байна…</p>
           ) : !g ? (
-            <p className="text-neutral-400">Шалгалт дууссан. Багш зөв хариултыг оруулсны дараа дүн гарна.</p>
+            <p className="text-neutral-400">Шалгалт дууссан. Багш түлхүүрээ оруулахаар дүн гарна.</p>
           ) : (
             <div>
               {perfect && <PerfectTitle kind="exam" />}
@@ -323,7 +323,7 @@ export default function ExamRunner({id, exam, uid, saved}: {id: string; exam: Ex
                   </span>
                 </p>
               )}
-              {perfect && <p className="mt-1 text-sm text-neutral-300">Шалгалтын бүх бодлогыг зөв бодлоо. Баяр хүргэе!</p>}
+              {perfect && <p className="mt-1 text-sm text-neutral-300">Бүх бодлого зөв. Баяр хүргэе!</p>}
               <p className="mt-1 text-sm text-neutral-400">
                 Зарцуулсан хугацаа: {formatDuration(saved.seconds)}
                 {!saved.done && ' • хугацаа дуусахад өөрөө илгээгдсэн'}
@@ -406,7 +406,7 @@ export function ExamWait({id, exam, now}: {id: string; exam: Exam; now: number})
       </p>
       <p className="mt-2 text-4xl font-bold tabular-nums">{formatTime((exam.start - now) / 1000)}</p>
       <p className="mt-4 text-sm text-neutral-500">
-        Цаг болоход бодлогууд энд гарна. Шалгалтын үеэр өөр апп руу шилжвэл багшид харагдана.
+        Бодлогууд цагтаа энд гарна. Шалгалтын үеэр өөр апп руу шилжвэл багшид харагдана.
       </p>
     </div>
   );

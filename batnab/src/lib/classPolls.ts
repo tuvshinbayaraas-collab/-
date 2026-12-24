@@ -123,7 +123,7 @@ export function createClassPoll(cls: string, slot: string, p: {q: string; option
   if (!uid) return Promise.reject(new Error('Нэвтэрнэ үү'));
   const options = p.options.map((o) => clip(o.trim(), 80)).filter(Boolean).slice(0, MAX_CLASS_OPTIONS);
   const q = clip(p.q.trim(), 200);
-  if (!q || options.length < 2) return Promise.reject(new Error('Асуулт, хоёроос доошгүй сонголт бичнэ үү.'));
+  if (!q || options.length < 2) return Promise.reject(new Error('Асуулт, хоёроос доошгүй сонголт бичээрэй.'));
   return set(ref(db, `classPolls/${cls}/${uid}/${slot}`), {
     id: push(ref(db, 'classPolls')).key!,
     q,
@@ -146,7 +146,7 @@ export function voteClassPoll(p: ClassPoll, picked: number[]) {
   const uid = auth.currentUser?.uid;
   if (!uid) return Promise.reject(new Error('Нэвтэрнэ үү'));
   const c = (p.multi ? picked : picked.slice(0, 1)).filter((i) => i >= 0 && i < p.options.length);
-  if (!c.length) return Promise.reject(new Error('Сонголтоо хийнэ үү.'));
+  if (!c.length) return Promise.reject(new Error('Сонголтоо хийгээрэй.'));
   return set(ref(db, `classPollVotes/${p.cls}/${p.by}/${p.slot}/${uid}`), {id: p.id, c: Object.fromEntries(c.map((i) => [String(i), true])), at: serverTimestamp()});
 }
 

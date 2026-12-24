@@ -75,7 +75,7 @@ export default function Code() {
         </span>
         <div className="min-w-0">
           <h1 className="text-2xl font-bold">C++</h1>
-          <p className="text-sm text-neutral-400">Код бичиж ажиллуулах, бодлого бодох, хичээл үзэх.</p>
+          <p className="text-sm text-neutral-400">Код бичиж ажиллуулна, бодлого бодно.</p>
         </div>
       </header>
       <nav className="flex gap-1 rounded-full bg-neutral-900 p-1" aria-label="C++ хэсгүүд">
@@ -126,9 +126,9 @@ function ErrorList({errors, raw, onLine}: {errors: CodeError[]; raw: string; onL
           </li>
         ))}
       </ul>
-      {errors.length > 3 && <p className="text-xs text-neutral-400">Өөр {errors.length - 3} алдаа бий. Эхнийхийг засаад дахин ажиллуулбал ихэнх нь арилна.</p>}
+      {errors.length > 3 && <p className="text-xs text-neutral-400">Өөр {errors.length - 3} алдаа бий. Эхнийхийг нь засаад дахин ажиллуулаарай.</p>}
       <details className="text-xs text-neutral-500">
-        <summary className="cursor-pointer select-none">Хөрвүүлэгчийн үгээр (англиар)</summary>
+        <summary className="cursor-pointer select-none">Compiler-ийн хэлснээр</summary>
         <ul className="mt-1 space-y-0.5 font-mono">
           {errors.map((e, i) => (
             <li key={i} className="[overflow-wrap:anywhere]">
@@ -271,7 +271,7 @@ function Output({r, onLine}: {r: RunResult; onLine?: (line: number) => void}) {
       : r.kind === 'compile'
         ? 'Кодонд алдаа байна'
         : r.kind === 'timeout'
-          ? 'Хугацаа хэтэрлээ: давталт дуусахгүй байж магадгүй'
+          ? 'Хугацаа хэтэрлээ. Давталт дуусахгүй байж болно'
           : r.kind === 'network'
             ? 'Холбогдож чадсангүй'
             : stopReason(r.code, r.err);
@@ -327,7 +327,7 @@ function Playground() {
   const editor = <CodeEditor value={code} onChange={setCode} onRun={() => void run()} fill={full} marks={errors.map((e) => e.line)} goto={goto} />;
   const inputBox = (
     <label className="block space-y-1">
-      <span className="text-sm font-medium text-neutral-300">Оролт (программ cin-ээр үүнийг уншина)</span>
+      <span className="text-sm font-medium text-neutral-300">Input (cin-ээр уншина)</span>
       <textarea
         value={input}
         onChange={(e) => setInput(e.target.value)}
@@ -384,7 +384,7 @@ function Playground() {
         <span className="hidden text-xs text-neutral-500 sm:inline">Ctrl+Enter дарж ч ажиллуулна</span>
       </div>
       {output}
-      <p className="text-xs text-neutral-500">C++17 · ажиллахад хэдэн секунд болно.</p>
+      <p className="text-xs text-neutral-500">C++17</p>
     </div>
   );
 }
@@ -493,7 +493,7 @@ function Problems({pid}: {pid: string | null}) {
   const list = usePublishedCodeProblems(ok);
   const subs = useMyCodeSubs(ok && !session.admin ? session.user!.uid : null);
   if (!session.ready) return <Loading small />;
-  if (!session.user) return <LockedNote text="Бодлого бодохын тулд нэвтэрнэ үү." />;
+  if (!session.user) return <LockedNote />;
   if (!session.admin && (!session.profile || session.profile.disabled)) return <InactiveNote blocked={!!session.profile?.disabled} />;
   if (!list) return <Loading small />;
   const problem = pid ? list.find((p) => p.id === pid) : undefined;
@@ -507,7 +507,7 @@ function Problems({pid}: {pid: string | null}) {
       </p>
     );
   if (problem) return <ProblemView key={problem.id} p={problem} uid={session.admin ? null : session.user.uid} sub={subs?.[problem.id]} />;
-  if (!list.length) return <p className="rounded-2xl bg-neutral-900 p-6 text-center text-neutral-400">Багш одоогоор бодлого нийтлээгүй байна.</p>;
+  if (!list.length) return <p className="rounded-2xl bg-neutral-900 p-6 text-center text-neutral-400">Одоогоор бодлого алга.</p>;
   const solved = list.filter((p) => subs?.[p.id]?.solved).length;
   return (
     <section className="space-y-2" data-code-problems>
@@ -669,7 +669,7 @@ function ProblemView({p, uid, sub}: {p: CodeProblem; uid: string | null; sub?: C
         )}
       </ol>
       {!busy && passed < list.length && done < list.length && results[done - 1]?.verdict !== 'network' && results[done - 1]?.verdict !== 'compile' && (
-        <p className="text-xs text-neutral-500">Алдаатай тест дээр шалгалт зогсдог. Засаад дахин илгээнэ үү.</p>
+        <p className="text-xs text-neutral-500">Алдаатай тест дээр зогссон. Засаад дахин илгээгээрэй.</p>
       )}
     </section>
   );
@@ -727,11 +727,11 @@ function ProblemView({p, uid, sub}: {p: CodeProblem; uid: string | null; sub?: C
       {statement}
       {editor}
       {!tests.length ? (
-        <p className="rounded-xl bg-neutral-900 p-3 text-sm text-neutral-400">Багш энэ бодлогын тестийг оруулаагүй байна.</p>
+        <p className="rounded-xl bg-neutral-900 p-3 text-sm text-neutral-400">Энэ бодлогын тест хараахан ороогүй байна.</p>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
           {buttons}
-          {!uid && <span className="text-xs text-neutral-500">Сурагч «Илгээх» дарахад бүх тестээр шалгана. Та «Жишээгээр шалгах»-аар туршиж болно.</span>}
+          {!uid && <span className="text-xs text-neutral-500">Сурагч «Илгээх» дарахад бүх тестээр шалгана.</span>}
           <FullButton onClick={enter} />
         </div>
       )}
@@ -763,7 +763,7 @@ function TestLine({i, r, test, show, onLine}: {i: number; r: TestResult; test: {
             [
               ['Оролт', test.in],
               ['Хүлээсэн', test.out ?? ''],
-              ['Таны гаралт', r.got],
+              ['Чиний гаралт', r.got],
             ] as const
           ).map(([label, text]) => (
             <div key={label} className="min-w-0">
@@ -773,7 +773,7 @@ function TestLine({i, r, test, show, onLine}: {i: number; r: TestResult; test: {
           ))}
         </div>
       )}
-      {!ok && r.verdict === 'wrong' && !show && <p className="mt-1 text-xs text-neutral-400">Далд тест: оролт, хариуг нь харуулахгүй. Онцгой тохиолдлуудыг (0, сөрөг тоо, их тоо) бодож үзээрэй.</p>}
+      {!ok && r.verdict === 'wrong' && !show && <p className="mt-1 text-xs text-neutral-400">Далд тест. 0, сөрөг тоо, их тоогоор туршаад үзээрэй.</p>}
     </li>
   );
 }

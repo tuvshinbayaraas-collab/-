@@ -222,7 +222,7 @@ function Reward({step, points, me, live}: {step: Step; points: number; me?: Prof
             )
           ))}
       </div>
-      {error && <p className="mt-1 text-sm text-red-400">Хадгалж чадсангүй. Дахин дарна уу.</p>}
+      {error && <p className="mt-1 text-sm text-red-400">Хадгалж чадсангүй. Дахин дараарай.</p>}
     </section>
   );
 }
@@ -283,7 +283,7 @@ function Days({days}: {days: Set<string>}) {
   return (
     <section className="mt-6">
       <h2 className="type-section">
-        Өдрүүд <span className="type-sub font-normal">{days.size ? `${days.size} өдөр дасгал хийсэн` : 'Дасгал хийсэн өдөр ❄️ болно'}</span>
+        Өдрүүд <span className="type-sub font-normal">{days.size ? `${days.size} өдөр дасгал хийсэн` : 'Дасгал хийсэн өдөр ❄️ гарна'}</span>
       </h2>
       <ol className="mt-2 grid grid-cols-7 gap-1.5" data-ayan-days={days.size}>
         {Array.from({length: Math.round((endsAt - startsAt) / DAY)}, (_, i) => {
@@ -398,7 +398,7 @@ function Theirs() {
 export default function AyanPage() {
   const session = useSession();
   if (!session.ready) return <Loading />;
-  if (!session.user) return <LockedNote text="Аянд оролцохын тулд нэвтэрнэ үү." />;
+  if (!session.user) return <LockedNote />;
   const student = isStudent(session) && !session.admin;
   if (!student && !session.admin) return <InactiveNote blocked={!!session.profile?.disabled} />;
   return (

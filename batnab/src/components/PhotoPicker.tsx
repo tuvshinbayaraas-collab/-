@@ -11,7 +11,7 @@ const primary = 'min-h-11 rounded-full bg-blue-500 py-2.5 text-sm font-semibold 
 // «Хадгалах» with nothing to save yet, or the database not answered yet: quiet, and pressed it says why.
 const quiet = 'min-h-11 rounded-full bg-neutral-800 py-2.5 text-sm font-semibold text-neutral-400';
 const secondary = 'flex min-h-11 items-center justify-center gap-2 rounded-full bg-neutral-800 px-4 py-2.5 text-sm font-semibold hover:bg-neutral-700 disabled:opacity-50';
-const SAME = 'Зураг солиогүй байна. Нэгийг сонгоод хадгална.';
+const SAME = 'Зураг солиогүй байна.';
 
 const saveError = (e: unknown) => (/permission/i.test((e as Error)?.message ?? '') ? 'Хадгалж чадсангүй. Эрх хүрэхгүй байна.' : authError(e));
 
@@ -85,7 +85,7 @@ export default function PhotoPicker({name, photo, frame, wait, onSave, onClose}:
       setDragging(false);
       const f = imageFile(e.dataTransfer?.items, e.dataTransfer?.files);
       if (f) openRef.current(f);
-      else if (e.dataTransfer?.files.length) setError('Зураг биш файл байна. Зураг оруулна уу.');
+      else if (e.dataTransfer?.files.length) setError('Энэ файл зураг биш байна.');
     };
     window.addEventListener('paste', paste);
     window.addEventListener('dragover', over);
@@ -115,7 +115,7 @@ export default function PhotoPicker({name, photo, frame, wait, onSave, onClose}:
 
   if (img && allowed)
     return (
-      <Sheet title="Зургаа тааруулах" sub={touch ? 'Чирж байрлуулаад, хоёр хуруугаар эсвэл доорх гулсуулагчаар томруулна.' : 'Чирж байрлуулаад, хулганы дугуйгаар эсвэл гулсуулагчаар томруулна.'} onClose={onClose}>
+      <Sheet title="Зургаа тааруулах" sub={touch ? 'Чирж байрлуулна. Хоёр хуруугаар томруулна.' : 'Чирж байрлуулна. Хулганы дугуйгаар томруулна.'} onClose={onClose}>
         <Editor key={img.src} img={img} busy={busy} error={error} quiet={!!wait} note={said === 'wait' && wait ? wait : ''} onBack={() => setImg(null)} onSave={(url) => save(url)} />
       </Sheet>
     );
@@ -145,7 +145,7 @@ export default function PhotoPicker({name, photo, frame, wait, onSave, onClose}:
           {input(cameraRef, 'user')}
         </div>
       ) : (
-        <p className="mt-4 rounded-xl bg-neutral-800/60 px-3 py-2.5 text-sm text-neutral-300">Багш өөрийн зураг тавихыг хаасан байна. Доорх дүрснүүдээс сонгоорой.</p>
+        <p className="mt-4 rounded-xl bg-neutral-800/60 px-3 py-2.5 text-sm text-neutral-300">Одоохондоо өөрийн зураг тавихгүй. Дүрсээс сонгоорой.</p>
       )}
       <p className="mt-5 text-sm font-medium text-neutral-300">Нэрийн үсэг</p>
       <p className="text-xs text-neutral-400">Нэрийнхээ эхний үсгийг дуртай өнгөөрөө.</p>

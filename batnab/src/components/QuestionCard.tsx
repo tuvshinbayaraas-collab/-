@@ -39,7 +39,7 @@ export default function QuestionCard(props: {
   /** At the right of the question's first line (dense: a 44px button that reaches into the card's padding). */
   action?: ReactNode;
 }) {
-  const {num, q, chosen, checked, correct = null, reveal, whose = 'Таны', keyMode, onChoose, id, footer, perm, dense, action} = props;
+  const {num, q, chosen, checked, correct = null, reveal, whose = 'Чиний', keyMode, onChoose, id, footer, perm, dense, action} = props;
   const order = perm && perm.length === q.c.length ? perm : q.c.map((_, i) => i);
   /** The letter a book's choice has on this card. */
   const letterOf = (ci: number) => LETTERS[order.indexOf(ci)];
@@ -177,7 +177,7 @@ export default function QuestionCard(props: {
           <CheckCircle2 size={16} /> Зөв
         </p>
       )}
-      {checked && correct === null && <p className="mt-3 text-sm text-neutral-500">Энэ бодлогын зөв хариултыг багш оруулаагүй байна.</p>}
+      {checked && correct === null && <p className="mt-3 text-sm text-neutral-500">Багш түлхүүрийг нь оруулаагүй байна.</p>}
       {footer && <div className="mt-3 flex justify-end border-t border-neutral-800 pt-2">{footer}</div>}
     </li>
   );

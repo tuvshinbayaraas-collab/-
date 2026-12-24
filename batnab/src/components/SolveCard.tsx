@@ -88,7 +88,7 @@ export default function SolveCard({
       <div className="mt-4">
         {boxes ? (
           !p.boxes ? (
-            <p className="rounded-xl bg-neutral-800/60 px-3 py-2 text-sm text-neutral-300">{mine !== undefined ? `Таны хариулт: ${mine}` : 'Багш энэ бодлогын нүднүүдийг оруулаагүй байна.'}</p>
+            <p className="rounded-xl bg-neutral-800/60 px-3 py-2 text-sm text-neutral-300">{mine !== undefined ? `Чиний хариулт: ${mine}` : 'Багш энэ бодлогын нүднүүдийг оруулаагүй байна.'}</p>
           ) : mine !== undefined ? (
             <Boxes layout={p.boxes} value={mine} keyed={key} num={num} />
           ) : (
@@ -135,7 +135,7 @@ export default function SolveCard({
           </ChoiceGrid>
         ) : mine !== undefined ? (
           <p className="rounded-xl bg-neutral-800/60 px-3 py-2 text-sm">
-            Таны хариулт: <span className="font-semibold">{mine}</span>
+            Чиний хариулт: <span className="font-semibold">{mine}</span>
           </p>
         ) : (
           <input
@@ -143,7 +143,7 @@ export default function SolveCard({
             onChange={(e) => setPick(e.target.value.slice(0, 300))}
             onKeyDown={(e) => e.key === 'Enter' && void send()}
             disabled={!uid}
-            placeholder="Хариултаа бичнэ үү"
+            placeholder="Хариултаа бич"
             aria-label={`${num}-р бодлогын хариулт`}
             className="min-h-11 w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 outline-none focus:border-blue-500"
           />
@@ -177,7 +177,7 @@ export default function SolveCard({
         </p>
       ) : ok === null ? (
         <p className="mt-3 text-sm text-neutral-300" role="status">
-          Хариултаа илгээлээ. Багш энэ бодлогын зөв хариултыг оруулаагүй байна.
+          Илгээлээ. Багш түлхүүрийг нь оруулаагүй байна.
         </p>
       ) : (
         <p className={`mt-3 flex items-center gap-1.5 text-sm font-semibold ${ok ? 'text-green-300' : 'text-red-300'}`} role="status">
