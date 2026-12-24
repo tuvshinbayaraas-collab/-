@@ -441,14 +441,14 @@ async function rules(o) {
   const looks = [...gives, ['prefs/remindOff', true]];
   const said = [];
   for (const [k, v] of looks) if ((await put(mine(k), v)) !== 200) said.push(`${k} ${v}`);
-  check('rules: season: every look of its road and the reminder switch are taken', gives.length === 27 && !said.length, `${gives.length}; ${said.join()}`);
+  check('rules: season: every look of its road and the reminder switch are taken', gives.length === 32 && !said.length, `${gives.length}; ${said.join()}`);
   const stats = await owner('GET', `stats/${o.A.localId}`);
   await owner('DELETE', `stats/${o.A.localId}/ayan`);
   const points = (v, of = 'w26', who = o.A.localId) => put(`stats/${who}/ayan/${of}`, v);
   const got = [await points(40), await points(85), await points(80), await points(1001), await points(90.5), await points('99'), await points(10, 'w99'), await points(10, 'w26', o.C.localId)];
   check('rules: season: a student keeps their own points, only more of them, up to 1000', got.join() === '200,200,401,401,401,401,401,401', got.join());
-  const gifts = [await points(5, 'w26g'), await points(7, 'w26g'), await points(3, 'w26g'), await points(2 ** 24 - 1, 'w26g'), await points(2 ** 24, 'w26g'), await points(1.5, 'w26g'), await points(1, 'w26x'), await points(1, 'w26g', o.C.localId)];
-  check('rules: season: the gifts opened: their own, only more of them, 24 at most', gifts.join() === '200,200,401,200,401,401,401,401', gifts.join());
+  const gifts = [await points(5, 'w26g'), await points(7, 'w26g'), await points(3, 'w26g'), await points(2 ** 29 - 1, 'w26g'), await points(2 ** 29, 'w26g'), await points(1.5, 'w26g'), await points(1, 'w26x'), await points(1, 'w26g', o.C.localId)];
+  check('rules: season: the gifts opened: their own, only more of them, 29 at most', gifts.join() === '200,200,401,200,401,401,401,401', gifts.join());
   // Where one is, for the class's road: by the points the database has, one's own, in one's own class; read by the class.
   const road = (v, who = o.A.localId, cls = 'CA', of = 'w26') => put(`ayanRoad/${of}/${cls}/${who}`, v);
   const placed = [await road(307), await road(308), await road(3), await road(300), await road(325), await road(2105), await road(305.5), await road('305'), await road(305, o.C.localId), await road(305, o.A.localId, 'CB'), await road(305, o.A.localId, 'CA', 'x26')];
@@ -4364,6 +4364,7 @@ async function axeOf(pg) {
 /** In the page: the least contrast of each kind of text on a card in own colours (and of the name), over many pairs. */
 async function ownColorContrast(n) {
   const own = await import('/src/lib/own.ts');
+  const {PAIRS, randomPair} = await import('/src/lib/ownPairs.ts');
   const {themeVars} = await import('/src/components/ProfileCard.tsx');
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 1;
@@ -4387,7 +4388,7 @@ async function ownColorContrast(n) {
   let seed = 7;
   const hex = () => Math.floor(((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff) * 16777216).toString(16).padStart(6, '0');
   const sharp = ['000000', 'ffffff', 'ff0000', '00ff00', '0000ff', 'ffff00', 'ff00ff', '00ffff', '808080', '7f7f00', '3f0000', 'ffff80', '000080'];
-  const pairs = [...own.PAIRS, ...sharp.flatMap((x) => sharp.map((y) => [x, y])), ...Array.from({length: n}, () => [hex(), hex()]), ...Array.from({length: 40}, () => own.randomPair())];
+  const pairs = [...PAIRS, ...sharp.flatMap((x) => sharp.map((y) => [x, y])), ...Array.from({length: n}, () => [hex(), hex()]), ...Array.from({length: 40}, () => randomPair())];
   const min = {};
   const note = (k, v, pair) => {
     if (!min[k] || v < min[k][0]) min[k] = [+v.toFixed(2), pair.join('-')];
@@ -5648,6 +5649,36 @@ async function ayanFlow(b, o) {
     check('flow: ayan: done after the friend: the third day together, a star for it', /Зам Найз бас хийсэн\. Хамтын 3 дахь өдөр боллоо\./.test(third) && more2 === had + 30, `${third}; ${had} → ${more2}`);
     await closed(p);
     await owner('PUT', 'ayanPal', null);
+    // At the top the points go into the crown: one treasure opened, the second waiting. The crown worn gets it at once.
+    const every = 2 ** 24 - 1;
+    await owner('PUT', `stats/${A}/ayan`, {w26: 420, w26g: every | (1 << 24)});
+    await owner('PATCH', `users/${A}`, {frame: 'frost1'});
+    p = await login(b, 'chk1', phone, 'dark', from(-9));
+    await p.goto(`${B}/`);
+    const ready = await until(() => textOf(p.locator('[data-ayan]')), (v) => /эрдэнэ/.test(v), 15000);
+    await p.locator('[data-ayan]').click();
+    const jewel = p.locator('[data-gift-open="26"]');
+    await jewel.waitFor({timeout: 15000});
+    await jewel.click({position: {x: 20, y: 300}});
+    const coral = await until(() => textOf(jewel), (v) => /Титмийн шүр/.test(v));
+    // (On its place in the crown already, the picture there being theirs.)
+    const inIt = await jewel.locator('.go-crown [data-frame]').getAttribute('data-frame');
+    const given = await until(() => owner('GET', `users/${A}/frame`), (v) => v === 'frost2');
+    await jewel.getByRole('button', {name: 'Буцаах'}).click();
+    const taken = await until(() => owner('GET', `users/${A}/frame`), (v) => v === 'frost1');
+    await jewel.getByRole('button', {name: 'Болсон'}).click();
+    await jewel.waitFor({state: 'detached', timeout: 5000});
+    check('flow: ayan: after the last level a treasure for the crown, in the one worn at once, and taken back', /Титмийн эрдэнэ ирлээ/.test(ready) && /^Титэм 2\/5 (Н )?Титмийн шүр/.test(coral) && inIt === 'frost2' && given === 'frost2' && taken === 'frost1', `${ready}; ${coral}; ${inIt}; ${given}; ${taken}`);
+    const gems = await until(() => p.locator('[data-stone]').evaluateAll((all) => all.map((x) => x.dataset.stone[0]).join('')), (v) => v === 'oolll');
+    const crowned = [await textOf(p.locator('[data-stage="crown"]')), await textOf(p.locator('[data-ayan-left]')), await p.locator('[data-road]').getAttribute('data-road')];
+    check("flow: ayan: the crown's treasures: which are had, how far the next is; the level stays the last", gems === 'oolll' && /Дараагийнх хүртэл 46 оноо/.test(crowned[0]) && /Дараагийн бэлэг хүртэл 46 оноо/.test(crowned[1]) && crowned[2] === '24' && (await kept(every | (3 << 24), 'w26g')) === (every | (3 << 24)), `${gems}; ${crowned.join('; ')}`);
+    await p.goto(`${B}/profile?edit=1`);
+    await p.locator('main [data-tile="Frame"]').click();
+    const ice = p.locator('[role=dialog] button[aria-label="Ice Crown"] [data-frame]');
+    const kinds = await until(() => ice.getAttribute('data-frame', {timeout: 2000}).catch(() => ''), (v) => v === 'frost2', 15000);
+    check("flow: ayan: the profile's sheet has the crown with the treasures opened", kinds === 'frost2', String(kinds));
+    await closed(p);
+    await owner('PATCH', `users/${A}`, {frame: 'aqua'});
     // Long over: nothing on the home page; what was reached is theirs (opened or not), what wasn't is not offered.
     await owner('PUT', `stats/${A}/ayan`, {w26: 120, w26g: 3});
     p = await login(b, 'chk1', phone, 'dark', from(-60));
@@ -5668,6 +5699,14 @@ async function ayanFlow(b, o) {
     await t.locator('[data-ayan-line="on"]').click();
     const list = await until(() => textOf(t.locator('main')), (v) => /135 оноо/.test(v), 15000);
     check('flow: ayan: the teacher sees who is how far', /Нэг Сурагч 11_1, \d+ өдөр, 135 оноо Level 11/.test(list) && /1 нь явж байна/.test(list), list.slice(0, 600));
+    // (The road goes with it, back too: the teacher's own picture stays in sight.)
+    const pinAt = () => t.locator('[data-road]').evaluate((e) => [e.dataset.road, Math.round(e.querySelector('[data-me]').getBoundingClientRect().left - e.getBoundingClientRect().left)].join(' '));
+    const inSight = (n) => (v) => v.startsWith(`${n} `) && Number(v.split(' ')[1]) > 0 && Number(v.split(' ')[1]) < 1200;
+    await t.locator('#ayan-try').fill('24');
+    const atTop = await until(pinAt, inSight(24));
+    await t.locator('#ayan-try').fill('2');
+    const atFoot = await until(pinAt, inSight(2));
+    check("flow: ayan: the road goes with the teacher's slider, up and back", inSight(24)(atTop) && inSight(2)(atFoot), `${atTop}; ${atFoot}`);
     await t.locator('#ayan-try').fill('8');
     const tried = await until(() => t.locator('[data-road]').getAttribute('data-road'), (v) => v === '8');
     await t.getByRole('button', {name: 'Бэлгийг нь нээж үзэх'}).click();
@@ -5676,6 +5715,9 @@ async function ayanFlow(b, o) {
     await t.getByRole('button', {name: 'Болсон'}).click();
     await sleep(500);
     check("flow: ayan: the teacher tries any level and its gift; nothing is written", tried === '8' && !demo && (await owner('GET', `stats/${o.T.localId}/ayan`)) === null && (await owner('GET', `stats/${A}/ayan/w26g`)) === 1023, `${tried}; ${demo}`);
+    await t.locator('#ayan-try').fill('27');
+    const crownTry = await until(() => textOf(t.locator('[data-stage="crown"]')), (v) => /эрдэнэ/.test(v));
+    check("flow: ayan: the teacher tries the crown's treasures too", /Дараагийнх хүртэл 60 оноо/.test(crownTry) && /Титэм 3\/5/.test(await textOf(t.locator('[data-try]'))), crownTry);
     const seenAs = async (name) => {
       await t.getByRole('button', {name, exact: true}).click();
       await sleep(900);
@@ -6402,7 +6444,7 @@ async function reminders() {
     await remind(db, {...opts, now: evening('2027-01-09')});
     const feast = Object.values((await owner('GET', 'pushLog/chkr6')) ?? {}).map((m) => m.body);
     const twice = [2, 3, 5, 6, 11, 12, 13, 14].map((i) => Number(SEASON.double(i)));
-    check("reminder: on a feast's day the practice's points are counted twice", feast.length === 1 && /^Winter Pass: өнөөдрийн дасгалаа хийвэл дараагийн бэлэг нээгдэнэ: «Crystal» frame\.$/.test(feast[0]) && twice.join('') === '01100110' && SEASON.steps.length === 24, JSON.stringify([feast, twice]));
+    check("reminder: on a feast's day the practice's points are counted twice", feast.length === 1 && /^Winter Pass: өнөөдрийн дасгалаа хийвэл дараагийн бэлэг нээгдэнэ: «Crystal» frame\.$/.test(feast[0]) && twice.join('') === '01100110' && SEASON.steps.length === 29 && SEASON.steps[28].name === 'Титмийн алт', JSON.stringify([feast, twice, SEASON.steps.length]));
     check('push: the teacher\'s news goes once, to the class', theirs === 1 && others === 0 && p1.to.includes('chkr1') && !p2.to.length, JSON.stringify([theirs, others, p1.to, p2.to]));
   } finally {
     await clear();

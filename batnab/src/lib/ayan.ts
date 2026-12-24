@@ -87,10 +87,24 @@ const SEASON: Season = {
     {at: 286, key: 'w26n24', name: '«Ice Crown» frame, «Winter Hero» цол', gives: {frame: 'frost', title: 'w26n24'}},
   ],
 };
+/**
+ * After the last level the points go into its crown: a treasure set in it for every 60 more (each frame has those before
+ * it too, lib/frames). (In the order of the steps, after them: the gifts' bits and scripts/remind.mjs go on through them.)
+ */
+export const STONES: Step[] = [
+  {at: 346, key: 'w26n25', name: 'Титмийн оюу', gives: {frame: 'frost1'}},
+  {at: 406, key: 'w26n26', name: 'Титмийн шүр', gives: {frame: 'frost2'}},
+  {at: 466, key: 'w26n27', name: 'Титмийн номин', gives: {frame: 'frost3'}},
+  {at: 526, key: 'w26n28', name: 'Титмийн сувд', gives: {frame: 'frost4'}},
+  {at: 586, key: 'w26n29', name: 'Титмийн алт', gives: {frame: 'frost5'}},
+];
+/** Every gift there is, the levels' and then the crown's. */
+export const GIFTS = [...SEASON.steps, ...STONES];
+export const LEVELS = SEASON.steps.length;
 /** The road's three parts, eight levels each; the last of each is the big gift. */
 export const CHAPTERS = ['Тайга', 'Хөвсгөл', 'Алтай'];
 export const PART = 8;
-export const isBig = (i: number) => (i + 1) % PART === 0;
+export const isBig = (i: number) => (i + 1) % PART === 0 || i >= LEVELS;
 /** Everything of a part of the road, to wear together. */
 export const setOf = (c: number): Gives => ({...Object.assign({}, ...SEASON.steps.slice(c * PART, (c + 1) * PART).map((s) => s.gives)), ...(c === 0 ? {banner: 'taiga'} : {})});
 /** Whether the gifts of a part are all opened (`open`: a bit each). */
@@ -121,22 +135,23 @@ export type Phase = ReturnType<typeof phase>;
 /** Whole days until it begins, or until it ends (today counted). */
 export const daysTo = (at: number, now = serverNow()) => Math.ceil((at - now) / DAY);
 
-/** How many levels `points` reach. */
-export const levelOf = (points: number) => season.steps.filter((s) => points >= s.at).length;
-/** The gifts opened, a bit each: for the levels reached, all of them once the season is over. */
+/** How many of the gifts `points` reach, and how many levels. */
+export const reachedOf = (points: number) => GIFTS.filter((s) => points >= s.at).length;
+export const levelOf = (points: number) => Math.min(LEVELS, reachedOf(points));
+/** The gifts opened, a bit each: of those reached, all of them once the season is over. */
 const openBits = (ayan: Record<string, number>, now = serverNow()) => {
-  const reached = 2 ** levelOf(ayan[SEASON.id] ?? 0) - 1;
+  const reached = 2 ** reachedOf(ayan[SEASON.id] ?? 0) - 1;
   return now >= endsAt ? reached : (ayan[`${SEASON.id}g`] ?? 0);
 };
-/** The levels' keys whose gifts are opened (lib/stats, components/Badges). */
+/** The keys of the gifts opened (lib/stats, components/Badges). */
 export const openedKeys = (ayan: Record<string, number>) => {
   const bits = openBits(ayan);
-  return SEASON.steps.filter((_, i) => bits & (1 << i)).map((s) => s.key);
+  return GIFTS.filter((_, i) => bits & (1 << i)).map((s) => s.key);
 };
-/** The keys of the levels reached whose gifts are still to be opened. */
+/** The keys of those reached but still to be opened. */
 export const waitingKeys = (ayan: Record<string, number>) => {
-  const [bits, level] = [openBits(ayan), levelOf(ayan[SEASON.id] ?? 0)];
-  return SEASON.steps.filter((_, i) => i < level && !(bits & (1 << i))).map((s) => s.key);
+  const [bits, reached] = [openBits(ayan), reachedOf(ayan[SEASON.id] ?? 0)];
+  return GIFTS.filter((_, i) => i < reached && !(bits & (1 << i))).map((s) => s.key);
 };
 /** Whether a special look is on offer: always, or (a season's) while it can be earned or once it is theirs. */
 export const offered = (x: {earn?: {badge?: string; season?: true}}, open: Set<string>) => {
@@ -342,7 +357,7 @@ export interface Ayan {
   full: boolean;
   /** Levels reached. */
   level: number;
-  /** The gifts opened, a bit each; and the levels (0: the first) reached whose gifts are not. */
+  /** The gifts opened, a bit each; and those (GIFTS, 0: the first) reached but not opened. */
   open: number;
   gifts: number[];
   /** The number cards opened, and those that today's practice opened. */
@@ -420,7 +435,7 @@ function count(stats: Stats, x: {tasks: Task[] | null; byDay: ReturnType<typeof 
     full: x.all && !!x.tasks && (now < startsAt || (x.learned !== null && !!x.words && !!x.played)),
     level,
     open,
-    gifts: Array.from({length: level}, (_, i) => i).filter((i) => !(open & (1 << i))),
+    gifts: Array.from({length: reachedOf(points)}, (_, i) => i).filter((i) => !(open & (1 << i))),
     cards,
     newCards: Array.from({length: CARDS}, (_, i) => i + 1).filter((n) => n <= cards && n > cardsOf([...d.practised].filter((i) => i !== today))),
     today: today < 0 ? [] : questsOn(today, d, x.games),
@@ -430,12 +445,13 @@ function count(stats: Stats, x: {tasks: Task[] | null; byDay: ReturnType<typeof 
   };
 }
 
-export const nextStep = (points: number): Step | undefined => season.steps[levelOf(points)];
-/** How far from the last level to the next (1 once at the top). */
+/** The next gift: a level's, then the crown's. */
+export const nextStep = (points: number): Step | undefined => GIFTS[reachedOf(points)];
+/** How far from the last gift to the next (1 once all are had). */
 export function towardNext(points: number) {
-  const k = levelOf(points);
-  const from = k ? season.steps[k - 1].at : 0;
-  return k >= season.steps.length ? 1 : (points - from) / (season.steps[k].at - from);
+  const k = reachedOf(points);
+  const from = k ? GIFTS[k - 1].at : 0;
+  return k >= GIFTS.length ? 1 : (points - from) / (GIFTS[k].at - from);
 }
 // ---- what was done in it ----
 /** One of them: how many of what. */
@@ -472,5 +488,5 @@ export function useMates(uid: string | undefined, cls: string | undefined): Reco
 
 export const keepPoints = (uid: string, points: number) => set(ref(db, `stats/${uid}/ayan/${season.id}`), points);
 /** Notes the gifts opened: added to those there, so two phones at once lose nothing. */
-export const openGifts = (uid: string, levels: number[]) =>
-  runTransaction(ref(db, `stats/${uid}/ayan/${season.id}g`), (v: unknown) => levels.reduce((bits, i) => bits | (1 << i), Number(v) || 0));
+export const openGifts = (uid: string, gifts: number[]) =>
+  runTransaction(ref(db, `stats/${uid}/ayan/${season.id}g`), (v: unknown) => gifts.reduce((bits, i) => bits | (1 << i), Number(v) || 0));

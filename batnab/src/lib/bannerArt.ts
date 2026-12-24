@@ -1,6 +1,6 @@
 // How the banners (lib/banners) are drawn: CSS backgrounds of gradients and small drawings, nothing to download.
 import {BANNERS, type Banner} from './banners';
-import {pairBanner} from './own';
+import {pairBanner} from './ownBanner';
 
 /** A banner with its CSS background. */
 export interface DrawnBanner extends Banner {

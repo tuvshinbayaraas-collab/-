@@ -25,7 +25,8 @@
 - Орчуулахад сонин сонсогдох нэр англиараа (эзний үг, 2026-12-24): Streak, Winter Pass, Duel, Invite, Live тэмцээн, Showcase,
   Frame, Banner, Effect, essay, nickname, leaderboard, картын өнгөний нэрс (Ocean, Sunset …), амжилтын
   нэрс (On Fire, Fixer …), Winter Pass-ийн бэлгийн нэрс (Snow Leopard, Ice Crown …), level, quest, аниме төрөл (Action, Drama …). Монголоороо: Профайл, Миний тухай, Цол, Тэмдэг, Зорилго, Дуртай
-  сэдэв, Тооны карт, Медаль, Одон, Амжилт, Рекорд, Идэвх, Ахиц, Өнөөдрийн сорил, Түлхүүр, Ангийн дарга, энгийн өнгө, амьтан, тоглоомын нэр.
+  сэдэв, Тооны карт, Медаль, Одон, Амжилт, Рекорд, Идэвх, Ахиц, Өнөөдрийн сорил, Түлхүүр, Ангийн дарга, энгийн өнгө, амьтан, тоглоомын нэр,
+  титмийн эрдэнийн нэрс (оюу, шүр, номин, сувд, алт).
 
 Эх сурвалж: Write Better, Talk Better (github.com/convivybuilder/write-better, MIT), Humanizer
 (github.com/blader/humanizer, MIT). Санааг нь өөрийн үгээр: Primer (github.com/primer/design, MIT), Polaris
@@ -88,6 +89,9 @@
 - Эхний хоёр level дээр л зүүх зүйл авна. Оноо олон төрлийн ажлаас гарна, нэг төрлийн даалгавар дээр гацахгүй.
 - Олон бэлэг дараалан нээхэд хөдөлгөөн саатуулахгүй: дарахад төгсгөл рүүгээ, дараагийнх нь шууд гарна.
 - Баяр богино (2–3 өдөр), хооронд нь энгийн өдрүүд үлдээнэ.
+- Сүүлийн level-ийн дараа ч авах зүйл үлдээнэ (титмийн эрдэнэ): түрүүлж дууссан сурагч зогсохгүй.
+- Streak-ийн үг эхэлсэн сурагчийг үргэлжлүүлдэг, эхлээгүйг нь эхлүүлдэггүй. Эхлээгүйд нь нэрийг нь хэлсэн, нэг жижиг ажилтай
+  сануулга өгнө.
 - Том зураг эхний ачаалалд орохгүй: үг нь түрүүлж гарна, зургийг дараа нь `lazy`-гаар. Нүүр хуудас ~250 KB-аас (gzip) хэтрэхгүй.
 
 Эх сурвалж: anthropics/skills frontend-design (Apache-2.0), github/annotation-toolkit (CC BY 4.0),
@@ -99,4 +103,4 @@ CC BY-NC-SA 4.0). Хайлтаар уншсан судалгаа, туршлаг
 (багшийн самбар), newsroom.haas.berkeley.edu (найзтай зорилго), link.springer.com: s11423-023-10337-7, s10648-019-09498-w
 (тоглоомжуулалт), s10648-025-10108-1 (байр эзлүүлэх); jakub.kr (details that make interfaces feel better), w3.org/TR/cyrl-lreq,
 bugs.webkit.org 226321 (SVG filter), create.roblox.com (season pass design), developers.meta.com (seasonal events),
-arxiv.org/abs/2310.10850, educationaldatamining.org (EDM 2026, 432), dev.to/patilrb (reward moment), pcgamer.com (Marvel Rivals pass).
+arxiv.org/abs/2310.10850, nber.org/papers/w34173 (streak, сануулга), educationaldatamining.org (EDM 2026, 432), dev.to/patilrb (reward moment), pcgamer.com (Marvel Rivals pass).

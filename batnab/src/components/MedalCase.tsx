@@ -2,7 +2,8 @@ import {useState} from 'react';
 import {seasonOf} from '../lib/englishBoard';
 import {animalOf, medalName, medalPeriod, PLACES, type Medal} from '../lib/leaderboard';
 import {kindOf, medalFor, type MedalKind} from '../lib/medals';
-import MedalBadge, {Art, METAL, testTitle} from './MedalBadge';
+import {METAL} from '../lib/metal';
+import MedalBadge, {Art, testTitle} from './MedalBadge';
 import Sheet from './Sheet';
 
 const KINDS: [MedalKind | 'all', string][] = [

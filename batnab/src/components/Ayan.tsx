@@ -1,6 +1,6 @@
 import {ChevronRight, Snowflake} from 'lucide-react';
 import {lazy, Suspense, useState, type CSSProperties, type ReactNode} from 'react';
-import {CHAPTERS, dayPoints, daysTo, endsAt, feastNow, isDone, levelOf, nextStep, openGifts, phase, POINTS, season, startsAt, todayIndex, towardNext, useAyan} from '../lib/ayan';
+import {dayPoints, daysTo, endsAt, feastNow, isDone, LEVELS, nextStep, openGifts, phase, POINTS, reachedOf, season, startsAt, todayIndex, towardNext, useAyan, type Ayan} from '../lib/ayan';
 import {useRoster} from '../lib/lead';
 import {Link} from '../lib/router';
 import {useSession, type Profile} from '../lib/session';
@@ -42,6 +42,9 @@ function Strip({title, text, side, bar, from, points, me}: {title: ReactNode; te
   );
 }
 
+/** What has just been reached: a level, or a treasure for the crown. */
+const came = (a: Ayan) => (a.gifts[0] < LEVELS ? `Level ${a.level} боллоо. Бэлгээ нээгээрэй.` : 'Титмийн эрдэнэ ирлээ. Нээгээрэй.');
+
 /**
  * The season (lib/ayan) on a student's home page: one low strip with the level and what comes next, or the gifts waiting
  * to be opened. The week before it says when it begins; the week after, how far they came.
@@ -68,7 +71,7 @@ export function AyanCard({uid}: {uid: string}) {
         : waiting.length
           ? waiting.length > 1
             ? `${waiting.length} бэлэг нээгээгүй байна.`
-            : `Level ${a!.level} боллоо. Бэлгээ нээгээрэй.`
+            : came(a!)
           : !points
             ? 'Дасгалаа хийвэл эхний бэлэг нээгдэнэ.'
             : friend
@@ -77,7 +80,7 @@ export function AyanCard({uid}: {uid: string}) {
               ? `${feast.id === 'ice' ? feast.name : `Level ${a.level}`}. Өнөөдөр оноо, карт хоёр дахин.`
               : next
               ? `Level ${a!.level}. Дараагийн бэлэг хүртэл ${next.at - points} оноо.`
-              : `Level ${a!.level}. ${CHAPTERS[2]}н оргилд гарлаа.`;
+              : `Level ${a!.level}. Титэм бүтэн боллоо.`;
   return (
     <Link href={waiting.length ? '/ayan?gift=1' : '/ayan'} className="press block" data-ayan={p} data-points={a ? points : ''} data-gifts={waiting.length || undefined}>
       <Strip
@@ -122,7 +125,7 @@ export function AyanNote({uid, day, href}: {uid: string; day?: boolean; href?: s
   if (href && !a.tasks.some((t) => t.href === href && t.done)) return null;
   const more = day ? dayPoints(todayIndex()) : POINTS.task;
   const before = Math.max(0, a.points - more);
-  const up = levelOf(before) < a.level;
+  const up = reachedOf(before) < reachedOf(a.points);
   const next = nextStep(a.points);
   const title = (
     <>
@@ -134,7 +137,7 @@ export function AyanNote({uid, day, href}: {uid: string; day?: boolean; href?: s
     <div className="mt-3" data-ayan-note={a.points}>
       {a.gifts.length ? (
         <button type="button" onClick={() => setOpening(a.gifts)} className="press block w-full text-left">
-          {strip(up ? `Level ${a.level} боллоо. Бэлгээ нээгээрэй.` : `${a.gifts.length} бэлэг нээгээгүй байна.`, {gift: a.gifts[0]})}
+          {strip(up ? came(a) : `${a.gifts.length} бэлэг нээгээгүй байна.`, {gift: a.gifts[0]})}
         </button>
       ) : (
         <Link href="/ayan" className="press block">

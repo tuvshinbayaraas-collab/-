@@ -1,16 +1,44 @@
 import {Volume2, VolumeX, X} from 'lucide-react';
 import {useCallback, useEffect, useRef, useState, type CSSProperties} from 'react';
-import {isBig, PART, season} from '../lib/ayan';
-import type {Profile} from '../lib/session';
+import {GIFTS, isBig, LEVELS, PART, STONES} from '../lib/ayan';
+import {shownName, type Profile} from '../lib/session';
 import {setSoundOn, sfx, soundOn, unlock} from '../lib/sfx';
+import Avatar from './Avatar';
+import {placesOf, Treasure} from './FrameOrnament';
 import {GiftBox, LookCard} from './Gift';
 import {celebrate} from './Perfect';
 import WearButton from './WearButton';
 import './winter.css';
 
-// The light behind what came out: of the part of the road it is from.
-const LIGHT = ['#fde68a', '#67e8f9', '#fdba74'];
-const SKY = ['#1b3a63', '#0e4a68', '#5a3a86'];
+// The light behind what came out, of the part of the road it is from; then of each of the crown's treasures.
+const LIGHT = ['#fde68a', '#67e8f9', '#fdba74', '#5eead4', '#fda4af', '#93c5fd', '#f1f5f9', '#fde047'];
+const SKY = ['#1b3a63', '#0e4a68', '#5a3a86', '#27346f'];
+/** The crown's picture, and the treasure as it comes out, in px. */
+const [CROWN, STONE] = [176, 104];
+/**
+ * A treasure put into the crown on the student's own picture: it comes out big, then goes to its place (winter.css
+ * .go-gem), where the crown has it from then on. `set`: it is there.
+ */
+function Setting({n, set, me}: {n: number; set: boolean; me?: Profile | null}) {
+  return (
+    <span className="go-crown" style={{width: CROWN, height: CROWN}} aria-hidden>
+      <Avatar name={me ? shownName(me) : 'Сурагч'} photo={me?.photo} frame={set ? `frost${n}` : n > 1 ? `frost${n - 1}` : 'frost'} size={CROWN} />
+      {placesOf(n).map(([x, y, w], i, all) => {
+        // (The two pearls come out side by side, each a little smaller.)
+        const big = all.length > 1 ? 0.7 : 1;
+        const to = {'--x': `${x * CROWN}px`, '--y': `${y * CROWN}px`, '--s': (w * CROWN) / STONE, '--big': big, '--from': `${(i - (all.length - 1) / 2) * STONE * big}px`} as CSSProperties;
+        return set ? (
+          <i key={i} className="go-ping" style={to} />
+        ) : (
+          <span key={i} className="go-gem" style={to}>
+            <Treasure n={n} size={STONE} />
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
 /** Snow and sparks thrown out as the lid goes: each to its own place (the same every time). */
 const BITS = Array.from({length: 26}, (_, i) => {
   const [a, r] = [(i / 26) * Math.PI * 2 + (i % 3) * 0.16, 118 + ((i * 53) % 92)];
@@ -26,11 +54,13 @@ export default function GiftOpen({levels, me, live, onOpen, onClose}: {levels: n
   // (What was waiting as it began: a gift opened leaves the list outside.)
   const [queue] = useState(levels);
   const [k, setK] = useState(0);
-  const [phase, setPhase] = useState<'box' | 'out' | 'done'>(() => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'done' : 'box'));
+  const [phase, setPhase] = useState<'box' | 'out' | 'set' | 'done'>(() => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'done' : 'box'));
   const level = queue[k];
-  const step = season.steps[level];
+  const step = GIFTS[level];
   const big = isBig(level);
-  const part = Math.min(2, Math.floor(level / PART));
+  /** Which of the crown's treasures it is (1: the first; not one: 0 or less). */
+  const stone = level - LEVELS + 1;
+  const light = LIGHT[stone > 0 ? stone + 2 : Math.floor(level / PART)];
   const next = queue[k + 1];
   const box = useRef<HTMLDivElement>(null);
   const noted = useRef(onOpen);
@@ -54,15 +84,23 @@ export default function GiftOpen({levels, me, live, onOpen, onClose}: {levels: n
       } catch {
         // (Not allowed here.)
       }
-      if (big) celebrate([LIGHT[part], '#ffffff', '#fbbf24', '#a5b4fc']);
+      if (big) celebrate([light, '#ffffff', '#fbbf24', '#a5b4fc']);
     }, big ? 1500 : 1050);
     return () => clearTimeout(t);
-  }, [phase, big, part, k]);
+  }, [phase, big, light, k]);
+  // (A treasure of the crown first goes to its place.)
   useEffect(() => {
-    if (phase !== 'out') return;
-    const t = setTimeout(() => setPhase('done'), 900);
+    if (phase !== 'out' && phase !== 'set') return;
+    const flies = phase === 'out' && stone > 0;
+    const t = setTimeout(
+      () => {
+        if (flies) sfx.flag(2);
+        setPhase(flies ? 'set' : 'done');
+      },
+      flies ? 1150 : 900,
+    );
     return () => clearTimeout(t);
-  }, [phase]);
+  }, [phase, stone]);
 
   // The page behind stays where it is, and the keys stay in here.
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
@@ -101,11 +139,11 @@ export default function GiftOpen({levels, me, live, onOpen, onClose}: {levels: n
       ref={box}
       role="dialog"
       aria-modal="true"
-      aria-label={`Level ${level + 1}-ийн бэлэг`}
+      aria-label={stone > 0 ? 'Титмийн эрдэнэ' : `Level ${level + 1}-ийн бэлэг`}
       tabIndex={-1}
       onClick={skip}
       className="go pe-night"
-      style={{'--light': LIGHT[part], '--sky': SKY[part]} as CSSProperties}
+      style={{'--light': light, '--sky': SKY[Math.min(3, Math.floor(level / PART))]} as CSSProperties}
       data-gift-open={level + 1}
       data-phase={phase}
       data-big={big || undefined}
@@ -119,11 +157,11 @@ export default function GiftOpen({levels, me, live, onOpen, onClose}: {levels: n
         </button>
       </div>
       <div key={level} className="go-in">
-        <p className="go-level">Level {level + 1}</p>
+        <p className="go-level">{stone > 0 ? `Титэм ${stone}/${STONES.length}` : `Level ${level + 1}`}</p>
         <div className="go-stage">
           <i className="go-rays" aria-hidden />
           <i className="go-glow" aria-hidden />
-          {phase !== 'done' && (
+          {(phase === 'box' || phase === 'out') && (
             <span className="go-box" aria-hidden>
               <GiftBox level={level} size={big ? 230 : 196} />
             </span>
@@ -131,22 +169,24 @@ export default function GiftOpen({levels, me, live, onOpen, onClose}: {levels: n
           {phase === 'out' && (
             <span className="go-bits" aria-hidden>
               {BITS.map((b, i) => (
-                <i key={i} style={{'--x': `${b.x}px`, '--y': `${b.y}px`, width: b.s, height: b.s, animationDelay: `${b.d}ms`, background: b.c === 0 ? '#ffffff' : b.c === 1 ? LIGHT[part] : '#c7dcff'} as CSSProperties} />
+                <i key={i} style={{'--x': `${b.x}px`, '--y': `${b.y}px`, width: b.s, height: b.s, animationDelay: `${b.d}ms`, background: b.c === 0 ? '#ffffff' : b.c === 1 ? light : '#c7dcff'} as CSSProperties} />
               ))}
             </span>
           )}
           {out && (
-            <div className="go-card">
-              <LookCard gives={step.gives} me={me} count={12} />
-            </div>
+            <div className={stone > 0 ? 'go-card go-bare' : 'go-card'}>{stone > 0 ? <Setting n={stone} set={phase !== 'out'} me={me} /> : <LookCard gives={step.gives} me={me} count={12} />}</div>
           )}
         </div>
         <div className="go-words" aria-live="polite">
           {out && (
             <>
-              <h2 className="text-[min(1.5rem,11vw)] font-extrabold leading-tight [overflow-wrap:anywhere]">{step.name}</h2>
+              <h2 className="flex items-center justify-center gap-2.5 text-[min(1.5rem,11vw)] font-extrabold leading-tight [overflow-wrap:anywhere]">
+                {stone > 0 && <Treasure n={stone} size={40} />}
+                {step.name}
+              </h2>
               <div className="mt-5 flex flex-wrap items-center justify-center gap-2" onClick={(e) => e.stopPropagation()}>
-                {me && onOpen && <WearButton key={level} gives={step.gives} me={me} live={live} />}
+                {/* (A crown that is worn gets its new treasure at once.) */}
+                {me && onOpen && <WearButton key={level} gives={step.gives} me={me} live={live} auto={stone > 0 && /^frost/.test(me.frame ?? '')} />}
                 {next !== undefined ? (
                   <button type="button" onClick={go} className="btn go-quiet press">
                     Дараагийн бэлэг ({queue.length - k - 1})

@@ -91,7 +91,7 @@
         },
         "frame": {
           ".write": "auth != null && auth.uid === $uid && data.parent().child('username').exists() && data.parent().child('disabled').val() !== true",
-          ".validate": "newData.isString() && newData.val().matches(/^(sky|mint|violet|rose|amber|white|dawn|aqua|fire|perfect|master|rainbow|gold|galaxy|pine|snow|crystal|aurora|leopard|frost|lead|c[0-9a-f]{6}-[0-9a-f]{6}-[a-z]{2,8})$/) && (newData.val() !== 'lead' || newData.parent().child('lead').val() === true) && (newData.val() !== 'gold' || root.child('medals').child($uid).exists() || root.child('gameMedals').child($uid).exists() || root.child('englishMedals').child($uid).exists())"
+          ".validate": "newData.isString() && newData.val().matches(/^(sky|mint|violet|rose|amber|white|dawn|aqua|fire|perfect|master|rainbow|gold|galaxy|pine|snow|crystal|aurora|leopard|frost[1-5]?|lead|c[0-9a-f]{6}-[0-9a-f]{6}-[a-z]{2,8})$/) && (newData.val() !== 'lead' || newData.parent().child('lead').val() === true) && (newData.val() !== 'gold' || root.child('medals').child($uid).exists() || root.child('gameMedals').child($uid).exists() || root.child('englishMedals').child($uid).exists())"
         },
         "banner": {
           ".write": "auth != null && auth.uid === $uid && data.parent().child('username').exists() && data.parent().child('disabled').val() !== true",
@@ -1390,7 +1390,7 @@
         },
         "ayan": {
           "$season": {
-            ".validate": "$season.matches(/^w26g?$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= ($season === 'w26g' ? 16777215 : 1000) && newData.val() % 1 === 0 && (!data.exists() || newData.val() >= data.val())"
+            ".validate": "$season.matches(/^w26g?$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= ($season === 'w26g' ? 536870911 : 1000) && newData.val() % 1 === 0 && (!data.exists() || newData.val() >= data.val())"
           }
         },
         "learned": {
