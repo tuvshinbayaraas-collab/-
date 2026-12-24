@@ -53,7 +53,7 @@ export default function WearButton({gives, me, live}: {gives: Gives; me: Profile
           )}
         </>
       ) : (
-        <button type="button" onClick={put} disabled={busy} className="btn btn-main press min-w-28">
+        <button type="button" onClick={put} disabled={busy} className="btn btn-main press min-w-[112px]">
           {busy ? 'Зүүж байна…' : 'Зүүх'}
         </button>
       )}

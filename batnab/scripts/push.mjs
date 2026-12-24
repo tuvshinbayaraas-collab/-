@@ -3,10 +3,11 @@
 // what is new for it since the last time, as the site's own list says it (lib/notifications.ts): a new assignment,
 // one due within a day and not done, the teacher's notes, polls and exams, the class leader's reminders and notes,
 // the teacher's checks and replies, a leader's explanation, a classmate's duel and how one went, a season's first
-// morning; a leader gets classmates' questions; the teacher, new questions and mistake reports, and that their account was
-// signed in to on a new device or its password changed (lib/signins.ts). The evening's reminder
-// is scripts/remind.mjs, which sends these too while it waits for its hour. Older than a day is not sent (a late run doesn't send old news); three at most each
-// run, the rest as one «more». A device that no longer takes them is taken off.
+// morning, a classmate who picked them as the season's friend; a leader gets classmates' questions; the teacher, new
+// questions and mistake reports, and that their account was signed in to on a new device or its password changed
+// (lib/signins.ts). The evening's reminder is scripts/remind.mjs, which sends these too while it waits for its hour.
+// Older than a day is not sent (a late run doesn't send old news); three at most each run, the rest as one «more». A
+// device that no longer takes them is taken off.
 //   pushState = {last, users/{uid}: up to when theirs went}   the runner's own (no one else reads or writes it)
 // Nothing read is printed (the logs are public): counts only. PUSH_DRY=1 (or against the emulators) writes what
 // would go to pushLog/{uid} instead of sending.
@@ -148,6 +149,10 @@ async function notesOf(db, users, now) {
   const perClass = {};
   const classBits = (cls, lead) =>
     (perClass[`${cls}|${lead}`] ??= Promise.all([val(db, `classReminders/${cls}`), val(db, `classNotes/${cls}`), lead ? val(db, `helpQueue/${cls}`) : null]));
+  // Who picked whom for «Найзтайгаа» (src/lib/ayan.ts), from the week before the season to its end.
+  const near = now >= midnight(SEASON.from) - 7 * DAY && now < midnight(SEASON.to) + DAY && (await val(db, 'settings/classGoal')) !== false;
+  const palsOf = {};
+  const pals = (cls) => (palsOf[cls] ??= val(db, `ayanPal/${SEASON.id}/${cls}`));
 
   let teacherBits;
   const games = (await val(db, 'settings/games')) !== false;
@@ -214,6 +219,8 @@ async function notesOf(db, users, now) {
     // The season's first morning (as the bell: src/lib/ayan.ts startNote).
     if (now < midnight(SEASON.to) + DAY)
       notes.push({id: `ay:${SEASON.id}`, at: midnight(SEASON.from) + 10 * 3_600_000, text: `${SEASON.name} эхэллээ. Дасгалаа хийгээд эхний бэлгээ нээгээрэй.`, href: '/ayan'});
+    if (near && cls)
+      for (const [who, x] of entries(await pals(cls))) if (x?.to === uid && (await val(db, `people/${who}/cls`)) === cls) notes.push({id: `pl:${who}`, at: num(x.at), text: `${await nameOf(who)} чамайг ${SEASON.name}-ийн найзаараа сонголоо.`, href: '/ayan#pal'});
     // The teacher's checks: one line a topic (how many since the last time).
     for (const [tid, byPid] of entries(marks)) {
       const ats = entries(byPid).map(([, m]) => num(m?.at)).filter((at) => at > (u.since ?? 0) && at <= now);

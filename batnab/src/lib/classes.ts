@@ -45,7 +45,7 @@ export const renameClass = (id: string, name: string) => set(ref(db, `classes/${
 /**
  * Removes a class; its students stay (without a class), with all their results. Its class polls go with it, and the
  * class leaders' things for it (notes, reminders, questions shown to them, who has started what, its list), and its
- * days of practice (lib/classGoal) and its road (lib/ayan).
+ * days of practice (lib/classGoal), its road and who picked whom (lib/ayan).
  */
 export async function deleteClass(id: string, members: string[]) {
   return update(ref(db), {
@@ -59,6 +59,7 @@ export async function deleteClass(id: string, members: string[]) {
     [`classRoster/${id}`]: null,
     [`classDays/${id}`]: null,
     [`ayanRoad/${season.id}/${id}`]: null,
+    [`ayanPal/${season.id}/${id}`]: null,
     [`helpQueue/${id}`]: null,
     ...changed(members, 'u'),
     ...Object.fromEntries(members.map((uid) => [`users/${uid}/class`, null])),

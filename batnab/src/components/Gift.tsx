@@ -26,7 +26,7 @@ export function GiftBox({level, size, live, className = ''}: {level: number; siz
   const c = PAPER[Math.min(2, Math.floor(level / PART))];
   const big = isBig(level);
   return (
-    <svg viewBox="0 0 100 100" width={size} height={size} className={`${live ? 'gift-live' : ''} ${className}`} aria-hidden data-gift={level + 1}>
+    <svg viewBox="0 0 100 100" width={size} height={size} className={`shrink-0 ${live ? 'gift-live' : ''} ${className}`} aria-hidden data-gift={level + 1}>
       <g className="gift-body">
         <path d="M17 46H83V85Q83 90 78 90H22Q17 90 17 85Z" fill={c.box} />
         <path d="M57 46H83V85Q83 90 78 90H57Z" fill={c.shade} opacity=".55" />

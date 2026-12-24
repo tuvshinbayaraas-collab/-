@@ -1,4 +1,4 @@
-import {BookOpen, Check, ChevronRight, ClipboardList, Flame, Gamepad2, Image, Languages, NotebookPen, Share2, Snowflake, Star, type LucideIcon} from 'lucide-react';
+import {BookOpen, Check, ChevronRight, ClipboardList, Flame, Gamepad2, Image, Languages, NotebookPen, Share2, Snowflake, Star, Users, type LucideIcon} from 'lucide-react';
 import {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode} from 'react';
 import Avatar from '../components/Avatar';
 import {dotted} from '../components/Ayan';
@@ -6,6 +6,7 @@ import {GiftBox, LookCard} from '../components/Gift';
 import GiftOpen from '../components/GiftOpen';
 import Loading from '../components/Loading';
 import {InactiveNote, LockedNote} from '../components/Notices';
+import PalCard from '../components/Pal';
 import WearButton from '../components/WearButton';
 import WinterRoad, {type Mate, type RoadHandle} from '../components/WinterRoad';
 import {CARDS, CHAPTERS, DAYS, daysTo, endsAt, factsOf, firstQuests, freshLong, hasSet, isDone, levelOf, nextStep, openGifts, PART, phase, POINTS, season, setOf, starsOf, startsAt, towardNext, twice, twiceAhead, twiceNow, useAyan, useMates, type Ayan, type Fact, type Gives, type LongQuest, type Phase, type Quest} from '../lib/ayan';
@@ -21,7 +22,7 @@ import {useNow} from '../lib/time';
 import {useAllDays} from './admin/data';
 
 const DAY = 86_400_000;
-const ICONS: Record<string, LucideIcon> = {day: Flame, days: Flame, topic: BookOpen, game: Gamepad2, words: Languages, fixed: NotebookPen, task: ClipboardList};
+const ICONS: Record<string, LucideIcon> = {day: Flame, days: Flame, topic: BookOpen, game: Gamepad2, words: Languages, fixed: NotebookPen, task: ClipboardList, pal: Users};
 
 /** What is picked: a level (0: the first), or a whole part of the road. */
 type Pick = {level: number} | {set: number};
@@ -197,19 +198,19 @@ function Here({mates}: {mates: Mate[]}) {
     </div>
   );
 }
-/** The class by the level they are at (0: the first), those with a picture first. */
+/** The class by the level they are at (0: the first), the student's friend and those with a picture first. */
 const byLevel = (all: (Mate & {level: number})[]) => {
   const at: Record<number, Mate[]> = {};
-  for (const {level, ...m} of [...all].sort((x, y) => Number(!!y.photo) - Number(!!x.photo) || x.name.localeCompare(y.name))) if (level) (at[level - 1] ??= []).push(m);
+  for (const {level, ...m} of [...all].sort((x, y) => Number(!!y.pal) - Number(!!x.pal) || Number(!!y.photo) - Number(!!x.photo) || x.name.localeCompare(y.name))) if (level) (at[level - 1] ??= []).push(m);
   return at;
 };
 /** A student's classmates on the road: their names as the class knows them, their pictures as each shows them. */
-function useClassmates(uid: string, cls: string | undefined) {
+function useClassmates(uid: string, cls: string | undefined, pal: string | undefined) {
   const mates = useMates(uid, cls);
   const roster = useRoster(cls, !!mates);
   const uids = useMemo(() => Object.keys(mates ?? {}).sort(), [mates]);
   const pics = usePics(uids);
-  return useMemo(() => (mates && roster ? byLevel(uids.flatMap((u) => (roster[u] ? [{uid: u, name: roster[u], photo: pics[u]?.photo, level: mates[u]}] : []))) : undefined), [mates, roster, uids, pics]);
+  return useMemo(() => (mates && roster ? byLevel(uids.flatMap((u) => (roster[u] ? [{uid: u, name: roster[u], photo: pics[u]?.photo, pal: u === pal, level: mates[u]}] : []))) : undefined), [mates, roster, uids, pics, pal]);
 }
 
 /** Over the scene's lower edge: the gifts waiting, or today's quests (pressed, the page goes down to them). */
@@ -219,7 +220,7 @@ function Dock({waiting, quests, onOpen}: {waiting: number[]; quests: Quest[]; on
   return (
     <div className="relative z-10 -mt-5 flex justify-center px-2">
       {waiting.length ? (
-        <button type="button" onClick={() => onOpen(waiting)} className="btn btn-main press min-h-14 !rounded-full !px-6 !text-base shadow-lg" data-open-gifts={waiting.length}>
+        <button type="button" onClick={() => onOpen(waiting)} className="btn btn-main press min-h-14 !rounded-[28px] !px-[22px] !text-base shadow-lg" data-open-gifts={waiting.length}>
           <GiftBox level={waiting[0]} size={30} live /> {waiting.length > 1 ? `${waiting.length} бэлгээ нээх` : 'Бэлгээ нээх'}
         </button>
       ) : (
@@ -429,7 +430,7 @@ function Season({uid, me, live, a, p, now}: {uid: string; me: Profile; live: boo
   const [opening, setOpening] = useState<number[] | null>(() => (a.gifts.length && new URLSearchParams(location.search).has('gift') ? a.gifts : null));
   const [seen] = useState(() => seenAt(uid));
   const {road, pick, setPicked, chapter, setChapter, part} = useRoad(a.points, p);
-  const mates = useClassmates(uid, me.class);
+  const mates = useClassmates(uid, me.class, a.pal?.uid);
   useEffect(() => {
     if (a.full && seen !== null) keepSeen(uid, a.points);
   }, [uid, a.full, a.points, seen]);
@@ -438,6 +439,8 @@ function Season({uid, me, live, a, p, now}: {uid: string; me: Profile; live: boo
   const facts = useMemo(() => factsOf(a.long, a.cards), [a.long, a.cards]);
   const [picture, setPicture] = useState(false);
   const show = useCallback(() => setPicture(true), []);
+  // (Before it begins, picking a friend is the one thing to do already.)
+  const pal = p && me.class && <PalCard uid={uid} cls={me.class} me={me} p={p} a={a} />;
   return (
     <>
       <div className="-mx-4 -mt-4 overflow-hidden sm:mx-0 sm:mt-0 sm:rounded-2xl">
@@ -454,11 +457,13 @@ function Season({uid, me, live, a, p, now}: {uid: string; me: Profile; live: boo
         </div>
         {/* (On a phone the cards come right after the day's quests; beside them on a wider screen.) */}
         <div className="contents lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:block lg:space-y-6">
+          {p === 'soon' && pal}
           {quests.length > 0 && <Today p={p} quests={quests} a={a} now={now} />}
           {p !== 'soon' && p !== 'on' && a.level > 0 && facts.length > 0 && <Recap facts={facts} onPicture={show} />}
+          {p !== 'soon' && pal}
           {(p === 'soon' || p === 'on') && (
             <div className="order-1">
-              <Long p={p} quests={a.long} />
+              <Long p={p} quests={a.long.filter((q) => q.id !== 'pal')} />
             </div>
           )}
         </div>
@@ -484,7 +489,8 @@ const SAMPLE = {name: 'Сурагч', username: 'sample', photo: 'avatar:fox'} a
 function Theirs({profile}: {profile: Profile | null}) {
   const now = useNow(60_000);
   const p = phase(now);
-  const games = useSettings()?.games !== false;
+  const settings = useSettings();
+  const games = settings?.games !== false;
   const me = profile?.photo ? profile : {...SAMPLE, ...(profile?.name ? {name: shownName(profile)} : {})};
   const [level, setLevel] = useState(0);
   const [opened, setOpened] = useState(0);
@@ -525,7 +531,7 @@ function Theirs({profile}: {profile: Profile | null}) {
         <div className="space-y-6 lg:col-start-1 lg:row-span-2 lg:row-start-1">
           <Students now={now} all={all} />
           <Today p="soon" quests={firstQuests(games)} a={null} now={now} />
-          <Long p="soon" quests={freshLong(games)} />
+          <Long p="soon" quests={freshLong(games, !!settings?.classGoal)} />
         </div>
         <div className="lg:col-start-2">
           <Cards open={CARDS} p={p ?? 'soon'} now={now} />

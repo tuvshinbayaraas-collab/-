@@ -6,7 +6,7 @@
 // note's time — it comes back only if it changes, as a newer check of the same answer); both follow the account.
 import {ref, serverTimestamp, update} from 'firebase/database';
 import {useEffect, useState} from 'react';
-import {phase, season, startNote} from './ayan';
+import {phase, season, startNote, usePickers} from './ayan';
 import {assignmentFor, assignmentState, assignmentTitle, useTaskHistory} from './tasks';
 import {testInfo} from '../tests';
 import {useAllQuestions, useAnnouncements, useAssignments, useMyQuestions} from './classroom';
@@ -100,10 +100,14 @@ function useStudentNotes(uid: string | undefined, classId: string | undefined, o
   const medals = useMedals(on ? uid : undefined, on);
   const live = useLiveQuiz(on);
   // Duels of the last two days (invitations open a day; how they went, a day or so after), with classmates' names.
-  const games = useSettings()?.games !== false;
+  const settings = useSettings();
+  const games = settings?.games !== false;
   const duelIds = useMyDuelIds(on && games ? uid : undefined);
   const duels = useDuels(duelIds ? duelIds.filter((x) => x.at > now - 2 * DAY).slice(0, 20).map((x) => x.id) : null);
-  const roster = useRoster(classId, on && !!duels?.length);
+  // Who picked them for «Найзтайгаа» (lib/ayan), while the season is near or on.
+  const near = phase(now);
+  const pickers = usePickers(on && settings?.classGoal && (near === 'soon' || near === 'on') ? uid : undefined, classId);
+  const roster = useRoster(classId, on && !!(duels?.length || pickers?.length));
   if (!on || !uid) return [];
   if (!assignments || !announcements || !exams || !results || !topics || !progress || !marks || !questions || !history) return null;
   const notes: Note[] = [];
@@ -170,7 +174,8 @@ function useStudentNotes(uid: string | undefined, classId: string | undefined, o
     if (what.length) notes.push({id: `ul:${g.keys.join('+')}`, kind: 'unlock', at: g.at, text: `Шинэ зүйл нээгдлээ: ${what.join(', ')}`, href: '/profile?edit=1'});
   }
   // The season begins (lib/ayan): that morning.
-  if (phase(now) === 'on') notes.push({id: `ay:${season.id}`, kind: 'season', at: startNote.at, text: startNote.text, href: '/ayan'});
+  if (near === 'on') notes.push({id: `ay:${season.id}`, kind: 'season', at: startNote.at, text: startNote.text, href: '/ayan'});
+  for (const x of pickers ?? []) if (roster?.[x.uid]) notes.push({id: `pl:${x.uid}`, kind: 'season', at: x.at, text: `${roster[x.uid]} чамайг ${season.name}-ийн найзаараа сонголоо.`, href: '/ayan#pal'});
   for (const m of medals ?? [])
     notes.push({
       id: `md:${m.key}`,

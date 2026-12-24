@@ -47,13 +47,15 @@ export interface Mate {
   uid: string;
   name: string;
   photo?: string | null;
+  /** The friend the student picked (lib/ayan «Найзтайгаа»). */
+  pal?: boolean;
 }
 /** Up to two faces stand on a level, and how many more there are. (`side`: moved over for the student's own picture.) */
 const Mates = ({all, side}: {all: Mate[]; side: number}) => (
   <span className="wr-mates" style={{'--side': `${side}px`} as CSSProperties} aria-hidden>
     {all.slice(0, 2).map((m) => (
-      <span key={m.uid} className="wr-mate">
-        <Avatar name={m.name} photo={m.photo} size={26} />
+      <span key={m.uid} className={`wr-mate ${m.pal ? 'wr-pal' : ''}`}>
+        <Avatar name={m.name} photo={m.photo} size={m.pal ? 32 : 26} />
       </span>
     ))}
     {all.length > 2 && <span className="wr-mate wr-more">+{all.length - 2}</span>}
@@ -77,7 +79,7 @@ const Node = memo(function Node({i, state, on, tab, pop, me, mates, side, onPick
       data-step={i + 1}
       data-pop={pop || undefined}
       aria-current={on || undefined}
-      aria-label={`Level ${i + 1}: ${step.name}, ${SAYS[state]}${mates ? `. Энд ${mates.length} сурагч яваа` : ''}`}
+      aria-label={`Level ${i + 1}: ${step.name}, ${SAYS[state]}${mates ? `. Энд ${mates.length} сурагч яваа${mates[0].pal ? ', найз чинь ч энд' : ''}` : ''}`}
       tabIndex={tab ? 0 : -1}
       onClick={() => onPick(i)}
     >
@@ -229,6 +231,8 @@ export default function WinterRoad({
   const go = useCallback((i: number) => rideTo(leftOf(NODES[i]), 520), [rideTo]);
   useImperativeHandle(ref, () => ({go}), [go]);
 
+  // (Out of sight, nothing on it moves; the tour and the walk wait until it is seen.)
+  const [away, setAway] = useState(false);
   // It opens where the student is; the first time, from the top back to the start.
   const shown = useRef(at);
   shown.current = at;
@@ -240,15 +244,15 @@ export default function WinterRoad({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
-    if (toured.current || hold) return;
+    if (toured.current || hold || away) return;
     const t = setTimeout(() => !toured.current && rideTo(here(), 4200), 700);
     return () => clearTimeout(t);
-  }, [hold, rideTo]);
+  }, [hold, away, rideTo]);
 
   // New points: the student walks on, the road going with them.
   useEffect(() => {
     if (tour || still || points <= shown.current) return setAt(points);
-    if (hold) return;
+    if (hold || away) return;
     let raf = 0;
     const [a, el] = [shown.current, scroller.current!];
     const ms = Math.min(3200, 900 + (points - a) * 28);
@@ -267,7 +271,7 @@ export default function WinterRoad({
       clearTimeout(wait);
       cancelAnimationFrame(raf);
     };
-  }, [points, tour, still, hold]);
+  }, [points, tour, still, hold, away]);
 
   // ---- the layers, and which part of the road is in sight ----
   const layers = useRef<(HTMLDivElement | null)[]>([]);
@@ -304,8 +308,10 @@ export default function WinterRoad({
     el.addEventListener('scroll', soon, {passive: true});
     const size = new ResizeObserver(soon);
     size.observe(el);
-    // Out of sight: nothing on it moves.
-    const seen = new IntersectionObserver(([e]) => box.current?.toggleAttribute('data-away', !e.isIntersecting));
+    const seen = new IntersectionObserver(([e]) => {
+      box.current?.toggleAttribute('data-away', !e.isIntersecting);
+      setAway(!e.isIntersecting);
+    });
     seen.observe(box.current!);
     return () => {
       cancelAnimationFrame(raf);

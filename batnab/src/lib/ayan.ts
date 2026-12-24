@@ -9,14 +9,16 @@
 //   ayanRoad/{season}/{class}/{uid} = where they are, for their class's road: the season's day they were last on the site
 //                                (0: the first) × 100 + their level. Their own page keeps it (components/WorkSync), and takes
 //                                it off while they hide their profile or stay off the boards; the class reads it.
-// Points: the day's practice (twice as many over New Year), two small quests a day, homework, and five long quests for the
+//   ayanPal/{season}/{class}/{uid} = {to, at}: the classmate a student picked for «Найзтайгаа» (the days both practised), and
+//                                when. Theirs to set, change and take back; read by the two of them alone.
+// Points: the day's practice (twice as many over New Year), two small quests a day, homework, and six long quests for the
 // whole season with three stars each, which can be done any day, so one who begins late still has time. All of it is worked
 // out from the days themselves: a quest done on a day counts for good, whether they looked here that day or not.
-import {ref, runTransaction, set} from 'firebase/database';
-import {useMemo} from 'react';
+import {onValue, ref, runTransaction, serverTimestamp, set} from 'firebase/database';
+import {useEffect, useMemo, useState} from 'react';
 import {dayNo} from './classGoal';
 import {db, emulators} from './firebase';
-import {useLive} from './live';
+import {useLive, useSignIns} from './live';
 import {useMistakes} from './mistakes';
 import {useSettings} from './settings';
 import {dayKey, useStats, type Stats} from './stats';
@@ -197,12 +199,16 @@ function questsOn(i: number, d: Days, games: boolean): Quest[] {
   ];
 }
 const sum = (x: Record<number, number>) => Object.values(x).reduce((a, b) => a + b, 0);
-const longQuests = (d: Days, learned: number, games: boolean): LongQuest[] => [
+/** «Найзтайгаа»: its three stars, in days practised by both. */
+export const PAL = [3, 7, 12] as const;
+/** `together`: those days so far (undefined: not offered). */
+const longQuests = (d: Days, learned: number, games: boolean, together?: number): LongQuest[] => [
   {id: 'days', title: 'Өдрийн дасгал хийсэн өдөр', now: d.practised.size, steps: [5, 10, 15], href: '/daily'},
   {id: 'topic', title: 'Сэдвээс бодсон бодлого', now: sum(d.solved), steps: [20, 50, 100], href: '/topics'},
   {id: 'fixed', title: 'Бүрэн сурсан алдаа', now: learned, steps: [1, 3, 6], href: '/mistakes'},
   {id: 'words', title: 'Давтсан англи үг', now: sum(d.words), steps: [100, 250, 500], href: '/english'},
   ...(games ? [{id: 'game', title: 'Өнөөдрийн сорилд тоглосон өдөр', now: d.played.size, steps: [3, 7, 12], href: '/games/daily'} as const] : []),
+  ...(together === undefined ? [] : [{id: 'pal', title: 'Найзтайгаа дасгал хийсэн өдөр', now: together, steps: PAL, href: '/ayan#pal'} as const]),
 ];
 
 // ---- the number cards ----
@@ -213,7 +219,7 @@ const cardsOf = (practised: Iterable<number>) => Math.min(CARDS, [...practised].
 const NOTHING: Days = {practised: new Set(), solved: {}, topics: {}, words: {}, played: new Set()};
 /** The first day's and the long ones, nothing done yet: to show before it begins, and to the teacher. */
 export const firstQuests = (games: boolean) => questsOn(0, NOTHING, games);
-export const freshLong = (games: boolean) => longQuests(NOTHING, 0, games);
+export const freshLong = (games: boolean, pal: boolean) => longQuests(NOTHING, 0, games, pal ? 0 : undefined);
 
 const FIRST = dayNo(startsAt);
 /** The season's day a moment is on (0: the first), or -1. */
@@ -246,6 +252,59 @@ const useEnglish = (uid: string | undefined) =>
 const usePlayed = (uid: string | undefined) =>
   useLive(uid ? `gameTries/${uid}` : null, (v) => Object.entries((v ?? {}) as Record<string, {s?: unknown}>).flatMap(([d, x]) => (typeof x?.s === 'number' ? [Number(d) - FIRST] : [])), {from: String(FIRST)});
 
+// ---- with a friend ----
+const palPath = (cls: string, uid?: string) => `ayanPal/${season.id}/${cls}${uid ? `/${uid}` : ''}`;
+/** Which of these places hold something (what is said, if it is); null while loading. */
+function useHas(paths: string[], is?: string): Set<string> | null {
+  const key = `${useSignIns()}|${is ?? ''}|${paths.join()}`;
+  const [state, setState] = useState<{key: string; has: Record<string, boolean>}>({key: '', has: {}});
+  useEffect(() => {
+    const note = (path: string, yes: boolean) => setState((s) => ({key, has: {...(s.key === key ? s.has : {}), [path]: yes}}));
+    const stops = paths.map((path) => onValue(ref(db, path), (s) => note(path, is === undefined ? s.exists() : s.val() === is), () => note(path, false)));
+    return () => stops.forEach((stop) => stop());
+    // The key holds them all.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return useMemo(() => {
+    if (!paths.length) return new Set<string>();
+    return state.key === key && paths.every((x) => x in state.has) ? new Set(paths.filter((x) => state.has[x])) : null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state, key]);
+}
+/** (A friend is one the students' directory has in the class: not one who hides their profile, or has left it.) */
+const inClass = (uid: string) => `people/${uid}/cls`;
+/** Whom a student picked (null while loading, undefined: nobody). */
+function useMyPal(uid: string | undefined, cls: string | undefined) {
+  const to = useLive(uid && cls ? palPath(cls, uid) : null, (v) => {
+    const x = (v as {to?: unknown} | null)?.to;
+    return typeof x === 'string' ? x : undefined;
+  });
+  const here = useHas(to ? [inClass(to)] : [], cls);
+  return to && (here ? (here.size ? to : undefined) : null);
+}
+/** Who picked them, the first one first. */
+export function usePickers(uid: string | undefined, cls: string | undefined) {
+  const all = useLive(
+    uid && cls ? palPath(cls) : null,
+    (v) =>
+      Object.entries((v ?? {}) as Record<string, {at?: unknown}>)
+        .map(([who, x]) => ({uid: who, at: Number(x?.at) || 0}))
+        .sort((a, b) => a.at - b.at),
+    {by: 'to', is: uid ?? ''},
+  );
+  const here = useHas((all ?? []).map((x) => inClass(x.uid)), cls);
+  return useMemo(() => all && here && all.filter((x) => here.has(inClass(x.uid))), [all, here]);
+}
+export const pickPal = (uid: string, cls: string, to: string | null) => set(ref(db, palPath(cls, uid)), to && {to, at: serverTimestamp()});
+/** On which of these days of the season a classmate practised, as their class has it (lib/classGoal); null while loading. */
+function useDaysOf(cls: string | undefined, who: string | null | undefined, days: number[]): Set<number> | null {
+  const at = (i: number) => `classDays/${cls}/${FIRST + i}/${who}`;
+  const did = useHas(cls && who ? days.map(at) : []);
+  // (`did` is made anew only when something it stands on changes.)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  return useMemo(() => (cls && who && did ? new Set(days.filter((i) => did.has(at(i)))) : null), [did]);
+}
+
 /** An assignment that counts: its time is in the season, and done before the season's end. */
 const isOurs = (t: Task) => t.due >= startsAt && t.due < endsAt + AROUND;
 const taskCounts = (t: Task) => isOurs(t) && t.done && (t.at ?? 0) < endsAt;
@@ -269,7 +328,10 @@ export interface Ayan {
   long: LongQuest[];
   /** Homework finished, and still to do, that counts. */
   tasks: Task[];
+  /** «Найзтайгаа» (null: not offered, or still loading): the classmate picked, the days both practised, whether they did today. */
+  pal: {uid?: string; days: number; today: boolean} | null;
 }
+const practisedIn = (stats: Stats | null) => Object.keys(stats?.days ?? {}).filter(inSeason).map((k) => indexAt(midnight(k)));
 
 /** A student's season so far (null until their stats are in; the rest is added as it comes). Long over: as it was kept. */
 export function useAyan(uid: string | undefined, classId: string | undefined): Ayan | null {
@@ -284,21 +346,36 @@ export function useAyan(uid: string | undefined, classId: string | undefined): A
   const played = usePlayed(begun);
   const settings = useSettings();
   const byDay = useMemo(() => solvedByDay(progress), [progress]);
+  // (The class's days are kept only while the teacher has its goal on.)
+  const offered = !!settings?.classGoal && !!classId;
+  const pal = useMyPal(offered ? on : undefined, classId);
+  const today = todayIndex();
+  const palDays = useDaysOf(begun && classId, pal, [...new Set([...practisedIn(stats), ...(today < 0 ? [] : [today])])].sort((a, b) => a - b));
   if (!uid || !stats) return null;
-  return count(stats, {tasks, byDay, learned: mistakes && mistakes.filter((m) => m.done && m.done >= startsAt && m.done < endsAt).length, words, played, games: settings?.games !== false, all: !begun || !!(progress && settings)});
+  const known = !offered || (pal !== null && (!pal || !begun || !!palDays));
+  return count(stats, {
+    tasks,
+    byDay,
+    learned: mistakes && mistakes.filter((m) => m.done && m.done >= startsAt && m.done < endsAt).length,
+    words,
+    played,
+    games: settings?.games !== false,
+    pal: offered && known ? {uid: pal ?? undefined, did: palDays} : null,
+    all: !begun || !!(progress && settings && known),
+  });
 }
 
-function count(stats: Stats, x: {tasks: Task[] | null; byDay: ReturnType<typeof solvedByDay>; learned: number | null; words: Record<number, number> | null; played: number[] | null; games: boolean; all: boolean}): Ayan {
+function count(stats: Stats, x: {tasks: Task[] | null; byDay: ReturnType<typeof solvedByDay>; learned: number | null; words: Record<number, number> | null; played: number[] | null; games: boolean; pal: {uid?: string; did: Set<number> | null} | null; all: boolean}): Ayan {
   const now = serverNow();
-  const days = new Set(Object.keys(stats.days).filter(inSeason));
   const d: Days = {
-    practised: new Set([...days].map((k) => indexAt(midnight(k)))),
+    practised: new Set(practisedIn(stats)),
     ...x.byDay,
     words: Object.fromEntries(Object.entries(x.words ?? {}).filter(([i]) => Number(i) >= 0 && Number(i) < DAYS)),
     played: new Set((x.played ?? []).filter((i) => i >= 0 && i < DAYS)),
   };
   const today = todayIndex(now);
-  const long = longQuests(d, x.learned ?? 0, x.games);
+  const together = [...(x.pal?.did ?? [])].filter((i) => d.practised.has(i)).length;
+  const long = longQuests(d, x.learned ?? 0, x.games, x.pal ? together : undefined);
   const tasks = (x.tasks ?? []).filter(isOurs);
   let points = 0;
   if (now >= startsAt) {
@@ -322,6 +399,7 @@ function count(stats: Stats, x: {tasks: Task[] | null; byDay: ReturnType<typeof 
     today: today < 0 ? [] : questsOn(today, d, x.games),
     long,
     tasks,
+    pal: x.pal && {uid: x.pal.uid, days: together, today: !!x.pal.did?.has(today)},
   };
 }
 
@@ -340,9 +418,9 @@ export interface Fact {
 }
 /** What was done in the season, only what there is of: the days, the problems, the words and the cards first. */
 export const factsOf = (long: {id: string; now: number}[], cards: number): Fact[] => {
-  const of = {days: 'өдөр', topic: 'бодлого', words: 'англи үг', fixed: 'сурсан алдаа', game: 'сорил'} as Record<string, string>;
+  const of = {days: 'өдөр', topic: 'бодлого', words: 'англи үг', fixed: 'сурсан алдаа', game: 'сорил', pal: 'өдөр найзтайгаа'} as Record<string, string>;
   const all = long.filter((q) => q.now > 0 && of[q.id]).map((q) => ({id: q.id, n: q.now, of: of[q.id]}));
-  const small = (q: {id: string}) => q.id === 'fixed' || q.id === 'game';
+  const small = (q: {id: string}) => ['fixed', 'game', 'pal'].includes(q.id);
   return [...all.filter((q) => !small(q)), ...(cards > 1 ? [{n: cards, of: 'Тооны карт'}] : []), ...all.filter(small)].map(({n, of}) => ({n, of}));
 };
 

@@ -78,6 +78,7 @@ const NODES: [string, number][] = [
   ['classRoster', 0],
   ['classDays', 0],
   ['ayanRoad', 0],
+  ['ayanPal', 0],
   ['classNudges', 0],
   ['classReminders', 0],
   ['classNotes', 0],
