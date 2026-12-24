@@ -1,7 +1,7 @@
 import {get, ref, serverTimestamp, set, update} from 'firebase/database';
 import {useEffect, useMemo, useState} from 'react';
 import {useAssignments} from '../lib/classroom';
-import {keepPoints, phase, startsAt, useAyan} from '../lib/ayan';
+import {keepPlace, keepPoints, levelOf, phase, placeNow, startsAt, useAyan, useMyPlace} from '../lib/ayan';
 import {useDbConnected} from '../lib/connection';
 import {openKeys} from '../lib/cosmetics';
 import {db} from '../lib/firebase';
@@ -63,7 +63,7 @@ export default function WorkSync() {
       {cls && <Marks uid={uid} cls={cls} />}
       <Mine uid={uid} profile={session.profile!} />
       {late && !busy && <Earned uid={uid} profile={session.profile!} />}
-      {late && !busy && phase() && serverNow() >= startsAt && <Points uid={uid} cls={cls} />}
+      {late && !busy && phase() && serverNow() >= startsAt && <Points uid={uid} cls={cls} away={!!(session.profile!.prefs?.profileHidden || session.profile!.prefs?.lbOff)} />}
     </>
   );
 }
@@ -120,9 +120,19 @@ function Earned({uid, profile}: {uid: string; profile: Profile}) {
   return null;
 }
 
-/** The season's points (lib/ayan), kept whenever there are more of them: what they open stays open. */
-function Points({uid, cls}: {uid: string; cls?: string}) {
+/**
+ * The season's points (lib/ayan), kept whenever there are more of them: what they open stays open. And the student's
+ * place on their class's road, once a day and at each new level (`away`: taken off it).
+ */
+function Points({uid, cls, away}: {uid: string; cls?: string; away: boolean}) {
   const a = useAyan(uid, cls);
+  const place = useMyPlace(uid, cls);
+  // (By the points the database has: the rules compare them.)
+  const should = away ? 0 : a ? placeNow(levelOf(a.saved)) : null;
+  const move = place !== null && should !== null && place !== should && (away || should > 0) ? should : null;
+  useEffect(() => {
+    if (cls && move !== null) keepPlace(uid, cls, move).catch(() => {});
+  }, [uid, cls, move]);
   const more = a?.full && a.points > a.saved ? a.points : 0;
   useEffect(() => {
     if (more) keepPoints(uid, more).catch(() => {});

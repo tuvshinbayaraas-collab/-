@@ -1,6 +1,6 @@
 import {ChevronRight, Snowflake} from 'lucide-react';
 import {lazy, Suspense, useState, type CSSProperties, type ReactNode} from 'react';
-import {CHAPTERS, dayPoints, daysTo, endsAt, levelOf, nextStep, openGifts, phase, POINTS, season, startsAt, todayIndex, towardNext, useAyan} from '../lib/ayan';
+import {CHAPTERS, dayPoints, daysTo, endsAt, isDone, levelOf, nextStep, openGifts, phase, POINTS, season, startsAt, todayIndex, towardNext, twiceNow, useAyan} from '../lib/ayan';
 import {Link} from '../lib/router';
 import {useSession, type Profile} from '../lib/session';
 import {useNow} from '../lib/time';
@@ -8,6 +8,7 @@ import {useNow} from '../lib/time';
 const GiftOpen = lazy(() => import('./GiftOpen'));
 // (The pictures come after the words: the home page doesn't wait for them, nor bring them when there is no season.)
 const Art = lazy(() => import('./AyanArt'));
+const NewNumbers = lazy(() => import('./Numbers').then((m) => ({default: m.NewNumbers})));
 
 /** "12.28" of "2026-12-28". */
 export const dotted = (day: string) => day.slice(5).replace('-', '.');
@@ -64,7 +65,9 @@ export function AyanCard({uid}: {uid: string}) {
             : `Level ${a!.level} боллоо. Бэлгээ нээгээрэй.`
           : !points
             ? 'Дасгалаа хийвэл эхний бэлэг нээгдэнэ.'
-            : next
+            : next && twiceNow() && a?.today[0] && !isDone(a.today[0])
+              ? `Level ${a.level}. Өнөөдөр оноо, карт хоёр дахин.`
+              : next
               ? `Level ${a!.level}. Дараагийн бэлэг хүртэл ${next.at - points} оноо.`
               : `Level ${a!.level}. ${CHAPTERS[2]}н оргилд гарлаа.`;
   return (
@@ -98,8 +101,9 @@ export function AyanLine() {
 }
 
 /**
- * What was just finished brought to the season: under a day's practice (`day`), or a homework topic (`href`: only when it
- * counts). The line to the next level fills from where it was; a level reached with it, its gift is opened right here.
+ * What was just finished brought to the season: under a day's practice (`day`: with the number card it opened), or a
+ * homework topic (`href`: only when it counts). The line to the next level fills from where it was; a level reached with
+ * it, its gift is opened right here.
  */
 export function AyanNote({uid, day, href}: {uid: string; day?: boolean; href?: string}) {
   const on = phase() === 'on';
@@ -128,6 +132,11 @@ export function AyanNote({uid, day, href}: {uid: string; day?: boolean; href?: s
         <Link href="/ayan" className="press block">
           {strip(next ? `Level ${a.level}. Дараагийн бэлэг хүртэл ${next.at - a.points} оноо.` : `Level ${a.level}`, {next: a.points})}
         </Link>
+      )}
+      {day && a.newCards.length > 0 && (
+        <Suspense fallback={null}>
+          <NewNumbers of={a.newCards} />
+        </Suspense>
       )}
       {opening && (
         <Suspense fallback={null}>
