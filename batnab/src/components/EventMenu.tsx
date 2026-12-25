@@ -133,7 +133,8 @@ export function EventArt({id, me, size}: {id: EventId; me: Profile | null; size:
  */
 export function EventRow({items, me, onCrown}: {items: EventItem[]; me: Profile | null; onCrown: () => void}) {
   return (
-    <nav aria-label={`${season.name}-ын цэс`} className="-mx-gut mt-4 sm:mx-0">
+    // (Coming out, each is a little larger for a moment: cut at the window's edge, no sideways scroll.)
+    <nav aria-label={`${season.name}-ын цэс`} className="-mx-gut mt-4 overflow-x-clip sm:mx-0">
       <ul className="ev-row" data-events={items.length}>
         {items.map((it, i) => {
           const part = it.href.split('#')[1];

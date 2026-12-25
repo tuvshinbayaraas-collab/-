@@ -5708,13 +5708,20 @@ async function openingFlow(b, o) {
       await press(button(p, 'Алгасах'));
       const menu = [await reach(p, 'menu', 5000), await items(p, '[data-opening]')];
       check('flow: opening: a door to press, and «Алгасах» straight to the menu with its five places', named.join() === 'Winter Pass-ын нээлт,Winter Pass эхэллээ,Нээх' && menu.join() === `menu,${ALL}`, `${named}; ${menu}`);
+      // (All the while its places come out, not only once they stand.)
+      await p.evaluate(() => {
+        const root = document.documentElement;
+        window.__side = 0;
+        setInterval(() => (window.__side = Math.max(window.__side, root.scrollWidth - root.clientWidth)), 40);
+      });
       await press(p.locator('[data-opening] [data-event=cards]'));
       const gone = await reach(p, '-', 10000);
       const at = await until(() => p.locator('[data-numbers]').evaluate((e) => [location.pathname + location.hash, e.getBoundingClientRect().top < innerHeight && e.getBoundingClientRect().bottom > 0].join()), (v) => v === '/ayan#cards,true', 12000);
       const row = await items(p, 'nav[aria-label="Winter Pass-ын цэс"]');
       check("flow: opening: a place of the menu leads to it on the season's page, where the same menu stays", gone === '-' && at === '/ayan#cards,true' && row === ALL, `${gone}; ${at}; ${row}`);
-      const side = await until(() => wide(p), (v) => v === 0, 3000);
-      check('flow: opening: the season’s page after it: nothing sideways', side === 0, `${side}px`);
+      await sleep(1500);
+      const side = await p.evaluate(() => window.__side);
+      check('flow: opening: the season’s page after it: nothing sideways, as its places come out either', side === 0, `${side}px`);
       await p.evaluate((d) => sessionStorage.setItem('check.from', d), day(0));
       await p.goto(`${B}/`);
       await p.locator('[data-ayan="on"]').waitFor({timeout: 15000});
