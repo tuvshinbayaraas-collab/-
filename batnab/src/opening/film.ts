@@ -6,6 +6,7 @@ import {starsOf, runs, type Animal} from './animals';
 import {add, attributes, lens, lerp3, picture, program, solid, type Shot, type Uniform} from './gl';
 import {title} from './letters';
 import * as S from './shaders';
+import {seen} from './video';
 import {clamp, crown, ger, ground, LAKE, land, LEVEL_Z, mix, onRoad, roadX, roadY, SHORE, smooth, spruce, TOP, woods, type V3} from './world';
 
 /** Its moments, in seconds: 120 beats a minute, so that the music and the picture meet. */
@@ -84,7 +85,10 @@ function shot(t: number, tall: number, clock = t, menu = 0, words = 0): Shot {
   if (t < ABOVE) {
     const z = place(t);
     const turn = (roadX(z + 12) - roadX(z - 4)) * 0.011;
-    return {eye: add(onRoad(z - 17, 7.5 - 1.7 * smooth(3.6, 4.6, t)), sway(1)), look: add(lerp3(light, onRoad(z + 22, 3), 0.55), [0, 1.2, 0]), fov: wide + 8 + 3 * smooth(3.6, 4.8, t), roll: -turn};
+    // (From where the shot before left it, so that nothing jumps.)
+    const k = smooth(GO + 1.1, GO + 2, t);
+    const look = lerp3(add(light, [0, 0.6, 12]), add(lerp3(light, onRoad(z + 22, 3), 0.55), [0, 1.2, 0]), k);
+    return {eye: add(onRoad(z - 17, 7.5 - 1.7 * smooth(3.6, 4.6, t)), sway(1)), look, fov: wide + 8 + 3 * smooth(3.6, 4.8, t), roll: -turn * k};
   }
   if (t < ICE) {
     // From above: the road through the forest, its levels lit one after another, and the lake beyond.
@@ -118,6 +122,20 @@ function shot(t: number, tall: number, clock = t, menu = 0, words = 0): Shot {
   const r = (mix(27, 17, push) + 8 * back + after * 0.35 + 5 * menu * tall) * (1 + 0.32 * tall);
   return {eye: add(PEAK, [Math.sin(a) * r, 3.1 + 1.2 * back, -Math.cos(a) * r]), look: add(PEAK, [0, 5.4 - 1.6 * back * tall - mix(1.6, 2.6, tall) * menu, 0]), fov: 46 + 12 * tall - 2 * push, roll: 0.03 * (1 - push)};
 }
+/**
+ * Where the video (./video) and this film meet, the video's own camera: at its start it is this film's, composed for 9:16; at
+ * its end, the name with its days over the crown.
+ */
+function filmed(t: number): Shot {
+  if (t < HIT) return shot(t, 11 / 12);
+  const h = t - HIT;
+  const back = 1 - Math.exp(-h * 1.5);
+  const a = -0.345 + 0.05 * h + 0.05 * Math.sin((t + 20) * 0.3) * back;
+  const r = (17 + 11 * back + h * 0.35) * 1.32;
+  return {eye: add(PEAK, [Math.sin(a) * r, 3.1 + 1.6 * back, -Math.cos(a) * r]), look: add(PEAK, [0, mix(6.2, 10.1, back), 0]), fov: 56, roll: 0};
+}
+/** Of the video's height, what was composed (9:16); the rest goes on above and below it. */
+const MATTE = 1.25;
 /** A moment of each of its parts, and two that take the longest to draw (the forest from above; the crown with the name). */
 const WARM = [1, 3.4, 5.8, 7.6, 9.6, 11.6, 13, 14.2, 14.9, 16.2];
 const HEAVY = [5.8, 15.6];
@@ -131,10 +149,11 @@ const dawn = (t: number) => 0.72 * smooth(UP - 0.4, 13.4, t) + 0.28 * smooth(HIT
 export interface Film {
   /**
    * Paints the moment `t` (`clock`: what goes on by itself, so that it can stand still; `menu` 0–1: the end makes room
-   * below; `words`: how much of the height the words take at the door). Returns where the light is on the picture (0–1
-   * from the left and the top) and how wide (of the height).
+   * below; `words`: how much of the height the words take at the door; `as` 0–1: the very picture the video has at this
+   * moment, near its two ends). Returns where the light is on the picture (0–1 from the left and the top) and how wide (of
+   * the height).
    */
-  draw(t: number, clock?: number, menu?: number, words?: number): {x: number; y: number; size: number};
+  draw(t: number, clock?: number, menu?: number, words?: number, as?: number): {x: number; y: number; size: number};
   size(w: number, h: number): void;
   /** Every part of it drawn once, very small: a phone finishes a program at its first use, which would be felt in the middle of the film. */
   warm(): Promise<void>;
@@ -322,15 +341,23 @@ export async function makeFilm(canvas: HTMLCanvasElement, {lite = false, numbers
   let before: {t: number; eye: V3} | null = null;
   let shown = 0;
 
-  function draw(t: number, clock = t, menu = 0, words = 0) {
+  function draw(t: number, clock = t, menu = 0, words = 0, as = 0) {
     const aspect = W / H;
-    const tall = clamp((1.25 - aspect) / 0.75);
-    const cam = shot(t, tall, clock, menu, words);
+    const tall = mix(clamp((1.25 - aspect) / 0.75), 11 / 12, as);
+    const cam = shot(Math.min(t, END), tall, clock, menu, words);
+    // (As the video: its camera, and the part of its picture that this window shows.)
+    let [more, up] = [1, 0];
+    if (as > 0) {
+      const c = filmed(t);
+      Object.assign(cam, {eye: lerp3(cam.eye, c.eye, as), look: lerp3(cam.look, c.look, as), fov: mix(cam.fov, c.fov, as), roll: mix(cam.roll, c.roll, as)});
+      const {part, top} = seen(aspect);
+      [more, up] = [mix(1, MATTE * part, as), ((1 - 2 * top - part) / part) * as];
+    }
     const hit = t - HIT;
     // The blow shakes the picture a little.
     if (hit > 0 && hit < 0.7) cam.eye = add(cam.eye, [Math.sin(hit * 71) * 0.22 * (0.7 - hit), Math.sin(hit * 93) * 0.26 * (0.7 - hit), 0]);
-    const L = lens(cam, aspect);
-    const light = spark(t, clock);
+    const L = lens(cam, aspect, more, up);
+    const light = as > 0 ? lerp3(spark(t, clock), spark(t), as) : spark(t, clock);
     const z = place(t);
     const [aur, first] = [lights(t), dawn(t)];
     const small = Math.min(W, H * 0.75);
@@ -338,7 +365,7 @@ export async function makeFilm(canvas: HTMLCanvasElement, {lite = false, numbers
     const fog = t < ICE ? 0.0048 : t < UP ? 0.0026 : t < CROWN ? 0.0024 : 0.0016;
     const both: Record<string, Uniform> = {
       uVP: L.vp, uEye: cam.eye, uT: clock, uAur: aur, uDawn: first, uSpark: light, uZ: t < GO - 0.2 ? -99 : z, uGlow: glowing * (1 - smooth(HIT, HIT + 0.4, t) * 0.4), uFog: fog,
-      uMoon: t < ABOVE ? [-0.128, 0.485, 0.865] : [-0.45, 0.42, 0.788], uR: L.r, uU: L.u, uF: L.f, uTan: [L.tan * aspect, L.tan], uView: [W / 2, H / 2], uPx: Math.max(0.8, small / 420),
+      uMoon: t < ABOVE ? [-0.128, 0.485, 0.865] : [-0.45, 0.42, 0.788], uR: L.r, uU: L.u, uF: add(L.f, L.u, up * L.tan), uTan: [L.tan * aspect, L.tan], uView: [W / 2, H / 2], uPx: Math.max(0.8, small / 420),
     };
 
     // The sky.
@@ -500,9 +527,11 @@ export async function makeFilm(canvas: HTMLCanvasElement, {lite = false, numbers
       const top = add(PEAK, [0, 5.6, 0]);
       const k = Math.exp(-hit * 2.2);
       shine(add(top, L.f, 9), (26 + 12 * (1 - k)) * (1 + 0.2 * tall), mixed([1, 0.86, 0.62], [1, 0.72, 0.5], 1 - k), 0.20 + 0.9 * k, 4);
-      shine(add(top, L.f, 7), 13 + 14 * k, [1, 0.62, 0.4], 0.20 + 0.9 * k);
-      shine(add(top, L.f, 3), 5 + 12 * k, [1, 0.9, 0.7], 0.30 + 1.2 * k);
-      shine(add(top, L.f, 3), 9 + 9 * k, [1, 0.95, 0.85], 0.25 + 0.9 * k, 3);
+      // (In the video it is calmer there, once the name stands.)
+      const core = 1 - 0.5 * as;
+      shine(add(top, L.f, 7), 13 + 14 * k, [1, 0.62, 0.4], (0.20 + 0.9 * k) * core);
+      shine(add(top, L.f, 3), 5 + 12 * k, [1, 0.9, 0.7], (0.30 + 1.2 * k) * core * core);
+      shine(add(top, L.f, 3), 9 + 9 * k, [1, 0.95, 0.85], (0.25 + 0.9 * k) * core, 3);
       const ring = 1 - Math.exp(-hit * 1.9);
       shine(add(PEAK, [0, 1.4, 0]), 4 + ring * 60, [0.75, 0.9, 1], 0.85 * Math.exp(-hit * 2.1), 1);
       for (let i = 0; i < 54; i++) {
@@ -566,18 +595,18 @@ export async function makeFilm(canvas: HTMLCanvasElement, {lite = false, numbers
     wash([white, white * 0.985, white * 0.95, white], 0.42 * night + 0.16);
     gl!.bindVertexArray(null);
 
-    if (hit > 0.12) letters(clock, hit, L, cam.eye, aspect, tall, menu, both);
+    if (hit > 0.12) letters(clock, hit, L, cam.eye, aspect, menu, both, as, more, up);
 
     const d = [light[0] - cam.eye[0], light[1] - cam.eye[1], light[2] - cam.eye[2]];
     const deep = d[0] * L.f[0] + d[1] * L.f[1] + d[2] * L.f[2];
     const on = (v: V3) => d[0] * v[0] + d[1] * v[1] + d[2] * v[2];
     if (deep < 1 || t >= HIT) return {x: -1, y: -1, size: 0};
     const near = Math.max(1, deep / 26) * (0.55 + 0.45 * smooth(RISE - 0.2, RISE + 0.7, t)) * (1 - 0.35 * smooth(HUSH, HUSH + 0.3, t));
-    return {x: 0.5 + on(L.r) / (deep * L.tan * aspect) / 2, y: 0.5 - on(L.u) / (deep * L.tan) / 2, size: (1.15 * near) / (deep * L.tan)};
+    return {x: 0.5 + on(L.r) / (deep * L.tan * aspect) / 2, y: 0.5 - (on(L.u) / (deep * L.tan) - up) / 2, size: (1.15 * near) / (deep * L.tan)};
   }
 
   /** The name: its letters fly out of the crown, one after another, and stand over it; a light passes over them. */
-  function letters(clock: number, hit: number, L: ReturnType<typeof lens>, eye: V3, aspect: number, tall: number, menu: number, both: Record<string, Uniform>) {
+  function letters(clock: number, hit: number, L: ReturnType<typeof lens>, eye: V3, aspect: number, menu: number, both: Record<string, Uniform>, as: number, more: number, up: number) {
     const D = 30;
     const [w, h] = [D * L.tan * aspect, D * L.tan];
     const two = aspect < 1.1;
@@ -588,39 +617,48 @@ export async function makeFilm(canvas: HTMLCanvasElement, {lite = false, numbers
     gl!.blendFunc(gl!.ONE, gl!.ONE_MINUS_SRC_ALPHA);
     glowCount = 0;
     const whole = name[0].wide + 46 + name[name.length - 1].wide;
-    // (The passing light and the glints go on by the clock.)
-    if (hit < 0.9) shown = clock + 0.9 - hit;
+    // (The passing light and the glints go on by the clock; after the video, from where they are in it.)
+    if (hit < 0.9 || as === 1) shown = clock + (as === 1 ? 0.1 : 0.9) - hit;
     const since = Math.max(0, clock - shown + 0.9);
-    // (For the menu the name goes up, a little smaller: between the two round buttons on a narrow phone.)
-    const [up, less] = [mix(0, two ? 0.07 : 0.1, menu) * h, mix(1, two ? 0.79 : 0.8, menu)];
     const at = (x: number, y: number, near = 0) => add(add(add(eye, L.f, D - near), L.r, x), L.u, y);
+    // Each word: how large, where it begins, the line it stands on. (For the menu the name goes up, a little smaller: between
+    // the two round buttons on a narrow phone. In the video both stand in what was composed, over its days.)
+    const [rise, less, tall] = [mix(0, two ? 0.07 : 0.1, menu), mix(1, two ? 0.79 : 0.8, menu), h / more];
+    const words = [0, 1].map((n) => {
+      const wide = n ? name[name.length - 1].wide : name[0].wide;
+      const own = (two ? Math.min((1.66 * w) / name[0].wide, (0.2 * h) / 100) * (n ? 1.12 : 1) : Math.min((1.5 * w) / whole, (0.29 * h) / 100)) * less;
+      const its = Math.min((1.62 * 0.5625 * tall) / name[0].wide, (0.215 * tall) / 100) * (n ? 1.1 : 1);
+      return {
+        size: mix(own, its, as),
+        left: mix((two ? -wide / 2 : (n ? name[0].wide + 46 : 0) - whole / 2) * own, (-wide / 2) * its, as),
+        line: mix(((two ? (n ? mix(0.47, 0.525, menu) : 0.7) : 0.57) + rise + up) * h, (n ? 0.283 : 0.545) * tall, as),
+      };
+    });
     name.forEach((l, i) => {
       const s = clamp((hit - 0.14 - i * 0.045) / 0.62);
       if (s <= 0) return;
       // (A little past its place, then back.)
       const k = 1 - (1 - s) ** 3;
       const over = 1 + 0.16 * Math.sin(s * Math.PI) * (1 - s);
-      const scale = (two ? Math.min((1.66 * w) / name[0].wide, (0.2 * h) / 100) : Math.min((1.5 * w) / whole, (0.29 * h) / 100)) * less;
-      const x = two ? (l.x + l.mid[0] - l.wide / 2) * scale * (l.word ? 1.12 : 1) : (l.x + l.mid[0] - whole / 2 + (l.word ? name[0].wide + 46 : 0)) * scale;
-      const line = (two ? (l.word ? mix(0.47, 0.525, menu) : 0.7) * h : 0.57 * h) + up;
-      const y = line + l.mid[1] * scale * (two && l.word ? 1.12 : 1);
-      const float = Math.sin(clock * 1.5 + i * 0.6) * 0.012 * h * smooth(0.8, 1.6, hit);
+      const own = words[l.word];
+      const x = own.left + (l.x + l.mid[0]) * own.size;
+      const y = own.line + l.mid[1] * own.size;
+      const float = Math.sin(clock * 1.5 + i * 0.6) * mix(0.012 * h, 0.007 * tall, as) * smooth(0.8, 1.6, hit);
       const from = [0, 0.12 * h];
-      const size = scale * (two && l.word ? 1.12 : 1) * mix(0.15, 1, k) * over;
+      const size = own.size * mix(0.15, 1, k) * over;
       const turn = (1 - k) * (i % 2 ? 2.4 : -2.4) + 0.05 * Math.sin(clock * 1.1 + i * 0.5);
       const mid = at(mix(from[0], x, k), mix(from[1], y, k) + float + Math.sin(s * Math.PI) * 0.1 * h * (1 - s));
       P.name.use({...both, uMid: mid, uX: L.r, uY: L.u, uZ_: L.f.map((v) => -v), uFrom: [-(x * k), -y, D], uPivot: l.mid, uTurn: [Math.cos(turn), Math.sin(turn), size, 0], uSweep: mix(-1.6, 3.4, ((clock - shown) / 1.5) % 2.6) - (x / w) * 0.9, uShow: clamp(s * 4)});
       l.draw();
-      if (s < 1) shine(mid, 100 * scale * (0.5 + 0.5 * k), [0.55, 0.85, 1], 0.5 * (1 - s));
+      if (s < 1) shine(mid, 100 * words[0].size * (0.5 + 0.5 * k), [0.55, 0.85, 1], 0.5 * (1 - s));
     });
     // A few glints, each in its turn.
     for (let i = 0; i < 5; i++) {
       const c = (since * 0.55 + i * 0.37) % 2;
       const l = name[(i * 3 + Math.floor((since * 0.55 + i * 0.37) / 2) * 5) % name.length];
       if (hit < 1.1 || c > 0.5) continue;
-      const scale = (two ? Math.min((1.66 * w) / name[0].wide, (0.2 * h) / 100) * (l.word ? 1.12 : 1) : Math.min((1.5 * w) / whole, (0.29 * h) / 100)) * less;
-      const x = two ? (l.x - l.wide / 2) * scale : (l.x - whole / 2 + (l.word ? name[0].wide + 46 : 0)) * scale;
-      shine(at(x + 8 * scale, (two ? (l.word ? mix(0.47, 0.525, menu) : 0.7) : 0.57) * h + up + (l.mid[1] * 2 - 6) * scale, 3), 0.085 * h * Math.sin((c / 0.5) * Math.PI), [1, 1, 1], 0.95, 3);
+      const own = words[l.word];
+      shine(at(own.left + (l.x + 8) * own.size, own.line + (l.mid[1] * 2 - 6) * own.size, 3), 0.085 * h * Math.sin((c / 0.5) * Math.PI), [1, 1, 1], 0.95, 3);
     }
     gl!.depthMask(false);
     gl!.disable(gl!.DEPTH_TEST);

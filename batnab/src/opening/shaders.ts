@@ -240,7 +240,7 @@ void main(){
 /** Snow: each flake a short streak, by how fast the camera goes past it. */
 export const SNOW_V = `
 layout(location = 0) in vec2 q; layout(location = 1) in vec4 at;
-uniform mat4 uVP; uniform vec3 uEye, uGone, uWind; uniform vec2 uView; uniform float uThick; out vec2 v; out float a;
+uniform mat4 uVP; uniform vec3 uEye, uGone, uWind; uniform vec2 uView; uniform float uThick; out vec2 v; out float a, k;
 void main(){
   vec3 B = vec3(46., 30., 46.);
   vec3 p = mod(at.xyz * B + uWind * (.6 + .8 * at.w) - uEye, B) - B * .5; float l = length(p);
@@ -251,9 +251,10 @@ void main(){
   t = len > .01 ? t / len : vec2(1., 0.);
   float w = uThick * (.5 + at.w) * 26. / m.w;
   vec2 s = mix(A - t * w, C + t * w, q.x * .5 + .5) + vec2(-t.y, t.x) * q.y * w;
-  a *= w / (w + len * .32); v = q; gl_Position = vec4(s / uView, 0., 1.);
+  a *= w / (w + len * .32); k = 1. + .5 * len / w; v = q; gl_Position = vec4(s / uView, 0., 1.);
 }`;
-export const SNOW_F = `in vec2 v; in float a; out vec4 o; void main(){ o = vec4(vec3(.86, .92, 1.) * a * smoothstep(1., .2, abs(v.y)) * smoothstep(1., .7, abs(v.x)), 0.); }`;
+// (Round at both ends, however long its streak: `k` is how many times longer than wide.)
+export const SNOW_F = `in vec2 v; in float a, k; out vec4 o; void main(){ o = vec4(vec3(.86, .92, 1.) * a * smoothstep(1., .15, length(vec2(max(abs(v.x) * k - k + 1., 0.), v.y))), 0.); }`;
 
 /** The animals of stars: lines a few points wide that draw themselves, and the facets between them. */
 export const LINE_V = `

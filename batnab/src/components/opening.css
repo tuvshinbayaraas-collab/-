@@ -26,6 +26,55 @@
 .op-canvas.op-up {
   opacity: 1;
 }
+/* The video over it (opening/video). Its picture is taller than most windows: as wide as this one, up to .587 of its height
+   (video.ts has the same numbers), and beside it, on a wider one, its own colours. */
+.op-show {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  background: #060b24;
+  opacity: 0;
+  pointer-events: none;
+}
+.op-show[data-up] {
+  opacity: 1;
+}
+.op-video {
+  position: relative;
+  height: 100%;
+  max-width: 100%;
+  aspect-ratio: 0.587;
+  object-fit: cover;
+  object-position: 50% 35%;
+}
+.op-sides {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  mask-image: linear-gradient(90deg, transparent, #000000 calc(50% - 29.35vh), #000000 calc(50% + 29.35vh), transparent);
+}
+@media (min-aspect-ratio: 588/1000) {
+  .op-video {
+    mask-image: linear-gradient(90deg, transparent, #000000 4%, #000000 96%, transparent);
+  }
+}
+.op-late {
+  position: absolute;
+  inset: auto 0 max(2.25rem, calc(env(safe-area-inset-bottom) + 1.5rem));
+  text-align: center;
+  font-weight: 600;
+}
+/* The student's own picture in the last gift's frame. */
+.op-mine {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  opacity: 0;
+  will-change: transform;
+}
 /* The light, with the student's picture in it. */
 .op-face {
   position: absolute;
@@ -92,6 +141,9 @@
 .op-crown {
   width: min(11rem, 44vw);
   margin-bottom: -0.25rem;
+}
+.op-gate .op-crown {
+  margin-bottom: 0.75rem;
 }
 .op-name {
   text-align: center;
@@ -266,6 +318,12 @@
   }
   .op-canvas {
     transition: opacity 700ms ease-out;
+  }
+  .op-show {
+    transition: opacity 260ms linear;
+  }
+  .op-late {
+    animation: op-in 260ms ease-out both;
   }
   .op-gate > * {
     animation: go-up 420ms var(--ease-out) 300ms both;
