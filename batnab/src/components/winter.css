@@ -247,6 +247,23 @@
   color: #3a2202;
 }
 
+/* Before the season: pressed, a box only shakes, and asks what is in it. */
+.wr-ask {
+  position: absolute;
+  left: 50%;
+  top: -34px;
+  width: 30px;
+  height: 30px;
+  margin-left: -15px;
+  border-radius: 9999px;
+  background: #ffffff;
+  color: #1d3f9a;
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 30px;
+  text-align: center;
+}
+
 /* A feast: fireworks behind the mountains, beside the title; or beams of light. */
 .wr-party {
   position: absolute;
@@ -376,6 +393,8 @@
   .wr-eagle { animation: wr-eagle 11s ease-in-out infinite alternate; }
   .wr-me-pin { animation: wr-me 2.4s ease-in-out infinite alternate; }
   .wr-node[data-pop] .wr-disc { animation: wr-pop 520ms var(--ease-out); }
+  .wr-node[data-state='shut'][aria-current='true'] .wr-disc { animation: wr-shake 460ms ease-in-out; }
+  .wr-ask { animation: wr-ask 320ms var(--ease-out) both; }
 }
 /* Off the screen, nothing moves. */
 .wr[data-away] * {
@@ -405,6 +424,16 @@
 @keyframes wr-me {
   from { transform: translateY(0); }
   to { transform: translateY(-5px); }
+}
+@keyframes wr-shake {
+  20% { transform: rotate(-9deg); }
+  40% { transform: rotate(8deg); }
+  60% { transform: rotate(-5deg); }
+  80% { transform: rotate(3deg); }
+}
+@keyframes wr-ask {
+  from { opacity: 0; transform: translateY(16px) scale(0.4); }
+  70% { transform: translateY(-3px) scale(1.08); }
 }
 @keyframes wr-pop {
   0% { transform: scale(1); }

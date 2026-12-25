@@ -1,8 +1,9 @@
-import {BookOpen, Check, ChevronRight, ClipboardList, Flame, Gamepad2, Image, Languages, NotebookPen, Share2, Snowflake, Users, type LucideIcon} from 'lucide-react';
+import {BookOpen, Check, ChevronRight, ClipboardList, Clapperboard, Flame, Gamepad2, Image, Languages, NotebookPen, Share2, Snowflake, Users, type LucideIcon} from 'lucide-react';
 import {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode} from 'react';
 import Avatar from '../components/Avatar';
 import {dotted} from '../components/Ayan';
-import {GiftBox, LookCard} from '../components/Gift';
+import {EventRow, useEvents} from '../components/EventMenu';
+import {GiftBox, LookCard, Secret} from '../components/Gift';
 import {Treasure} from '../components/FrameOrnament';
 import GiftOpen from '../components/GiftOpen';
 import Loading from '../components/Loading';
@@ -13,14 +14,15 @@ import SledPicture from '../components/SledPicture';
 import Stars from '../components/Stars';
 import WearButton from '../components/WearButton';
 import WinterRoad, {useMatePics, type Mate, type RoadHandle} from '../components/WinterRoad';
-import {CARDS, CHAPTERS, daysTo, endsAt, factsOf, feastAhead, feastNow, firstQuests, hasSet, iceStage, isDone, levelOf, LEVELS, nextStep, openGifts, PART, phase, POINTS, reachedOf, season, setOf, starsOf, startsAt, STONES, towardNext, useAyan, useMates, type Ayan, type Fact, type Gives, type LongQuest, type Phase, type Quest} from '../lib/ayan';
+import {goToPart, useAnchor} from '../lib/anchor';
+import {CARDS, CHAPTERS, daysTo, endsAt, factsOf, feastAhead, feastNow, hasCrown, hasSet, iceStage, isDone, isSurprise, knownSet, levelOf, LEVELS, nextGift, nextStep, openGifts, PART, phase, POINTS, reachedOf, season, setOf, starsOf, startsAt, STONES, towardNext, useAyan, useMates, useStart, type Ayan, type Fact, type Gives, type LongQuest, type Phase, type Quest} from '../lib/ayan';
 import {useRoster} from '../lib/lead';
+import {askOpening, useArrival, useOpeningAhead} from '../lib/opening';
 import {isUploaded} from '../lib/ownPhoto';
 import {Link} from '../lib/router';
 import {isStudent, shownName, useSession, type Profile} from '../lib/session';
-import {useSettings} from '../lib/settings';
 import {dueLeft, nextTask} from '../lib/tasks';
-import {useNow} from '../lib/time';
+import {serverNow, useNow} from '../lib/time';
 
 export const DAY = 86_400_000;
 const ICONS: Record<string, LucideIcon> = {day: Flame, days: Flame, topic: BookOpen, game: Gamepad2, words: Languages, fixed: NotebookPen, task: ClipboardList, pal: Users};
@@ -86,10 +88,10 @@ const left = (p: Phase, now: number) => {
 const says = (p: Phase, now: number, points?: number): [string, string] => {
   if (p !== 'on' || points === undefined) return [span, left(p, now)];
   const next = nextStep(points);
-  return [next ? `Дараагийн бэлэг хүртэл ${next.at - points} оноо` : 'Титэм бүтэн боллоо', left(p, now)];
+  return [next ? `${nextGift(points)} хүртэл ${next.at - points} оноо` : 'Титэм бүтэн боллоо', left(p, now)];
 };
-/** The scene's title over its sky. (With large text only the name is there; the lines are under the scene, `Under`.) */
-export function Title({p, now, points, onPicture}: {p: Phase; now: number; points?: number; onPicture?: () => void}) {
+/** The scene's title over its sky (`dates`: only when it is). (With large text only the name is there; the lines are under the scene, `Under`.) */
+export function Title({p, now, points, dates, onPicture}: {p: Phase; now: number; points?: number; dates?: boolean; onPicture?: () => void}) {
   const [a, b] = says(p, now, points);
   return (
     <div className="flex items-start justify-between gap-3 px-4 pt-4 sm:px-6 sm:pt-5">
@@ -99,8 +101,12 @@ export function Title({p, now, points, onPicture}: {p: Phase; now: number; point
         {/* (At the top of the road the student's pin is right beside them.) */}
         <p className={`mt-2 text-sm font-medium leading-snug @max-[14rem]:hidden ${points !== undefined && levelOf(points) === LEVELS ? 'max-w-[9.5rem] sm:max-w-none' : ''}`} style={{color: '#dbe7ff'}} data-ayan-left>
           {a}
-          <br />
-          {b}
+          {!dates && (
+            <>
+              <br />
+              {b}
+            </>
+          )}
         </p>
       </div>
       {points !== undefined && <LevelBadge points={points} onPicture={onPicture} />}
@@ -114,11 +120,11 @@ export const Under = ({p, now, points}: {p: Phase; now: number; points?: number}
 /** The crown (after the last level) comes after the road's three parts. */
 export const CROWN = CHAPTERS.length;
 const GEM_COLORS = ['#2dd4bf', '#f43f5e', '#3b82f6', '#c4b5fd', '#fbbf24'];
-/** The road's three parts: pressed, the road goes there, and the card under it wears everything of it. Then the crown. */
-export function Parts({chapter, pick, open, onPick}: {chapter: number; pick: Pick; open: number; onPick: (c: number) => void}) {
+/** The road's three parts: pressed, the road goes there, and the card under it wears everything of it. (`crown`: then the crown.) */
+export function Parts({chapter, pick, open, crown, onPick}: {chapter: number; pick: Pick; open: number; crown?: boolean; onPick: (c: number) => void}) {
   return (
-    <div className="mt-3 grid grid-cols-4 gap-2 @max-[19rem]:grid-cols-2" role="group" aria-label="Замын хэсгүүд">
-      {[...CHAPTERS, 'Титэм'].map((name, c) => {
+    <div className={`ay-in mt-3 grid gap-2 @max-[14rem]:grid-cols-1 ${crown ? 'grid-cols-4 @max-[19rem]:grid-cols-2' : 'grid-cols-3'}`} role="group" aria-label="Замын хэсгүүд">
+      {[...CHAPTERS, ...(crown ? ['Титэм'] : [])].map((name, c) => {
         const of = c === CROWN ? STONES.length : PART;
         const got = Array.from({length: of}, (_, i) => c * PART + i).filter((i) => open & (1 << i)).length;
         const on = 'set' in pick && pick.set === c;
@@ -145,19 +151,21 @@ export function Parts({chapter, pick, open, onPick}: {chapter: number; pick: Pic
   );
 }
 
-/** The picked gift on the student's own card, and what to do with it now. */
-export function Stage({pick, points, open, me, live, mates, onOpen}: {pick: Pick; points: number; open: number; me: Profile; live?: boolean; mates?: Mate[]; onOpen?: (levels: number[]) => void}) {
+/** The picked gift on the student's own card, and what to do with it now. (A surprise stays closed; `known`: not for the teacher.) */
+export function Stage({pick, points, open, known, me, live, mates, onOpen}: {pick: Pick; points: number; open: number; known?: boolean; me: Profile; live?: boolean; mates?: Mate[]; onOpen?: (levels: number[]) => void}) {
   const set = 'set' in pick;
   const step = set ? null : season.steps[pick.level];
+  const [first, n] = set ? [pick.set * PART, PART] : [pick.level, 1];
+  const secret = !known && Array.from({length: n}, (_, i) => first + i).some((i) => isSurprise(i, open));
   // (A part worn whole leaves an uploaded picture as it is, and puts on the rest.)
-  const {avatar, ...looks}: Gives = set ? setOf(pick.set) : step!.gives;
+  const {avatar, ...looks}: Gives = set ? (known ? setOf(pick.set) : knownSet(pick.set, open)) : step!.gives;
   const gives: Gives = avatar && !(set && isUploaded(me.photo)) ? {...looks, avatar} : looks;
   const level = levelOf(points);
   const opened = set ? hasSet(open, pick.set) : !!(open & (1 << pick.level));
   const waiting = !set && !opened && pick.level < level;
-  const title = set ? `${CHAPTERS[pick.set]}: бүтэн загвар` : step!.name;
+  const title = set ? `${CHAPTERS[pick.set]}: бүтэн загвар` : secret ? 'Гэнэтийн бэлэг' : step!.name;
   const got = set ? Array.from({length: PART}, (_, i) => pick.set * PART + i).filter((i) => open & (1 << i)).length : 0;
-  const says = set ? (opened ? '8 бэлгийг нь бүгдийг нээсэн' : `8 бэлгээр бүрдэнэ.${got ? ` Нээсэн: ${got}.` : ''}`) : waiting ? `Level ${pick.level + 1}, нээгээгүй байна` : opened ? `Level ${pick.level + 1}` : points > 0 ? `Level ${pick.level + 1} хүртэл ${step!.at - points} оноо` : `Level ${pick.level + 1}, ${step!.at} оноо`;
+  const says = set ? (opened ? '8 бэлгийг нь бүгдийг нээсэн' : `8 бэлгээр бүрдэнэ${secret ? ', нэг нь гэнэтийн' : ''}.${got ? ` Нээсэн: ${got}.` : ''}`) : waiting ? `Level ${pick.level + 1}, нээгээгүй байна` : opened ? `Level ${pick.level + 1}` : points > 0 ? `Level ${pick.level + 1} хүртэл ${step!.at - points} оноо` : `Level ${pick.level + 1}, ${step!.at} оноо`;
   return (
     <section aria-labelledby="ayan-gift" className="rounded-2xl bg-neutral-900 p-3" data-stage={set ? `set${pick.set}` : pick.level + 1}>
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-1" aria-live="polite">
@@ -175,7 +183,14 @@ export function Stage({pick, points, open, me, live, mates, onOpen}: {pick: Pick
           <WearButton key={JSON.stringify(gives)} gives={gives} me={me} live={live} />
         ) : null}
       </div>
-      <LookCard gives={gives} me={me} className="mt-3 border border-neutral-800" />
+      {secret && !set ? (
+        <div className="mt-3 flex min-h-[172px] flex-col items-center justify-center gap-3 rounded-2xl px-4 py-5 text-center text-sm" style={{background: 'linear-gradient(#16225c, #35509f)', color: '#ffffff'}} data-surprise={first + 1}>
+          <Secret size={88} />
+          Нээгээд л мэднэ.
+        </div>
+      ) : (
+        <LookCard gives={gives} me={me} className="mt-3 border border-neutral-800" />
+      )}
       {mates && <Here key={set ? '' : pick.level} mates={mates} />}
     </section>
   );
@@ -293,7 +308,7 @@ function Dock({waiting, quests, onOpen}: {waiting: number[]; quests: Quest[]; on
           <GiftBox level={waiting[0]} size={30} live /> {waiting.length > 1 ? `${waiting.length} бэлгээ нээх` : 'Бэлгээ нээх'}
         </button>
       ) : (
-        <a href="#quests" onClick={(e) => (e.preventDefault(), document.getElementById('quests')?.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'}))} className="press flex min-h-12 flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-[28px] border border-neutral-700 bg-neutral-900 px-5 py-2 text-center text-sm font-semibold shadow-lg" data-dock>
+        <a href="#quests" onClick={(e) => (e.preventDefault(), goToPart('quests'))} className="press flex min-h-12 flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-[28px] border border-neutral-700 bg-neutral-900 px-5 py-2 text-center text-sm font-semibold shadow-lg" data-dock>
           Өнөөдрийн quest
           <span className="flex gap-1" aria-hidden>
             {quests.map((q) => (
@@ -356,7 +371,7 @@ export function Today({p, quests, a, now}: {p: Phase; quests: Quest[]; a: Ayan |
   const next = on && a ? nextTask(a.tasks, now) : undefined;
   const done = (on && a?.tasks.filter((t) => t.done).length) || 0;
   return (
-    <section id="quests" className="scroll-mt-20">
+    <section id="quests" className="ay-in scroll-mt-20">
       <h2 className="type-section flex items-baseline justify-between gap-3">
         {on ? 'Өнөөдрийн quest' : 'Эхний өдрийн quest'}
         {on && <span className="type-sub font-normal tabular-nums">{`${quests.filter(isDone).length}/${quests.length}`}</span>}
@@ -401,7 +416,7 @@ export function Sledding({q, me}: {q: LongQuest; me: Profile | null}) {
   const n = starsOf(q);
   const goal = q.steps[Math.min(2, n)];
   return (
-    <section data-quest={q.id} data-done={n === 3 || undefined}>
+    <section data-quest={q.id} data-done={n === 3 || undefined} className="ay-in">
       <h2 className="type-section flex items-baseline justify-between gap-3">
         Чарга <span className="type-sub font-normal">Од бүр +{POINTS.star}</span>
       </h2>
@@ -448,12 +463,13 @@ function Recap({facts, onPicture}: {facts: Fact[]; onPicture: () => void}) {
 
 const RoadPicture = lazy(() => import('../components/RoadPicture'));
 const Theirs = lazy(() => import('./AyanTeacher'));
+const Soon = lazy(() => import('./AyanSoon'));
 const Numbers = lazy(() => import('../components/Numbers'));
 /** The number cards (components/Numbers): one more opened with each day practised. */
 export function Cards({uid, open, p, now}: {uid?: string; open: number; p: Phase; now: number}) {
   const feast = feastAhead(now);
   return (
-    <section>
+    <section id="cards" className="scroll-mt-20">
       <h2 className="type-section flex items-baseline justify-between gap-3">
         Тооны карт
         <span className="type-sub font-normal tabular-nums">
@@ -493,15 +509,16 @@ export const keepSeen = (uid: string, points: number) => {
 };
 
 /** The road, its parts, and the picked gift: the same for a student and the teacher's try-out (pages/AyanTeacher). */
-export function useRoad(points: number, p: Phase) {
+export function useRoad(points: number, open: number, p: Phase, known?: boolean) {
   const road = useRef<RoadHandle>(null);
   const [picked, setPicked] = useState<Pick | null>(null);
   const [chapter, setChapter] = useState(0);
   const level = levelOf(points);
-  // First the next gift (the crown after the last level); before the season everything of its first part; after it, the last one had.
-  const pick = picked ?? (p === 'soon' ? {set: 0} : reachedOf(points) > LEVELS || (level === LEVELS && p !== 'over') ? {set: CROWN} : {level: p === 'over' ? Math.max(0, level - 1) : level});
+  // First the next gift (the crown for one who has it); after the season, the last one had.
+  const crown: Pick = known || hasCrown(open) ? {set: CROWN} : {level: LEVELS - 1};
+  const pick = picked ?? (level === LEVELS && (p !== 'over' || reachedOf(points) > LEVELS) ? crown : {level: p === 'over' ? Math.max(0, level - 1) : level});
   const part = (c: number) => {
-    setPicked({set: c});
+    setPicked(c === CROWN ? crown : {set: c});
     road.current?.go(c === CROWN ? LEVELS - 1 : c * PART + 3);
   };
   return {road, pick, setPicked, chapter, setChapter, part};
@@ -509,59 +526,81 @@ export function useRoad(points: number, p: Phase) {
 
 export const COLUMNS = 'mt-3 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_23rem] lg:grid-rows-[auto_1fr]';
 
+/** The scene's sky and snow at its own height, with the title in it: nothing moves when the road comes. */
+const Waiting = ({p, now}: {p: Phase; now: number}) => (
+  <>
+    <div className="-mx-gut -mt-4 overflow-hidden sm:mx-0 sm:mt-0 sm:rounded-2xl">
+      <div className="wr" data-road-soon>
+        <div className="wr-sky wr-dusk" />
+        <div className="wr-sky wr-hills" />
+        <div className="relative">
+          <Title p={p} now={now} dates={now < startsAt} />
+        </div>
+      </div>
+    </div>
+    <Loading small />
+  </>
+);
+
+/** A student's: before it begins only that it is coming (pages/AyanSoon); at that very moment, all of it. */
 function Mine({uid, me, live}: {uid: string; me: Profile; live: boolean}) {
+  const now = useNow(60_000);
+  useStart();
+  if (Math.max(now, serverNow()) >= startsAt) return <Begun uid={uid} me={me} live={live} />;
+  return (
+    <Suspense fallback={<Waiting p="soon" now={now} />}>
+      <Soon me={me} />
+    </Suspense>
+  );
+}
+function Begun({uid, me, live}: {uid: string; me: Profile; live: boolean}) {
   const now = useNow(60_000);
   const a = useAyan(uid, me.class);
   const p = phase(now);
-  if (!a)
-    return (
-      <>
-        {/* (The scene's sky and snow at its own height, with the title in it: nothing moves when the road comes.) */}
-        <div className="-mx-gut -mt-4 overflow-hidden sm:mx-0 sm:mt-0 sm:rounded-2xl">
-          <div className="wr" data-road-soon>
-            <div className="wr-sky wr-dusk" />
-            <div className="wr-sky wr-hills" />
-            <div className="relative">
-              <Title p={p} now={now} />
-            </div>
-          </div>
-        </div>
-        <Loading small />
-      </>
-    );
-  return <Season uid={uid} me={me} live={live} a={a} p={p} now={now} />;
+  return a ? <Season uid={uid} me={me} live={live} a={a} p={p} now={now} /> : <Waiting p={p} now={now} />;
 }
 
 function Season({uid, me, live, a, p, now}: {uid: string; me: Profile; live: boolean; a: Ayan; p: Phase; now: number}) {
-  const games = useSettings()?.games !== false;
+  // (While the season's opening is over it, or about to be, nothing opens or moves here.)
+  const ahead = useOpeningAhead(uid);
   // (From the home page's gift, straight to opening it.)
-  const [opening, setOpening] = useState<number[] | null>(() => (a.gifts.length && new URLSearchParams(location.search).has('gift') ? a.gifts : null));
+  const [opening, setOpening] = useState<number[] | null>(() => (a.gifts.length && !ahead && new URLSearchParams(location.search).has('gift') ? a.gifts : null));
   const [seen] = useState(() => seenAt(uid));
-  const {road, pick, setPicked, chapter, setChapter, part} = useRoad(a.points, p);
+  const {road, pick, setPicked, chapter, setChapter, part} = useRoad(a.points, a.open, p);
+  const events = useEvents(me);
+  useAnchor();
   const mates = useClassmates(uid, me.class, a.pal?.uid);
   useEffect(() => {
     if (a.full && seen !== null) keepSeen(uid, a.points);
   }, [uid, a.full, a.points, seen]);
   const press = useCallback((i: number) => (a.gifts.includes(i) ? setOpening([i]) : setPicked({level: i})), [a.gifts, setPicked]);
-  const quests = p === 'on' ? a.today : p === 'soon' ? firstQuests(games) : [];
   const facts = useMemo(() => factsOf(a.long, a.cards), [a.long, a.cards]);
   const sled = a.long.find((q) => q.id === 'sled');
   const [picture, setPicture] = useState(false);
   const show = useCallback(() => setPicture(true), []);
-  // (Before it begins, picking a friend is the one thing to do already.)
-  const pal = p && me.class && <PalCard uid={uid} cls={me.class} me={me} p={p} a={a} />;
+  // (Come for the crown, from the opening's menu: the road goes there too.)
+  const crown = useRef(() => {});
+  crown.current = () => part(CROWN);
+  useEffect(() => {
+    const go = () => location.hash === '#crown' && crown.current();
+    go();
+    window.addEventListener('batnab:navigate', go);
+    return () => window.removeEventListener('batnab:navigate', go);
+  }, []);
+  const on = p === 'on';
   return (
     <>
       <div className="-mx-gut -mt-4 overflow-hidden sm:mx-0 sm:mt-0 sm:rounded-2xl">
-        <WinterRoad ref={road} points={a.points} open={a.open} me={me} pick={'level' in pick ? pick.level : -1} onPick={press} onChapter={setChapter} from={seen ?? undefined} tour={seen === null} onToured={() => keepSeen(uid, a.points)} hold={!!opening} mates={mates} feast={feastNow(now)?.id} ice={iceStage(now)}>
-          <Title p={p} now={now} points={p === 'soon' ? undefined : a.points} onPicture={a.level > 0 ? show : undefined} />
+        <WinterRoad ref={road} points={a.points} open={a.open} me={me} pick={'level' in pick ? pick.level : -1} onPick={press} onChapter={setChapter} from={seen ?? undefined} tour={seen === null} onToured={() => keepSeen(uid, a.points)} hold={!!opening || ahead} mates={mates} feast={feastNow(now)?.id} ice={iceStage(now)}>
+          <Title p={p} now={now} points={a.points} onPicture={a.level > 0 ? show : undefined} />
         </WinterRoad>
       </div>
       <Dock waiting={a.gifts} quests={a.today} onOpen={setOpening} />
-      <Under p={p} now={now} points={p === 'soon' ? undefined : a.points} />
+      {on && <EventRow items={events} me={me} onCrown={() => part(CROWN)} />}
+      <Under p={p} now={now} points={a.points} />
       <Parts chapter={chapter} pick={pick} open={a.open} onPick={part} />
       <div className={COLUMNS}>
-        <div className="lg:col-start-2">
+        <div id="crown" data-near className="ay-in scroll-mb-24 scroll-mt-20 lg:col-start-2">
           {'set' in pick && pick.set === CROWN ? (
             <Crown points={a.points} open={a.open} me={me} live={live} onOpen={setOpening} />
           ) : (
@@ -570,22 +609,22 @@ function Season({uid, me, live, a, p, now}: {uid: string; me: Profile; live: boo
         </div>
         {/* (On a phone the cards come right after the day's quests; beside them on a wider screen.) */}
         <div className="contents lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:block lg:space-y-6">
-          {p === 'soon' && pal}
-          {quests.length > 0 && <Today p={p} quests={quests} a={a} now={now} />}
-          {(p === 'soon' || p === 'on') && sled && <Sledding q={sled} me={me} />}
-          {p !== 'soon' && p !== 'on' && a.level > 0 && facts.length > 0 && <Recap facts={facts} onPicture={show} />}
-          {p !== 'soon' && pal}
+          {on && a.today.length > 0 && <Today p={p} quests={a.today} a={a} now={now} />}
+          {on && sled && <Sledding q={sled} me={me} />}
+          {!on && a.level > 0 && facts.length > 0 && <Recap facts={facts} onPicture={show} />}
+          {p && me.class && <PalCard uid={uid} cls={me.class} me={me} p={p} a={a} />}
           {p && me.class && <IceTown uid={uid} cls={me.class} me={me} p={p} a={a} />}
-          {(p === 'soon' || p === 'on') && (
-            <div className="order-1">
+          {on && (
+            <div className="order-1 space-y-6">
               <Long p={p} quests={a.long.filter((q) => q.id !== 'pal' && q.id !== 'town' && q !== sled)} />
+              <p className="type-sub">Хожуу эхэлсэн ч амжина. Дүнд нөлөөлөхгүй.</p>
+              <button type="button" onClick={askOpening} className="btn btn-quiet press w-full sm:w-auto" data-again>
+                <Clapperboard size={18} aria-hidden /> Нээлтийг дахин үзэх
+              </button>
             </div>
           )}
         </div>
-        <div className="space-y-6 lg:col-start-2">
-          {p && <Cards uid={uid} open={a.cards} p={p} now={now} />}
-          {(p === 'soon' || p === 'on') && <p className="type-sub">Хожуу эхэлсэн ч амжина. Дүнд нөлөөлөхгүй.</p>}
-        </div>
+        <div className="lg:col-start-2">{p && <Cards uid={uid} open={a.cards} p={p} now={now} />}</div>
       </div>
       {picture && (
         <Suspense fallback={null}>
@@ -600,12 +639,13 @@ function Season({uid, me, live, a, p, now}: {uid: string; me: Profile; live: boo
 /** /ayan: the season (lib/ayan) — the road with its gifts, the quests, the number cards; for the teacher, a try-out and who is how far. */
 export default function AyanPage() {
   const session = useSession();
+  const arrive = useArrival();
   if (!session.ready) return <Loading />;
   if (!session.user) return <LockedNote />;
   const student = isStudent(session) && !session.admin;
   if (!student && !session.admin) return <InactiveNote blocked={!!session.profile?.disabled} />;
   return (
-    <div className="@container mx-auto max-w-5xl">
+    <div className={`@container mx-auto max-w-5xl ${arrive ? 'ay-arrive' : ''}`}>
       {student ? (
         <Mine uid={session.user.uid} me={session.profile!} live={session.live} />
       ) : (

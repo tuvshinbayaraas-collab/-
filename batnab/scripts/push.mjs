@@ -31,22 +31,29 @@ const TESTS = Object.fromEntries(
 );
 
 // The season (src/lib/ayan.ts: id: 'w26', name: '…', from: '…', to: '…'; its steps {at: 10, key: '…', name: '…'}; a day's
-// points, POINTS, and the feasts' days, on which it is twice as many).
+// points, POINTS; the levels whose gift is a surprise, SURPRISES; and the feasts' days, on which it is twice as many).
 const AYAN = readFileSync(new URL('../src/lib/ayan.ts', import.meta.url), 'utf8');
 const [, id, name, from, to] = AYAN.match(/id: '(\w+)', name: '([^']+)', from: '([\d-]+)', to: '([\d-]+)'/);
+const surprises = JSON.parse(AYAN.match(/SURPRISES = (\[[\d, ]+\]);/)[1]);
 const feasts = [...AYAN.matchAll(/\{id: '\w+', name: '([^']+)', over: '[^']+', from: (\d+), to: (\d+)\}/g)].map((m) => ({name: m[1], from: Number(m[2]), to: Number(m[3])}));
 export const SEASON = {
   id,
   name,
   from,
   to,
-  steps: [...AYAN.matchAll(/at: (\d+), key: '\w+', name: '([^']+)'/g)].map((m) => ({at: Number(m[1]), name: m[2]})),
+  steps: [...AYAN.matchAll(/at: (\d+), key: '\w+', name: '([^']+)'/g)].map((m, i) => ({at: Number(m[1]), name: m[2], secret: surprises.includes(i + 1)})),
   day: Number(AYAN.match(/POINTS = \{day: (\d+)/)[1]),
   feasts,
   /** Whether a day's practice counts twice on the season's day `i`. */
   double: (i) => feasts.some((f) => i >= f.from && i <= f.to),
 };
 export const midnight = (day) => Date.parse(`${day}T00:00:00+08:00`);
+
+/** The season's first morning and its ice feast's, for every student (as the bell: src/lib/ayan.ts startNote, iceNote). */
+export const MORNINGS = [
+  {id: `ay:${id}`, at: midnight(from) + 10 * 3_600_000, text: `${name} эхэллээ. Дасгалаа хийгээд эхний бэлгээ нээгээрэй.`, href: '/ayan'},
+  ...feasts.slice(1, 2).map((ice) => ({id: `ay:${id}:ice`, at: midnight(from) + ice.from * DAY + 10 * 3_600_000, text: `${ice.name} эхэллээ. Өнөөдөр, маргааш оноо, карт хоёр дахин.`, href: '/ayan'})),
+];
 
 const pad = (n) => String(n).padStart(2, '0');
 /** "12.07 (Да) 08:59" in Mongolia's time. */
@@ -152,8 +159,8 @@ async function notesOf(db, users, now) {
   const perClass = {};
   const classBits = (cls, lead) =>
     (perClass[`${cls}|${lead}`] ??= Promise.all([val(db, `classReminders/${cls}`), val(db, `classNotes/${cls}`), lead ? val(db, `helpQueue/${cls}`) : null]));
-  // Who picked whom for «Найзтайгаа» (src/lib/ayan.ts), from the week before the season to its end.
-  const near = now >= midnight(SEASON.from) - 7 * DAY && now < midnight(SEASON.to) + DAY && (await val(db, 'settings/classGoal')) !== false;
+  // Who picked whom for «Найзтайгаа» (src/lib/ayan.ts), while the season is on.
+  const near = now >= midnight(SEASON.from) && now < midnight(SEASON.to) + DAY && (await val(db, 'settings/classGoal')) !== false;
   const palsOf = {};
   const pals = (cls) => (palsOf[cls] ??= val(db, `ayanPal/${SEASON.id}/${cls}`));
 
@@ -219,12 +226,7 @@ async function notesOf(db, users, now) {
       notes.push({id: `e:${test}:${e.start}`, at: num(e.createdAt) || e.start - DAY, text: `Шалгалт товлогдлоо: ${title} · ${when(e.start)}`, href: `/test/${test}`});
       if (now >= e.start) notes.push({id: `s:${test}:${e.start}`, at: e.start, text: `Шалгалт эхэллээ: ${title}`, href: `/test/${test}`});
     }
-    // The season's first morning, and the ice feast's (as the bell: src/lib/ayan.ts startNote, iceNote).
-    if (now < midnight(SEASON.to) + DAY) {
-      const [ten, ice] = [midnight(SEASON.from) + 10 * 3_600_000, SEASON.feasts[1]];
-      notes.push({id: `ay:${SEASON.id}`, at: ten, text: `${SEASON.name} эхэллээ. Дасгалаа хийгээд эхний бэлгээ нээгээрэй.`, href: '/ayan'});
-      if (ice) notes.push({id: `ay:${SEASON.id}:ice`, at: ten + ice.from * DAY, text: `${ice.name} эхэллээ. Өнөөдөр, маргааш оноо, карт хоёр дахин.`, href: '/ayan'});
-    }
+    if (now < midnight(SEASON.to) + DAY) notes.push(...MORNINGS);
     if (near && cls)
       for (const [who, x] of entries(await pals(cls))) if (x?.to === uid && (await val(db, `people/${who}/cls`)) === cls) notes.push({id: `pl:${who}`, at: num(x.at), text: `${await nameOf(who)} чамайг ${SEASON.name}-ийн найзаараа сонголоо.`, href: '/ayan#pal'});
     // The teacher's checks: one line a topic (how many since the last time).

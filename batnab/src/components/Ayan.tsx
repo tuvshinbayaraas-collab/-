@@ -1,6 +1,6 @@
 import {ChevronRight, Snowflake} from 'lucide-react';
 import {lazy, Suspense, useState, type CSSProperties, type ReactNode} from 'react';
-import {dayPoints, daysTo, endsAt, feastNow, isDone, LEVELS, nextStep, openGifts, phase, POINTS, reachedOf, season, startsAt, todayIndex, towardNext, useAyan, type Ayan} from '../lib/ayan';
+import {dayPoints, daysTo, endsAt, feastNow, isDone, LEVELS, nextGift, nextStep, openGifts, phase, POINTS, reachedOf, season, startsAt, todayIndex, towardNext, useAyan, type Ayan} from '../lib/ayan';
 import {extra} from '../lib/extra';
 import {useRoster} from '../lib/lead';
 import {Link} from '../lib/router';
@@ -80,7 +80,7 @@ export function AyanCard({uid}: {uid: string}) {
             : next && feast && a?.today[0] && !isDone(a.today[0])
               ? `${feast.id === 'ice' ? feast.name : `Level ${a.level}`}. Өнөөдөр оноо, карт хоёр дахин.`
               : next
-              ? `Level ${a!.level}. Дараагийн бэлэг хүртэл ${next.at - points} оноо.`
+              ? `Level ${a!.level}. ${nextGift(points)} хүртэл ${next.at - points} оноо.`
               : `Level ${a!.level}. Титэм бүтэн боллоо.`;
   return (
     <Link href={waiting.length ? '/ayan?gift=1' : '/ayan'} className="press block" data-ayan={p} data-points={a ? points : ''} data-gifts={waiting.length || undefined}>
@@ -142,7 +142,7 @@ export function AyanNote({uid, day, href}: {uid: string; day?: boolean; href?: s
         </button>
       ) : (
         <Link href="/ayan" className="press block">
-          {strip(next ? `Level ${a.level}. Дараагийн бэлэг хүртэл ${next.at - a.points} оноо.` : `Level ${a.level}`, {next: a.points})}
+          {strip(next ? `Level ${a.level}. ${nextGift(a.points)} хүртэл ${next.at - a.points} оноо.` : `Level ${a.level}`, {next: a.points})}
         </Link>
       )}
       {day && a.newCards.length > 0 && (

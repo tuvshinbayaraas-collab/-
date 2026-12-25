@@ -1,0 +1,353 @@
+/* The season's opening (Opening, over src/opening's film) and the pictures of its places (EventMenu). */
+.op {
+  position: fixed;
+  inset: 0;
+  z-index: 85;
+  overflow: hidden;
+  background: radial-gradient(120% 70% at 50% 78%, #1c2f74, #0a1138 55%, #050a1f);
+  color: #ffffff;
+  outline: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.op[data-plain] {
+  background: linear-gradient(#14153f, #5b3373 34%, #c65f6c 58%, #ffb27a 82%, #6a3d74);
+}
+.op-place,
+.op-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.op-canvas {
+  opacity: 0;
+}
+.op-canvas.op-up {
+  opacity: 1;
+}
+/* The light, with the student's picture in it. */
+.op-face {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  border-radius: 9999px;
+  box-shadow:
+    0 0 0 5px #fff0cf,
+    0 0 26px 10px rgba(255, 196, 104, 0.85);
+  will-change: transform;
+  pointer-events: none;
+}
+.op-gate {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 5rem 1.25rem max(2.25rem, calc(env(safe-area-inset-bottom) + 1.5rem));
+  text-align: center;
+  background: linear-gradient(transparent, rgba(5, 10, 31, 0.72) 45%);
+}
+.op-corner {
+  display: flex;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  background: rgba(8, 14, 44, 0.4);
+  color: #ffffff;
+}
+.op-corner:hover {
+  background: rgba(8, 14, 44, 0.65);
+}
+.op-skip {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  border-radius: 9999px;
+  padding: 0 1.1rem;
+  background: rgba(8, 14, 44, 0.55);
+  color: #ffffff;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.op-skip:hover {
+  background: rgba(8, 14, 44, 0.8);
+}
+.op-menu {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  max-height: 100%;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.1rem;
+  overflow-y: auto;
+  padding: 4.5rem 1rem max(1.5rem, calc(env(safe-area-inset-bottom) + 1rem));
+  background: linear-gradient(transparent, rgba(24, 12, 52, 0.55) 22%, rgba(14, 9, 40, 0.86));
+}
+.op-crown {
+  width: min(11rem, 44vw);
+  margin-bottom: -0.25rem;
+}
+.op-name {
+  text-align: center;
+  font-size: min(3.5rem, 15vw);
+  font-weight: 800;
+  line-height: 1;
+}
+.op-items {
+  display: flex;
+  width: 100%;
+  max-width: 24rem;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.9rem 0.6rem;
+}
+.op-items li {
+  width: min(6.6rem, calc((100% - 1.2rem) / 3));
+  min-width: min-content;
+}
+.op-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  border-radius: 1rem;
+  text-align: center;
+}
+.op-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.ev-disc {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 9999px;
+  box-shadow: 0 0 0 3px #e6f5ff;
+}
+.op .ev-disc {
+  box-shadow:
+    0 0 0 3px #e6f5ff,
+    0 0 24px 2px rgba(160, 214, 255, 0.5);
+}
+.ev-who {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed #ffffff;
+  border-radius: 9999px;
+  background: rgba(6, 44, 64, 0.45);
+  color: #ffffff;
+  font-weight: 800;
+  line-height: 1;
+}
+/* The same places in a row on the season's page (with large text they take a second row). */
+.ev-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  row-gap: 0.5rem;
+  max-width: 34rem;
+  margin: 0 auto;
+}
+.ev-row > li {
+  flex: 0 1 20%;
+  min-width: min-content;
+}
+.ev-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  border-radius: 1rem;
+  /* (Hardly any room between them on a narrow phone; some, once the text is large and they stand in rows.) */
+  padding: 0.25rem max(1px, calc(0.5rem - 7px));
+  text-align: center;
+}
+.ev-label {
+  font-size: clamp(0.6875rem, 3cqw, 0.8125rem);
+  font-weight: 600;
+  line-height: 1.25;
+}
+/* (All five fit beside each other on the narrowest phones too.) */
+@container (max-width: 21.5rem) {
+  .ev-label {
+    letter-spacing: -0.03em;
+  }
+  .ev-row .ev-disc {
+    zoom: 0.88;
+  }
+}
+.ev-item .ev-disc {
+  box-shadow:
+    0 0 0 2px #e6f5ff,
+    0 0 0 4px #3d63c9;
+}
+/* The page before the season (pages/AyanSoon): how long is left, on plates of ice, and what is still a secret. */
+.ay-plate {
+  display: flex;
+  min-width: 5rem;
+  flex-direction: column;
+  align-items: center;
+  border-radius: 1.125rem;
+  padding: 0.55rem 0.75rem 0.6rem;
+  background: linear-gradient(150deg, #5b8fe6, #2a54b8 42%, #17337d);
+  box-shadow:
+    inset 0 0 0 1.5px rgb(223 243 255 / 0.55),
+    inset 0 14px 18px -12px rgb(255 255 255 / 0.55),
+    0 12px 26px -6px rgb(8 14 44 / 0.65);
+  color: #dbe7ff;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.ay-plate b {
+  color: #ffffff;
+  font-size: 2.125rem;
+  font-weight: 800;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.ay-secrets {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+}
+.ay-secrets svg {
+  display: block;
+  box-shadow: 0 0 0 2px #dff3ff;
+}
+.ay-secrets button[aria-pressed='true'] svg {
+  box-shadow:
+    0 0 0 2px #dff3ff,
+    0 0 0 6px #3b82f6;
+}
+@media (min-width: 700px) {
+  .op-items {
+    max-width: 40rem;
+    gap: 0.75rem;
+  }
+  .op-items li {
+    width: 6.6rem;
+  }
+}
+@media (max-height: 640px) {
+  .op-menu {
+    gap: 0.75rem;
+  }
+  .op-crown {
+    width: 5rem;
+  }
+  .op .ev-disc {
+    zoom: 0.8;
+  }
+}
+.op[data-gone] {
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .op {
+    animation: op-in 360ms ease-out both;
+  }
+  .op[data-gone] {
+    animation: op-gone 420ms ease-in both;
+  }
+  .op-canvas {
+    transition: opacity 700ms ease-out;
+  }
+  .op-gate > * {
+    animation: go-up 420ms var(--ease-out) 300ms both;
+  }
+  .op-menu {
+    animation: op-in 500ms ease-out both;
+  }
+  /* Out of the crown (above them), a little past its place, then back. */
+  .op-items li {
+    animation: op-out 620ms calc(400ms + var(--i) * 230ms) both;
+  }
+  .op-label {
+    animation: op-in 260ms calc(840ms + var(--i) * 230ms) ease-out both;
+  }
+  .op-begin {
+    animation: go-up 420ms var(--ease-out) 1250ms both;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ay-plate b {
+    animation: ay-tick 260ms var(--ease-out) both;
+  }
+  .ay-secrets button[aria-pressed='true'] svg {
+    animation: wr-shake 460ms ease-in-out;
+  }
+  /* The page right after the opening: its places, then its parts, one after another. */
+  .ay-arrive .ev-row > li {
+    animation: ay-pop 460ms calc(300ms + var(--i) * 130ms) both;
+  }
+  .ay-arrive .ay-in {
+    animation: ay-in 420ms var(--ease-out) calc(1000ms + var(--at, 0) * 130ms) both;
+  }
+}
+@keyframes ay-tick {
+  from {
+    opacity: 0;
+    transform: translateY(-0.4rem);
+  }
+}
+@keyframes ay-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.4) translateY(-1.5rem);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.35, 1);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.1);
+    animation-timing-function: ease-in-out;
+  }
+}
+@keyframes ay-in {
+  from {
+    opacity: 0;
+    transform: translateY(1.5rem);
+  }
+}
+@keyframes op-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes op-gone {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes op-out {
+  0% {
+    opacity: 0;
+    transform: translate(calc(var(--side) * -6rem), -17rem) scale(0.12) rotate(-40deg);
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.35, 1);
+  }
+  22% {
+    opacity: 1;
+  }
+  68% {
+    transform: translate(0, 0.5rem) scale(1.13) rotate(4deg);
+    animation-timing-function: ease-in-out;
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}

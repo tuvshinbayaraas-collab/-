@@ -2,6 +2,7 @@ import {BellOff, ChevronDown, ChevronUp, X} from 'lucide-react';
 import {useEffect, useState} from 'react';
 import {useGuideOpen} from '../lib/guide';
 import {safePage} from '../lib/newVersion';
+import {useOpeningAhead} from '../lib/opening';
 import {pushSupport, turnOnPush} from '../lib/push';
 import {hidePushBar, usePushBarHidden} from '../lib/pushBar';
 import {Link} from '../lib/router';
@@ -39,6 +40,7 @@ export default function PushAsk({path}: {path: string}) {
   const signedIn = likely(session).user;
   const hidden = usePushBarHidden();
   const guide = useGuideOpen();
+  const opening = useOpeningAhead(session.admin ? undefined : session.user?.uid);
   const support = pushSupport();
   const [state, setState] = useState(permission);
   const [asked, setAsked] = useState(() => read(ASKED));
@@ -76,7 +78,7 @@ export default function PushAsk({path}: {path: string}) {
   );
 
   if (!asked) {
-    if (!ready || guide) return null;
+    if (!ready || guide || opening) return null;
     return (
       <Sheet title="Мэдэгдэл асаах уу?" sub={support === 'home' ? 'iPhone дээр эхлээд сайтыг нүүр дэлгэцэд нэмнэ.' : 'Даалгавар, сануулга утсанд чинь ирнэ.'} onClose={done}>
         <div className="flex gap-2">

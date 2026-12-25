@@ -1,9 +1,10 @@
 import {Award, BookOpen, ChevronDown, Flame} from 'lucide-react';
 import {useState} from 'react';
+import {sledOut} from '../lib/ayan';
 import {medalName, type Medal} from '../lib/leaderboard';
 import {medalFor} from '../lib/medals';
 import {favText, goalText, pinnable, showcased, type Pin} from '../lib/showcase';
-import {ALL_BADGES, BADGES} from '../lib/stats';
+import {ALL_BADGES, SEASON_BADGES, yearBadges} from '../lib/stats';
 import {TitleChip} from './Looks';
 import {Art, testTitle} from './MedalBadge';
 import MedalCase, {MedalCard} from './MedalCase';
@@ -87,9 +88,10 @@ export default function Achievements({pins, medals, badges, withMedals, withBadg
       </div>
     );
   const {list} = showcased(pins, pinnable(medals, badges));
-  const earned = ALL_BADGES.filter((b) => badges.includes(b.id)).length;
+  const has = (id: string) => badges.includes(id);
+  const earned = ALL_BADGES.filter((b) => has(b.id)).length;
   // (A season's own counts only for those who have it.)
-  const of = BADGES.length + earned - BADGES.filter((b) => badges.includes(b.id)).length;
+  const of = yearBadges(sledOut(), has).length + SEASON_BADGES.filter((b) => has(b.id)).length;
   const total = medals.length + earned;
   if (!total) return mine ? <p className="mt-4 text-sm text-neutral-300">Анхны тестээ өгвөл эхний амжилт нээгдэнэ.</p> : null;
   return (

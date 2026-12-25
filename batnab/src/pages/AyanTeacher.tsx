@@ -1,5 +1,6 @@
 // The season's page as the teacher has it: loaded with it only for them (pages/Ayan has what the two share).
-import {useCallback, useMemo, useState} from 'react';
+import {Clapperboard} from 'lucide-react';
+import {lazy, Suspense, useCallback, useMemo, useState} from 'react';
 import Avatar from '../components/Avatar';
 import {dotted} from '../components/Ayan';
 import {GiftBox} from '../components/Gift';
@@ -16,8 +17,9 @@ import {useNow} from '../lib/time';
 import {useAllDays} from './admin/data';
 import {byLevel, Cards, COLUMNS, Crown, CROWN, DAY, keepSeen, Long, Parts, seenAt, Sledding, Stage, Title, Today, Under, useRoad} from './Ayan';
 
+const Opening = lazy(() => import('../components/Opening'));
 const SAMPLE = {name: 'Сурагч', username: 'sample', photo: 'avatar:fox'} as unknown as Profile;
-/** The teacher's: the same road, with a class on it, to try out at any level (nothing is written), and how far each student is. */
+/** The teacher's: the same road, with a class on it and nothing of it kept secret, to try out at any level (nothing is written); how it opens; and how far each student is. */
 export default function AyanTeacher({profile}: {profile: Profile | null}) {
   const now = useNow(60_000);
   const p = phase(now);
@@ -27,6 +29,7 @@ export default function AyanTeacher({profile}: {profile: Profile | null}) {
   const [level, setLevel] = useState(0);
   const [opened, setOpened] = useState(0);
   const [opening, setOpening] = useState<number[] | null>(null);
+  const [film, setFilm] = useState(false);
   // (A feast tried out: its first day.)
   const [feast, setFeast] = useState<Feast | null>(null);
   const day = feast ? startsAt + feast.from * DAY : now;
@@ -34,7 +37,7 @@ export default function AyanTeacher({profile}: {profile: Profile | null}) {
   // (All below it opened, but the last one: to be opened here.)
   const open = (2 ** Math.max(0, level - 1) - 1) | (opened & (2 ** level - 1));
   const waiting = level && !(open & (1 << (level - 1))) ? [level - 1] : [];
-  const {road, pick, setPicked, chapter, setChapter, part} = useRoad(points, 'on');
+  const {road, pick, setPicked, chapter, setChapter, part} = useRoad(points, open, 'on', true);
   const press = useCallback((i: number) => (waiting.includes(i) ? setOpening([i]) : setPicked({level: i})), [waiting, setPicked]);
   const [toured] = useState(() => seenAt('teacher'));
   const long = freshLong(games, !!settings?.classGoal);
@@ -44,15 +47,15 @@ export default function AyanTeacher({profile}: {profile: Profile | null}) {
   return (
     <>
       <div className="-mx-gut -mt-4 overflow-hidden sm:mx-0 sm:mt-0 sm:rounded-2xl">
-        <WinterRoad ref={road} points={points} open={open} me={me} pick={'level' in pick ? pick.level : -1} onPick={press} onChapter={setChapter} quick tour={toured === null} onToured={() => keepSeen('teacher', 0)} hold={!!opening} mates={mates} feast={feastNow(day)?.id} ice={iceStage(day)}>
+        <WinterRoad ref={road} points={points} open={open} known me={me} pick={'level' in pick ? pick.level : -1} onPick={press} onChapter={setChapter} quick tour={toured === null} onToured={() => keepSeen('teacher', 0)} hold={!!opening || film} mates={mates} feast={feastNow(day)?.id} ice={iceStage(day)}>
           <Title p={phase(day)} now={day} points={level ? points : undefined} />
         </WinterRoad>
       </div>
       <Under p={phase(day)} now={day} points={level ? points : undefined} />
-      <Parts chapter={chapter} pick={pick} open={open} onPick={part} />
+      <Parts chapter={chapter} pick={pick} open={open} crown onPick={part} />
       <div className={COLUMNS}>
         <div className="space-y-3 lg:col-start-2">
-          {'set' in pick && pick.set === CROWN ? <Crown points={points} open={open} me={me} onOpen={setOpening} /> : <Stage pick={pick} points={points} open={open} me={me} mates={'level' in pick ? mates?.[pick.level] : undefined} onOpen={setOpening} />}
+          {'set' in pick && pick.set === CROWN ? <Crown points={points} open={open} me={me} onOpen={setOpening} /> : <Stage pick={pick} points={points} open={open} known me={me} mates={'level' in pick ? mates?.[pick.level] : undefined} onOpen={setOpening} />}
           <div className="rounded-2xl bg-neutral-900 p-4" data-try={level}>
             <label htmlFor="ayan-try" className="flex items-baseline justify-between gap-3 text-sm font-semibold">
               Сурагч шиг туршиж үзэх <span className="tabular-nums text-neutral-400">{level > LEVELS ? `Титэм ${level - LEVELS}/${STONES.length}` : `Level ${level}`}</span>
@@ -71,6 +74,15 @@ export default function AyanTeacher({profile}: {profile: Profile | null}) {
               ))}
             </div>
           </div>
+          <div className="rounded-2xl bg-neutral-900 p-4">
+            <button type="button" onClick={() => setFilm(true)} className="btn btn-main press w-full" data-film>
+              <Clapperboard size={18} aria-hidden /> Нээлтийн видеог үзэх
+            </button>
+            <p className="type-sub mt-2">
+              {dotted(season.from)}-наас сурагч анх ороход нь нэг удаа гарна.
+              {p === 'soon' && ' Тэр хүртэл бэлэг, шинэ зүйлс сурагчдад харагдахгүй.'}
+            </p>
+          </div>
         </div>
         <div className="space-y-6 lg:col-start-1 lg:row-span-2 lg:row-start-1">
           <Students now={now} all={all} />
@@ -83,6 +95,11 @@ export default function AyanTeacher({profile}: {profile: Profile | null}) {
           <Cards open={CARDS} p={p ?? 'soon'} now={now} />
         </div>
       </div>
+      {film && (
+        <Suspense fallback={null}>
+          <Opening me={me} onClose={() => setFilm(false)} />
+        </Suspense>
+      )}
       {opening && <GiftOpen levels={opening} me={me} live={false} onClose={() => (setOpened((v) => opening.reduce((b, i) => b | (1 << i), v)), setOpening(null))} />}
     </>
   );

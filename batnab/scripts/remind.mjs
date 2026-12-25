@@ -4,16 +4,17 @@
 // for the season has practised today (src/lib/ayan.ts); its gifts not opened yet, or how far the next one is; today's
 // practice. Not to one who got something else in the last 2 hours, nor on New Year's Eve. One who doesn't come: 3
 // evenings, then once a week 3 times, then no more until they do.
-// Run by .github/workflows/batnab-remind.yml. GitHub starts its schedules hours late, so the runs are set early: one that
-// comes before the hour waits for it here, sending what is new meanwhile (scripts/push.mjs, every 10 minutes: those are
-// on time too, from the afternoon on) and setting a waiting password (scripts/passwords.mjs); one that comes after sends
-// at once, up to 21:30.
+// Run by .github/workflows/batnab-remind.yml. GitHub starts its schedules hours late, so a run that comes before the hour
+// (scripts/hours.mjs) waits for it here, sending what is new meanwhile (scripts/push.mjs, every 10 minutes: those are on
+// time too, from the afternoon on) and setting a waiting password (scripts/passwords.mjs); one that comes after it, up to
+// 21:30, sends at once. The same run is there for the season's first morning, at 10:00.
 //   pushState = {reminded: the last evening's date, remind/{uid}: {at, n: how many since they last came}}
 // Nothing read is printed (the logs are public): counts only. PUSH_DRY=1, or against the emulators: see scripts/push.mjs.
 import {pathToFileURL} from 'node:url';
 import {applicationDefault, initializeApp} from 'firebase-admin/app';
 import {getAuth} from 'firebase-admin/auth';
 import {getDatabase} from 'firebase-admin/database';
+import {hourFor} from './hours.mjs';
 import {setWaiting} from './passwords.mjs';
 import {clip, devicesOf, DRY, entries, homework, midnight, num, SEASON, sender, sendPushes, sendTo, val} from './push.mjs';
 
@@ -56,7 +57,9 @@ async function lineFor(db, uid, cls, stats, work, now) {
     const next = SEASON.steps.find((s) => points < s.at);
     if (next)
       return [
-        points + ofDay(today) >= next.at ? `${SEASON.name}: өнөөдрийн дасгалаа хийвэл дараагийн бэлэг нээгдэнэ: ${next.name}.` : `${SEASON.name}: дараагийн бэлэг хүртэл ${next.at - points} оноо. Өдрийн дасгал ${ofDay(today)} оноо.`,
+        points + ofDay(today) < next.at
+          ? `${SEASON.name}: ${next.secret ? 'гэнэтийн' : 'дараагийн'} бэлэг хүртэл ${next.at - points} оноо. Өдрийн дасгал ${ofDay(today)} оноо.`
+          : `${SEASON.name}: өнөөдрийн дасгалаа хийвэл ${next.secret ? 'гэнэтийн бэлэг нээгдэнэ' : `дараагийн бэлэг нээгдэнэ: ${next.name}`}.`,
         '/daily',
       ];
   }
@@ -134,20 +137,27 @@ async function main() {
     ...(emulator ? {} : {credential: applicationDefault()}),
   });
   const db = getDatabase();
-  const hour = midnight(dayOf(Date.now())) + 19 * HOUR;
-  if (hour - Date.now() > 5 * HOUR) return console.log('remind: too early');
+  const hour = hourFor(Date.now());
+  if (!hour) return console.log('remind: no hour near');
   const told = new Map();
+  const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
   for (;;) {
     const at = Date.now();
     await setWaiting(db, getAuth());
-    const r = await sendPushes(db).catch((e) => ({to: [], error: e?.code ?? e?.name ?? 'error'}));
-    for (const uid of r.to) told.set(uid, at);
-    if (r.error || r.sent) console.log(r.error ? `push: failed (${r.error})` : `push: ${r.accounts} accounts, ${r.sent} sent`);
-    if (at >= hour) break;
-    await new Promise((ok) => setTimeout(ok, Math.max(1000, Math.min(10 * 60_000, hour - Date.now()))));
+    // (A morning is waited for through the night: nothing is sent before it.)
+    if (hour.evening || at >= hour.at) {
+      const push = () => sendPushes(db).catch((e) => ({to: [], error: e?.code ?? e?.name ?? 'error'}));
+      let r = await push();
+      // (Another run sent just before the hour: what came with it is still to go.)
+      if (r.skipped && at >= hour.at) r = await wait(60_000).then(push);
+      for (const uid of r.to) told.set(uid, at);
+      if (r.error || r.sent) console.log(r.error ? `push: failed (${r.error})` : `push: ${r.accounts} accounts, ${r.sent} sent`);
+    }
+    if (at >= hour.at) break;
+    await wait(Math.max(1000, Math.min(10 * 60_000, hour.at - Date.now())));
   }
+  if (!hour.evening) return;
   const now = Date.now();
-  if (now > hour + 2.5 * HOUR) return console.log('remind: too late');
   const r = await remind(db, {now, seen: signedIn, told: new Set([...told].filter(([, at]) => at > now - 2 * HOUR).map(([uid]) => uid))});
   console.log(`remind: ${JSON.stringify(r)}`);
 }

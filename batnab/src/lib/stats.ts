@@ -126,6 +126,8 @@ export interface BadgeFacts {
   wordGold: boolean;
   /** Hills of «Чарга» done. */
   hills: number;
+  /** «Чарга» is out (lib/ayan sledOut). */
+  sled: boolean;
   /** The seasons' gifts opened, and those still to be (lib/ayan openedKeys, waitingKeys). */
   season: string[];
   waiting: string[];
@@ -186,6 +188,9 @@ export function nextBadge(f: BadgeFacts, streak: number): (Badge & {now: number;
   return begun[0] ?? ['first', 'streak3', 'topic', 'curious', 'fixer'].flatMap((id) => left.find((b) => b.id === id) ?? [])[0] ?? null;
 }
 
+/** Those there are to earn now: «Чарга»'s own comes out with the game (till then only for one who has it). */
+export const yearBadges = (sled: boolean, has: (id: string) => boolean) => BADGES.filter((b) => b.id !== 'sled' || sled || has(b.id));
+
 export function badges(f: BadgeFacts): Badge[] {
   const earned: Record<string, boolean> = {
     first: f.tests > 0,
@@ -207,6 +212,6 @@ export function badges(f: BadgeFacts): Badge[] {
     enchamp: f.wordGold,
     sled: f.hills >= HILLS,
   };
-  return [...BADGES.map((b) => ({...b, earned: !!earned[b.id]})), ...SEASON_BADGES.filter((b) => f.season.includes(b.id)).map((b) => ({...b, earned: true}))];
+  return [...yearBadges(f.sled, (id) => earned[id]).map((b) => ({...b, earned: !!earned[b.id]})), ...SEASON_BADGES.filter((b) => f.season.includes(b.id)).map((b) => ({...b, earned: true}))];
 }
 
