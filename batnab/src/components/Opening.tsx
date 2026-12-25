@@ -8,7 +8,7 @@ import {setSoundOn, sfx, soundOn, unlock} from '../lib/sfx';
 import {countUse} from '../lib/usage';
 import music from '../opening/opening.mp3';
 import type {Film} from '../opening/film';
-import {filmAt, lightAt, makeShow, MENU_AT, plays, SAME, type Show} from '../opening/video';
+import {filmAt, frameAt, lightAt, makeShow, MENU_AT, plays, SAME, type Show, type Spot} from '../opening/video';
 import Avatar from './Avatar';
 import {CrownArt, EventArt, useEvents} from './EventMenu';
 import './opening.css';
@@ -163,6 +163,7 @@ export default function Opening({me, onSeen, onGo, onLeave, onClose}: {me: Profi
   const first = useRef(video);
   const show = useRef<Show | null>(null);
   const screen = useRef<HTMLDivElement>(null);
+  const mine = useRef<HTMLSpanElement>(null);
   const [late, setLate] = useState(false);
   const song = useMusic(useCallback(() => at.current.t, []), still);
   /** The film's part of the site couldn't be fetched: it comes again another time. */
@@ -192,9 +193,8 @@ export default function Opening({me, onSeen, onGo, onLeave, onClose}: {me: Profi
       const words = door.current?.querySelector('h1');
       if (words) at.current.words = 1 - (door.current!.offsetTop + words.offsetTop - 16) / high;
     };
-    /** The student's picture where the light is (null: nowhere). */
-    const ride = (l: {x: number; y: number; wide: number; clear: number} | null) => {
-      const f = face.current;
+    /** The student's picture on the light, or in the last gift's frame (null: nowhere). */
+    const ride = (l: Spot | null, f = face.current) => {
       if (!f) return;
       f.style.opacity = l ? String(l.clear) : '0';
       if (l) f.style.transform = `translate3d(${l.x - FACE / 2}px, ${l.y - FACE / 2}px, 0) scale(${l.wide / FACE})`;
@@ -263,6 +263,7 @@ export default function Opening({me, onSeen, onGo, onLeave, onClose}: {me: Profi
       if (v.as === 1 && T > 0) s.up(true);
       if (film && (near || !s.covers(now))) paint();
       else ride(lightAt(T, wide, high));
+      ride(frameAt(T, wide, high), mine.current);
       s.colour(now);
       if (T < MENU_AT) return;
       s.leave();
@@ -449,7 +450,13 @@ export default function Opening({me, onSeen, onGo, onLeave, onClose}: {me: Profi
   return (
     <div ref={box} role="dialog" aria-modal="true" aria-label={`${season.name}-ын нээлт`} tabIndex={-1} className="op pe-night" data-opening={stage} data-plain={plain || undefined}>
       <div ref={place} className="op-place" aria-hidden />
-      {video && <div ref={screen} className="op-show" aria-hidden />}
+      {video && (
+        <div ref={screen} className="op-show" aria-hidden>
+          <span ref={mine} className="op-mine">
+            <Avatar name={me ? shownName(me) : 'Сурагч'} photo={me?.photo} size={FACE} />
+          </span>
+        </div>
+      )}
       <span ref={face} className="op-face" aria-hidden>
         <Avatar name={me ? shownName(me) : 'Сурагч'} photo={me?.photo} size={FACE} />
       </span>

@@ -66,6 +66,15 @@
   text-align: center;
   font-weight: 600;
 }
+/* The student's own picture in the last gift's frame. */
+.op-mine {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  opacity: 0;
+  will-change: transform;
+}
 /* The light, with the student's picture in it. */
 .op-face {
   position: absolute;

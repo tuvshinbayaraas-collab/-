@@ -64,8 +64,10 @@ const WAY: [number, number, string][] = [
     'gjbwtagjbqtjgibhtsgjb6u0gkauu8glaiuegna6ukgp9wuogs9purgw9luth09kuuh59luuha9vuuhgaiuuhnboushudjuohzg7uii4jiu9',
   ]
 ];
-/** Where the light is at `T` in a window of `w` by `h`: its middle, how wide, how clearly seen. */
-export function lightAt(T: number, w: number, h: number) {
+/** Where a picture stands in the window: its middle, how wide, how clearly seen. */
+export type Spot = {x: number; y: number; wide: number; clear: number};
+/** Where the light is at `T` in a window of `w` by `h`. */
+export function lightAt(T: number, w: number, h: number): Spot | null {
   const part = WAY.find(([from, to]) => T >= from && T < to);
   if (!part) return null;
   const [from, to, way] = part;
@@ -80,6 +82,22 @@ export function lightAt(T: number, w: number, h: number) {
   // (It comes and goes with the scene; where only the camera changes, it stays.)
   const [come, go] = [from === 0 || from === 4 || from === 30 ? 1 : (T - from) / 0.15, to === 4 || to === 30 ? 1 : (to - 0.02 - T) / 0.1];
   return {x: w / 2 + (x - 0.5) * SHAPE * high, y: (y - top) * high, wide: (wide / 10) * high, clear: Math.max(0, Math.min(1, come, go))};
+}
+/** Where the picture in the last gift's frame is at `T` (an owl's is drawn there: the student's own goes over it). */
+export function frameAt(T: number, w: number, h: number): Spot | null {
+  const t = T - 31;
+  const out = Math.max(0, (T - 33.26) / 0.22) ** 2;
+  if (t <= 0 || out >= 1) return null;
+  // (It springs up, breathes, and sinks away.)
+  const turn = 2.1 * 2 * Math.PI;
+  const grown = 1 - Math.exp(-7 * t) * (Math.cos(turn * t) + (7 / turn) * Math.sin(turn * t));
+  const {part, top} = seen(w / h);
+  const high = h / part;
+  const y = (1736 + 90 * out + 4 * Math.sin(T * 1.9)) / 2400;
+  // (A little wider than the owl's ground, which would look out from under it.)
+  const wide = (254 / 2400) * high * grown * (1 + 0.012 * Math.sin(T * 2.3)) + 2;
+  // (Clearer than the owl, which fades with its frame: it is never seen through the student.)
+  return {x: w / 2, y: (y - top) * high, wide, clear: Math.min(1, grown * 3, 2 * (1 - out))};
 }
 
 /** A phone that can play it, whose internet is neither slow nor to be spared. (An iPhone doesn't tell: it is seen once it plays.) */

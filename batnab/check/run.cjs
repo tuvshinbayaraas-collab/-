@@ -5620,7 +5620,7 @@ async function openingFlow(b, o) {
     p.evaluate(() => {
       const [v, f] = [document.querySelector('.op-video'), document.querySelector('.op-face')];
       const r = f?.getBoundingClientRect();
-      return {T: v ? v.currentTime : -1, up: !!document.querySelector('.op-show[data-up]'), heard: !!v && !v.muted && !v.paused, face: Number(f?.style.opacity), x: r ? (r.left + r.right) / 2 / innerWidth : -1, y: r ? (r.top + r.bottom) / 2 / innerHeight : -1};
+      return {T: v ? v.currentTime : -1, up: !!document.querySelector('.op-show[data-up]'), heard: !!v && !v.muted && !v.paused, face: Number(f?.style.opacity), gift: Number(document.querySelector('.op-mine')?.style.opacity), x: r ? (r.left + r.right) / 2 / innerWidth : -1, y: r ? (r.top + r.bottom) / 2 / innerHeight : -1};
     });
   const move = async (p, T) => {
     await p.evaluate((x) => (document.querySelector('.op-video').currentTime = x), T);
@@ -5775,8 +5775,8 @@ async function openingFlow(b, o) {
       if (can) {
         const first = await until(() => shown(p), (v) => v.up && v.T > 1.7, 15000);
         seen = [first.T < 6 && first.up && first.heard && first.face === 1 && Math.abs(first.x - 0.5) < 0.2 && Math.abs(first.y - 0.55) < 0.2];
-        // (The gifts and games have no light; by the crown it is there again.)
-        for (const [T, face] of [[12, 0], [31, 1], [36.5, 0]]) seen.push(((v) => v.up && v.face === face)(await move(p, T)));
+        // (The gifts and games have no light; by the crown it is there again, and the student is in the last gift's frame too.)
+        for (const [T, face] of [[12, 0], [32.4, 1], [36.5, 0]]) seen.push(((v) => v.up && v.face === face && v.gift === face)(await move(p, T)));
       } else note('this browser can’t play the video: the film is looked at in its place');
       const end = await reach(p, 'menu', 90000);
       const took = Date.now() - t0;
