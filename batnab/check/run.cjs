@@ -3059,7 +3059,7 @@ async function gamesFlow(b, o) {
     check('flow: games: class list late: «Invite» pressed with nobody chosen says «Ангийн жагсаалт ачаалж байна.»', loading === 'Ангийн жагсаалт ачаалж байна.', loading);
     check('flow: games: class list late: an invitation shows with a pulse for the name, never «Ангийн сурагч», then «Дорж урилаа»', shown && namePulses === 1 && !standIn && !/Ангийн сурагч|Дорж/.test(inviteEarly) && /Дорж урилаа/.test(named), `${shown}; pulses ${namePulses}; stand-in ${standIn}; ${inviteEarly} → ${named}`);
 
-    // The database 5s late: the heading shows at once from the saved session (not a loading page until the settings come).
+    // The database 5s late: the heading and the games show at once from what this device kept (they were open the last time).
     const slow = await login2('dark');
     await slow.routeWebSocket(/127\.0\.0\.1:9000/, async (ws) => {
       await sleep(5000);
@@ -3070,7 +3070,7 @@ async function gamesFlow(b, o) {
     await slow.goto(`${B}/games`);
     const slowFrame = await slow.locator('main h1').waitFor({timeout: 4000}).then(() => Date.now() - t1, () => null);
     const slowTiles = slowFrame === null ? -1 : await slow.locator('[data-game-tile]:visible').count();
-    check('flow: games: a student opening /games again sees the heading before the database answers (and no game before the settings)', slowFrame !== null && slowTiles === 0, `${slowFrame}ms; ${slowTiles} games on screen`);
+    check('flow: games: a student opening /games again sees the heading and the games before the database answers', slowFrame !== null && slowTiles > 0, `${slowFrame}ms; ${slowTiles} games on screen`);
 
     // The games switched off: a student never sees the games and then the closed note (the settings come last, 3s late).
     await owner('PUT', 'settings/games', false);
@@ -3085,6 +3085,12 @@ async function gamesFlow(b, o) {
     await off.goto(`${B}/games`);
     const closed = await off.getByText('Тоглоом түр хаалттай').first().waitFor({timeout: 12000}).then(() => true, () => false);
     check('flow: games: with the games off a student never sees a game on the way to «Тоглоом түр хаалттай»', closed && !(await off.evaluate(() => window.__flash)) && (await off.locator('[data-game-tile]').count()) === 0, `closed ${closed}; flash ${await off.evaluate(() => window.__flash)}`);
+    // Switched off since this device last saw them open: closed as soon as the database says so.
+    await off.evaluate(() => localStorage.setItem('batnab.settings', JSON.stringify({games: true})));
+    await off.goto(`${B}/games`);
+    const before = await off.locator('[data-game-tile]:visible').first().waitFor({timeout: 2500}).then(() => true, () => false);
+    const after = await off.getByText('Тоглоом түр хаалттай').first().waitFor({timeout: 12000}).then(() => true, () => false);
+    check('flow: games: switched off since they were last seen here, they close as soon as the database says so', before && after && (await off.locator('[data-game-tile]').count()) === 0, `${before}; ${after}`);
   } finally {
     await owner('PUT', 'settings/games', true);
     for (const pg of pages) await pg.context().close().catch(() => {});
@@ -5194,6 +5200,37 @@ async function keptFlow(b, o) {
     const said = [await as(a, 'GET', 'topicSigs'), await as(null, 'GET', 'topicSigs'), await as(a, 'PUT', 'topicSigs/KP1', 'abc'), await as(T, 'PUT', 'topicSigs/KP1', 'x y'), await as(T, 'PUT', 'topicSigs/none', 'abc')];
     check('rules: topics\' signatures: students read, the teacher writes, only of topics there are', said.join() === '200,401,401,401,401', said.join());
     check('flow: kept: no page errors', !s.errs.length && !t.errs.length, [...s.errs, ...t.errs].join(' | '));
+    // The database keeps silent: the games come up all the same, as they were last known here. Without internet a page not
+    // seen here says so, and comes by itself once it is back.
+    {
+      const w = await login(b, 'chk1', devices['Pixel 7'], 'dark');
+      pages.push(w);
+      let quiet = false;
+      await w.routeWebSocket(/127\.0\.0\.1:9000/, (ws) => {
+        const server = ws.connectToServer();
+        ws.onMessage((m) => server.send(m));
+        server.onMessage((m) => void (quiet || ws.send(m)));
+      });
+      await w.goto(`${B}/games`);
+      await w.locator('[data-games]').waitFor();
+      quiet = true;
+      await w.goto(`${B}/games`);
+      const up = await until(() => w.locator('[data-games]').isVisible(), 5000);
+      await w.goto(`${B}/games/sprint`);
+      const one = await until(() => w.getByRole('heading', {name: 'Хурдан тооцоо'}).first().isVisible(), 5000);
+      check('flow: kept: the database silent, the games and a game still come up', up && one, `${up}; ${one}`);
+      quiet = false;
+      // (Its code neither kept from an earlier look: what goes through a route isn't.)
+      await w.route(/\/src\/pages\/Books/, (r) => r.continue());
+      await w.goto(`${B}/settings`);
+      await w.locator('main h1').first().waitFor();
+      await w.context().setOffline(true);
+      await w.evaluate(() => (history.pushState(null, '', '/books'), dispatchEvent(new PopStateEvent('popstate'))));
+      const gone = await until(async () => /Интернэт алга Холбогдоход хуудас өөрөө гарч ирнэ/.test(await textOf(w.locator('main'))), 8000);
+      await w.context().setOffline(false);
+      const back = await until(async () => (await textOf(w.locator('main h1').first())) === 'Ном', 15000);
+      check('flow: kept: without internet a page not seen here says so, and comes by itself once it is back', gone && back, `${gone}; ${back}; ${await textOf(w.locator('main'))}`.slice(0, 200));
+    }
   } finally {
     for (const p of pages) await p.context().close().catch(() => {});
     for (const id of [...ids, 'KP9new']) await owner('DELETE', `topics/${id}`);
@@ -7075,4 +7112,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {flows, leadFlow, smallTaps, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, playFlow, sledFlow, englishFlow, parentsFlow, teacherPhoneFlow, narrowFlow, profileFlow, profileEditFlow, profileMoreFlow, ownColorsFlow, accountFlow, passwordFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, ayanFlow, reminders, rules, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up, mathFlow};
+module.exports = {flows, leadFlow, smallTaps, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, playFlow, sledFlow, englishFlow, parentsFlow, teacherPhoneFlow, narrowFlow, profileFlow, profileEditFlow, profileMoreFlow, ownColorsFlow, accountFlow, passwordFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, ayanFlow, learnFlow, reminders, rules, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up, mathFlow};

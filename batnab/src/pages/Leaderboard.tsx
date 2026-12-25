@@ -45,7 +45,14 @@ export default function Leaderboard() {
 
   if (session.ready && !session.user) return <LockedNote />;
   if (settings && !settings.leaderboard) return <CenterNote title="Leaderboard одоогоор хаалттай байна" href="/" go="Нүүр хуудас" />;
-  if (!session.ready || !settings || (signedIn && !board)) return <Loading />;
+  if (!session.ready) return <Loading />;
+  if (!settings || (signedIn && !board))
+    return (
+      <div className="mx-auto max-w-xl py-4 sm:py-6">
+        <PageHeader title="Leaderboard" />
+        <Loading small />
+      </div>
+    );
   if (!signedIn || !board) return <CenterNote title="Leaderboard нээгдсэнгүй" href="/" go="Нүүр хуудас" />;
 
   const sum = tab === 'overall';

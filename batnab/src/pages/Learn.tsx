@@ -35,13 +35,14 @@ function Hub() {
   const session = useSession();
   const index = useLearnIndex();
   const learnt = useLearnDone(session.admin ? undefined : session.user?.uid);
-  if (!index) return <Loading />;
-  const tests = TESTS.filter((t) => index[t.id]);
+  const tests = TESTS.filter((t) => index?.[t.id]);
   const uid = session.admin ? undefined : session.user?.uid;
   return (
     <div className="mx-auto max-w-2xl py-4 sm:py-6">
       <PageHeader title="Сурах" sub="Тестийн бодлого бүрийн бодолт" />
-      {tests.length ? (
+      {!index ? (
+        <Loading small />
+      ) : tests.length ? (
         <ul className="mt-4 grid gap-3 sm:grid-cols-2">
           {tests.map((t) => {
             const done = learnt?.[t.id]?.size ?? 0;

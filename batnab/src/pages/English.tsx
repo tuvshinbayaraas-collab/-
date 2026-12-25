@@ -131,7 +131,15 @@ export default function English() {
   if (!session.ready) return <Loading />;
   if (!session.user) return <LockedNote />;
   if (!admin && (!session.profile || session.profile.disabled)) return <InactiveNote blocked={!!session.profile?.disabled} />;
-  if ((!admin && !mine) || !cls || !learn || !days || !own || !uid) return <Loading />;
+  if ((!admin && !mine) || !cls || !learn || !days || !own || !uid)
+    return ['play', 'essay', 's'].some((x) => q.get(x)) ? (
+      <Loading />
+    ) : (
+      <div className="mx-auto max-w-3xl py-4 sm:py-6">
+        <PageHeader title="Англи хэл" />
+        <Loading small />
+      </div>
+    );
   const sets = [...(mine ?? []), ...cls];
   const name = admin ? 'Багш' : session.profile?.name || session.profile?.username || '';
   const aims = {goal: own.stats?.goal ?? GOALS[0], fresh: own.stats?.fresh ?? FRESH[0]};

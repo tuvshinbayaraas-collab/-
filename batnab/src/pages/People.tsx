@@ -37,7 +37,14 @@ export default function People() {
 
   if (session.ready && !session.user) return <LockedNote />;
   if (session.ready && !allowed) return <InactiveNote blocked={!!session.profile?.disabled} />;
-  if (!allowed || !people || !classes) return <Loading />;
+  if (!allowed) return <Loading />;
+  if (!people || !classes)
+    return (
+      <div className="mx-auto max-w-2xl py-4 sm:py-6">
+        <PageHeader title="Сурагчид" />
+        <Loading small />
+      </div>
+    );
 
   const me = session.user!.uid;
   const realOf = (p: Person) => (p.cls ? (session.admin ? everyone?.[p.cls]?.[p.uid] : p.cls === myClass ? roster?.[p.uid] : undefined) : undefined);

@@ -6,7 +6,7 @@ import {GAME, LOAD} from '../games/load';
 import GameShell from '../games/Shell';
 import {dailyGame, gameOf, ubDay} from '../lib/games';
 import {useSession} from '../lib/session';
-import {useSettings} from '../lib/settings';
+import {useGamesOpen} from '../lib/settings';
 
 /**
  * /games/{id}: one of the games (src/games), in its shell (the clock, the score, the week's board); /games/daily: the
@@ -14,7 +14,7 @@ import {useSettings} from '../lib/settings';
  */
 export default function GamePage({id}: {id: string}) {
   const session = useSession();
-  const settings = useSettings();
+  const open = useGamesOpen();
   const day = id === 'daily' ? ubDay() : undefined;
   const game = day !== undefined ? dailyGame(day) : gameOf(id);
   // The game's code comes down while its rules are read, so the clock doesn't run while it loads.
@@ -28,8 +28,8 @@ export default function GamePage({id}: {id: string}) {
     return (
       <CenterNote title="Ийм тоглоом алга" href="/games" go="Тоглоом" />
     );
-  if (!allowed || !settings) return <Loading />;
-  if (!settings.games && !session.admin) return <GamesClosed />;
+  if (!allowed || open === null) return <Loading />;
+  if (!open && !session.admin) return <GamesClosed />;
   const Game = GAME[game.id];
   return (
     <GameShell key={`${game.id}:${day ?? ''}`} game={game} day={day}>
