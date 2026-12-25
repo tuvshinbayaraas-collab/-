@@ -1,9 +1,11 @@
-import {ArrowLeft, BookOpenCheck, Check, ChevronRight, Eye, Footprints, Lightbulb, Lock, PencilLine} from 'lucide-react';
+import {ArrowLeft, Check, ChevronRight, Eye, Footprints, Lightbulb, Lock, PencilLine} from 'lucide-react';
 import {Fragment, useEffect, useRef, useState} from 'react';
 import AskButton from '../components/Ask';
+import Empty from '../components/Empty';
 import Loading from '../components/Loading';
 import MathText from '../components/MathText';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
+import PageHeader from '../components/PageHeader';
 import QuestionCard from '../components/QuestionCard';
 import {QuestionList, useJump} from '../components/QuestionList';
 import {useExams} from '../lib/exams';
@@ -38,15 +40,7 @@ function Hub() {
   const uid = session.admin ? undefined : session.user?.uid;
   return (
     <div className="mx-auto max-w-2xl py-4 sm:py-6">
-      <header className="flex items-center gap-2.5">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-300">
-          <BookOpenCheck size={18} />
-        </span>
-        <div className="min-w-0">
-          <h1 className="text-xl font-bold leading-tight">Сурах</h1>
-          <p className="text-sm text-neutral-400">Тестийн бодлого бүрийн бодолт</p>
-        </div>
-      </header>
+      <PageHeader title="Сурах" sub="Тестийн бодлого бүрийн бодолт" />
       {tests.length ? (
         <ul className="mt-4 grid gap-3 sm:grid-cols-2">
           {tests.map((t) => {
@@ -67,9 +61,7 @@ function Hub() {
           })}
         </ul>
       ) : (
-        <p className="mt-4 rounded-2xl bg-neutral-900 p-4 text-sm text-neutral-400">
-          {session.admin ? 'Бодолт алга. Багшийн самбарын «Түлхүүр» хэсгээс оруулна.' : 'Одоогоор бодолт алга.'}
-        </p>
+        session.admin ? <Empty href="/admin?tab=keys" go="Бодолт оруулах">Бодолт алга.</Empty> : <Empty>Багш бодолт оруулахаар энд гарна.</Empty>
       )}
     </div>
   );
@@ -114,7 +106,7 @@ function TestSolutions({id}: {id: string}) {
     focusOn(el);
   });
 
-  if (!info) return <CenterNote title="Ийм тест алга" />;
+  if (!info) return <CenterNote title="Ийм тест олдсонгүй" href="/learn" go="Сурах" />;
   if (solutions === null || !test) return <Loading />;
   if (student && learnt === null) return <Loading />;
   const back = (
@@ -134,7 +126,7 @@ function TestSolutions({id}: {id: string}) {
             {examOn ? 'Шалгалт явж байна. Дуусахаар бодолт нээгдэнэ.' : `Тестээ өгсний дараа бодолт нээгдэнэ.`}
           </p>
           {!examOn && (
-            <Link href={`/test/${id}`} className="mt-4 inline-block rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400">
+            <Link href={`/test/${id}`} className="btn btn-main press mt-4">
               Тест өгөх
             </Link>
           )}
@@ -143,7 +135,7 @@ function TestSolutions({id}: {id: string}) {
     );
   }
   const numbers = test.questions.map((_, i) => i + 1).filter((n) => solutions[n]);
-  if (!numbers.length) return <CenterNote title={`${info.title}-гийн бодолт одоогоор алга`} />;
+  if (!numbers.length) return <CenterNote title={`${info.title}-гийн бодолт одоогоор алга`} href="/learn" go="Сурах" />;
 
   const g = last && key ? grade(last.answers, key, info.count) : null;
   // Their answer to each problem they got wrong ('-': none).
@@ -168,7 +160,6 @@ function TestSolutions({id}: {id: string}) {
     <div className="mx-auto max-w-3xl py-4 sm:py-6">
       {back}
       <div className="mt-2 rounded-2xl bg-neutral-900 p-5">
-        <p className="text-xs font-semibold text-emerald-300">Сурах</p>
         <h1 className="text-xl font-bold">{info.title}</h1>
         <p className="mt-1 text-sm text-neutral-400">
           {numbers.length} бодлогын бодолт. Эхлээд өөрөө бод, гацвал сануулга ав.
@@ -195,17 +186,17 @@ function TestSolutions({id}: {id: string}) {
         )}
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {filters.length > 1 && (
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Аль бодлогыг харах">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Аль бодлогыг харах">
               {filters.map(([f, label, count]) => (
                 <button
                   key={f}
                   type="button"
                   aria-pressed={filter === f}
                   onClick={() => setFilter(f)}
-                  className={`rounded-full border px-3 py-1 text-sm ${filter === f ? 'border-emerald-400 bg-emerald-500/15 text-emerald-100' : 'border-neutral-700 text-neutral-300 hover:border-neutral-500'}`}
+                  className="chip"
                   data-learn-filter={f}
                 >
-                  {label} <span className={filter === f ? 'text-emerald-200' : 'text-neutral-400'}>{count}</span>
+                  {label} <span className="tabular-nums opacity-80">{count}</span>
                 </button>
               ))}
             </div>
@@ -213,7 +204,7 @@ function TestSolutions({id}: {id: string}) {
           <button
             type="button"
             onClick={() => setLevel(allOpen ? {} : Object.fromEntries(numbers.map((n) => [n, partsOf(solutions[n])])))}
-            className="ml-auto rounded-full bg-neutral-800 px-3.5 py-1.5 text-sm font-medium hover:bg-neutral-700"
+            className="btn btn-sm btn-quiet press ml-auto"
             data-learn-all
           >
             {allOpen ? 'Бүгдийг хаах' : 'Бүгдийг нээх'}
@@ -376,8 +367,6 @@ function Lines({text}: {text: string}) {
   );
 }
 
-const button = 'flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium';
-
 /**
  * One problem's way to the answer, given a bit at a time so the student keeps thinking: first the rule it rests on,
  * then each step, then the check, the slip to watch for, the answer and a problem of the same kind to try. «Ойлголоо»
@@ -416,15 +405,15 @@ function SolutionPanel(props: {
       {level === 0 && (
         <div className="mt-2 flex flex-wrap gap-2">
           {s.rule ? (
-            <button type="button" onClick={() => setLevel(1)} className={`${button} bg-sky-500/15 text-sky-200 hover:bg-sky-500/25`} data-step="hint">
-              <Lightbulb size={15} /> Сануулга
+            <button type="button" onClick={() => setLevel(1)} className="btn btn-sm btn-quiet press" data-step="hint">
+              <Lightbulb size={15} className="text-amber-300" /> Сануулга
             </button>
           ) : (
-            <button type="button" onClick={() => setLevel(1)} className={`${button} bg-sky-500/15 text-sky-200 hover:bg-sky-500/25`} data-step="next">
+            <button type="button" onClick={() => setLevel(1)} className="btn btn-sm btn-quiet press" data-step="next">
               <Footprints size={15} /> Эхний алхам
             </button>
           )}
-          <button type="button" onClick={() => setLevel(parts)} className={`${button} bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25`} data-step="all">
+          <button type="button" onClick={() => setLevel(parts)} className="btn btn-sm btn-quiet press" data-step="all">
             <Eye size={15} /> Бодолтыг харах
           </button>
         </div>
@@ -433,7 +422,7 @@ function SolutionPanel(props: {
         <div className="mt-3 space-y-4 text-[15px] leading-relaxed text-neutral-200">
           {ruleShown && (
             <section className="rounded-xl bg-neutral-800/60 px-4 py-3">
-              <h3 className="text-xs font-semibold text-sky-300">Сануулга</h3>
+              <h3 className="text-xs font-semibold text-amber-300">Сануулга</h3>
               <div className="mt-1 space-y-1">
                 <Lines text={s.rule!} />
               </div>
@@ -441,11 +430,11 @@ function SolutionPanel(props: {
           )}
           {stepsShown > 0 && (
             <section>
-              <h3 className="text-xs font-semibold text-emerald-300">Бодолт</h3>
+              <h3 className="text-xs font-semibold text-neutral-400">Бодолт</h3>
               <ol className="mt-2 space-y-3">
                 {s.steps.slice(0, stepsShown).map((step, i) => (
                   <li key={i} className="flex gap-3">
-                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500/15 text-xs font-bold text-emerald-200" aria-hidden>
+                    <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-neutral-800 text-xs font-bold text-neutral-200" aria-hidden>
                       {i + 1}
                     </span>
                     <div className="min-w-0 flex-1 space-y-1">
@@ -458,10 +447,10 @@ function SolutionPanel(props: {
           )}
           {!full && (
             <div className="flex flex-wrap gap-2">
-              <button type="button" onClick={() => setLevel(level + 1)} className={`${button} bg-sky-500/15 text-sky-200 hover:bg-sky-500/25`} data-step="next">
+              <button type="button" onClick={() => setLevel(level + 1)} className="btn btn-sm btn-quiet press" data-step="next">
                 <Footprints size={15} /> {stepsShown === 0 ? 'Эхний алхам' : `Дараагийн алхам (${stepsShown + 1}/${s.steps.length})`}
               </button>
-              <button type="button" onClick={() => setLevel(parts)} className={`${button} bg-neutral-800 text-neutral-200 hover:bg-neutral-700`} data-step="all">
+              <button type="button" onClick={() => setLevel(parts)} className="btn btn-sm btn-text press" data-step="all">
                 <Eye size={15} /> Бүгдийг харах
               </button>
             </div>
@@ -470,7 +459,7 @@ function SolutionPanel(props: {
             <>
               {s.check && (
                 <section>
-                  <h3 className="text-xs font-semibold text-violet-300">Шалгах</h3>
+                  <h3 className="text-xs font-semibold text-neutral-400">Шалгах</h3>
                   <div className="mt-1 space-y-1">
                     <Lines text={s.check} />
                   </div>
@@ -490,22 +479,22 @@ function SolutionPanel(props: {
                 {typeof choice === 'string' && <MathText text={choice} display />}
               </p>
               {s.try && (
-                <section className="rounded-xl border border-violet-500/30 bg-violet-500/10 px-4 py-3" data-try>
-                  <h3 className="flex items-center gap-1.5 text-xs font-semibold text-violet-300">
+                <section className="rounded-xl bg-neutral-800/60 px-4 py-3" data-try>
+                  <h3 className="flex items-center gap-1.5 text-xs font-semibold text-blue-300">
                     <PencilLine size={14} /> Өөрөө бодоод үз
                   </h3>
                   <div className="mt-1 space-y-1">
                     <Lines text={s.try.q} />
                   </div>
                   {tryOpen ? (
-                    <div className="mt-2 space-y-1 border-t border-violet-500/20 pt-2" data-try-answer>
+                    <div className="mt-2 space-y-1 border-t border-neutral-700 pt-2" data-try-answer>
                       <p className="font-semibold">
                         Хариу: <MathText text={s.try.a} />
                       </p>
                       {s.try.s && <Lines text={s.try.s} />}
                     </div>
                   ) : (
-                    <button type="button" onClick={() => setTryOpen(true)} className={`${button} mt-2 bg-violet-500/15 text-violet-200 hover:bg-violet-500/25`}>
+                    <button type="button" onClick={() => setTryOpen(true)} className="btn btn-sm btn-quiet press mt-2">
                       Хариуг харах
                     </button>
                   )}
@@ -517,14 +506,14 @@ function SolutionPanel(props: {
                     type="button"
                     onClick={onDone}
                     aria-pressed={done}
-                    className={`${button} ${done ? 'bg-green-500 text-black hover:bg-green-400' : 'border border-green-500/50 text-green-200 hover:bg-green-500/10'}`}
+                    className={`btn btn-sm press ${done ? 'bg-green-500 text-black' : 'btn-quiet'}`}
                     data-done
                   >
                     <Check size={15} /> {done ? 'Ойлгосон' : 'Ойлголоо'}
                   </button>
                 )}
                 {ask && <AskButton ctx={ask} />}
-                <button type="button" onClick={() => setLevel(0)} className={`${button} ml-auto text-neutral-400 hover:bg-neutral-800`}>
+                <button type="button" onClick={() => setLevel(0)} className="btn btn-sm btn-text press ml-auto">
                   Хаах
                 </button>
               </div>

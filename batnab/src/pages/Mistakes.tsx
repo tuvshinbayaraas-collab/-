@@ -123,17 +123,17 @@ export default function Mistakes() {
         <details className="group mt-3 rounded-2xl bg-neutral-900 text-sm">
           <summary className="hit flex min-h-[44px] cursor-pointer list-none items-center gap-2 px-4 py-2 font-medium [&::-webkit-details-marker]:hidden">
             <span>Шүүлтүүр ба шалтгаан</span>
-            {topic && <span className="min-w-0 rounded-full bg-rose-500/20 px-2.5 py-0.5 text-xs text-rose-100 [overflow-wrap:anywhere]">{byTopic.get(topic)?.name ?? 'Сэдэв'}</span>}
+            {topic && <span className="min-w-0 rounded-full bg-blue-500/20 px-2.5 py-0.5 text-xs text-blue-100 [overflow-wrap:anywhere]">{byTopic.get(topic)?.name ?? 'Сэдэв'}</span>}
             <ChevronDown size={16} className="ml-auto shrink-0 text-neutral-500 transition-transform group-open:rotate-180" />
           </summary>
           <div className="px-4 pb-4">
             {(chips.length > 1 || !!topic) && (
-              <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Сэдвээр шүүх">
+              <div className="-mx-gut flex gap-2 overflow-x-auto px-gut py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="group" aria-label="Сэдвээр шүүх">
                 <button
                   type="button"
                   onClick={() => setTopic(null)}
                   aria-pressed={!topic}
-                  className={`hit min-h-[44px] shrink-0 rounded-full px-3 py-1.5 text-sm ${!topic ? 'bg-neutral-100 text-neutral-900' : 'bg-neutral-800 text-neutral-300'}`}
+                  className="chip"
                 >
                   Бүх сэдэв
                 </button>
@@ -143,7 +143,7 @@ export default function Mistakes() {
                     type="button"
                     onClick={() => setTopic(topic === key ? null : key)}
                     aria-pressed={topic === key}
-                    className={`hit min-h-[44px] shrink-0 rounded-full px-3 py-1.5 text-sm ${topic === key ? 'bg-rose-500/20 text-rose-100 ring-1 ring-rose-400/60' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
+                    className="chip"
                   >
                     {c.name} · <b className="tabular-nums">{c.n}</b>
                   </button>
@@ -187,7 +187,7 @@ export default function Mistakes() {
               <MistakeItem key={m.id} m={m} topics={ts} testKey={m.s === 't' ? keys[m.t] : undefined} stats={stats} />
             ))}
             {due.length > shown && (
-              <button onClick={() => setShown((n) => n + PAGE)} className="hit min-h-[44px] w-full rounded-full bg-neutral-800 py-2.5 text-sm font-medium hover:bg-neutral-700">
+              <button onClick={() => setShown((n) => n + PAGE)} className="btn btn-quiet press w-full">
                 Дараагийн {Math.min(PAGE, due.length - shown)} бодлого ({due.length - shown} үлдсэн)
               </button>
             )}
@@ -235,7 +235,7 @@ export default function Mistakes() {
                 aria-expanded={opened === m.id}
                 className="flex min-h-[44px] w-full items-center gap-3 rounded-2xl px-4 py-3 text-left hover:bg-neutral-800/50"
               >
-                {m.done ? <CheckCircle2 size={18} className="shrink-0 text-green-400" /> : <NotebookPen size={18} className="shrink-0 text-rose-300" />}
+                {m.done ? <CheckCircle2 size={18} className="shrink-0 text-green-400" /> : <NotebookPen size={18} className="shrink-0 text-neutral-400" />}
                 <span className="min-w-0 flex-1">
                   <span className="block font-medium [overflow-wrap:anywhere]">{mistakeLabel(m, ts)}</span>
                   <span className="block text-xs text-neutral-500">
@@ -252,7 +252,7 @@ export default function Mistakes() {
                   {/* Keyed: once it is no longer due, the card starts again as practice. */}
                   <MistakeItem key={m.done || !isDue(m, now) ? 'practice' : 'due'} m={m} topics={ts} testKey={m.s === 't' ? keys[m.t] : undefined} stats={stats} practice={!!m.done || !isDue(m, now)} />
                   {m.done && (
-                    <button type="button" onClick={() => void reopen(m)} className="hit flex min-h-[44px] items-center gap-1.5 rounded-full bg-neutral-800 px-3.5 py-1.5 text-sm font-medium hover:bg-neutral-700">
+                    <button type="button" onClick={() => void reopen(m)} className="btn btn-quiet press">
                       <RotateCcw size={15} /> Дахин дэвтэрт оруулах
                     </button>
                   )}

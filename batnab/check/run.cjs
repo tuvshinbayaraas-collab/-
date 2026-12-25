@@ -441,7 +441,7 @@ async function rules(o) {
   const looks = [...gives, ['prefs/remindOff', true]];
   const said = [];
   for (const [k, v] of looks) if ((await put(mine(k), v)) !== 200) said.push(`${k} ${v}`);
-  check('rules: season: every look of its road and the reminder switch are taken', gives.length === 32 && !said.length, `${gives.length}; ${said.join()}`);
+  check('rules: season: every look of its road and the reminder switch are taken', gives.length === 35 && !said.length, `${gives.length}; ${said.join()}`);
   const stats = await owner('GET', `stats/${o.A.localId}`);
   await owner('DELETE', `stats/${o.A.localId}/ayan`);
   const points = (v, of = 'w26', who = o.A.localId) => put(`stats/${who}/ayan/${of}`, v);
@@ -740,8 +740,9 @@ async function flows(b, o) {
   await owner('PUT', other, {s: 'p', t: 'CHK2', q: 'd1', box: 3, next: now2 + 30 * DAY, at: now2 - 6 * DAY, done: now2});
   await sleep(1500);
   const all = p.getByRole('button', {name: 'Бүх сэдэв'});
-  const allBox = await all.boundingBox({timeout: 3000}).catch(() => null);
-  check('flow: the notebook: a picked topic with nothing left still shows «Бүх сэдэв» (44px)', !!allBox && allBox.height >= 44, JSON.stringify(allBox));
+  const back = await all.waitFor({timeout: 3000}).then(() => true, () => false);
+  const smallThere = await smallTaps(p, 'main details');
+  check('flow: the notebook: a picked topic with nothing left still shows «Бүх сэдэв», in reach of a finger', back && !smallThere.length, smallThere.join(', '));
   await all.click({timeout: 3000}).catch(() => {});
   await sleep(800);
   check('flow: the notebook: «Бүх сэдэв» clears the topic and lists the other topic\'s problem', /Гуравдугаар/.test(await textOf(p.locator('main'))));
@@ -1972,7 +1973,7 @@ async function testFlow(b, o) {
   }
 }
 
-// A week's attempts for «Миний дүнгүүд»: 7 at four tests (3 at 1A, one of them perfect; 2 at 2A; 1 each at 3A and 4A), each
+// A week's attempts for «Миний дүн»: 7 at four tests (3 at 1A, one of them perfect; 2 at 2A; 1 each at 3A and 4A), each
 // with different answers, all in the last half minute (the page shows only this week's: a few minutes back could fall before the
 // week's reset), and made-up keys (never real ones). seedResults puts them in, clearResults takes
 // all of it out again (learnFlow and testFlow count results/A/1A).
@@ -2240,6 +2241,8 @@ async function sledFlow(b, o) {
     const isDone = await p.locator('[data-quest="sled"]').getAttribute('data-done');
     check('flow: sled: its quest on Winter Pass, ten points for 3, 10 and 24 hills', got.join() === '0,10,20,30' && /24\/24 уул/.test(quest) && isDone === 'true' && (await wide(p)) === 0, `${none}; ${got.join()}; ${quest}`);
     const over = await enter('chk1', quick, 'light', from(-22));
+    // (The other page, still open on the season, would put its points back.)
+    await p.goto(`${B}/settings`);
     await owner('DELETE', `stats/${A}/ayan`);
     await over.goto(`${B}/ayan`);
     const after = await until(() => over.locator('[data-level]').first().getAttribute('data-level', {timeout: 3000}).catch(() => ''), (v) => v !== '', 15000);
@@ -2547,7 +2550,7 @@ async function clearProfile(o, was) {
   for (const [x, v] of Object.entries(was)) await (v === null ? owner('DELETE', x) : owner('PUT', x, v));
 }
 
-// «Миний дүнгүүд» (/results) with those 7 attempts, on a phone: short, the list first (the page's main action: a row opens
+// «Миний дүн» (/results) with those 7 attempts, on a phone: short, the list first (the page's main action: a row opens
 // that attempt), six rows and «Бүгдийг харах (7)», the per-test numbers and the topics in closed folds, no tap under 44px, the
 // headings in order, nothing shown from keys not yet read (a pulse, never «—» or «…», and no «Юуг давтах вэ» from some of the
 // keys), no sideways scroll, in both looks; and no heavy part (a problem's text, the PDF reader, the English page, the
@@ -2685,7 +2688,7 @@ async function resultsFlow(b, o) {
     await open(dark);
     const hs = await heads(dark);
     const seen = hs.map((h) => `h${h.level} ${h.text}`).join(' | ');
-    check('flow: results: one h1 «Миний дүнгүүд», then h2 «Оролдлогууд» and «Юуг давтах вэ», no heading level skipped', seen === 'h1 Миний дүнгүүд | h2 Оролдлогууд | h2 Юуг давтах вэ', seen);
+    check('flow: results: one h1 «Миний дүн», then h2 «Оролдлогууд» and «Юуг давтах вэ», no heading level skipped', seen === 'h1 Миний дүн | h2 Оролдлогууд | h2 Юуг давтах вэ', seen);
     // The guard (passes before the change too): the page loads nothing heavy.
     check('flow: results: the page loads no problem text, PDF reader, English page or buddy numbers', !asked.some((u) => /MathText|pdf|English|buddyStats/.test(u)), asked.filter((u) => /MathText|pdf|English|buddyStats/.test(u)).join(' '));
     check('flow: results: no page errors (dark)', !dark.errs.length, dark.errs.join(' | '));
@@ -4773,7 +4776,8 @@ async function narrowFlow(b, o) {
     await p.setViewportSize({width: 320, height: 640});
     const wide = {};
     const small = [];
-    for (const u of ['/', '/daily', '/mistakes', '/topics', '/games', '/profile']) {
+    const thin = [];
+    for (const u of ['/', '/daily', '/mistakes', '/topics', '/games', '/profile', '/settings', '/bank']) {
       await p.goto(B + u);
       await p.locator('main').waitFor();
       await sleep(2200);
@@ -4781,9 +4785,11 @@ async function narrowFlow(b, o) {
       await sleep(600);
       wide[u] = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
       small.push(...(await smallTaps(p, 'header')), ...(await smallTaps(p, '[data-bottom-bar]')));
+      thin.push(...(await squeezed(p)).map((x) => `${u}: ${x}`));
       await p.evaluate(() => (document.documentElement.style.fontSize = ''));
     }
-    check('flow: narrow: at 320px with 200% text, home, /daily, /mistakes, /topics, /games and /profile don\'t scroll sideways at all', Object.values(wide).every((w) => w === 0), JSON.stringify(wide));
+    check('flow: narrow: at 320px with 200% text, home, /daily, /mistakes, /topics, /games, /profile, /settings and /bank don\'t scroll sideways at all', Object.values(wide).every((w) => w === 0), JSON.stringify(wide));
+    check('flow: narrow: no text squeezed into a narrow column there', !thin.length, thin.slice(0, 8).join('; '));
     check('flow: narrow: the header\'s and the bottom bar\'s buttons are 44px or more there', !small.length, [...new Set(small)].join(', '));
     check('flow: narrow: no page errors', !p.errs.length, p.errs.join(' | '));
   } finally {
@@ -5445,6 +5451,31 @@ async function ayanFlow(b, o) {
     const back = await until(() => owner('GET', `users/${A}`), (v) => v?.frame === 'aqua' && !v?.theme);
     check('flow: ayan: the next gift is shown first with how far it is; one to come has no button', next[0] === '10' && /«Crystal» frame Level 10 хүртэл 8 оноо/.test(next[1]) && /Level 12 хүртэл 32 оноо/.test(far[0]) && !far[1], `${next.join('; ')}; ${far.join('; ')}`);
     check('flow: ayan: a whole part is worn at once, and taken off at once', /8 бэлгийг нь бүгдийг нээсэн/.test(set) && ['frame', 'banner', 'theme', 'effect', 'accent', 'mood'].map((k) => whole?.[k]).join() === 'snow,taiga,ice,flakes,frost,snow' && back?.frame === 'aqua' && !back.banner && !back.photo && !back.mood, `${set}; ${JSON.stringify(whole)}; ${JSON.stringify(back)}`);
+    // An uploaded picture: a whole part leaves it; a picture's gift alone puts it aside, and «Зураг солих» gives it back.
+    {
+      const own = 'data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==';
+      const noted = () => stage.getByText('Одоогийн зураг чинь «Зураг солих» дотор үлдэнэ.').count();
+      await owner('PUT', `users/${A}/photo`, own);
+      await until(noted, (v) => v === 0);
+      await stage.getByRole('button', {name: 'Зүүх'}).click();
+      const kept1 = await until(() => owner('GET', `users/${A}`), (v) => v?.frame === 'snow');
+      await stage.getByRole('button', {name: 'Буцаах'}).click();
+      const back1 = await until(() => owner('GET', `users/${A}`), (v) => v?.frame === 'aqua' && !v?.theme);
+      check('flow: ayan: a whole part keeps an uploaded picture and wears the rest', kept1?.photo === own && kept1.frame === 'snow' && kept1.banner === 'taiga' && back1?.photo === own, `${kept1?.photo?.slice(0, 20)}; ${kept1?.frame}; ${back1?.photo?.slice(0, 20)}`);
+      await p.locator('[data-step="4"]').evaluate((e) => e.click());
+      const says = await until(noted, (v) => v === 1);
+      await stage.getByRole('button', {name: 'Зүүх'}).click();
+      const deer = await until(() => owner('GET', `users/${A}/photo`), (v) => v === 'avatar:reindeer');
+      const pq = await p.context().newPage();
+      await pq.goto(`${B}/profile?edit=1`);
+      await pq.getByRole('button', {name: 'Зураг солих'}).first().click();
+      await pq.locator('[data-photo-aside]').click();
+      await pq.getByRole('button', {name: 'Хадгалах', exact: true}).click();
+      const again = await until(() => owner('GET', `users/${A}/photo`), (v) => v === own);
+      check('flow: ayan: a picture\'s gift puts an uploaded one aside, says where, and «Зураг солих» gives it back', says === 1 && deer === 'avatar:reindeer' && again === own, `${says}; ${deer}; ${String(again).slice(0, 20)}`);
+      await pq.close();
+      await owner('DELETE', `users/${A}/photo`);
+    }
     // (Where a level stands across the road's window: 0 its left edge, 1 its right.)
     const across = (n) => p.locator(`[data-step="${n}"]`).evaluate((e) => (e.getBoundingClientRect().left + e.offsetWidth / 2) / innerWidth);
     const before = await across(20);
@@ -6159,7 +6190,7 @@ async function parentsFlow(b, o) {
   }
 }
 
-// «Миний асуултууд» (/questions) on a phone: the heading at once with the database 5s late and no empty sentence yet; each
+// «Асуултууд» (/questions) on a phone: the heading at once with the database 5s late and no empty sentence yet; each
 // problem folded (a test's not downloaded until opened), no right answer in it; the freshest answer on top; taps 44px; no
 // sideways scroll (320px, 200% text); no «seen» mark, delete or withdraw before the session is live, all three after; the
 // empty state; the teacher's line. The questions are put back as they were.
@@ -6256,8 +6287,8 @@ async function questionsFlow(b, o) {
 
     const none = await open('chk2');
     await none.goto(`${B}/questions`);
-    const empty = await until(() => textOf(none.locator('main')), (v) => /товчоор асууна/.test(v), 15000);
-    check('flow: questions: no questions: one line says so and how to ask', /Асуулт алга\. Бодлогын доорх «Багшаас асуух» товчоор асууна\./.test(empty) && !none.errs.length, empty.slice(0, 200));
+    const empty = await until(() => textOf(none.locator('main')), (v) => /энд гарна/.test(v), 15000);
+    check('flow: questions: no questions: one line says so and how to ask', /Бодлогын доорх «Багшаас асуух» дарж асуусан асуулт чинь энд гарна\. ?Сэдвүүд/.test(empty) && !none.errs.length, empty.slice(0, 200));
     await none.context().close();
 
     // The teacher with no student profile (the seeded one has one, and so is a student too).

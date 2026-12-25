@@ -6,7 +6,6 @@ import {Rich} from '../../components/TopicParts';
 import VideoEmbed, {canSeek, videoSource} from '../../components/VideoEmbed';
 import {useBankImage} from '../../lib/bank';
 import {setFolded, useFolded} from '../../lib/fold';
-import {useLive} from '../../lib/live';
 import {navigate, useLocation} from '../../lib/router';
 import {LETTER_LABELS} from '../../lib/topics';
 import {
@@ -38,7 +37,7 @@ import BankPicker from './BankPicker';
 import {useAllUsers} from '../../lib/students';
 
 const go = (fid: string) => navigate(fid ? `/admin?tab=video&folder=${encodeURIComponent(fid)}` : '/admin?tab=video');
-const pill = 'flex items-center gap-1.5 rounded-full bg-neutral-800 px-3 py-1.5 text-sm font-medium hover:bg-neutral-700 disabled:opacity-50';
+const pill = 'btn btn-sm btn-quiet press';
 const field = 'w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm outline-none focus:border-blue-500';
 
 /**
@@ -77,7 +76,7 @@ function Intro({children}: {children: React.ReactNode}) {
   return (
     <div className="rounded-2xl bg-neutral-900 p-4" data-video-intro>
       <button type="button" onClick={toggle} aria-expanded={!folded} className="flex w-full items-center gap-2 text-left font-semibold">
-        <VideoIcon size={18} className="text-rose-300" /> <span className="mr-auto">Видео хичээл</span>
+        <VideoIcon size={18} className="text-blue-300" /> <span className="mr-auto">Видео хичээл</span>
         <span className="flex items-center gap-1 text-xs font-normal text-neutral-400">
           {folded ? <Info size={14} /> : null}
           {folded ? 'Хэрхэн оруулах вэ' : 'Хураах'}
@@ -107,9 +106,9 @@ function Folders({folders}: {folders: VideoFolder[]}) {
       {folders.length > 0 && (
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {folders.map((f) => (
-            <button key={f.id} type="button" onClick={() => go(f.id)} className="flex items-center gap-3 rounded-2xl bg-neutral-900 p-4 text-left hover:bg-neutral-800" data-video-folder={f.id}>
-              <Folder size={20} className="shrink-0 text-rose-300" />
-              <span className="line-clamp-2 min-w-0 flex-1 font-semibold [overflow-wrap:anywhere]">{f.name}</span>
+            <button key={f.id} type="button" onClick={() => go(f.id)} className="flex flex-wrap items-center gap-3 rounded-2xl bg-neutral-900 p-4 text-left hover:bg-neutral-800" data-video-folder={f.id}>
+              <Folder size={20} className="shrink-0 text-amber-300" />
+              <span className="line-clamp-2 row-words font-semibold [overflow-wrap:anywhere]">{f.name}</span>
               {f.published && (
                 <span className="flex items-center gap-1 rounded-full bg-green-500/15 px-2 py-0.5 text-xs text-green-300">
                   <Eye size={12} /> Нийтэлсэн
@@ -128,7 +127,7 @@ function Folders({folders}: {folders: VideoFolder[]}) {
       ) : (
         <div className="flex flex-wrap gap-2">
           <input autoFocus value={name} onChange={(e) => setName(e.target.value.slice(0, 80))} onKeyDown={(e) => e.key === 'Enter' && create()} placeholder="Хавтасны нэр" aria-label="Хавтасны нэр" className={`${field} max-w-xs`} />
-          <button type="button" onClick={create} className="rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black hover:bg-blue-400">
+          <button type="button" onClick={create} className="btn btn-main press">
             Үүсгэх
           </button>
           <button type="button" onClick={() => setName(null)} className={pill}>
@@ -167,7 +166,7 @@ function FolderView({folder}: {folder: VideoFolder}) {
         ) : (
           <div className="mr-auto flex flex-wrap gap-2">
             <input autoFocus value={renaming} onChange={(e) => setRenaming(e.target.value.slice(0, 80))} aria-label="Хавтасны нэр" className={`${field} max-w-xs`} />
-            <button type="button" onClick={() => renaming.trim() && void run(renameVideoFolder(folder, renaming).then(() => setRenaming(null)))} className="rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black">
+            <button type="button" onClick={() => renaming.trim() && void run(renameVideoFolder(folder, renaming).then(() => setRenaming(null)))} className="btn btn-main press">
               Хадгалах
             </button>
           </div>
@@ -188,12 +187,12 @@ function FolderView({folder}: {folder: VideoFolder}) {
           aria-checked={folder.published}
           aria-label="Сурагчдад нийтлэх"
           onClick={() => void run(publishVideoFolder(folder, !folder.published))}
-          className={`rounded-full px-4 py-1.5 text-sm font-semibold ${folder.published ? 'bg-neutral-800 text-neutral-200 hover:bg-neutral-700' : 'bg-green-500 text-black hover:bg-green-400'}`}
+          className={`btn btn-sm press ${folder.published ? 'btn-quiet' : 'btn-main'}`}
         >
           {folder.published ? 'Нийтлэлээс авах' : 'Нийтлэх'}
         </button>
         {folder.published && (
-          <button type="button" onClick={() => navigate(`/videos?folder=${encodeURIComponent(folder.id)}`)} className="rounded-full px-3 py-1.5 text-sm font-medium text-blue-300 hover:bg-neutral-800">
+          <button type="button" onClick={() => navigate(`/videos?folder=${encodeURIComponent(folder.id)}`)} className="btn btn-sm btn-text press text-blue-300">
             Сурагчаар харах
           </button>
         )}
@@ -318,7 +317,7 @@ function VideoForm({v, onSave, onCancel}: {v?: Video; onSave: (d: VideoDraft) =>
         <button type="button" onClick={onCancel} className={pill}>
           Болих
         </button>
-        <button type="button" onClick={() => void save()} disabled={busy} className="rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50">
+        <button type="button" onClick={() => void save()} disabled={busy} className="btn btn-main press">
           {busy ? 'Хадгалж байна…' : 'Хадгалах'}
         </button>
       </div>
@@ -366,10 +365,10 @@ function VideoAdmin({
   const icon = 'rounded-full p-1.5 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100 disabled:opacity-30';
   return (
     <li className="rounded-2xl bg-neutral-900" data-video={v.id} data-open={open ? 'yes' : 'no'}>
-      <div className="flex items-center gap-2 p-2 sm:gap-3 sm:p-3">
-        <button type="button" onClick={toggle} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left" data-video-toggle>
+      <div className="flex flex-wrap items-center gap-2 p-2 sm:gap-3 sm:p-3">
+        <button type="button" onClick={toggle} aria-expanded={open} className="flex flex-wrap row-words items-center gap-3 rounded-xl text-left" data-video-toggle>
           <Thumb url={v.url} />
-          <span className="min-w-0 flex-1">
+          <span className="row-words">
             <span className="line-clamp-2 font-semibold [overflow-wrap:anywhere]">{v.title}</span>
             <span className="block text-xs text-neutral-400">{facts}</span>
           </span>
@@ -404,7 +403,7 @@ function VideoAdmin({
             <ul className="flex flex-wrap gap-1.5 text-sm">
               {v.marks.map((m, i) => (
                 <li key={i} className="rounded-full bg-neutral-800 px-3 py-1">
-                  <span className="font-semibold tabular-nums text-rose-300">{timeLabel(m.t)}</span> {m.label}
+                  <span className="font-semibold tabular-nums text-blue-300">{timeLabel(m.t)}</span> {m.label}
                 </li>
               ))}
               {!canSeek(videoSource(v.url)) && <li className="px-1 py-1 text-xs text-neutral-500">(Drive, Facebook-ийн видео цэг рүү үсрэхгүй)</li>}

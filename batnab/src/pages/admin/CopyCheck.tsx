@@ -97,7 +97,7 @@ function Compare({pair, a, b, keyed, count, names, review}: {pair: CopyPair; a: 
       </p>
       <div className="flex flex-wrap gap-2 text-sm">
         {[pair.a, pair.b].map((uid) => (
-          <Link key={uid} href={review(uid)} className="hit rounded-full bg-neutral-800 px-3 py-1.5 hover:bg-neutral-700">
+          <Link key={uid} href={review(uid)} className="btn btn-sm btn-quiet press">
             {names.get(uid) ?? '?'}-ийн хариулт
           </Link>
         ))}

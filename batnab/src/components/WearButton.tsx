@@ -3,8 +3,9 @@ import {useEffect, useState} from 'react';
 import {saveSome} from '../lib/accounts';
 import type {Gives} from '../lib/ayan';
 import {refreshMine} from '../lib/leaderboard';
+import {isUploaded, putAside} from '../lib/ownPhoto';
 import {syncMine} from '../lib/people';
-import type {Profile} from '../lib/session';
+import {useSession, type Profile} from '../lib/session';
 
 type Values = Partial<Record<'frame' | 'banner' | 'theme' | 'effect' | 'accent' | 'mood' | 'title' | 'photo', string | null>>;
 /** What a gift puts on the profile. */
@@ -14,18 +15,20 @@ export const wears = (g: Gives, p: Profile) => Object.entries(valuesOf(g)).every
 /**
  * Puts a season's gift on the profile with one press (only what it is; the rest stays), then «Буцаах» puts back what was
  * there. Written only once the database has answered (`live`): before that the profile here could be an old one. `auto`:
- * put on by itself.
+ * put on by itself. A picture's gift puts an uploaded one aside (lib/ownPhoto), and says where it is.
  */
 export default function WearButton({gives, me, live, auto}: {gives: Gives; me: Profile; live: boolean; auto?: boolean}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [before, setBefore] = useState<Values | null>(null);
   const on = wears(gives, me);
+  const uid = useSession().user?.uid;
   const save = async (values: Values, was: Values | null) => {
     if (!live) return setError('Холбогдож байна. Хэдэн секундын дараа дахин дараарай.');
     setBusy(true);
     setError('');
     try {
+      if ('photo' in values) putAside(uid, me.photo, values.photo);
       await saveSome(values);
       setBefore(was);
       // (The directory and the board follow.)
@@ -63,6 +66,7 @@ export default function WearButton({gives, me, live, auto}: {gives: Gives; me: P
           {busy ? 'Зүүж байна…' : 'Зүүх'}
         </button>
       )}
+      {!on && gives.avatar && isUploaded(me.photo) && <span className="w-full text-center text-sm text-neutral-400">Одоогийн зураг чинь «Зураг солих» дотор үлдэнэ.</span>}
       {error && (
         <span role="alert" className="w-full text-center text-sm text-amber-300">
           {error}

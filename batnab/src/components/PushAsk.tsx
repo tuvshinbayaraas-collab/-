@@ -69,9 +69,8 @@ export default function PushAsk({path}: {path: string}) {
     write(FOLD, v);
     setFold(v);
   };
-  const button = 'rounded-full bg-sky-500 px-4 py-1.5 text-sm font-semibold text-black hover:bg-sky-400 disabled:opacity-60';
   const hide = session.admin && (
-    <button onClick={() => hidePushBar(true)} aria-label="Нуух" title="Нуух (Тохиргооноос буцааж гаргана)" className="shrink-0 rounded-full p-1 text-sky-200 hover:bg-sky-500/20">
+    <button onClick={() => hidePushBar(true)} aria-label="Нуух" title="Нуух (Тохиргооноос буцааж гаргана)" className="shrink-0 rounded-full p-1 text-blue-200 hover:bg-blue-500/20">
       <X size={16} />
     </button>
   );
@@ -82,15 +81,15 @@ export default function PushAsk({path}: {path: string}) {
       <Sheet title="Мэдэгдэл асаах уу?" sub={support === 'home' ? 'iPhone дээр эхлээд сайтыг нүүр дэлгэцэд нэмнэ.' : 'Даалгавар, сануулга утсанд чинь ирнэ.'} onClose={done}>
         <div className="flex gap-2">
           {support === 'home' ? (
-            <Link href="/?app" onClick={done} className={`${button} flex-1 py-2.5 text-center`}>
+            <Link href="/?app" onClick={done} className="btn btn-main press flex-1">
               Яаж нэмэх
             </Link>
           ) : (
-            <button onClick={on} disabled={busy} className={`${button} flex-1 py-2.5`}>
+            <button onClick={on} disabled={busy} className="btn btn-main press flex-1">
               Асаах
             </button>
           )}
-          <button onClick={done} className="flex-1 rounded-full bg-neutral-800 px-4 py-2.5 text-sm font-semibold hover:bg-neutral-700">
+          <button onClick={done} className="btn btn-quiet press flex-1">
             Үгүй
           </button>
         </div>
@@ -101,7 +100,7 @@ export default function PushAsk({path}: {path: string}) {
   if (fold)
     return (
       <div className="flex items-center justify-end gap-1 px-4 pt-2 sm:px-6">
-        <button onClick={() => folding(false)} aria-label="Мэдэгдэл асаах" className="flex items-center gap-1 rounded-full bg-sky-500/10 px-3 py-1 text-xs text-sky-200 hover:bg-sky-500/20">
+        <button onClick={() => folding(false)} aria-label="Мэдэгдэл асаах" className="btn btn-sm btn-quiet press">
           <BellOff size={14} />
           <ChevronDown size={14} />
         </button>
@@ -110,23 +109,23 @@ export default function PushAsk({path}: {path: string}) {
     );
 
   return (
-    <div className="flex items-center gap-3 bg-sky-500/10 px-4 py-2 text-sm text-sky-100 sm:px-6">
+    <div className="flex items-center gap-3 bg-blue-500/10 px-4 py-2 text-sm text-blue-100 sm:px-6">
       <BellOff size={16} className="shrink-0" />
       <span className="min-w-0 flex-1">
         {support === 'home' ? 'Мэдэгдэл авах бол сайтыг нүүр дэлгэцэндээ нэмнэ.' : state === 'denied' ? 'Мэдэгдэл хаалттай. Утасныхаа тохиргооноос зөвшөөрнө.' : 'Мэдэгдэл унтраатай.'}
       </span>
       {support === 'home' ? (
-        <Link href="/?app" className={`${button} shrink-0 px-3 py-1 text-xs`}>
+        <Link href="/?app" className="btn btn-sm btn-main press shrink-0">
           Яаж
         </Link>
       ) : (
         state !== 'denied' && (
-          <button onClick={on} disabled={busy} className={`${button} shrink-0 px-3 py-1 text-xs`}>
+          <button onClick={on} disabled={busy} className="btn btn-sm btn-main press shrink-0">
             Асаах
           </button>
         )
       )}
-      <button onClick={() => folding(true)} aria-label="Хураах" className={`${hide ? '' : '-mr-1 '}shrink-0 rounded-full p-1 text-sky-200 hover:bg-sky-500/20`}>
+      <button onClick={() => folding(true)} aria-label="Хураах" className={`${hide ? '' : '-mr-1 '}shrink-0 rounded-full p-1 text-blue-200 hover:bg-blue-500/20`}>
         <ChevronUp size={16} />
       </button>
       {hide && <span className="-mr-1 flex">{hide}</span>}

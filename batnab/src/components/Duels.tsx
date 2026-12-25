@@ -133,7 +133,7 @@ function Invite({d, from, now, main}: {d: Duel; from: string | null; now: number
               .catch((e) => alert((e as Error).message))
               .finally(() => setBusy(false));
           }}
-          className="min-h-11 rounded-xl px-2.5 text-sm text-neutral-300 hover:bg-neutral-800 disabled:opacity-50"
+          className="btn btn-text press"
           data-duel-decline
         >
           Татгалзах

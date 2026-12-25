@@ -23,7 +23,9 @@ export default function AyanArt({points, side, me}: {points: number; side: Side;
     </span>
   );
   return (
-    <span className="ayan-art absolute inset-0" style={{background: `linear-gradient(90deg, rgba(8,15,44,0.94), rgba(8,15,44,0.74) 52%, rgba(8,15,44,0.12)), ${bannerOf(view)!.bg}`}}>
+    <span className="ayan-art absolute inset-0" style={{background: '#0a1233'}}>
+      {/* (On a wide strip the view keeps to the right end, whole: stretched, only a band of it would show.) */}
+      <span className="absolute inset-y-0 right-0 w-full max-w-md" style={{background: `linear-gradient(90deg, #0a1233, rgba(8,15,44,0.74) 52%, rgba(8,15,44,0.12)), ${bannerOf(view)!.bg}`}} />
       {feast === 'year' && (
         <span className="pe-night absolute inset-y-0 right-0 w-3/5">
           <ProfileEffect id="fireworks" count={7} />

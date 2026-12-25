@@ -62,10 +62,10 @@ export default function PdfRange({file, action, onPick, onClose}: {file: File; a
             Бодлоготой хуудсуудыг л сонгоно. Нэг удаад {MAX_PDF_PAGES} хүртэл хуудас. Урт номыг хэсэг хэсгээр нь оруулна.
           </p>
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={close} className="rounded-full bg-neutral-800 px-4 py-2 text-sm font-medium hover:bg-neutral-700">
+            <button type="button" onClick={close} className="btn btn-quiet press">
               Болих
             </button>
-            <button type="button" disabled={!valid} onClick={() => onPick(doc, a, b)} className="rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50">
+            <button type="button" disabled={!valid} onClick={() => onPick(doc, a, b)} className="btn btn-main press">
               {action}
             </button>
           </div>

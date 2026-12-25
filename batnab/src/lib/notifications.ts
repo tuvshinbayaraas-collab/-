@@ -19,7 +19,7 @@ import {useMedals} from './medals';
 import {liveOn, useLiveQuiz} from './liveQuiz';
 import {NOTE_DAYS, useAllReports, useClassNotes, useHelpQueue, useMyNudges, useReminders, useRoster, waitingHelp} from './lead';
 import {usePolls} from './polls';
-import {forClass, useLive} from './live';
+import {forClass} from './live';
 import {useMyResults} from './results';
 import {auth, db} from './firebase';
 import {navigate} from './router';

@@ -1,9 +1,10 @@
-import {AlarmClock, Bell, BellOff, ChevronRight, CircleHelp, Clock, Forward, LayoutList, Medal, Monitor, Moon, Move, PanelTop, Settings2, Smile, Sun, Trophy, Type, UserRound} from 'lucide-react';
+import {AlarmClock, Bell, BellOff, ChevronRight, CircleHelp, Clock, Forward, LayoutList, Medal, Monitor, Moon, Move, PanelTop, Smile, Sun, Trophy, Type, UserRound} from 'lucide-react';
 import {useState, type ReactNode} from 'react';
 import {useGuideRole} from '../components/Guide';
 import {InactiveNote, LockedNote} from '../components/Notices';
+import PageHeader from '../components/PageHeader';
 import Switch, {SavedNote, useSavedNote} from '../components/Switch';
-import {showGuideAgain} from '../lib/guide';
+import {openGuide} from '../lib/guide';
 import {dropEntry} from '../lib/englishBoard';
 import {withdrawGames} from '../lib/games';
 import {grade, useKeys} from '../lib/keys';
@@ -79,24 +80,16 @@ export default function SettingsPage() {
   const toggle = (key: PrefKey, tone: Tone, icon: ReactNode, title: string, text: string, invert = false) => (
     <Switch on={invert ? !prefs[key] : prefs[key]} busy={busy === key} onChange={(on) => change(key, invert ? !on : on)} className="px-4 py-4">
       <Icon tone={tone}>{icon}</Icon>
-      <span className="min-w-0 flex-1">
+      <span className="row-words">
         <span className="block font-semibold">{title}</span>
-        {text && <span className="mt-0.5 block text-[13px] leading-snug text-neutral-400">{text}</span>}
+        {text && <span className="mt-0.5 block text-[0.8125rem] leading-snug text-neutral-400">{text}</span>}
       </span>
     </Switch>
   );
 
   return (
     <div className="mx-auto max-w-xl space-y-6 py-4 sm:py-6">
-      <header className="flex items-center gap-3">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-500/15 text-blue-300">
-          <Settings2 size={24} />
-        </span>
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold">Тохиргоо</h1>
-          <p className="text-sm text-neutral-400">Өөрчлөлт шууд хадгалагдана.</p>
-        </div>
-      </header>
+      <PageHeader title="Тохиргоо" sub="Өөрчлөлт шууд хадгалагдана." />
 
       {!session.admin && (
         <Group title="Профайл">
@@ -153,11 +146,11 @@ export default function SettingsPage() {
           <Icon tone="violet">{theme === 'light' ? <Sun size={18} /> : theme === 'auto' ? <Monitor size={18} /> : <Moon size={18} />}</Icon>
           <span className="min-w-0 flex-1">
             <span className="block font-semibold">Загвар</span>
-            <span className="mt-0.5 block text-[13px] leading-snug text-neutral-400">
+            <span className="mt-0.5 block text-[0.8125rem] leading-snug text-neutral-400">
               {lightSupported ? 'Проектор дээр гэрэлтэй нь тод харагдана.' : 'Гэрэлтэй загвар гаргах бол хөтчөө шинэчилнэ.'}
             </span>
           </span>
-          <div className="grid w-full grid-cols-3 rounded-full bg-neutral-800 p-1 text-sm sm:flex sm:w-auto" role="radiogroup" aria-label="Загвар">
+          <div className="seg w-full sm:w-auto" role="radiogroup" aria-label="Загвар">
             {THEMES.map(([t, label, icon]) => (
               <button
                 key={t}
@@ -167,7 +160,6 @@ export default function SettingsPage() {
                 disabled={t !== 'dark' && !lightSupported}
                 onClick={() => setTheme(t)}
                 title={t === 'auto' ? 'Утасны тохиргоог дагана' : undefined}
-                className={`hit flex min-w-0 items-center justify-center gap-1.5 rounded-full px-2 py-1.5 font-medium disabled:opacity-40 sm:px-3 ${theme === t ? 'bg-neutral-600 text-neutral-50' : 'text-neutral-400 hover:text-neutral-200'}`}
               >
                 {icon} {label}
               </button>
@@ -192,16 +184,16 @@ export default function SettingsPage() {
       {guideRole && (
         <Group title="Тусламж">
           <button
-            onClick={() => showGuideAgain(guideRole)}
-            className="flex w-full items-center gap-3 px-4 py-4 text-left outline-none transition-colors hover:bg-neutral-800/50 focus-visible:bg-neutral-800/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400"
+            onClick={openGuide}
+            className="flex w-full flex-wrap items-center gap-3 px-4 py-4 text-left outline-none transition-colors hover:bg-neutral-800/50 focus-visible:bg-neutral-800/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400"
           >
             <Icon tone="blue">
               <CircleHelp size={18} />
             </Icon>
-            <span className="min-w-0 flex-1">
+            <span className="row-words">
               <span className="block font-semibold">Сайтын заавар</span>
             </span>
-            <span className="flex shrink-0 items-center gap-1 rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black">
+            <span className="btn btn-quiet shrink-0">
               Үзэх <ChevronRight size={16} />
             </span>
           </button>
@@ -228,14 +220,14 @@ function PushGroup({children}: {children?: ReactNode}) {
       .then(setState, () => {})
       .finally(() => setBusy(false));
   };
-  const button = 'shrink-0 rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-60';
+  const button = 'btn btn-main press shrink-0';
   return (
     <Group title="Мэдэгдэл">
-      <div className="flex items-center gap-3 px-4 py-4">
+      <div className="flex flex-wrap items-center gap-3 px-4 py-4">
         <Icon tone="blue">{on ? <Bell size={18} /> : <BellOff size={18} />}</Icon>
-        <span className="min-w-0 flex-1">
+        <span className="row-words">
           <span className="block font-semibold">Утсанд ирэх мэдэгдэл</span>
-          <span className="mt-0.5 block text-[13px] leading-snug text-neutral-400">
+          <span className="mt-0.5 block text-[0.8125rem] leading-snug text-neutral-400">
             {on ? 'Энэ төхөөрөмж дээр асаалттай.' : support === 'home' ? 'iPhone дээр эхлээд сайтыг нүүр дэлгэцэндээ нэмнэ.' : state === 'denied' ? 'Хаалттай. Утасныхаа тохиргооноос зөвшөөрнө.' : 'Энэ төхөөрөмж дээр унтраатай.'}
           </span>
         </span>
@@ -258,9 +250,9 @@ function PushGroup({children}: {children?: ReactNode}) {
           <Icon tone="blue">
             <PanelTop size={18} />
           </Icon>
-          <span className="min-w-0 flex-1">
+          <span className="row-words">
             <span className="block font-semibold">Мэдэгдэл асаахыг сануулах</span>
-            <span className="mt-0.5 block text-[13px] leading-snug text-neutral-400">Сайтын дээд талд гарна. Зөвхөн энэ төхөөрөмж дээр.</span>
+            <span className="mt-0.5 block text-[0.8125rem] leading-snug text-neutral-400">Сайтын дээд талд гарна. Зөвхөн энэ төхөөрөмж дээр.</span>
           </span>
         </Switch>
       )}
@@ -286,9 +278,9 @@ function Group({title, children}: {title: string; children: ReactNode}) {
   return (
     <section>
       <h2 className="mb-2 px-1 text-xs font-semibold text-neutral-400">{title}</h2>
-      <div className="divide-y divide-neutral-800 overflow-hidden rounded-2xl bg-neutral-900">{children}</div>
+      <div className="@container divide-y divide-neutral-800 overflow-hidden rounded-2xl bg-neutral-900">{children}</div>
     </section>
   );
 }
 
-const Icon = ({tone, children}: {tone: Tone; children: ReactNode}) => <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${TONES[tone]}`}>{children}</span>;
+const Icon = ({tone, children}: {tone: Tone; children: ReactNode}) => <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl @max-[15rem]:hidden ${TONES[tone]}`}>{children}</span>;

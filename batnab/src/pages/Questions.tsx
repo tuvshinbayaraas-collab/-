@@ -1,5 +1,6 @@
 import {ChevronDown, Trash2} from 'lucide-react';
 import {useEffect, useState} from 'react';
+import Empty from '../components/Empty';
 import {InactiveNote, LockedNote} from '../components/Notices';
 import AskedProblem, {problemHref} from '../components/AskedProblem';
 import PageHeader from '../components/PageHeader';
@@ -62,11 +63,11 @@ export default function Questions() {
 
   return (
     <div className="mx-auto max-w-3xl py-4 sm:py-6">
-      <PageHeader title="Миний асуултууд" />
+      <PageHeader title="Асуултууд" />
       {!questions ? (
         <Loading small what="Асуултуудыг ачаалж байна…" />
       ) : !questions.length ? (
-        <p className="card type-sub mt-4 text-center">Асуулт алга. Бодлогын доорх «Багшаас асуух» товчоор асууна.</p>
+        <Empty href="/topics" go="Сэдвүүд">Бодлогын доорх «Багшаас асуух» дарж асуусан асуулт чинь энд гарна.</Empty>
       ) : (
         <ul className="mt-4 space-y-3">
           {[...questions]

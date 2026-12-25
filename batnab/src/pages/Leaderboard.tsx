@@ -1,4 +1,4 @@
-import {ArrowRight, CircleHelp, Crown, Trophy} from 'lucide-react';
+import {ArrowRight, CircleHelp, Crown} from 'lucide-react';
 import {useEffect, useState, type ReactNode} from 'react';
 import Avatar from '../components/Avatar';
 import {CenterNote, LockedNote} from '../components/Notices';
@@ -14,6 +14,7 @@ import {useSettings} from '../lib/settings';
 import {untilReset, weekNo, weekStart} from '../lib/week';
 import {TESTS, testInfo} from '../tests';
 import Loading from '../components/Loading';
+import PageHeader from '../components/PageHeader';
 
 type Tab = 'test' | 'overall';
 
@@ -43,9 +44,9 @@ export default function Leaderboard() {
   };
 
   if (session.ready && !session.user) return <LockedNote />;
-  if (settings && !settings.leaderboard) return <CenterNote title="Leaderboard одоогоор хаалттай байна" />;
+  if (settings && !settings.leaderboard) return <CenterNote title="Leaderboard одоогоор хаалттай байна" href="/" go="Нүүр хуудас" />;
   if (!session.ready || !settings || (signedIn && !board)) return <Loading />;
-  if (!signedIn || !board) return <CenterNote title="Leaderboard нээгдсэнгүй" />;
+  if (!signedIn || !board) return <CenterNote title="Leaderboard нээгдсэнгүй" href="/" go="Нүүр хуудас" />;
 
   const sum = tab === 'overall';
   const list = sum ? overall(board) : ranking(board[test] ?? []);
@@ -59,30 +60,31 @@ export default function Leaderboard() {
 
   return (
     <div className="mx-auto max-w-xl py-4 sm:py-6">
-      <div className="relative flex items-center gap-3">
-        <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-400/15 text-amber-300">
-          <Trophy size={22} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h1 className="text-2xl font-bold">Leaderboard</h1>
-          <p className="text-sm text-neutral-400">
-            Энэ долоо хоног дуусахад <b className="whitespace-nowrap text-neutral-200">{untilReset()}</b>
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => setRules((r) => !r)}
-          aria-expanded={rules}
-          aria-label="Яаж эрэмбэлдэг вэ?"
-          title="Яаж эрэмбэлдэг вэ?"
-          className={`hit flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${rules ? 'bg-blue-500/20 text-blue-200' : 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200'}`}
-        >
-          <CircleHelp size={20} />
-        </button>
+      <div className="relative">
+        <PageHeader
+          title="Leaderboard"
+          sub={
+            <>
+              Энэ долоо хоног дуусахад <b className="whitespace-nowrap text-neutral-200">{untilReset()}</b>
+            </>
+          }
+          side={
+            <button
+              type="button"
+              onClick={() => setRules((r) => !r)}
+              aria-expanded={rules}
+              aria-label="Яаж эрэмбэлдэг вэ?"
+              title="Яаж эрэмбэлдэг вэ?"
+              className={`hit flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${rules ? 'bg-blue-500/20 text-blue-200' : 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200'}`}
+            >
+              <CircleHelp size={20} />
+            </button>
+          }
+        />
         {rules && <Rules onClose={() => setRules(false)} />}
       </div>
 
-      <div className="mt-5 grid grid-cols-2 rounded-full bg-neutral-900 p-1 text-sm font-medium" role="tablist">
+      <div className="seg mt-5" role="tablist">
         {(
           [
             ['test', 'Тест тус бүрээр'],
@@ -94,7 +96,6 @@ export default function Leaderboard() {
             role="tab"
             aria-selected={tab === t}
             onClick={() => pick(t)}
-            className={`min-h-11 rounded-full py-2 ${tab === t ? 'bg-blue-500/20 text-blue-100 ring-1 ring-blue-400/40' : 'text-neutral-400 hover:text-neutral-200'}`}
           >
             {label}
           </button>
@@ -102,15 +103,15 @@ export default function Leaderboard() {
       </div>
 
       {tab === 'test' && (
-        <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:px-0">
+        <div className="-mx-gut mt-2 flex gap-2 overflow-x-auto px-gut py-1 [scrollbar-width:none] sm:mx-0 sm:px-0">
           {TESTS.map((t) => (
             <button
               key={t.id}
               onClick={() => pick('test', t.id)}
               aria-pressed={test === t.id}
-              className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm ${test === t.id ? 'border-blue-500 bg-blue-500/15 text-blue-200' : 'border-neutral-800 text-neutral-300 hover:border-neutral-600'}`}
+              className="chip"
             >
-              {t.title} {counts[t.id] > 0 && <span className="text-neutral-500">{counts[t.id]}</span>}
+              {t.title} {counts[t.id] > 0 && <span className="tabular-nums opacity-80">{counts[t.id]}</span>}
             </button>
           ))}
         </div>
@@ -161,7 +162,7 @@ export default function Leaderboard() {
                 </span>
                 <Link
                   href={`/test/${tab === 'test' ? test : (TESTS.find((t) => !taken.some((r) => r.test === t.id)) ?? TESTS[0]).id}`}
-                  className="flex min-h-11 items-center gap-1.5 rounded-full bg-blue-500 px-4 py-2 font-semibold text-black hover:bg-blue-400"
+                  className="btn btn-main press"
                 >
                   Тест эхлэх <ArrowRight size={16} />
                 </Link>

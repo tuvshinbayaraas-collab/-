@@ -1,5 +1,6 @@
 import {Check, Crown, Play, Timer, Trophy, Users, X, Zap} from 'lucide-react';
 import {useEffect, useRef, useState, type FormEvent} from 'react';
+import PageHeader from '../components/PageHeader';
 import ReadyButton from '../components/ReadyButton';
 import {loadKatex} from '../components/katexLoad';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
@@ -8,7 +9,7 @@ import {Rich} from '../components/TopicParts';
 import ZoomView from '../components/ZoomView';
 import {useClasses} from '../lib/classes';
 import {publicName} from '../lib/leaderboard';
-import {forClass, useLive} from '../lib/live';
+import {forClass} from '../lib/live';
 import {
   answerLive,
   closeLive,
@@ -39,7 +40,7 @@ import {
 import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
 import {useNow} from '../lib/time';
-import {LETTER_CODES, LETTER_LABELS, lettersOf, normalize, problemNo, useTopics, type Letter} from '../lib/topics';
+import {LETTER_LABELS, lettersOf, normalize, problemNo, useTopics, type Letter} from '../lib/topics';
 import Loading from '../components/Loading';
 import {useAllUsers} from '../lib/students';
 
@@ -130,15 +131,7 @@ function Setup() {
   };
   return (
     <div className="mx-auto max-w-2xl space-y-5 py-4" data-teacher>
-      <header className="flex items-center gap-3">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-pink-500/15 text-pink-300">
-          <Zap size={24} />
-        </span>
-        <div>
-          <h1 className="text-2xl font-bold">Live тэмцээн</h1>
-          <p className="text-sm text-neutral-400">Бодлого самбар дээр нэг нэгээр гарч, сурагчид утсаараа хариулна. Хурдан, зөв бол илүү оноотой.</p>
-        </div>
-      </header>
+      <PageHeader title="Live тэмцээн" sub="Бодлого самбар дээр нэг нэгээр гарч, сурагчид утсаараа хариулна. Хурдан, зөв бол илүү оноотой." />
       {!usable.length ? (
         <p className="rounded-2xl bg-neutral-900 p-5 text-sm text-neutral-400">
           Түлхүүртэй бодлоготой сэдэв алга.{' '}
@@ -171,7 +164,7 @@ function Setup() {
               <p className="text-sm font-medium">
                 Бодлого: {pids.length}/{problems.length}
               </p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
+              <div className="mt-2 flex flex-wrap gap-2">
                 {problems.map((p) => {
                   const on = !off.has(p.id);
                   const no = problemNo(t.problems, t.problems.indexOf(p));
@@ -187,7 +180,7 @@ function Setup() {
                           return n;
                         })
                       }
-                      className={`h-9 min-w-9 rounded-full px-2 text-sm font-semibold ${on ? 'bg-blue-500 text-black' : 'bg-neutral-800 text-neutral-500 line-through'}`}
+                      className={`chip min-w-9 px-2 tabular-nums ${on ? '' : 'line-through'}`}
                     >
                       {no}
                     </button>
@@ -210,8 +203,8 @@ function Setup() {
           {!!classes?.length && (
             <div>
               <p className="text-sm font-medium">Анги</p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                <button type="button" onClick={() => setChosen(new Set())} aria-pressed={!chosen.size} className={`rounded-full px-3 py-1.5 text-sm ${!chosen.size ? 'bg-neutral-100 text-neutral-900' : 'bg-neutral-800 text-neutral-300'}`}>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" onClick={() => setChosen(new Set())} aria-pressed={!chosen.size} className="chip">
                   Бүх анги
                 </button>
                 {classes.map((c) => (
@@ -226,7 +219,7 @@ function Setup() {
                         return n;
                       })
                     }
-                    className={`rounded-full px-3 py-1.5 text-sm ${chosen.has(c.id) ? 'bg-neutral-100 text-neutral-900' : 'bg-neutral-800 text-neutral-300'}`}
+                    className="chip"
                   >
                     {c.name}
                   </button>
@@ -236,7 +229,7 @@ function Setup() {
           )}
           <div>
             <p className="text-sm font-medium">Баг</p>
-            <div className="mt-1 flex flex-wrap gap-1.5">
+            <div className="mt-2 flex flex-wrap gap-2">
               {(
                 [
                   ['none', 'Ганцаараа'],
@@ -244,7 +237,7 @@ function Setup() {
                   ...(byClass ? [['class', 'Ангиар'] as const] : []),
                 ] as const
               ).map(([v, label]) => (
-                <button key={v} type="button" aria-pressed={teamMode === v} onClick={() => setTeamBy(v)} className={`rounded-full px-3 py-1.5 text-sm ${teamMode === v ? 'bg-neutral-100 text-neutral-900' : 'bg-neutral-800 text-neutral-300'}`}>
+                <button key={v} type="button" aria-pressed={teamMode === v} onClick={() => setTeamBy(v)} className="chip">
                   {label}
                 </button>
               ))}
@@ -261,7 +254,7 @@ function Setup() {
             {teamMode !== 'none' && <p className="mt-1 text-xs text-neutral-500">{teamMode === 'class' ? 'Анги бүр нэг баг.' : 'Нэгдэх дарааллаар тэнцүү хуваана.'} Багийн оноо нь гишүүдийнх нь дундаж.</p>}
           </div>
           {error && <p className="text-sm text-red-400">{error}</p>}
-          <ReadyButton onClick={() => void start()} busy={busy} missing={t ? !pids.length && 'Ядаж нэг бодлого сонгоорой.' : 'Сэдвээ сонгоорой.'} className="flex items-center gap-2 rounded-full bg-pink-500 px-6 py-2.5 font-semibold text-black hover:bg-pink-400 disabled:opacity-50">
+          <ReadyButton onClick={() => void start()} busy={busy} missing={t ? !pids.length && 'Ядаж нэг бодлого сонгоорой.' : 'Сэдвээ сонгоорой.'} className="btn btn-main press">
             <Zap size={18} /> Тэмцээн нээх
           </ReadyButton>
           <p className="text-xs text-neutral-500">Нээхэд сурагчдын нүүр хуудсанд гарна. Бүгд нэгдэхээр «Эхлэх» дарна.</p>
@@ -333,7 +326,7 @@ function Board({quiz}: {quiz: LiveQuiz}) {
   return (
     <div className="mx-auto max-w-5xl space-y-5 py-2">
       <header className="flex flex-wrap items-center gap-3">
-        <Zap size={22} className="text-pink-300" />
+        <Zap size={22} className="text-blue-300" />
         <h1 className="mr-auto text-xl font-bold">{quiz.title}</h1>
         {quiz.state !== 'lobby' && quiz.state !== 'done' && (
           <span className="rounded-full bg-neutral-800 px-3 py-1 text-sm font-semibold tabular-nums">
@@ -343,7 +336,7 @@ function Board({quiz}: {quiz: LiveQuiz}) {
         <span className="flex items-center gap-1.5 rounded-full bg-neutral-800 px-3 py-1 text-sm">
           <Users size={15} /> {players.length}
         </span>
-        <button onClick={close} disabled={busy} className="rounded-full bg-neutral-800 px-3 py-1 text-sm text-neutral-300 hover:bg-neutral-700">
+        <button onClick={close} disabled={busy} className="btn btn-sm btn-quiet press">
           Хаах
         </button>
       </header>
@@ -352,7 +345,7 @@ function Board({quiz}: {quiz: LiveQuiz}) {
       {quiz.state === 'lobby' && (
         <section className="rounded-3xl bg-neutral-900 p-6 text-center sm:p-10">
           <p className="text-lg text-neutral-300">Сурагчид сайтад нэвтрээд нүүр хуудасны</p>
-          <p className="mt-1 text-3xl font-extrabold text-pink-300 sm:text-4xl">«Live тэмцээн»</p>
+          <p className="mt-1 text-3xl font-extrabold text-blue-300 sm:text-4xl">«Live тэмцээн»</p>
           <p className="mt-1 text-lg text-neutral-300">дээр дарж нэгдээрэй.</p>
           <p className="mt-6 text-5xl font-extrabold tabular-nums">{players.length}</p>
           <p className="text-neutral-400">нэгдсэн</p>
@@ -385,7 +378,7 @@ function Board({quiz}: {quiz: LiveQuiz}) {
               })}
             </div>
           )}
-          <button onClick={next} disabled={busy || !t} className="mt-8 inline-flex items-center gap-2 rounded-full bg-pink-500 px-8 py-3 text-lg font-bold text-black hover:bg-pink-400 disabled:opacity-50">
+          <button onClick={next} disabled={busy || !t} className="btn btn-main press px-8 py-3 mt-8 text-lg">
             <Play size={20} /> Эхлэх
           </button>
         </section>
@@ -416,14 +409,14 @@ function Board({quiz}: {quiz: LiveQuiz}) {
             )
           )}
           {quiz.state === 'q' ? (
-            <button onClick={() => run(() => revealQuestion(quiz))} disabled={busy} className="rounded-full bg-neutral-800 px-5 py-2 text-sm font-medium hover:bg-neutral-700">
+            <button onClick={() => run(() => revealQuestion(quiz))} disabled={busy} className="btn btn-quiet press">
               Хариуг одоо харуулах
             </button>
           ) : (
             <div className="flex flex-wrap items-start gap-5">
               {teamRanks.length > 0 && <TeamBars teams={teamRanks} />}
               <Top ranked={ranked.slice(0, 5)} />
-              <button onClick={last ? () => run(finishLive) : next} disabled={busy} className="ml-auto inline-flex items-center gap-2 rounded-full bg-pink-500 px-6 py-2.5 font-bold text-black hover:bg-pink-400 disabled:opacity-50">
+              <button onClick={last ? () => run(finishLive) : next} disabled={busy} className="btn btn-main press ml-auto">
                 {last ? (
                   <>
                     <Trophy size={18} /> Үр дүн
@@ -461,7 +454,7 @@ function Board({quiz}: {quiz: LiveQuiz}) {
             ))}
           </ol>
           <div className="flex flex-wrap justify-center gap-2">
-            <button onClick={() => run(closeLive)} disabled={busy} className="rounded-full bg-pink-500 px-6 py-2.5 font-bold text-black hover:bg-pink-400">
+            <button onClick={() => run(closeLive)} disabled={busy} className="btn btn-main press">
               Тэмцээнийг хаах
             </button>
           </div>
@@ -600,7 +593,7 @@ function Player({uid, name, classId}: {uid: string; name: string; classId?: stri
   // Not for this class, or left open and forgotten (and not joined): nothing to join.
   if (!quiz || !forClass(quiz.classes, classId) || (!me && !liveOn(quiz, now)))
     return (
-      <CenterNote icon={<Zap size={36} />} title="Одоогоор live тэмцээн алга">
+      <CenterNote icon={<Zap size={36} />} title="Одоогоор live тэмцээн алга" href="/daily" go="Өдрийн дасгал">
         <p>Багш нээхээр энд гарна.</p>
       </CenterNote>
     );
@@ -649,7 +642,7 @@ function Player({uid, name, classId}: {uid: string; name: string; classId?: stri
   if (!me && quiz.state !== 'done')
     return (
       <div className="mx-auto max-w-md py-12 text-center">
-        <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-pink-500/15 text-pink-300">
+        <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-blue-500/15 text-blue-300">
           <Zap size={32} />
         </span>
         <h1 className="mt-4 text-2xl font-bold">Live тэмцээн</h1>
@@ -657,7 +650,7 @@ function Player({uid, name, classId}: {uid: string; name: string; classId?: stri
         <p className="mt-4 text-sm text-neutral-400">
           Бусад чамайг <b className="text-neutral-200">{name}</b> гэж харна. {players.length} хүн нэгдсэн.
         </p>
-        <button onClick={join} disabled={joining} className="mt-6 inline-flex items-center gap-2 rounded-full bg-pink-500 px-8 py-3 text-lg font-bold text-black hover:bg-pink-400 disabled:opacity-50">
+        <button onClick={join} disabled={joining} className="btn btn-main press px-8 py-3 mt-6 text-lg">
           <Zap size={20} /> Нэгдэх
         </button>
         {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
@@ -669,7 +662,7 @@ function Player({uid, name, classId}: {uid: string; name: string; classId?: stri
   return (
     <div className="mx-auto max-w-xl space-y-4 py-2">
       <header className="flex items-center gap-2">
-        <Zap size={20} className="text-pink-300" />
+        <Zap size={20} className="text-blue-300" />
         <h1 className="mr-auto min-w-0 truncate font-bold">{quiz.title}</h1>
         {quiz.state !== 'lobby' && quiz.state !== 'done' && (
           <span className="shrink-0 rounded-full bg-neutral-800 px-2.5 py-0.5 text-sm tabular-nums">
@@ -690,7 +683,7 @@ function Player({uid, name, classId}: {uid: string; name: string; classId?: stri
           {quiz.teams &&
             (team ? (
               <p className="mt-3 flex items-center justify-center gap-2 text-lg">
-                <span className={`h-4 w-4 rounded-full ${TEAM_COLORS[team.color]}`} /> Та <b>{team.name}</b> багт
+                <span className={`h-4 w-4 rounded-full ${TEAM_COLORS[team.color]}`} /> Чи <b>{team.name}</b> багт
               </p>
             ) : (
               <p className="mt-3 text-neutral-400">Баг хуваарилж байна…</p>
@@ -725,7 +718,7 @@ function Player({uid, name, classId}: {uid: string; name: string; classId?: stri
               className="flex gap-2"
             >
               <input value={typed} onChange={(e) => (setTyped(e.target.value), setError(''))} maxLength={40} autoFocus placeholder="Хариулт" aria-label="Хариулт" className="min-w-0 flex-1 rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-3 text-lg outline-none focus:border-blue-500" />
-              <button className={`rounded-xl px-5 font-bold ${typed.trim() ? 'bg-pink-500 text-black' : 'bg-neutral-800 text-neutral-200'}`}>
+              <button className={`btn press ${typed.trim() ? 'btn-main' : 'btn-quiet text-neutral-400'}`}>
                 Илгээх
               </button>
             </form>

@@ -48,7 +48,7 @@ export default function AgentTab() {
       type="button"
       onClick={() => setShow(s)}
       aria-pressed={show === s}
-      className={`rounded-full px-3 py-1 text-sm ${show === s ? 'bg-neutral-100 text-neutral-900' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
+      className="chip"
     >
       {label} <span className="tabular-nums opacity-70">{n}</span>
     </button>

@@ -1,5 +1,6 @@
 import {AlertTriangle, ChevronDown, ExternalLink, MessageCircleQuestion, X} from 'lucide-react';
 import {useEffect, useState} from 'react';
+import MathText from '../../components/MathText';
 import {Rich, TopicPicture} from '../../components/TopicParts';
 import {focusOn} from '../../lib/focus';
 import {Link} from '../../lib/router';
@@ -135,12 +136,12 @@ export default function ProblemStats({
     <section>
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <h2 className="mr-auto font-semibold">Бодлого бүрээр</h2>
-        <div className="flex rounded-full bg-neutral-800 p-0.5 text-xs" role="radiogroup" aria-label="Эрэмбэ">
+        <div className="seg seg-sm" role="radiogroup" aria-label="Эрэмбэ">
           {[
             [false, 'Дарааллаар'],
             [true, 'Хүнд нь эхэндээ'],
           ].map(([v, label]) => (
-            <button key={String(v)} type="button" role="radio" aria-checked={hardFirst === v} onClick={() => setHardFirst(v as boolean)} className={`rounded-full px-3 py-1 font-medium ${hardFirst === v ? 'bg-neutral-600 text-neutral-50' : 'text-neutral-400'}`}>
+            <button key={String(v)} type="button" role="radio" aria-checked={hardFirst === v} onClick={() => setHardFirst(v as boolean)}>
               {label as string}
             </button>
           ))}
@@ -175,12 +176,12 @@ export default function ProblemStats({
               <button type="button" onClick={() => setOpen(isOpen ? null : x.p.id)} aria-expanded={isOpen} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-neutral-800/40">
                 <span className="w-9 shrink-0 font-semibold tabular-nums">{x.no}.</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm text-neutral-400">{x.p.text || (x.p.img ? 'Зурагтай бодлого' : '—')}</span>
+                  <MathText text={x.p.text || (x.p.img ? 'Зурагтай бодлого' : '—')} className="line-clamp-2 text-sm text-neutral-300" />
                   <StatBar x={x} />
                 </span>
                 {x.waiting > 0 && <span className="shrink-0 rounded-full bg-violet-500/15 px-2 py-0.5 text-xs text-violet-200">{x.waiting} шалгах</span>}
                 {asked[x.p.id] && (
-                  <span className="flex shrink-0 items-center gap-1 rounded-full bg-sky-500/15 px-2 py-0.5 text-xs text-sky-200" title={names(asked[x.p.id].who).join(', ')}>
+                  <span className="flex shrink-0 items-center gap-1 rounded-full bg-blue-500/15 px-2 py-0.5 text-xs text-blue-200" title={names(asked[x.p.id].who).join(', ')}>
                     <MessageCircleQuestion size={12} /> {asked[x.p.id].who.length} асуусан
                   </span>
                 )}
@@ -205,7 +206,7 @@ function Detail({topic, x, keyed, judged, asked, onOpen, go}: {topic: Topic; x: 
         {p.text && <Rich text={p.text} className="text-sm text-neutral-200" />}
         {p.img && <TopicPicture tid={topic.id} iid={p.img} className="mt-2 max-h-40 w-auto" />}
       </div>
-      <button type="button" onClick={onOpen} className="flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-1.5 text-sm font-semibold text-black hover:bg-blue-400">
+      <button type="button" onClick={onOpen} className="btn btn-sm btn-main press">
         <ExternalLink size={15} /> Бодлогыг бүтнээр нь нээх
       </button>
       <StatBody x={x} keyed={keyed} asked={asked} go={go} />
@@ -324,11 +325,11 @@ export function StatBody({x, keyed, asked, go, fold}: {x: ProblemStat; keyed?: s
         (fold ? (
           <details className="text-sm">
             <summary className="cursor-pointer text-neutral-500">
-              Асуусан: {asked.who.length} сурагч{asked.open > 0 && <span className="text-sky-200"> · {asked.open} хариулаагүй</span>}
+              Асуусан: {asked.who.length} сурагч{asked.open > 0 && <span className="text-blue-200"> · {asked.open} хариулаагүй</span>}
             </summary>
             <p className="mt-1">
               <span className="text-neutral-200">{names(asked.who).join(', ')}</span>{' '}
-              <button type="button" onClick={() => go('/admin?tab=questions')} className="text-sky-300 hover:underline">
+              <button type="button" onClick={() => go('/admin?tab=questions')} className="text-blue-300 hover:underline">
                 Асуултууд руу
               </button>
             </p>
@@ -337,8 +338,8 @@ export function StatBody({x, keyed, asked, go, fold}: {x: ProblemStat; keyed?: s
           <p className="text-sm">
             <span className="text-neutral-500">Асуусан: </span>
             <span className="text-neutral-200">{names(asked.who).join(', ')}</span>
-            {asked.open > 0 && <span className="text-sky-200"> · {asked.open} хариулаагүй</span>}{' '}
-            <button type="button" onClick={() => go('/admin?tab=questions')} className="text-sky-300 hover:underline">
+            {asked.open > 0 && <span className="text-blue-200"> · {asked.open} хариулаагүй</span>}{' '}
+            <button type="button" onClick={() => go('/admin?tab=questions')} className="text-blue-300 hover:underline">
               Асуултууд руу
             </button>
           </p>

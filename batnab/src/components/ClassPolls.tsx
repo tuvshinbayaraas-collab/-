@@ -94,7 +94,7 @@ export default function ClassPolls({uid, classId}: {uid: string; classId?: strin
         </div>
       )}
       {shown.length > FIRST && (
-        <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="hit mt-2 flex items-center gap-1 rounded-full px-2.5 py-1 text-sm text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
+        <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="btn btn-sm btn-text press flex w-fit mt-2">
           <ChevronDown size={14} className={`transition-transform ${all ? 'rotate-180' : ''}`} /> {all ? 'Цөөнийг харуулах' : `Бүгдийг харах (${shown.length})`}
         </button>
       )}
@@ -149,7 +149,7 @@ function NewPoll({cls, slot, onClose}: {cls: string; slot: string | null; onClos
       ))}
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         {options.length < MAX_CLASS_OPTIONS && (
-          <button type="button" onClick={() => setOptions([...options, ''])} className="hit flex items-center gap-1 rounded-full px-2 py-1 text-sm text-blue-400 hover:bg-neutral-800">
+          <button type="button" onClick={() => setOptions([...options, ''])} className="btn btn-sm btn-text press text-blue-300">
             <Plus size={13} /> Сонголт нэмэх
           </button>
         )}
@@ -164,7 +164,7 @@ function NewPoll({cls, slot, onClose}: {cls: string; slot: string | null; onClos
         <button disabled={busy || !q.trim() || filled.length < 2} className="btn btn-quiet">
           {busy ? 'Илгээж байна…' : 'Илгээх'}
         </button>
-        <button type="button" onClick={onClose} className="hit rounded-full px-3 py-1.5 text-sm text-neutral-400 hover:bg-neutral-800">
+        <button type="button" onClick={onClose} className="btn btn-sm btn-text press">
           Болих
         </button>
       </div>
@@ -244,12 +244,12 @@ function Card({poll, uid, votes, onDeclined}: {poll: ClassPoll; uid: string; vot
               {busy ? 'Илгээж байна…' : had ? 'Шинэчлэх' : 'Илгээх'}
             </button>
             {had && (
-              <button type="button" onClick={() => (setEditing(false), setPicked(null))} className="hit rounded-full px-3 py-1.5 text-sm text-neutral-400 hover:bg-neutral-800">
+              <button type="button" onClick={() => (setEditing(false), setPicked(null))} className="btn btn-sm btn-text press">
                 Болих
               </button>
             )}
             {!had && !own && (
-              <button type="button" disabled={busy} onClick={() => void act(() => declineClassPoll(poll)).then((ok) => ok && onDeclined())} className="hit rounded-full px-3 py-1.5 text-sm text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
+              <button type="button" disabled={busy} onClick={() => void act(() => declineClassPoll(poll)).then((ok) => ok && onDeclined())} className="btn btn-sm btn-text press">
                 Хариулахгүй
               </button>
             )}

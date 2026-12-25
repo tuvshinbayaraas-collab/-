@@ -24,11 +24,12 @@ export default function Activity({uid}: {uid: string}) {
   const today = dayNo();
   // (1970-01-01 was a Thursday.)
   const monday = today - ((today + 3) % 7);
-  const numbers: [string, number][] = [
+  const all: [string, number][] = [
     ['Streak', liveStreak(stats)],
     ['Рекорд', stats.best],
     ['Нийт өдөр', solved.size],
   ];
+  const numbers = all.filter(([, n]) => n > 0);
   return (
     <section className="card p-5" data-activity={solved.size}>
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2">
@@ -50,12 +51,12 @@ export default function Activity({uid}: {uid: string}) {
       ) : (
         <>
           <dl className="mt-3 grid grid-cols-[repeat(auto-fit,minmax(min(100%,5rem),1fr))] gap-2">
-            {numbers.map(([label, n], i) => (
+            {numbers.map(([label, n]) => (
               <div key={label} className="flex min-w-0 flex-col-reverse justify-end">
                 <dt className="text-xs text-neutral-400">{label}</dt>
                 <dd className="flex items-center gap-1 text-2xl font-bold leading-tight tabular-nums">
                   {n}
-                  {i === 0 && n > 0 && <Flame size={20} className="shrink-0 text-orange-400" fill="currentColor" aria-hidden />}
+                  {label === 'Streak' && <Flame size={20} className="shrink-0 text-orange-400" fill="currentColor" aria-hidden />}
                 </dd>
               </div>
             ))}

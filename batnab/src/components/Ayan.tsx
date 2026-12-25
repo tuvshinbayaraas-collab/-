@@ -28,7 +28,7 @@ function Strip({title, text, side, bar, from, points, me}: {title: ReactNode; te
       <span className="relative block min-h-[50px]">
         {/* (The picture's place: large text goes on under it.) */}
         <span className="float-right h-[50px]" style={{width: side === 'fan' ? 114 : 62}} aria-hidden />
-        <span className="block text-lg font-bold leading-snug">{title}</span>
+        <span className="block text-lg font-bold leading-snug [overflow-wrap:normal]">{title}</span>
         <span className="block text-sm leading-snug [text-wrap:pretty]" style={{color: '#dbeafe'}}>
           {text}
         </span>

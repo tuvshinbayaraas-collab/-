@@ -21,7 +21,7 @@ import {useFolded} from '../../lib/fold';
 import type {AdminData} from './data';
 
 const field = 'w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 outline-none focus:border-blue-500';
-const primary = 'flex items-center gap-2 rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50';
+const primary = 'btn btn-main press';
 
 /** "datetime-local" value for a time: three days from now, 20:00. */
 const local = (ts: number) => {
@@ -39,17 +39,16 @@ const inThreeDays = () => {
 function Targets({value, onChange}: {value: string[]; onChange: (v: string[]) => void}) {
   const classes = useClasses() ?? [];
   if (!classes.length) return null;
-  const chip = (on: boolean) => `rounded-full px-3 py-1 text-sm ${on ? 'bg-blue-500 text-black' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`;
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
       <span className="flex items-center gap-1.5 text-neutral-400">
         <School size={15} /> Анги:
       </span>
-      <button type="button" onClick={() => onChange([])} className={chip(!value.length)}>
+      <button type="button" onClick={() => onChange([])} aria-pressed={!value.length} className="chip">
         Бүх анги
       </button>
       {classes.map((c) => (
-        <button key={c.id} type="button" onClick={() => onChange(value.includes(c.id) ? value.filter((x) => x !== c.id) : [...value, c.id])} className={chip(value.includes(c.id))}>
+        <button key={c.id} type="button" onClick={() => onChange(value.includes(c.id) ? value.filter((x) => x !== c.id) : [...value, c.id])} aria-pressed={value.includes(c.id)} className="chip">
           {c.name}
         </button>
       ))}
@@ -155,14 +154,14 @@ function Assignments({data, picked}: {data: AdminData; picked: string}) {
         )}
       </div>
       <form onSubmit={submit} className="space-y-3 rounded-2xl bg-neutral-900 p-4 sm:p-5">
-        <div className="flex rounded-full bg-neutral-800 p-1 text-sm" role="radiogroup" aria-label="Юу даалгах вэ">
+        <div className="seg" role="radiogroup" aria-label="Юу даалгах вэ">
           {(
             [
               ['topic', 'Сэдэв'],
               ['test', 'Тест'],
             ] as const
           ).map(([k, label]) => (
-            <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)} className={`flex-1 rounded-full px-3 py-1.5 font-medium ${kind === k ? 'bg-neutral-600 text-neutral-50' : 'text-neutral-400'}`}>
+            <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)}>
               {label}
             </button>
           ))}
@@ -210,8 +209,8 @@ function Assignments({data, picked}: {data: AdminData; picked: string}) {
             const names = Object.keys(a.classes ?? {}).map((id) => classes.find((c) => c.id === id)?.name).filter(Boolean);
             return (
               <li key={a.id} className="px-4 py-3">
-                <div className="flex items-center gap-3">
-                  <button type="button" onClick={() => setOpen(open === a.id ? null : a.id)} aria-expanded={open === a.id} className="min-w-0 flex-1 text-left">
+                <div className="flex flex-wrap items-center gap-3">
+                  <button type="button" onClick={() => setOpen(open === a.id ? null : a.id)} aria-expanded={open === a.id} className="row-words text-left">
                     <span className="block font-medium [overflow-wrap:anywhere]">
                       {a.kind === 'topic' && 'Сэдэв: '}
                       {assignmentTitle(a, topics)}
@@ -358,8 +357,8 @@ function Announcements({picked}: {picked: string}) {
           {shown.map((a) => {
             const names = Object.keys(a.classes ?? {}).map((id) => classes.find((c) => c.id === id)?.name).filter(Boolean);
             return (
-              <li key={a.id} className="flex gap-3 px-4 py-3">
-                <div className="min-w-0 flex-1">
+              <li key={a.id} className="flex flex-wrap gap-3 px-4 py-3">
+                <div className="row-words">
                   <p className="whitespace-pre-wrap text-sm">{a.text}</p>
                   <p className="mt-1 text-xs text-neutral-500">
                     {dayLabel(a.at)} {clock(a.at)} · {names.length ? names.join(', ') : 'Бүх анги'}
@@ -433,7 +432,7 @@ function Polls({data, picked}: {data: AdminData; picked: string}) {
             </div>
           ))}
           {options.length < MAX_OPTIONS && (
-            <button type="button" onClick={() => setOptions([...options, ''])} className="ml-7 flex items-center gap-1 rounded-full px-2.5 py-1 text-sm text-violet-300 hover:bg-violet-500/10">
+            <button type="button" onClick={() => setOptions([...options, ''])} className="btn btn-sm btn-text press ml-7 text-violet-300">
               <Plus size={14} /> Сонголт нэмэх
             </button>
           )}
@@ -456,7 +455,7 @@ function Polls({data, picked}: {data: AdminData; picked: string}) {
           submit
           busy={busy}
           missing={!ready && (q.trim() ? 'Хоёроос доошгүй сонголт бичих эсвэл «санаагаа бичиж болно»-г асаана.' : 'Асуултаа бичээрэй.')}
-          className="flex items-center gap-2 rounded-full bg-violet-500 px-5 py-2 text-sm font-semibold text-black hover:bg-violet-400 disabled:opacity-50"
+          className="btn btn-main press"
         >
           <VoteIcon size={16} /> {busy ? 'Илгээж байна…' : 'Асуулга илгээх'}
         </ReadyButton>
@@ -628,7 +627,7 @@ function IdeasResult({poll, data}: {poll: Poll; data: AdminData}) {
                 <span className={`w-5 shrink-0 text-right text-xs tabular-nums ${rank < TOP && e.count > 0 ? 'font-bold text-amber-300' : 'text-neutral-600'}`}>{rank + 1}.</span>
                 <span className={`min-w-[8rem] flex-1 break-words ${rank < TOP && e.count > 0 ? 'font-semibold' : ''}`}>
                   {e.text}
-                  {e.idea && <span className="block text-xs font-normal text-sky-300">{name(e.idea.by)} нэмсэн</span>}
+                  {e.idea && <span className="block text-xs font-normal text-blue-300">{name(e.idea.by)} нэмсэн</span>}
                 </span>
                 <span className="ml-auto shrink-0 tabular-nums text-neutral-400">
                   {e.count} · {pct}%

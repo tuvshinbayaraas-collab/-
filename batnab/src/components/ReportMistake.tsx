@@ -32,14 +32,14 @@ export function ReasonPicker({
 }) {
   return (
     <div className="space-y-2">
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Юу нь буруу вэ?">
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Юу нь буруу вэ?">
         {REASONS.map((r) => (
           <button
             key={r}
             type="button"
             onClick={() => setReason(r)}
             aria-pressed={reason === r}
-            className={`rounded-full border px-3 py-1.5 text-sm ${reason === r ? 'border-amber-400 bg-amber-500/15 text-amber-100' : 'border-neutral-700 text-neutral-300 hover:border-neutral-500'}`}
+            className="chip"
           >
             {r}
           </button>
@@ -106,7 +106,7 @@ export default function ReportButton({what}: {what: Pick<Report, 'kind' | 'ref' 
               </span>
               <p className="mt-3 font-semibold">Багшид илгээлээ. Баярлалаа!</p>
               <p className="mt-1 text-sm text-neutral-400">Зассан эсэх нь самбарын «Алдаа» хэсэгт гарна.</p>
-              <button onClick={close} className="mt-5 w-full rounded-full bg-neutral-800 py-2.5 text-sm font-semibold hover:bg-neutral-700">
+              <button onClick={close} className="btn btn-quiet press mt-5 w-full">
                 Хаах
               </button>
             </div>
@@ -116,14 +116,14 @@ export default function ReportButton({what}: {what: Pick<Report, 'kind' | 'ref' 
               <ReasonPicker reason={reason} setReason={setReason} words={words} setWords={setWords} />
               {error && <p className="mt-2 text-sm text-red-400">{error}</p>}
               <div className="mt-4 grid grid-cols-2 gap-2">
-                <button type="button" onClick={close} className="rounded-full bg-neutral-800 py-2.5 text-sm font-semibold hover:bg-neutral-700">
+                <button type="button" onClick={close} className="btn btn-quiet press">
                   Болих
                 </button>
                 <button
                   type="button"
                   onClick={send}
                   disabled={busy || !text}
-                  className="rounded-full bg-amber-400 py-2.5 text-sm font-semibold text-black hover:bg-amber-300 disabled:opacity-50"
+                  className="btn btn-main press"
                 >
                   {busy ? 'Илгээж байна…' : 'Илгээх'}
                 </button>

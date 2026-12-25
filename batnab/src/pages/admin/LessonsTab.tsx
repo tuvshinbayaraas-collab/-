@@ -51,7 +51,7 @@ import {field, MathArea} from './MathField';
 const box = `${field} min-h-11`;
 
 const go = (lid: string) => navigate(lid ? `/admin?tab=lessons&lesson=${encodeURIComponent(lid)}` : '/admin?tab=lessons');
-const pill = 'flex min-h-11 items-center gap-1.5 rounded-full bg-neutral-800 px-4 py-2 text-sm font-medium hover:bg-neutral-700';
+const pill = 'btn btn-quiet press';
 const icon = 'flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-neutral-300 hover:bg-neutral-800 aria-disabled:opacity-40';
 const KINDS: {kind: StepKind; name: string; add: string}[] = [
   {kind: 'read', name: 'Бичвэр', add: 'Бичвэр'},
@@ -181,7 +181,7 @@ function LessonImport({list}: {list: LessonInfo[]}) {
           )}
           <div className="mt-3 flex flex-wrap gap-2">
             {fresh.length > 0 && (
-              <button type="button" onClick={() => void add()} aria-disabled={busy} className="min-h-11 rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400" data-lesson-import-go>
+              <button type="button" onClick={() => void add()} aria-disabled={busy} className="btn btn-main press" data-lesson-import-go>
                 {busy ? 'Нэмж байна…' : `${fresh.length} хичээл нэмэх`}
               </button>
             )}
@@ -207,7 +207,7 @@ function LessonList({list, data, done}: {list: LessonInfo[]; data: AdminData; do
     <section className="space-y-3">
       <div className="rounded-2xl bg-neutral-900 p-4">
         <h2 className="flex items-center gap-2 font-semibold">
-          <Footprints size={18} className="text-teal-300" /> Алхамт хичээл
+          <Footprints size={18} className="text-blue-300" /> Алхамт хичээл
         </h2>
         <p className="mt-1 text-sm text-neutral-400">Хичээл бүр 8–12 жижиг алхамтай. Нийтэлсэн нь «Алхамт хичээл»-д гарна.</p>
       </div>
@@ -216,8 +216,8 @@ function LessonList({list, data, done}: {list: LessonInfo[]; data: AdminData; do
           {list.map((l, i) => {
             const st = statsOf(l.id, l.n, data.students, done);
             return (
-              <li key={l.id} className="flex items-center gap-1 rounded-2xl bg-neutral-900 py-1 pl-4 pr-1" data-lesson-row={l.id}>
-                <button type="button" onClick={() => go(l.id)} className="min-w-0 flex-1 py-2 text-left">
+              <li key={l.id} className="flex flex-wrap items-center gap-1 rounded-2xl bg-neutral-900 py-1 pl-4 pr-1" data-lesson-row={l.id}>
+                <button type="button" onClick={() => go(l.id)} className="row-words py-2 text-left">
                   <span className="block font-semibold [overflow-wrap:anywhere]">{l.title}</span>
                   <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-neutral-400">
                     <span>{l.n} алхам</span>
@@ -260,7 +260,7 @@ function LessonList({list, data, done}: {list: LessonInfo[]; data: AdminData; do
       ) : (
         <div className="flex flex-wrap gap-2">
           <input autoFocus value={name} onChange={(e) => setName(e.target.value.slice(0, MAX_TITLE))} onKeyDown={(e) => e.key === 'Enter' && create()} placeholder="Шугаман функцийн график" aria-label="Хичээлийн нэр" className={`${box} max-w-xs text-sm`} data-lesson-name />
-          <button type="button" onClick={create} className="min-h-11 rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black hover:bg-blue-400" data-lesson-create>
+          <button type="button" onClick={create} className="btn btn-main press" data-lesson-create>
             Үүсгэх
           </button>
           <button type="button" onClick={() => setName(null)} className={pill}>
@@ -312,7 +312,7 @@ function BuddyLearns() {
           <>
             <div role="group" aria-label="Сурагчдын бүлэг" className="flex flex-wrap gap-2">
               {GROUPS.map((g) => (
-                <button key={g} type="button" aria-pressed={g === group} onClick={() => setGroup(g)} className={`min-h-11 rounded-full px-4 py-2 text-sm font-medium ${g === group ? 'bg-blue-500 text-black' : 'bg-neutral-800 hover:bg-neutral-700'}`} data-buddy-group={g}>
+                <button key={g} type="button" aria-pressed={g === group} onClick={() => setGroup(g)} className="chip" data-buddy-group={g}>
                   {GROUP_NAMES[g]} · {saidIn(all[g])}
                 </button>
               ))}
@@ -480,7 +480,7 @@ function Editor({info, data, done}: {info: LessonInfo; data: AdminData; done: Re
           aria-checked={info.published}
           aria-label="Сурагчдад нийтлэх"
           onClick={() => void publish()}
-          className={`min-h-11 rounded-full px-4 py-2 text-sm font-semibold ${info.published ? 'bg-neutral-800 text-neutral-200 hover:bg-neutral-700' : 'bg-green-500 text-black hover:bg-green-400'}`}
+          className={`btn press ${info.published ? 'btn-quiet' : 'btn-main'}`}
           data-lesson-publish-button
         >
           {info.published ? 'Нийтлэлээс авах' : 'Нийтлэх'}
@@ -556,7 +556,7 @@ function Editor({info, data, done}: {info: LessonInfo; data: AdminData; done: Re
         <button type="button" onClick={() => void preview()} aria-label="Урьдчилан харах" className={`${pill} max-sm:w-11 max-sm:justify-center max-sm:px-0`} data-lesson-preview>
           <Eye size={15} /> <span className="max-sm:hidden">Урьдчилан харах</span>
         </button>
-        <button type="button" onClick={() => dirty && !busy && void save()} aria-disabled={!dirty || busy} className={`min-h-11 shrink-0 rounded-full px-5 py-2 text-sm font-semibold ${dirty ? 'bg-blue-500 text-black hover:bg-blue-400' : 'bg-neutral-800 text-neutral-400'}`} data-lesson-save>
+        <button type="button" onClick={() => dirty && !busy && void save()} aria-disabled={!dirty || busy} className={`btn press shrink-0 ${dirty ? 'btn-main' : 'btn-quiet text-neutral-400'}`} data-lesson-save>
           Хадгалах
         </button>
       </div>
@@ -769,7 +769,7 @@ function Parts({shape, onChange, only, name = ''}: {shape: Shape; onChange: (s: 
                   if (p === 'a' && v === 0 && shape.kind !== 'line') v = shape.a > 0 ? -r.step : r.step;
                   onChange({...shape, [p]: v});
                 }}
-                className="h-11 w-full accent-teal-400"
+                className="h-11 w-full accent-blue-400"
                 data-part={p}
               />
             </label>
@@ -822,7 +822,7 @@ function SlideEditor({step, onChange}: {step: DraftStep; onChange: (p: Partial<S
                   const v = e.target.checked ? [...new Set([...vary, p])].sort().join('') : vary.replace(p, '');
                   onChange({vary: v, goal: tie(start, goal, v)});
                 }}
-                className="h-5 w-5 accent-teal-400"
+                className="h-5 w-5 accent-blue-400"
                 data-vary={p}
               />
               {PARTS[start.kind][p]!.name}

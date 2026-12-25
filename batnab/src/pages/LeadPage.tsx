@@ -38,9 +38,9 @@ import {forClassOf, problemNo, useTopics, type Topic} from '../lib/topics';
 import {TESTS} from '../tests';
 
 const DAY = 86_400_000;
-const field = 'w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm outline-none focus:border-teal-400';
-const primary = 'flex items-center gap-1.5 rounded-full bg-teal-500 px-4 py-1.5 text-sm font-semibold text-black hover:bg-teal-400 disabled:opacity-50';
-const quiet = 'flex items-center gap-1 rounded-full px-2.5 py-1 text-xs text-neutral-400 hover:bg-neutral-800';
+const field = 'w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm outline-none focus:border-blue-400';
+const primary = 'btn btn-main press';
+const quiet = 'btn btn-sm btn-text press';
 const sorry = (e: unknown) =>
   /permission/i.test((e as Error).message) ? 'Болсонгүй. Багш энэ эрхийг хаасан байна.' : (e as Error).message;
 /** By the server's clock, as the rules count the 3 hours (a phone's own may be a little off). */
@@ -98,9 +98,9 @@ export default function LeadPage() {
         <h1 className="flex items-center gap-2 text-xl font-bold sm:text-2xl">
           <BadgeCheck size={24} className="shrink-0 text-teal-300" /> Ангийн даргын самбар
         </h1>
-        {info?.name && <span className="rounded-full bg-teal-500/15 px-3 py-1 text-sm font-medium text-teal-200">{info.name} анги</span>}
+        {info?.name && <span className="rounded-full bg-blue-500/15 px-3 py-1 text-sm font-medium text-blue-200">{info.name} анги</span>}
       </div>
-      <nav ref={nav} className="relative -mx-4 mt-3 flex overflow-x-auto border-b border-neutral-800 px-4 [scrollbar-width:none] sm:mx-0 sm:gap-1 sm:px-0">
+      <nav ref={nav} className="relative -mx-gut mt-3 flex overflow-x-auto border-b border-neutral-800 px-gut [scrollbar-width:none] sm:mx-0 sm:gap-1 sm:px-0">
         {tabs.map((t) => {
           const active = tab === t.id;
           return (
@@ -108,11 +108,11 @@ export default function LeadPage() {
               key={t.id}
               href={t.id === 'overview' ? '/lead' : `/lead?tab=${t.id}`}
               aria-current={active ? 'page' : undefined}
-              className={`relative -mb-px flex min-w-[4.25rem] shrink-0 flex-col items-center gap-1 border-b-2 px-2 py-2 text-xs font-medium sm:min-w-0 sm:flex-row sm:gap-2 sm:px-3 sm:py-2.5 sm:text-sm ${active ? 'border-teal-400 text-neutral-50' : 'border-transparent text-neutral-400 hover:text-neutral-200'}`}
+              className={`relative -mb-px flex min-w-[4.25rem] shrink-0 flex-col items-center gap-1 border-b-2 px-2 py-2 text-xs font-medium sm:min-w-0 sm:flex-row sm:gap-2 sm:px-3 sm:py-2.5 sm:text-sm ${active ? 'border-blue-400 text-neutral-50' : 'border-transparent text-neutral-400 hover:text-neutral-200'}`}
             >
               <t.icon size={18} className="sm:h-4 sm:w-4" /> {t.label}
               {t.id === 'help' && toHelp > 0 && (
-                <span className="absolute right-1 top-1 min-w-4 rounded-full bg-teal-400 px-1 text-center text-[10px] font-bold leading-4 text-black sm:static sm:ml-0.5">
+                <span className="absolute right-1 top-1 min-w-4 rounded-full bg-blue-400 px-1 text-center text-[10px] font-bold leading-4 text-black sm:static sm:ml-0.5">
                   {toHelp}
                 </span>
               )}
@@ -143,8 +143,8 @@ export default function LeadPage() {
 function Section({icon, title, sub, children}: {icon: ReactNode; title: string; sub: string; children: ReactNode}) {
   return (
     <section className="space-y-3">
-      <div className="flex items-start gap-3 rounded-2xl border border-teal-500/20 bg-teal-500/5 p-4">
-        <span className="mt-0.5 shrink-0 text-teal-300">{icon}</span>
+      <div className="flex items-start gap-3 rounded-2xl border border-blue-500/20 bg-blue-500/5 p-4">
+        <span className="mt-0.5 shrink-0 text-blue-300">{icon}</span>
         <div className="min-w-0">
           <h2 className="font-semibold">{title}</h2>
           <p className="mt-0.5 text-sm text-neutral-400">{sub}</p>
@@ -226,7 +226,7 @@ function Overview({cls, uid, size, on, toHelp}: {cls: string; uid: string; size?
         <section>
           <div className="mb-2 flex items-center gap-2">
             <h2 className="flex-1 font-semibold">Ойрын даалгавар</h2>
-            <Link href="/lead?tab=tasks" className="flex items-center gap-0.5 text-sm text-teal-300 hover:underline">
+            <Link href="/lead?tab=tasks" className="flex items-center gap-0.5 text-sm text-blue-300 hover:underline">
               Бүгд <ChevronRight size={15} />
             </Link>
           </div>
@@ -297,10 +297,10 @@ function Tile({
   return (
     <Link
       href={href}
-      className={`group rounded-2xl p-4 transition-colors ${lit ? 'bg-teal-500/15 ring-1 ring-teal-400/50 hover:bg-teal-500/20' : 'bg-neutral-900 hover:bg-neutral-800/80'}`}
+      className={`group rounded-2xl p-4 transition-colors ${lit ? 'bg-blue-500/15 ring-1 ring-blue-400/50 hover:bg-blue-500/20' : 'bg-neutral-900 hover:bg-neutral-800/80'}`}
     >
       <p className="flex items-center gap-1.5 text-sm text-neutral-400">
-        <span className="text-teal-300">{icon}</span>
+        <span className="text-blue-300">{icon}</span>
         <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{label}</span>
         <ChevronRight size={15} className="shrink-0 text-neutral-600 group-hover:text-neutral-400" />
       </p>
@@ -315,7 +315,7 @@ function Tile({
 function Power({icon, title, text}: {icon: ReactNode; title: string; text: string}) {
   return (
     <li className="flex items-start gap-2.5 rounded-xl bg-neutral-800/50 p-3">
-      <span className="mt-0.5 shrink-0 text-teal-300">{icon}</span>
+      <span className="mt-0.5 shrink-0 text-blue-300">{icon}</span>
       <span className="min-w-0">
         <span className="block font-medium">{title}</span>
         <span className="mt-0.5 block text-neutral-400">{text}</span>
@@ -393,13 +393,13 @@ function WorkBar({p}: {p: ReturnType<typeof useProgressOf>}) {
     <div className="mt-2">
       {p.total > 0 && (
         <div className="flex h-2 overflow-hidden rounded-full bg-neutral-800" aria-hidden>
-          <span className="h-full bg-teal-400" style={{width: pct(p.done)}} />
-          <span className="h-full bg-sky-400/70" style={{width: pct(p.started)}} />
+          <span className="h-full bg-green-400" style={{width: pct(p.done)}} />
+          <span className="h-full bg-blue-400/70" style={{width: pct(p.started)}} />
         </div>
       )}
       <p className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-sm tabular-nums">
-        <span className="text-teal-200">● Дуусгасан {p.done}</span>
-        <span className="text-sky-200">● Эхэлсэн {p.started}</span>
+        <span className="text-green-200">● Дуусгасан {p.done}</span>
+        <span className="text-blue-200">● Эхэлсэн {p.started}</span>
         <span className="text-neutral-300">● Эхлээгүй {p.none}</span>
       </p>
     </div>
@@ -509,7 +509,7 @@ function TaskRow(props: {
                     </Link>
                     {u === me || over ? null : left > 0 ? (
                       <span className="ml-auto flex shrink-0 items-center gap-1 text-xs text-neutral-400">
-                        <Check size={13} className="text-teal-300" /> {clock(n!.at)}-д сануулсан
+                        <Check size={13} className="text-green-300" /> {clock(n!.at)}-д сануулсан
                       </span>
                     ) : (
                       <button
@@ -517,7 +517,7 @@ function TaskRow(props: {
                         disabled={!!busy}
                         onClick={() => run(u, () => nudge(cls, u, a.id, name), `${who}-д сануулга илгээлээ.`)}
                         aria-label={`${who}-д сануулах`}
-                        className="ml-auto flex shrink-0 items-center gap-1 rounded-full border border-teal-500/40 px-2.5 py-1 text-xs font-medium text-teal-200 hover:bg-teal-500/10 disabled:opacity-50"
+                        className="btn btn-sm btn-quiet press ml-auto shrink-0"
                       >
                         <BellRing size={13} /> {busy === u ? '…' : 'Сануулах'}
                       </button>
@@ -534,7 +534,7 @@ function TaskRow(props: {
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {wait > 0 ? (
             <span className="flex items-center gap-1 text-xs text-neutral-400">
-              <Check size={13} className="text-teal-300" /> Ангидаа {clock(last!)}-д сануулсан · {clock(last! + REMIND_GAP)}-аас дахин
+              <Check size={13} className="text-green-300" /> Ангидаа {clock(last!)}-д сануулсан · {clock(last! + REMIND_GAP)}-аас дахин
             </span>
           ) : (
             <button
@@ -704,8 +704,8 @@ function HelpRow({cls, uid, name, item, href}: {cls: string; uid: string; name: 
       <p className="mt-3 text-xs font-semibold text-neutral-400">Асуулт</p>
       <p className="mt-1 whitespace-pre-wrap text-sm text-neutral-100 break-words">{item.text}</p>
       {answer && !editing ? (
-        <div className="mt-3 rounded-xl bg-teal-500/10 p-3 text-sm">
-          <p className="text-xs font-semibold text-teal-300">
+        <div className="mt-3 rounded-xl bg-blue-500/10 p-3 text-sm">
+          <p className="text-xs font-semibold text-blue-300">
             {mine ? 'Миний тайлбар' : `Ангийн дарга ${answer.name}-ийн тайлбар`} · {formatDate(answer.at)} · {item.name || 'асуусан хүн'}-д очсон
           </p>
           <p className="mt-1 whitespace-pre-wrap text-neutral-100 break-words">{answer.text}</p>
@@ -743,7 +743,7 @@ function HelpRow({cls, uid, name, item, href}: {cls: string; uid: string; name: 
               <Send size={14} /> {busy ? 'Илгээж байна…' : `${item.name || 'Асуусан хүн'}-д илгээх`}
             </button>
             {editing && answer && (
-              <button type="button" onClick={() => setText(null)} className="rounded-full px-3 py-1.5 text-sm text-neutral-400 hover:bg-neutral-800">
+              <button type="button" onClick={() => setText(null)} className="btn btn-sm btn-text press">
                 Болих
               </button>
             )}
@@ -824,14 +824,14 @@ function Reports({uid, cls}: {uid: string; cls: string}) {
         {count > 0 && (
           <>
             <p className="text-sm font-semibold">2. Аль бодлого вэ?</p>
-            <div className="grid grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))] gap-1.5" role="group" aria-label="Бодлогын дугаар">
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(2.5rem,1fr))] gap-2" role="group" aria-label="Бодлогын дугаар">
               {Array.from({length: count}, (_, i) => (
                 <button
                   key={i}
                   type="button"
                   onClick={() => setN(n === i + 1 ? 0 : i + 1)}
                   aria-pressed={n === i + 1}
-                  className={`h-9 rounded-lg text-sm font-semibold tabular-nums ${n === i + 1 ? 'bg-amber-400 text-black' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
+                  className="chip px-0 tabular-nums"
                 >
                   {numberOf(i)}
                 </button>

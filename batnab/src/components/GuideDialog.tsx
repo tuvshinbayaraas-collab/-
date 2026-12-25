@@ -23,7 +23,7 @@ import {useEffect, useRef, useState, type PointerEvent, type ReactNode} from 're
 import appIcon from '../lib/appIcon';
 import {useBackdrop} from '../lib/backdrop';
 import {useSheetMotion} from '../lib/sheetMotion';
-import {closeGuide, guideHidden, type GuideRole} from '../lib/guide';
+import {closeGuide, type GuideRole} from '../lib/guide';
 import {navigate} from '../lib/router';
 import {shownName, useSession} from '../lib/session';
 import {useSettings} from '../lib/settings';
@@ -57,12 +57,11 @@ export default function GuideDialog({role}: {role: GuideRole}) {
   const session = useSession();
   const settings = useSettings();
   const app = useGetApp();
-  const [never, setNever] = useState(() => guideHidden(role));
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState<'next' | 'back'>('next');
   const nextRef = useRef<HTMLButtonElement>(null);
   const swipe = useRef<{x: number; y: number} | null>(null);
-  const ok = () => closeGuide(role, never);
+  const ok = () => closeGuide(role);
   // Closing slides it away first (lib/sheetMotion); going somewhere from a step closes it at once.
   const motion = useSheetMotion(ok);
   const backdrop = useBackdrop(motion.close);
@@ -152,7 +151,7 @@ export default function GuideDialog({role}: {role: GuideRole}) {
               title: 'Дүн ба давтлага',
               text: 'Оноо, давтах сэдэв шууд гарна. Алдсан бодлого алдааны дэвтэрт орж, хэд хоногийн дараа дахин гарна.',
               tip: '«Өдрийн дасгал»-ыг өдөр бүр хийвэл streak өснө.',
-              go: {label: 'Миний дүнгүүдийг нээх', href: '/results'},
+              go: {label: 'Миний дүнг нээх', href: '/results'},
             },
             {
               icon: <BookOpen size={34} />,
@@ -181,9 +180,6 @@ export default function GuideDialog({role}: {role: GuideRole}) {
             getApp,
           ]
         : [
-            {
-              title: 'Batnab-д тавтай морил!',
-            },
             {
               icon: <LogIn size={34} />,
               tone: 'blue',
@@ -262,7 +258,7 @@ export default function GuideDialog({role}: {role: GuideRole}) {
           <span className="text-xs font-medium tabular-nums text-neutral-500">
             Заавар · {at + 1}/{steps.length}
           </span>
-          <button onClick={motion.close} aria-label="Хаах" className="-mr-1.5 rounded-full p-1.5 text-neutral-400 hover:bg-neutral-800">
+          <button onClick={motion.close} aria-label="Хаах" className="hit -mr-1.5 rounded-full p-1.5 text-neutral-400 hover:bg-neutral-800">
             <X size={18} />
           </button>
         </div>
@@ -296,7 +292,7 @@ export default function GuideDialog({role}: {role: GuideRole}) {
                     if (x.go) navigate(x.go.href);
                     else x.action!.run();
                   }}
-                  className="mt-4 flex items-center gap-1 rounded-full bg-blue-500/15 px-4 py-2 text-sm font-semibold text-blue-300 hover:bg-blue-500/25"
+                  className="btn btn-quiet press flex w-fit mt-4"
                 >
                   {x.go?.label ?? x.action!.label} <ChevronRight size={16} />
                 </button>
@@ -315,18 +311,18 @@ export default function GuideDialog({role}: {role: GuideRole}) {
 
         <div className="mt-4 grid grid-cols-2 gap-2">
           {at === 0 ? (
-            <button onClick={motion.close} className="rounded-full bg-neutral-800 py-3 text-sm font-semibold text-neutral-300 hover:bg-neutral-700">
+            <button onClick={motion.close} className="btn btn-quiet press">
               Алгасах
             </button>
           ) : (
-            <button onClick={back} className="flex items-center justify-center gap-1.5 rounded-full bg-neutral-800 py-3 text-sm font-semibold hover:bg-neutral-700">
+            <button onClick={back} className="btn btn-quiet press">
               <ArrowLeft size={16} /> Буцах
             </button>
           )}
           <button
             ref={nextRef}
             onClick={next}
-            className="flex items-center justify-center gap-1.5 rounded-full bg-blue-500 py-3 text-sm font-semibold text-black outline-none hover:bg-blue-400 focus-visible:ring-2 focus-visible:ring-blue-300 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-900"
+            className="btn btn-main press"
           >
             {last ? (
               <>
@@ -340,10 +336,6 @@ export default function GuideDialog({role}: {role: GuideRole}) {
           </button>
         </div>
 
-        <label className="mt-3 flex cursor-pointer select-none items-center justify-center gap-2 text-sm text-neutral-400">
-          <input type="checkbox" checked={never} onChange={(e) => setNever(e.target.checked)} className="h-4 w-4 accent-blue-500" />
-          Дахин харахгүй
-        </label>
       </div>
     </div>
   );

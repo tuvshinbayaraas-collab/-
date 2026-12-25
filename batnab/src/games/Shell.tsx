@@ -338,7 +338,7 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
     <div className="mx-auto max-w-xl py-4 sm:py-6" data-game={game.id}>
       <div className="flex items-center gap-2">
         <Link href="/games" className="hit inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
-          <ArrowLeft size={16} /> Тоглоомууд
+          <ArrowLeft size={16} /> Тоглоом
         </Link>
         <button
           type="button"
@@ -525,7 +525,7 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
               type="button"
               onClick={() => void start()}
               disabled={loading}
-              className="press mx-auto mt-4 flex max-w-full items-center justify-center gap-2 rounded-full bg-blue-500 px-7 py-3 text-base font-semibold text-black hover:bg-blue-400 disabled:opacity-50"
+              className="btn btn-main press flex w-fit mx-auto mt-4 max-w-full"
               autoFocus
             >
               {loading ? <Loader2 size={18} className="animate-spin motion-reduce:animate-none" /> : phase === 'done' && !practised ? <RotateCcw size={18} /> : <PlayIcon size={18} />}{' '}
@@ -699,7 +699,7 @@ function Board({game, day, me, myClass, title, remove}: {game: GameId; day?: num
       <span className={`w-6 text-center font-bold tabular-nums ${i === 0 ? 'text-amber-300' : i < 3 ? 'text-neutral-200' : 'text-neutral-500'}`}>{i + 1}</span>
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         {e.name}
-        {e.uid === me && <span className="ml-1.5 rounded-full bg-blue-500/20 px-1.5 py-px text-[10px] font-semibold text-blue-200">Та</span>}
+        {e.uid === me && <span className="ml-1.5 rounded-full bg-blue-500/20 px-1.5 py-px text-[10px] font-semibold text-blue-200">Чи</span>}
         {view === 'all' && e.cls && <span className="ml-1.5 text-xs text-neutral-500">{className(e.cls)}</span>}
       </span>
       <span className="font-semibold tabular-nums">{e.s}</span>
@@ -730,7 +730,7 @@ function Board({game, day, me, myClass, title, remove}: {game: GameId; day?: num
       </h2>
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-1">
         <p className="text-xs text-neutral-500">{note}</p>
-        <div className={`grid rounded-full bg-neutral-800/70 p-0.5 text-xs font-medium ${tabs.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`} role="tablist" aria-label="Хэнийг харах">
+        <div className="seg seg-sm" role="tablist" aria-label="Хэнийг харах">
           {tabs.map(([v, label]) => (
             <button
               key={v}
@@ -738,7 +738,6 @@ function Board({game, day, me, myClass, title, remove}: {game: GameId; day?: num
               role="tab"
               aria-selected={view === v}
               onClick={() => setView(v)}
-              className={`min-h-11 rounded-full px-3 py-1 ${view === v ? 'bg-neutral-100 text-neutral-900' : 'text-neutral-400'}`}
             >
               {label}
             </button>

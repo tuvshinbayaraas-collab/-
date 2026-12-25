@@ -79,8 +79,8 @@ export default function WeakTopics({data}: {data: AdminData}) {
           const weak = [...s.by].filter(([, [a, r]]) => a >= 2 && r / a < 0.5).map(([uid]) => names.get(uid)).filter(Boolean);
           return (
             <li key={s.topic.id} className="px-4 py-3">
-              <div className="flex items-center gap-3">
-                <Link href={`/admin/topic/${s.topic.id}?results`} className="hit min-w-0 flex-1 font-medium [overflow-wrap:anywhere] hover:underline">
+              <div className="flex flex-wrap items-center gap-3">
+                <Link href={`/admin/topic/${s.topic.id}?results`} className="hit row-words font-medium [overflow-wrap:anywhere] hover:underline">
                   {s.topic.title}
                 </Link>
                 {pct < 50 && (

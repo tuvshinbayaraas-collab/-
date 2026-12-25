@@ -1,5 +1,5 @@
 import {lazy, Suspense, useEffect} from 'react';
-import {guideHidden, guideSeen, openGuide, useGuideOpen, type GuideRole} from '../lib/guide';
+import {guideHidden, openGuide, useGuideOpen, type GuideRole} from '../lib/guide';
 import {useLocation} from '../lib/router';
 import {isStudent, useSession} from '../lib/session';
 
@@ -14,16 +14,15 @@ export function useGuideRole(): GuideRole | null {
   return session.user ? null : 'guest';
 }
 
-/** Opens the welcome guide on the first page of a visit (never in the middle of a test), and shows it when asked. */
+/** Opens the welcome guide on the front page the first time (never in the middle of a test), and shows it when asked. */
 export default function GuideHost() {
   const role = useGuideRole();
   const {path} = useLocation();
   const open = useGuideOpen();
 
   useEffect(() => {
-    if (!role) return;
-    const start = role === 'teacher' ? path === '/' || path === '/admin' : path === '/' || path === '/login';
-    if (start && !guideHidden(role) && !guideSeen(role)) openGuide();
+    if (!role || role === 'guest') return;
+    if ((path === '/' || path === '/admin') && !guideHidden(role)) openGuide();
   }, [role, path]);
 
   if (!open || !role) return null;

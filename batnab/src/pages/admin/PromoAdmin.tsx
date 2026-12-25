@@ -116,7 +116,6 @@ export function PromoCodes() {
   );
 }
 
-const chip = (on: boolean) => `btn px-3 font-medium ${on ? 'border border-blue-400 bg-blue-500/20 text-blue-200' : 'btn-quiet'}`;
 /** So many episodes at a time. */
 const PART = 50;
 /** What is wrong with the link of the episode `n`; '' when nothing. */
@@ -214,7 +213,7 @@ export function EditShow({show, inSecret, top, onClose}: {show: Show | null; inS
             {parts > 1 && (
               <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Ангиудын хэсэг">
                 {Array.from({length: parts}, (_, k) => (
-                  <button key={k} type="button" aria-pressed={k * PART === from} onClick={() => setPart(k)} className={`${chip(k * PART === from)} tabular-nums`}>
+                  <button key={k} type="button" aria-pressed={k * PART === from} onClick={() => setPart(k)} className="chip tabular-nums">
                     {k * PART + 1}–{Math.min(eps.length, (k + 1) * PART)}
                   </button>
                 ))}
@@ -306,7 +305,7 @@ export function EditShow({show, inSecret, top, onClose}: {show: Show | null; inS
           <p className="type-sub">Заавал биш. Төрлөөр нь шүүхэд хэрэгтэй.</p>
           <div className="mt-2 flex flex-wrap gap-2">
             {KINDS.map(([k, name]) => (
-              <button key={k} type="button" aria-pressed={kinds.includes(k)} onClick={() => setKinds(KINDS.map(([x]) => x).filter((x) => (x === k) !== kinds.includes(x)))} className={chip(kinds.includes(k))}>
+              <button key={k} type="button" aria-pressed={kinds.includes(k)} onClick={() => setKinds(KINDS.map(([x]) => x).filter((x) => (x === k) !== kinds.includes(x)))} className="chip">
                 {name}
               </button>
             ))}
@@ -337,7 +336,7 @@ export function EditShow({show, inSecret, top, onClose}: {show: Show | null; inS
             <Trash2 size={16} aria-hidden /> Цувралыг устгах
           </button>
         )}
-        <div className="sticky bottom-[calc(-1*max(1.25rem,env(safe-area-inset-bottom)))] z-10 -mx-5 border-t border-neutral-800 bg-neutral-900 px-5 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+        <div className="sticky bottom-[calc(-1*max(1.25rem,env(safe-area-inset-bottom)))] z-10 -mx-sheet border-t border-neutral-800 bg-neutral-900 px-sheet pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
           {say && (
             <p role="status" className="mb-2 text-sm text-amber-300">
               {say}

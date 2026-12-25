@@ -42,7 +42,7 @@ export default class ErrorBoundary extends Component<{children: ReactNode; reset
         <p className="text-lg font-semibold">{title}</p>
         <p className="mt-1 text-sm text-neutral-400">{text}</p>
         {!reloading && (
-          <button onClick={() => location.reload()} className="mt-5 rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400">
+          <button onClick={() => location.reload()} className="btn btn-main press mt-5">
             Дахин ачаалах
           </button>
         )}

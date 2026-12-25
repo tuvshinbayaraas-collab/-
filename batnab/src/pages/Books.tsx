@@ -1,6 +1,7 @@
-import {ArrowLeft, BookMarked, Bookmark, Check, ChevronLeft, ChevronRight, Download, Languages, List, Minus, PenLine, Plus, Search, Settings2, Star, Trash2, Type, Volume2} from 'lucide-react';
+import {ArrowLeft, Bookmark, Check, ChevronLeft, ChevronRight, Download, Languages, List, Minus, PenLine, Plus, Search, Settings2, Star, Trash2, Type, Volume2} from 'lucide-react';
 import {useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
 import type {PDFDocumentProxy} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import Empty from '../components/Empty';
 import Loading from '../components/Loading';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import PageHeader from '../components/PageHeader';
@@ -88,7 +89,6 @@ const DONE = 0.99;
 /** Cards drawn at once; from how many books there is a search. */
 const PAGE = 24;
 const FINDABLE = 8;
-const chip = (on: boolean) => `btn px-3 font-medium ${on ? 'border border-blue-400 bg-blue-500/20 text-blue-200' : 'btn-quiet'}`;
 const mb = (n: number) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(n < 10485760 ? 1 : 0)} MB`);
 const hrefOf = (e: BookEntry) => `/books?read=${encodeURIComponent(e.bid ?? e.id)}`;
 /** A teacher's book as this device knows it (its record here), for the downloaded ones when the class list can't come. */
@@ -225,7 +225,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
     <div className="mx-auto max-w-4xl space-y-5 py-4 sm:py-6" data-books>
       <div className="space-y-3">
         <PageHeader title="Ном" />
-        <p className="type-sub">{admin ? 'Ангидаа ном нэмнэ. Хэн хэр уншсаныг эндээс харна.' : 'Тэмдэглэл чинь энэ утсанд хадгалагдана.'}</p>
+        {admin && <p className="type-sub">Ангидаа ном нэмнэ. Хэн хэр уншсаныг эндээс харна.</p>}
         {admin && (
           <>
             <div className="flex flex-wrap items-center gap-3">
@@ -298,7 +298,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
                 setMost(PAGE);
               }}
               aria-pressed={onlyKept === v}
-              className={chip(onlyKept === v)}
+              className="chip"
               data-books-tab={v ? 'kept' : 'all'}
             >
               {label}
@@ -341,7 +341,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
                 setMost(PAGE);
               }}
               aria-pressed={kind === g}
-              className={chip(kind === g)}
+              className="chip"
               data-books-genre={g ?? 'all'}
             >
               {label} <span className="tabular-nums opacity-70">{n}</span>
@@ -368,17 +368,11 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
           Бүх номыг харах
         </button>
       ) : onlyKept && !list.length ? (
-        <section className="rounded-2xl border border-dashed border-neutral-700 p-6 text-center" data-books-none-kept>
-          <Download size={26} className="mx-auto text-neutral-500" />
-          <p className="mt-2 font-semibold">Татсан ном алга</p>
-          <p className="mt-1 text-sm text-neutral-400">Номын доорх «Татах»-ыг дарвал интернэтгүй ч уншина.</p>
-        </section>
+        <div data-books-none-kept>
+          <Empty>Номын доорх «Татах»-ыг дарвал тэр ном энд орж, интернэтгүй ч уншина.</Empty>
+        </div>
       ) : !list.length ? (
-        <section className="rounded-2xl border border-dashed border-neutral-700 p-6 text-center" data-books-empty>
-          <BookMarked size={28} className="mx-auto text-neutral-500" />
-          <p className="mt-2 font-semibold">Одоогоор ном алга</p>
-          <p className="mt-1 text-sm text-neutral-400">{admin ? 'Нэмсэн ном сурагчдад шууд харагдана.' : 'Багш ном нэмэхээр энд гарна.'}</p>
-        </section>
+        <Empty>{admin ? 'Ном алга. Нэмсэн ном сурагчдад шууд харагдана.' : 'Багш ном нэмэхээр энд гарна.'}</Empty>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2" data-book-list>
           {list.slice(0, most).map((b) => (
@@ -427,7 +421,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
           </ul>
         </section>
       )}
-      {!admin && shared?.length ? <p className="text-xs text-neutral-500">Татсан ном утсанд үлдэж, интернэтгүй ч уншигдана.</p> : null}
+      {!admin && shared?.length ? <p className="text-xs text-neutral-500">Татсан ном, тэмдэглэл чинь энэ төхөөрөмжид үлдэнэ. Интернэтгүй ч уншина.</p> : null}
       {admin && students > 0 && <p className="text-xs text-neutral-500">{students} сурагч ном уншиж эхэлсэн.</p>}
       {managed && <ManageSheet b={managed} reads={reads ?? {}} onClose={() => setManage(null)} onError={setError} />}
     </div>
@@ -523,7 +517,7 @@ function SharedCard({
         {star && <StarButton title={b.title} {...star} />}
         {kept ? (
           <>
-            <span className="flex min-h-11 items-center gap-1 px-2 text-sm text-emerald-300" data-book-kept>
+            <span className="flex min-h-11 items-center gap-1 px-2 text-sm text-green-300" data-book-kept>
               <Check size={16} aria-hidden /> Татсан
             </span>
             {!onManage && (
@@ -534,7 +528,7 @@ function SharedCard({
           </>
         ) : (
           !offline && (
-            <button type="button" onClick={onGet} disabled={getting !== undefined} className={quiet} aria-label={`«${b.title}»-г утсандаа татах`} data-book-get>
+            <button type="button" onClick={onGet} disabled={getting !== undefined} className={quiet} aria-label={`«${b.title}»-г татах`} data-book-get>
               <Download size={16} aria-hidden />
               {getting !== undefined ? `Татаж байна ${Math.round(getting * 100)}%` : `Татах · ${mb(b.size)}`}
             </button>
@@ -550,7 +544,7 @@ function SharedCard({
   );
 }
 /** A card's own small buttons. */
-const quiet = 'flex min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-xl px-2 text-sm text-neutral-300 hover:bg-neutral-800 disabled:opacity-70';
+const quiet = 'btn btn-text press min-w-11';
 
 /**
  * The yellow star on a book: how many gave it one; a tap gives this user's (the star pops), again takes it back.
@@ -628,7 +622,7 @@ function ManageSheet({b, reads, onClose, onError}: {b: SharedBook; reads: Reads;
             }}
             maxLength={200}
             required
-            className="w-full rounded-xl bg-neutral-800 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-sky-500"
+            className="w-full rounded-xl bg-neutral-800 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500"
             data-book-title-input
           />
           <label className="block text-sm text-neutral-400" htmlFor="book-genre">
@@ -641,7 +635,7 @@ function ManageSheet({b, reads, onClose, onError}: {b: SharedBook; reads: Reads;
               setGenre(ev.target.value as Genre);
               setSaved(false);
             }}
-            className="w-full rounded-xl bg-neutral-800 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-sky-500"
+            className="w-full rounded-xl bg-neutral-800 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500"
             data-book-genre-input
           >
             {(Object.keys(GENRES) as Genre[]).map((g) => (
@@ -663,10 +657,10 @@ function ManageSheet({b, reads, onClose, onError}: {b: SharedBook; reads: Reads;
             maxLength={500}
             rows={2}
             placeholder="Жишээ нь: 1–3-р бүлгийг баасан гараг гэхэд уншина."
-            className="w-full rounded-xl bg-neutral-800 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-sky-500"
+            className="w-full rounded-xl bg-neutral-800 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-blue-500"
             data-book-about-input
           />
-          <button type="submit" className="rounded-full bg-sky-500 px-4 py-1.5 text-sm font-semibold text-black hover:bg-sky-400" data-book-about-save>
+          <button type="submit" className="btn btn-main press" data-book-about-save>
             {saved ? 'Хадгалсан' : 'Хадгалах'}
           </button>
         </form>
@@ -694,7 +688,7 @@ function ManageSheet({b, reads, onClose, onError}: {b: SharedBook; reads: Reads;
             </p>
           </details>
         )}
-        <button type="button" onClick={() => void remove()} className="flex items-center gap-2 rounded-full border border-red-500/40 px-4 py-1.5 text-sm text-red-300 hover:bg-red-500/10" data-book-delete>
+        <button type="button" onClick={() => void remove()} className="btn btn-sm btn-quiet press text-red-300" data-book-delete>
           <Trash2 size={15} /> Ангиас устгах
         </button>
       </div>
@@ -840,13 +834,8 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
     );
   if ('failed' in book)
     return (
-      <CenterNote title="Нээж чадсангүй">
-        <p className="text-sm text-neutral-400" data-book-failed>
-          {book.failed}
-        </p>
-        <Link href="/books" className="mt-3 inline-block text-amber-300 hover:underline">
-          Номын сан руу буцах
-        </Link>
+      <CenterNote title="Нээж чадсангүй" href="/books" go="Ном">
+        <p data-book-failed>{book.failed}</p>
       </CenterNote>
     );
   const {entry, file} = book;
@@ -1029,7 +1018,7 @@ function Chips<T extends string | number>({label, items, value, onChange}: {labe
   return (
     <fieldset className="min-w-0">
       <legend className="mb-1.5 text-sm text-neutral-400">{label}</legend>
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-2">
         {items.map(([v, l]) => (
           <button
             key={String(v)}
@@ -1037,7 +1026,7 @@ function Chips<T extends string | number>({label, items, value, onChange}: {labe
             onClick={() => onChange(v)}
             aria-pressed={v === value}
             data-value={String(v)}
-            className={`min-w-11 rounded-full border px-3 py-1.5 text-sm ${v === value ? 'border-amber-400 bg-amber-500/15 text-amber-100' : 'border-neutral-700 text-neutral-300 hover:border-neutral-500'}`}
+            className="chip min-w-11"
           >
             {l}
           </button>
@@ -1051,14 +1040,13 @@ function Chips<T extends string | number>({label, items, value, onChange}: {labe
 function ContentsSheet({toc, notes, current, onClose, onGo, onEdit}: {toc: TocItem[]; notes: BookNote[]; current?: string; onClose: () => void; onGo: (loc: string) => void; onEdit: (n: BookNote) => void}) {
   const [tab, setTab] = useState<'toc' | 'notes'>(toc.length ? 'toc' : 'notes');
   const sorted = [...notes].sort((a, b) => a.pct - b.pct || a.at - b.at);
-  const tabCls = (on: boolean) => `flex-1 rounded-full px-3 py-1.5 text-sm font-medium ${on ? 'bg-neutral-700 text-neutral-50' : 'text-neutral-400'}`;
   return (
     <Sheet title={tab === 'toc' ? 'Гарчиг' : 'Тэмдэглэл'} onClose={onClose}>
-      <div className="mb-2 flex gap-1 rounded-full bg-neutral-800/60 p-1" role="tablist" aria-label="Гарчиг эсвэл тэмдэглэл">
-        <button type="button" role="tab" aria-selected={tab === 'toc'} onClick={() => setTab('toc')} className={tabCls(tab === 'toc')} data-reader-tab="toc">
+      <div className="seg mb-2" role="tablist" aria-label="Гарчиг эсвэл тэмдэглэл">
+        <button type="button" role="tab" aria-selected={tab === 'toc'} onClick={() => setTab('toc')} data-reader-tab="toc">
           Гарчиг
         </button>
-        <button type="button" role="tab" aria-selected={tab === 'notes'} onClick={() => setTab('notes')} className={tabCls(tab === 'notes')} data-reader-tab="notes">
+        <button type="button" role="tab" aria-selected={tab === 'notes'} onClick={() => setTab('notes')} data-reader-tab="notes">
           Тэмдэглэл ({notes.length})
         </button>
       </div>
@@ -1109,7 +1097,7 @@ function NoteSheet({note, onClose, onSave, onDelete}: {note: BookNote; onClose: 
         data-note-sheet
       >
         {note.text && <blockquote className="border-l-2 pl-3 text-sm text-neutral-300" style={{borderColor: MARKS[color ?? 'yellow']}}>{note.text}</blockquote>}
-        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={2000} placeholder="Санаагаа бичээрэй" aria-label="Тэмдэглэл" className="w-full rounded-xl bg-neutral-950 px-3 py-2 text-sm outline-none ring-1 ring-neutral-800 focus:ring-sky-500" data-note-text autoFocus />
+        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={3} maxLength={2000} placeholder="Санаагаа бичээрэй" aria-label="Тэмдэглэл" className="w-full rounded-xl bg-neutral-950 px-3 py-2 text-sm outline-none ring-1 ring-neutral-800 focus:ring-blue-500" data-note-text autoFocus />
         {note.kind === 'mark' && (
           <div className="flex items-center gap-2">
             {(Object.keys(MARKS) as MarkColor[]).map((c) => (
@@ -1118,7 +1106,7 @@ function NoteSheet({note, onClose, onSave, onDelete}: {note: BookNote; onClose: 
           </div>
         )}
         <div className="flex gap-2">
-          <button type="submit" className="rounded-full bg-sky-500 px-4 py-2 text-sm font-semibold text-black hover:bg-sky-400" data-note-save>
+          <button type="submit" className="btn btn-main press" data-note-save>
             Хадгалах
           </button>
           <button type="button" onClick={onDelete} className="ml-auto flex items-center gap-1.5 rounded-full px-3 py-2 text-sm text-red-300 hover:bg-red-500/10" data-note-delete>
@@ -1153,8 +1141,8 @@ function SearchSheet({pages, onClose}: {pages: React.MutableRefObject<Pages | nu
   return (
     <Sheet title="Номоос хайх" onClose={onClose}>
       <form onSubmit={go} className="flex gap-2" data-reader-search-form>
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Үг, хэллэг" aria-label="Хайх үг" className="min-w-0 flex-1 rounded-xl bg-neutral-950 px-3 py-2 text-sm outline-none ring-1 ring-neutral-800 focus:ring-sky-500" autoFocus data-reader-search-input />
-        <button type="submit" disabled={busy || !q.trim()} className="rounded-xl bg-sky-500 px-4 py-2 text-sm font-semibold text-black disabled:opacity-50">
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Үг, хэллэг" aria-label="Хайх үг" className="min-w-0 flex-1 rounded-xl bg-neutral-950 px-3 py-2 text-sm outline-none ring-1 ring-neutral-800 focus:ring-blue-500" autoFocus data-reader-search-input />
+        <button type="submit" disabled={busy || !q.trim()} className="btn btn-main press">
           Хайх
         </button>
       </form>
@@ -1276,14 +1264,14 @@ function TranslateSheet({sel, uid, canKeep, onClose}: {sel: Selected; uid: strin
               {t.text}
             </p>
             {word && t.alts.length > 0 && (
-              <div className="flex flex-wrap gap-1.5" aria-label="Өөр утга">
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Өөр утга">
                 {[t.text, ...t.alts].map((a) => (
                   <button
                     key={a}
                     type="button"
                     onClick={() => setPick(a)}
                     aria-pressed={a === pick}
-                    className={`rounded-full border px-2.5 py-1 text-sm ${a === pick ? 'border-amber-400 bg-amber-500/15 text-amber-100' : 'border-neutral-700 text-neutral-300'}`}
+                    className="chip"
                   >
                     {a}
                   </button>
@@ -1294,7 +1282,7 @@ function TranslateSheet({sel, uid, canKeep, onClose}: {sel: Selected; uid: strin
         ) : (
           <p className="text-sm text-neutral-400">
             Орчуулж чадсангүй.{' '}
-            <a href={translateUrl(sel.text, en ? 'en' : 'mn')} target="_blank" rel="noreferrer" className="text-sky-300 underline">
+            <a href={translateUrl(sel.text, en ? 'en' : 'mn')} target="_blank" rel="noreferrer" className="text-blue-300 underline">
               Google Translate-д нээх
             </a>
           </p>
@@ -1302,7 +1290,7 @@ function TranslateSheet({sel, uid, canKeep, onClose}: {sel: Selected; uid: strin
         {word && sel.around && <p className="text-xs text-neutral-400">Жишээ: {sel.around}</p>}
         <div className="flex flex-wrap gap-2">
           {en && canSpeak() && (
-            <button type="button" onClick={() => speak(sel.text.slice(0, 1000))} className="flex items-center gap-1.5 rounded-full bg-neutral-800 px-3 py-1.5 text-sm hover:bg-neutral-700">
+            <button type="button" onClick={() => speak(sel.text.slice(0, 1000))} className="btn btn-sm btn-quiet press">
               <Volume2 size={15} /> Сонсох
             </button>
           )}
@@ -1311,7 +1299,7 @@ function TranslateSheet({sel, uid, canKeep, onClose}: {sel: Selected; uid: strin
               type="button"
               onClick={() => void keepWord()}
               disabled={kept === 'saving' || !sets}
-              className="flex items-center gap-1.5 rounded-full bg-sky-500 px-3 py-1.5 text-sm font-semibold text-black hover:bg-sky-400 disabled:opacity-60"
+              className="btn btn-main press"
               data-translate-keep
             >
               <Plus size={15} /> Англи үгэнд нэмэх
@@ -1319,7 +1307,7 @@ function TranslateSheet({sel, uid, canKeep, onClose}: {sel: Selected; uid: strin
           )}
         </div>
         {kept === 'done' && (
-          <p className="text-sm text-emerald-300" role="status" data-translate-kept>
+          <p className="text-sm text-green-300" role="status" data-translate-kept>
             «Англи хэл»-ний «{FROM_BOOKS}» тэмдэглэлд орлоо.{' '}
             <Link href="/english" className="underline">
               Очих

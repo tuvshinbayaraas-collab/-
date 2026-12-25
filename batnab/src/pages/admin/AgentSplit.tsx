@@ -140,7 +140,7 @@ export function AgentSplits({target, onOpen}: {target: {topic: string} | {folder
                 Agent {t.pages} хуудаснаас {t.problems.length} бодлого хуваасан.
                 {t.added > 0 && ` ${t.added} хуудсыг нь нэмсэн.`}
               </span>
-              <button type="button" onClick={() => onOpen(t)} className="flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-1.5 font-semibold text-black hover:bg-blue-400">
+              <button type="button" onClick={() => onOpen(t)} className="btn btn-sm btn-main press">
                 <ScanSearch size={15} /> Шалгаж нэмэх
               </button>
               <button type="button" onClick={() => confirm('Agent-ийн хуваасныг нэмэлгүй хаях уу?') && void dropTask(t.id)} className="rounded-full px-3 py-1.5 text-neutral-400 hover:bg-neutral-800 hover:text-red-300">
@@ -153,7 +153,7 @@ export function AgentSplits({target, onOpen}: {target: {topic: string} | {folder
               <span className="flex min-w-0 flex-1 items-start gap-1.5 text-red-200">
                 <AlertTriangle size={15} className="mt-0.5 shrink-0" /> {t.error ?? 'Agent хувааж чадсангүй.'}
               </span>
-              <button type="button" onClick={() => void retryTask(t.id).then(startAgent)} className="flex items-center gap-1.5 rounded-full bg-neutral-800 px-3 py-1.5 font-medium hover:bg-neutral-700">
+              <button type="button" onClick={() => void retryTask(t.id).then(startAgent)} className="btn btn-sm btn-quiet press">
                 <RotateCcw size={14} /> Дахин оролдох
               </button>
               <button type="button" onClick={() => void dropTask(t.id)} className="flex items-center gap-1 rounded-full px-3 py-1.5 text-neutral-400 hover:bg-neutral-800">
@@ -169,7 +169,7 @@ export function AgentSplits({target, onOpen}: {target: {topic: string} | {folder
               {t.status === 'new' && (
                 <>
                   {byHand(t) && (
-                    <a href={RUN_NOW} target="_blank" rel="noreferrer" className="rounded-full bg-neutral-800 px-3 py-1.5 font-medium hover:bg-neutral-700" data-run-now>
+                    <a href={RUN_NOW} target="_blank" rel="noreferrer" className="btn btn-sm btn-quiet press" data-run-now>
                       Одоо эхлүүлэх
                     </a>
                   )}

@@ -5,8 +5,8 @@ import {createClass, deleteClass, pickClass, renameClass, useClasses, type Class
 import type {AdminData} from './data';
 
 const field = 'w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 outline-none focus:border-blue-500';
-const primary = 'rounded-full bg-blue-500 px-5 py-2.5 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50';
-const secondary = 'rounded-full bg-neutral-800 px-5 py-2.5 text-sm font-semibold hover:bg-neutral-700';
+const primary = 'btn btn-main press';
+const secondary = 'btn btn-quiet press';
 
 /** Only the picked class's students, with their results and exam answers. */
 export function forClass(data: AdminData, id: string): AdminData {
@@ -29,8 +29,6 @@ export function ClassBar({data, picked}: {data: AdminData; picked: string}) {
   const count = (id: string) => data.students.filter((s) => s.profile.class === id).length;
   const loose = data.students.filter((s) => !s.profile.class || !classes.some((c) => c.id === s.profile.class));
 
-  const chip = (active: boolean) =>
-    `flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors sm:min-h-0 ${active ? 'bg-blue-500 text-black' : 'bg-neutral-900 text-neutral-300 hover:bg-neutral-800'}`;
   return (
     <>
       {!classes.length ? (
@@ -46,19 +44,19 @@ export function ClassBar({data, picked}: {data: AdminData; picked: string}) {
           </button>
         </div>
       ) : (
-        <div className="-mx-4 mt-3 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
+        <div className="-mx-gut mt-2 flex gap-2 overflow-x-auto px-gut py-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0">
           {/* The classes to pick from (tabs); «Шинэ анги» beside them is a plain button. */}
           <div role="tablist" aria-label="Анги" className="flex shrink-0 gap-2 sm:flex-wrap">
-            <button role="tab" aria-selected={!picked} onClick={() => pickClass('')} className={chip(!picked)}>
+            <button role="tab" aria-selected={!picked} onClick={() => pickClass('')} className="chip">
               Бүх анги <span className="opacity-80">{data.students.length}</span>
             </button>
             {classes.map((c) => (
-              <button key={c.id} role="tab" aria-selected={picked === c.id} onClick={() => pickClass(c.id)} className={chip(picked === c.id)}>
+              <button key={c.id} role="tab" aria-selected={picked === c.id} onClick={() => pickClass(c.id)} className="chip">
                 <School size={14} /> {c.name} <span className="opacity-80">{count(c.id)}</span>
               </button>
             ))}
           </div>
-          <button onClick={() => setCreating(true)} className={`${chip(false)} border border-dashed border-neutral-700`}>
+          <button onClick={() => setCreating(true)} className="chip border-dashed">
             <Plus size={14} /> Шинэ анги
           </button>
         </div>
@@ -131,7 +129,7 @@ export function ClassHeader({info, members}: {info: ClassInfo; members: string[]
       <h2 className="min-w-0 flex-1 font-semibold">
         {info.name} <span className="font-normal text-neutral-400">· {members.length} сурагч</span>
       </h2>
-      <button onClick={() => setRenaming(true)} className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-neutral-300 hover:bg-neutral-800">
+      <button onClick={() => setRenaming(true)} className="btn btn-sm btn-text press">
         <Pencil size={14} /> Нэр солих
       </button>
       <button onClick={remove} className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-red-400 hover:bg-red-500/10">

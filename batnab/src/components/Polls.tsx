@@ -32,7 +32,7 @@ export function Declined({q, onUndo}: {q: string; onUndo: () => Promise<unknown>
         <span className="block">Хариулахгүй гэж тэмдэглэлээ:</span>
         <span className="block break-words text-neutral-500">«{q}»</span>
       </span>
-      <button type="button" disabled={busy} onClick={() => (setBusy(true), onUndo().finally(() => setBusy(false)))} className="hit shrink-0 rounded-full px-2.5 py-1 text-sm font-semibold text-neutral-200 hover:bg-neutral-800">
+      <button type="button" disabled={busy} onClick={() => (setBusy(true), onUndo().finally(() => setBusy(false)))} className="btn btn-sm btn-text press shrink-0">
         Буцаах
       </button>
     </p>
@@ -61,7 +61,7 @@ export function FoldHead({folded, onFold, q, status, done, children}: {folded: b
 /** «Хариулахгүй» beside the send button. */
 function DeclineButton({onClick, busy}: {onClick: () => void; busy: boolean}) {
   return (
-    <button type="button" onClick={onClick} disabled={busy} className="hit rounded-full px-3 py-1.5 text-sm text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
+    <button type="button" onClick={onClick} disabled={busy} className="btn btn-sm btn-text press">
       Хариулахгүй
     </button>
   );
@@ -116,7 +116,7 @@ function PollCard({poll, uid}: {poll: Poll; uid: string}) {
           <span className="flex items-center gap-1 text-neutral-200">
             <Check size={16} /> Илгээсэн{had!.c.length ? `: ${had!.c.map((i) => poll.options[i]).filter(Boolean).join(', ')}` : ''}
           </span>
-          <button type="button" onClick={() => setEditing(true)} className="hit flex items-center gap-1 rounded-full px-2.5 py-1 text-sm text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
+          <button type="button" onClick={() => setEditing(true)} className="btn btn-sm btn-text press">
             <ChevronDown size={14} /> Өөрчлөх
           </button>
         </div>
@@ -145,7 +145,7 @@ function PollCard({poll, uid}: {poll: Poll; uid: string}) {
               {busy ? 'Илгээж байна…' : had ? 'Шинэчлэх' : 'Илгээх'}
             </button>
             {had ? (
-              <button type="button" onClick={() => (setEditing(false), setPicked(null), setText(null))} className="hit rounded-full px-3 py-1.5 text-sm text-neutral-400 hover:bg-neutral-800">
+              <button type="button" onClick={() => (setEditing(false), setPicked(null), setText(null))} className="btn btn-sm btn-text press">
                 Болих
               </button>
             ) : (
@@ -279,7 +279,7 @@ function IdeasCard({poll, uid}: {poll: Poll; uid: string}) {
         })}
       </ul>
       {list.length > FIRST && (
-        <button type="button" onClick={() => setMore(!more)} aria-expanded={more} className="hit mt-1.5 flex items-center gap-1 rounded-full px-2.5 py-1 text-sm text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
+        <button type="button" onClick={() => setMore(!more)} aria-expanded={more} className="btn btn-sm btn-text press flex w-fit mt-1.5">
           <ChevronDown size={14} className={`transition-transform ${more ? 'rotate-180' : ''}`} /> {more ? 'Цөөнийг харуулах' : `Бүгдийг харах (${list.length})`}
         </button>
       )}

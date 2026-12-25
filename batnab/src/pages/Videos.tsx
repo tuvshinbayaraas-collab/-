@@ -1,10 +1,12 @@
 import {Check, ChevronRight, Folder, PlayCircle} from 'lucide-react';
 import {useRef, useState} from 'react';
+import Empty from '../components/Empty';
 import Loading from '../components/Loading';
 import {InactiveNote, LockedNote} from '../components/Notices';
+import PageHeader from '../components/PageHeader';
 import SolveCard from '../components/SolveCard';
 import VideoEmbed, {canSeek, videoSource} from '../components/VideoEmbed';
-import {Link, navigate, useLocation} from '../lib/router';
+import {Link, useLocation} from '../lib/router';
 import {useSession} from '../lib/session';
 import {forClassOf, useTopics} from '../lib/topics';
 import {answerVideo, markWatched, timeLabel, usePublishedVideoFolders, useVideoAnswers, useVideos, useWatched, videoKey, type Video} from '../lib/videos';
@@ -71,24 +73,15 @@ export default function Videos() {
   return (
     <div className="mx-auto max-w-3xl space-y-5 py-4 sm:py-6" data-videos>
       {/* In a folder or a video only the way back shows: the video comes up first on a phone. */}
-      <header className={at ? 'sr-only' : 'flex items-center gap-3'}>
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-rose-500/15 text-rose-300">
-          <PlayCircle size={24} />
-        </span>
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold">Видео хичээл</h1>
-          <p className="text-sm text-neutral-400">{session.admin ? 'Сурагчид зөвхөн нийтэлсэн хавтсыг харна.' : 'Үзээд доорх бодлогыг нь бодоорой.'}</p>
-        </div>
-      </header>
+      <div className={at ? 'sr-only' : undefined}>
+        <PageHeader title="Видео хичээл" sub={session.admin ? 'Сурагчид зөвхөн нийтэлсэн хавтсыг харна.' : undefined} />
+      </div>
       {!folders ? (
         <Loading small />
       ) : at && !folder ? (
-        <p className="rounded-2xl bg-neutral-900 p-6 text-center text-sm text-neutral-400">
-          Энэ хавтас олдсонгүй.{' '}
-          <button type="button" onClick={() => navigate('/videos')} className="text-blue-400 underline">
-            Буцах
-          </button>
-        </p>
+        <Empty href="/videos" go="Бүх видео">
+          Энэ хавтас олдсонгүй.
+        </Empty>
       ) : folder ? (
         <>
           <nav aria-label="Байршил" className="flex flex-wrap items-center gap-1 text-sm">
@@ -111,9 +104,9 @@ export default function Videos() {
           {folders.length > 0 && (
             <section className="grid grid-cols-1 gap-2 sm:grid-cols-2" aria-label="Хавтсууд">
               {folders.map((f) => (
-                <Link key={f.id} href={to(f.id)} className="flex items-center gap-3 rounded-2xl bg-neutral-900 p-4 hover:bg-neutral-800" data-video-folder={f.id}>
-                  <Folder size={20} className="shrink-0 text-rose-300" />
-                  <span className="line-clamp-2 min-w-0 flex-1 font-semibold [overflow-wrap:anywhere]">{f.name}</span>
+                <Link key={f.id} href={to(f.id)} className="flex flex-wrap items-center gap-3 rounded-2xl bg-neutral-900 p-4 hover:bg-neutral-800" data-video-folder={f.id}>
+                  <Folder size={20} className="shrink-0 text-amber-300" />
+                  <span className="line-clamp-2 row-words font-semibold [overflow-wrap:anywhere]">{f.name}</span>
                   <ChevronRight size={16} className="shrink-0 text-neutral-500" />
                 </Link>
               ))}
@@ -125,9 +118,9 @@ export default function Videos() {
               <ul className="space-y-2">
                 {lessonVideos.map((x) => (
                   <li key={x.key}>
-                    <Link href={`/topics/${x.t.id}`} className="flex items-center gap-3 rounded-2xl bg-neutral-900 p-3 hover:bg-neutral-800">
+                    <Link href={`/topics/${x.t.id}`} className="flex flex-wrap items-center gap-3 rounded-2xl bg-neutral-900 p-3 hover:bg-neutral-800">
                       <Thumb url={x.url} />
-                      <span className="min-w-0 flex-1">
+                      <span className="row-words">
                         <span className="line-clamp-2 font-semibold [overflow-wrap:anywhere]">{x.t.title}</span>
                         <span className="text-sm text-neutral-400">Сэдвийн хичээл дотор</span>
                       </span>
@@ -138,7 +131,7 @@ export default function Videos() {
               </ul>
             </section>
           )}
-          {!folders.length && !lessonVideos.length && <p className="rounded-2xl bg-neutral-900 p-6 text-center text-neutral-400">Одоогоор видео алга.</p>}
+          {!folders.length && !lessonVideos.length && (session.admin ? <Empty href="/admin?tab=video" go="Видео нэмэх">Видео алга.</Empty> : <Empty>Багш видео нэмэхээр энд гарна.</Empty>)}
         </>
       )}
     </div>
@@ -149,9 +142,9 @@ function FolderVideos({fid, vid, uid, watched}: {fid: string; vid: string; uid: 
   const videos = useVideos(fid);
   if (!videos) return <Loading small />;
   const v = vid ? videos.find((x) => x.id === vid) : null;
-  if (vid && !v) return <p className="rounded-2xl bg-neutral-900 p-6 text-center text-sm text-neutral-400">Энэ видео устсан байна.</p>;
+  if (vid && !v) return <Empty href={to(fid)} go="Хавтас руу буцах">Энэ видео устсан байна.</Empty>;
   if (v) return <OneVideo v={v} uid={uid} seen={!!watched[v.id]} />;
-  if (!videos.length) return <p className="rounded-2xl bg-neutral-900 p-6 text-center text-sm text-neutral-400">Энэ хавтсанд видео алга.</p>;
+  if (!videos.length) return <Empty>Энэ хавтсанд видео алга.</Empty>;
   const seen = videos.filter((x) => watched[x.id]).length;
   return (
     <section className="space-y-2" aria-label="Видеонууд">
@@ -163,9 +156,9 @@ function FolderVideos({fid, vid, uid, watched}: {fid: string; vid: string; uid: 
       <ul className="space-y-2">
         {videos.map((x) => (
           <li key={x.id}>
-            <Link href={to(fid, x.id)} className="flex items-center gap-3 rounded-2xl bg-neutral-900 p-3 hover:bg-neutral-800" data-video-item={x.id}>
+            <Link href={to(fid, x.id)} className="flex flex-wrap items-center gap-3 rounded-2xl bg-neutral-900 p-3 hover:bg-neutral-800" data-video-item={x.id}>
               <Thumb url={x.url} />
-              <span className="min-w-0 flex-1">
+              <span className="row-words">
                 <span className="line-clamp-2 font-semibold [overflow-wrap:anywhere]">{x.title}</span>
                 <span className="block text-sm text-neutral-400">{[x.marks.length ? `${x.marks.length} хэсэг` : '', x.problems.length ? `${x.problems.length} бодлого` : ''].filter(Boolean).join(' · ')}</span>
               </span>
@@ -231,7 +224,7 @@ function OneVideo({v, uid, seen}: {v: Video; uid: string | null; seen: boolean})
           }
         }}
         onWatched={uid && !seen ? () => void markWatched(uid, v, true).catch(() => {}) : undefined}
-        className="max-sm:-mx-4 max-sm:[&>button]:ml-4 max-sm:[&>div:first-child]:rounded-none"
+        className="max-sm:-mx-gut max-sm:[&>button]:ml-gut max-sm:[&>div:first-child]:rounded-none"
       />
       {stopped > 0 && !fromStart && now < 0 && (
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-neutral-900 px-3 py-2 text-sm text-neutral-300" data-video-resume>
@@ -256,13 +249,13 @@ function OneVideo({v, uid, seen}: {v: Video; uid: string | null; seen: boolean})
                     type="button"
                     onClick={() => setJump((j) => ({t: m.t, n: (j?.n ?? 0) + 1}))}
                     aria-current={i === playing ? 'true' : undefined}
-                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left ${i === playing ? 'bg-rose-500/15 ring-1 ring-rose-500/40' : 'hover:bg-neutral-800'}`}
+                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left ${i === playing ? 'bg-blue-500/15 ring-1 ring-blue-500/40' : 'hover:bg-neutral-800'}`}
                     data-video-mark={m.t}
                   >
-                    <span className="w-14 shrink-0 font-semibold tabular-nums text-rose-300">{timeLabel(m.t)}</span>
+                    <span className="w-14 shrink-0 font-semibold tabular-nums text-blue-300">{timeLabel(m.t)}</span>
                     <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{m.label}</span>
                     {i === playing && (
-                      <span className="shrink-0 rounded-full bg-rose-500 px-2 py-0.5 text-[11px] font-semibold text-white" data-video-now>
+                      <span className="shrink-0 rounded-full bg-blue-500 px-2 py-0.5 text-[11px] font-semibold text-black" data-video-now>
                         Одоо
                       </span>
                     )}
@@ -270,7 +263,7 @@ function OneVideo({v, uid, seen}: {v: Video; uid: string | null; seen: boolean})
                 </li>
               ) : (
                 <li key={i} className="flex items-center gap-3 px-3 py-1.5">
-                  <span className="w-14 shrink-0 font-semibold tabular-nums text-rose-300">{timeLabel(m.t)}</span>
+                  <span className="w-14 shrink-0 font-semibold tabular-nums text-blue-300">{timeLabel(m.t)}</span>
                   <span className="min-w-0 [overflow-wrap:anywhere]">{m.label}</span>
                 </li>
               ),
@@ -286,7 +279,7 @@ function OneVideo({v, uid, seen}: {v: Video; uid: string | null; seen: boolean})
             onClick={toggle}
             disabled={busy}
             aria-pressed={seen}
-            className={`flex items-center gap-2 rounded-full px-5 py-2 text-sm font-semibold disabled:opacity-60 ${seen ? 'bg-green-500/15 text-green-300 hover:bg-green-500/25' : 'bg-blue-500 text-black hover:bg-blue-400'}`}
+            className={`btn press ${seen ? 'btn-quiet text-green-300' : 'btn-main'}`}
             data-watch
           >
             <Check size={16} /> {seen ? 'Үзсэн' : 'Үзсэн гэж тэмдэглэх'}

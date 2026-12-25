@@ -5,7 +5,6 @@ import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import {GAME, LOAD} from '../games/load';
 import GameShell from '../games/Shell';
 import {dailyGame, gameOf, ubDay} from '../lib/games';
-import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
 import {useSettings} from '../lib/settings';
 
@@ -27,11 +26,7 @@ export default function GamePage({id}: {id: string}) {
   if (session.ready && !allowed) return <InactiveNote blocked={!!session.profile?.disabled} />;
   if (!game)
     return (
-      <CenterNote title="Ийм тоглоом алга">
-        <Link href="/games" className="text-blue-400 hover:underline">
-          Тоглоомууд
-        </Link>
-      </CenterNote>
+      <CenterNote title="Ийм тоглоом алга" href="/games" go="Тоглоом" />
     );
   if (!allowed || !settings) return <Loading />;
   if (!settings.games && !session.admin) return <GamesClosed />;

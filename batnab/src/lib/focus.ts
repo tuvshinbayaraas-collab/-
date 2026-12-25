@@ -2,7 +2,7 @@
 // moment. Pictures above it may still be loading and push it down, so it is brought into view again a few times
 // while they come, until the reader scrolls themselves.
 
-const LIT = ['ring-2', 'ring-sky-400', 'ring-offset-2', 'ring-offset-neutral-950'];
+const LIT = ['ring-2', 'ring-blue-400', 'ring-offset-2', 'ring-offset-neutral-950'];
 
 export function focusOn(el: HTMLElement) {
   let stop = false;

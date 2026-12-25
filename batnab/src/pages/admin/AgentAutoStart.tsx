@@ -46,7 +46,7 @@ export default function AgentAutoStart() {
           placeholder="github_pat_…"
           className="min-w-0 flex-1 rounded-xl bg-neutral-800 px-3 py-2 font-mono text-sm text-neutral-100 placeholder:text-neutral-500"
         />
-        <ReadyButton busy={busy} missing={!key.trim() && 'Түлхүүрээ оруулаарай.'} onClick={() => void save()} className="rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50">
+        <ReadyButton busy={busy} missing={!key.trim() && 'Түлхүүрээ оруулаарай.'} onClick={() => void save()} className="btn btn-main press">
           {busy ? 'Шалгаж байна…' : 'Хадгалаад шалгах'}
         </ReadyButton>
       </div>
@@ -67,13 +67,13 @@ export default function AgentAutoStart() {
             form
           ) : (
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" onClick={() => setChange(true)} className="rounded-full bg-neutral-800 px-4 py-1.5 text-sm font-medium text-neutral-200 hover:bg-neutral-700">
+              <button type="button" onClick={() => setChange(true)} className="btn btn-sm btn-quiet press">
                 Түлхүүрийг солих
               </button>
               <button
                 type="button"
                 onClick={() => confirm('Түлхүүрийг устгах уу? Agent GitHub-ийн хуваарийг хүлээдэг болно, заримдаа хэдэн цаг.') && void removeDispatchKey()}
-                className="rounded-full px-4 py-1.5 text-sm text-neutral-400 hover:bg-neutral-800 hover:text-red-300"
+                className="btn btn-sm btn-text press hover:text-red-300"
               >
                 Устгах
               </button>

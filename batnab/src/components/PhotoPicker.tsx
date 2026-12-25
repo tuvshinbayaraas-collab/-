@@ -2,17 +2,18 @@ import {Camera, ImagePlus, Lock, Minus, Plus, UserRound} from 'lucide-react';
 import {useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent} from 'react';
 import {AVATARS, avatarId, LETTERS, letterId} from '../lib/avatars';
 import {offered, season} from '../lib/ayan';
+import {asidePhoto} from '../lib/ownPhoto';
 import {clampCrop, coverScale, imageFile, loadImage, renderCrop, type Crop} from '../lib/photo';
-import {authError} from '../lib/session';
+import {authError, useSession} from '../lib/session';
 import {useSettings} from '../lib/settings';
 import Avatar from './Avatar';
 import {Why} from './ProfileParts';
 import Sheet from './Sheet';
 
-const primary = 'min-h-11 rounded-full bg-blue-500 py-2.5 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50';
+const primary = 'btn btn-main press';
 // «Хадгалах» with nothing to save yet, or the database not answered yet: quiet, and pressed it says why.
 const quiet = 'min-h-11 rounded-full bg-neutral-800 py-2.5 text-sm font-semibold text-neutral-400';
-const secondary = 'flex min-h-11 items-center justify-center gap-2 rounded-full bg-neutral-800 px-4 py-2.5 text-sm font-semibold hover:bg-neutral-700 disabled:opacity-50';
+const secondary = 'btn btn-quiet press';
 const SAME = 'Зураг солиогүй байна.';
 
 const saveError = (e: unknown) => (/permission/i.test((e as Error)?.message ?? '') ? 'Хадгалж чадсангүй. Эрх хүрэхгүй байна.' : authError(e));
@@ -20,12 +21,13 @@ const saveError = (e: unknown) => (/permission/i.test((e as Error)?.message ?? '
 /**
  * Changing one's picture: a photo (camera or gallery on a phone; choose, drop or paste on a PC) placed in a round frame
  * before it is saved, the first letter of one's name in a colour of one's own, or one of the ready-made pictures (a
- * season's with a lock until its gift is opened, `earned`). While the teacher has photos off, only the letter and the
- * ready-made ones. `wait` (a sentence) while the database hasn't
+ * season's with a lock until its gift is opened, `earned`); the uploaded one a ready-made one took the place of, to put
+ * back. While the teacher has photos off, only the letter and the ready-made ones. `wait` (a sentence) while the database hasn't
  * answered yet: nothing is saved, «Хадгалах» looks quiet, and pressed it says that.
  */
 export default function PhotoPicker({name, photo, frame, earned, wait, onSave, onClose}: {name: string; photo?: string; frame?: string; earned: {open: Set<string>; waiting: Set<string>} | null; wait?: string; onSave: (photo: string | null) => Promise<void>; onClose: () => void}) {
   const allowed = useSettings()?.photos !== false;
+  const aside = asidePhoto(useSession().user?.uid);
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   const [choice, setChoice] = useState<string | null>(photo ?? null);
   const [busy, setBusy] = useState(false);
@@ -148,6 +150,11 @@ export default function PhotoPicker({name, photo, frame, earned, wait, onSave, o
             </button>
           </div>
           {!touch && <p className="mt-2 text-xs text-neutral-500">{dragging ? 'Энд тавина уу' : 'эсвэл зургаа энд чирж оруулах, Ctrl+V-ээр буулгах'}</p>}
+          {aside && aside !== photo && (
+            <button type="button" onClick={() => setChoice(aside)} aria-pressed={choice === aside} className={`${secondary} mt-2 w-full ${choice === aside ? 'ring-2 ring-inset ring-blue-400' : ''}`} data-photo-aside>
+              <Avatar name={name} photo={aside} size={28} /> Өмнөх зургаа тавих
+            </button>
+          )}
           {input(galleryRef)}
           {input(cameraRef, 'user')}
         </div>
@@ -182,7 +189,7 @@ export default function PhotoPicker({name, photo, frame, earned, wait, onSave, o
       {drawn.length > 0 && (
         <>
           <p className="mt-5 text-sm font-medium text-neutral-300">{season.name}</p>
-          <div className="mt-2 flex flex-wrap gap-3" role="group" aria-label={`${season.name}-ийн зураг`}>
+          <div className="mt-2 grid grid-cols-3 justify-items-center gap-3 sm:grid-cols-6 sm:gap-2" role="group" aria-label={`${season.name}-ийн зураг`}>
             {drawn.map(([id, a]) => {
               const on = choice === avatarId(id);
               const shut = !earned?.open.has(a.earn!.badge) && photo !== avatarId(id);

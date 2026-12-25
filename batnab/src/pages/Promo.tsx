@@ -209,7 +209,7 @@ function List({shows, looks, seen, owner, secret, secretToo, onNewPin}: {shows: 
   const marks = useMemo(() => marksOf(shows, seen), [shows, seen]);
   return (
     <div className="mx-auto max-w-5xl space-y-7 pb-4 sm:py-4" data-promo>
-      <div className={`relative isolate flex flex-col justify-between gap-16 overflow-hidden bg-black p-4 text-white max-sm:-mx-4 max-sm:-mt-4 sm:min-h-[26rem] sm:rounded-3xl sm:p-8 ${tops.length > 1 ? 'min-h-[27rem]' : 'min-h-[22rem]'}`}>
+      <div className={`relative isolate flex flex-col justify-between gap-16 overflow-hidden bg-black p-4 text-white max-sm:-mx-gut max-sm:-mt-4 sm:min-h-[26rem] sm:rounded-3xl sm:p-8 ${tops.length > 1 ? 'min-h-[27rem]' : 'min-h-[22rem]'}`}>
         {top ? (
           // Each one looked at stays, so the pictures go one into the other.
           tops
@@ -390,7 +390,7 @@ function Row({id, title, children}: {id: string; title: string; children: ReactN
       <h2 id={id} className="type-section mb-2">
         {title}
       </h2>
-      <ul className="-mx-4 flex snap-x scroll-px-4 gap-3 overflow-x-auto overscroll-x-contain px-4 py-1 [scrollbar-width:none] sm:[scrollbar-width:thin]">{children}</ul>
+      <ul className="-mx-gut flex snap-x scroll-px-gut gap-3 overflow-x-auto overscroll-x-contain px-gut py-1 [scrollbar-width:none] sm:[scrollbar-width:thin]">{children}</ul>
     </section>
   );
 }
@@ -933,7 +933,7 @@ function Player({show, look, at: n, kept, uid, auto, onNext, stage, children}: {
           if (d > 0 && t / d >= 0.9 && !p.done) save(true).catch(() => {});
           else if (Math.abs(t - p.saved) >= 15) save().catch(() => {});
         }}
-        className="max-sm:-mx-4 max-sm:[&>a]:rounded-none max-sm:[&>button]:ml-4 max-sm:[&>div:first-child]:rounded-none"
+        className="max-sm:-mx-gut max-sm:[&>a]:rounded-none max-sm:[&>button]:ml-gut max-sm:[&>div:first-child]:rounded-none"
       />
       <div>
         {children}
