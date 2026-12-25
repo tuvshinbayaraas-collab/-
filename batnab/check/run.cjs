@@ -181,6 +181,8 @@ const AXE = (() => {
 // `local`: what this phone already keeps (localStorage key → text), set at every page load, before the site's code runs.
 // CHECK_SEASON=1: every page as while «Winter Pass» is on (lib/ayan), whatever the day is: it began yesterday.
 const SEASON_FROM = process.env.CHECK_SEASON ? new Date(Date.now() + 8 * 3600e3 - 86_400_000).toISOString().slice(0, 10) : null;
+// (It has begun, by that or by the day itself: «Чарга» and its achievement are out.)
+const BEGUN = !!SEASON_FROM || new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10) >= /id: 'w\d+', name: '[^']+', from: '([\d-]+)'/.exec(fs.readFileSync(path.join(ROOT, 'src/lib/ayan.ts'), 'utf8'))[1];
 async function login(b, user, device, theme, local = {}) {
   const ctx = await b.newContext({...device, colorScheme: theme});
   const page = await ctx.newPage();
@@ -2122,7 +2124,8 @@ async function sledFlow(b, o) {
   const wide = (p) => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   try {
     await owner('PUT', `stats/${A}`, {streak: 1, best: 1, last: day(-1), days: {[day(-1)]: 5}});
-    let p = await enter('chk1', phone, 'dark');
+    // (Out since the season began.)
+    let p = await enter('chk1', phone, 'dark', from(-1));
     await p.goto(`${B}/games`);
     const card = p.locator('[data-sled-card]');
     await card.waitFor({timeout: 15000});
@@ -2888,7 +2891,8 @@ async function gamesFlow(b, o) {
   const was = await seedGames(o);
   const pages = [];
   const login2 = async (look) => {
-    const pg = await login(b, 'chk1', phone, look);
+    // (With «Чарга» out: it is since «Winter Pass» began.)
+    const pg = await login(b, 'chk1', phone, look, {'batnab.ayan.from': new Date(Date.now() + 8 * 3600e3 - DAY).toISOString().slice(0, 10)});
     pages.push(pg);
     return pg;
   };
@@ -3253,7 +3257,7 @@ async function profileFlow(b, o) {
     dark.on('request', (r) => asked.push(r.url()));
     await open(dark);
     const page = await height(dark);
-    note(`profile: 412px dark, plain: page ${plainHeight}px; 9 medals, 11 of 18 badges: page ${page}px`);
+    note(`profile: 412px dark, plain: page ${plainHeight}px; 9 medals, 11 of ${BEGUN ? 18 : 17} badges: page ${page}px`);
     check('flow: profile: the page is 1950px or less at 412px with 9 medals and 11 badges (dark)', page <= 1950, `${page}px`);
     check('flow: profile: the page with no badges or medals yet is no taller than 1900px at 412px (dark)', plainHeight <= 1900, `${plainHeight}px`);
     // The card: the 4 (none picked: the golds, the newest first), then one folded line; nothing listed until it is opened.
@@ -3300,8 +3304,8 @@ async function profileFlow(b, o) {
     const levels = hs.map((h) => h.level);
     const seenHeads = hs.map((h) => `h${h.level} ${h.text}`).join(' | ');
     check(
-      'flow: profile: one h1 (the name), then «Бүх медаль, амжилт», «Амжилтууд 11/18», «Медалиуд 9», «Ахиц», «Бүх амжилт», no heading level skipped',
-      levels[0] === 1 && levels.filter((l) => l === 1).length === 1 && levels.every((l, i) => i === 0 || l - levels[i - 1] <= 1) && hs[0].text === 'Нэг Сурагч' && ['h2 Бүх медаль, амжилт (20)', 'h3 Амжилтууд 11/18', 'h3 Медалиуд 9', 'h2 Ахиц', 'h2 Бүх амжилт 11/18'].every((x) => seenHeads.includes(x)),
+      'flow: profile: one h1 (the name), then «Бүх медаль, амжилт», «Амжилтууд 11/18» (17 before «Чарга» is out), «Медалиуд 9», «Ахиц», «Бүх амжилт», no heading level skipped',
+      levels[0] === 1 && levels.filter((l) => l === 1).length === 1 && levels.every((l, i) => i === 0 || l - levels[i - 1] <= 1) && hs[0].text === 'Нэг Сурагч' && ['h2 Бүх медаль, амжилт (20)', `h3 Амжилтууд 11/${BEGUN ? 18 : 17}`, 'h3 Медалиуд 9', 'h2 Ахиц', `h2 Бүх амжилт 11/${BEGUN ? 18 : 17}`].every((x) => seenHeads.includes(x)),
       seenHeads,
     );
     await more.click({timeout: 3000}).catch(() => {});
@@ -5583,6 +5587,265 @@ async function introFlow(b, o) {
 // The assignments: one line on the home page (never the whole list), a number in the menu, «Даалгавар» (/tasks) with a line
 // each and «Дэлгэрэнгүй» for more (kept). A test done before the weekly reset still counts as done, for the student and the
 // teacher. C++ under «Бусад», on a phone and a computer. And a topic: straight to the problem to do, then on to the next.
+// What «Winter Pass» keeps to itself until it opens, and its opening (components/Opening, src/opening). Before the day: only the
+// time left and closed boxes, and nothing of it named anywhere a student comes; at that very moment the page opens by itself.
+// The film: once for each student, on the home page or the season's own, to be passed over or run to its end, then its menu;
+// the last picture alone with less motion asked for, the menu alone where it can't be drawn. While it is on, a few levels' gifts
+// are a surprise until opened, and the crown's treasures come out only after the last gift. The teacher can look at it beforehand.
+// (`batnab.opening.try`: against the emulators it comes up by itself only with this, so the other flows are left alone.)
+async function openingFlow(b, o) {
+  const A = o.A.localId;
+  const phone = devices['Pixel 7'];
+  const day = (n) => new Date(Date.now() + 8 * 3600e3 + n * DAY).toISOString().slice(0, 10);
+  const from = (n, more) => ({'batnab.ayan.from': day(n), ...more});
+  const opens = {'batnab.opening.try': '1'};
+  const paths = [`stats/${A}`, `users/${A}`, `people/${A}`, 'ayanRoad', 'ayanPal', `usage/${day(0)}/opening`, `usage/${day(0)}/opening-skip`];
+  const was = {};
+  for (const x of paths) was[x] = await owner('GET', x);
+  const pages = [];
+  const enter = async (user, device, theme, local) => {
+    const p = await login(b, user, device, theme, local);
+    pages.push(p);
+    return p;
+  };
+  const SECRETS = /Чарга|Найзтайгаа|хотхон|Тооны карт|Титэм|титмийн|Pine|Snow Hare|Frost|Reindeer|Snowflakes|Taiga|Crystal|Ice Crown|Leopard|Blizzard/;
+  const film = /components\/Opening\.tsx|\/src\/opening\//;
+  // (The file itself: its address is a module of the dev server's.)
+  const music = (r) => /\.mp3$/.test(r.url());
+  const stage = (p) => p.locator('[data-opening]').getAttribute('data-opening', {timeout: 1000}).catch(() => '-');
+  const reach = (p, s, ms = 30000) => until(() => stage(p), (v) => v === s, ms);
+  // (The film draws on the page's own thread here: presses go straight to the button.)
+  const press = (l) => l.dispatchEvent('click');
+  const button = (p, name) => p.locator('[data-opening]').getByRole('button', {name, exact: true});
+  const items = (p, box) => p.locator(`${box} [data-event]`).evaluateAll((all) => all.map((x) => x.dataset.event).join());
+  const wide = (p) => p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  const used = async (x) => (await owner('GET', `usage/${day(0)}/${x}/n`)) ?? 0;
+  const ALL = 'sled,pal,town,cards,crown';
+  try {
+    await owner('PUT', `stats/${A}`, {streak: 1, best: 1, last: day(-1), days: {[day(-1)]: 5}});
+    const counted = [await used('opening'), await used('opening-skip')];
+
+    const before = async () => {
+      const p = await enter('chk1', phone, 'dark', from(3, opens));
+      const asked = [];
+      p.on('request', (r) => film.test(r.url()) && asked.push(r.url()));
+      await p.goto(`${B}/`);
+      const strip = p.locator('[data-ayan="soon"]');
+      const home = await until(() => textOf(strip), (v) => /эхэлнэ/.test(v), 15000);
+      await strip.click();
+      const clock = p.locator('[data-countdown]');
+      await clock.waitFor({timeout: 15000});
+      const left = await clock.getAttribute('aria-label');
+      const main = async () => `${await textOf(p.locator('main'))} ${(await p.locator('main [aria-label]').evaluateAll((all) => all.map((x) => x.getAttribute('aria-label')))).join(' ')}`;
+      const said = await main();
+      const shut = await p.locator('[data-step]').evaluateAll((all) => all.filter((x) => x.dataset.state === 'shut').length);
+      check('flow: opening: before it only the time left and 24 closed boxes, nothing of it named', /3 өдрийн дараа эхэлнэ/.test(home) && !SECRETS.test(home) && /^Нээгдэхэд 2 өдөр \d+ цаг \d+ минут$/.test(left) && shut === 24 && !SECRETS.test(said) && !(await p.locator('[data-quest], [data-numbers], [data-pal], [data-town]').count()), `${home}; ${left}; ${shut}; ${said.match(SECRETS)}`);
+      await p.locator('[data-step="16"]').evaluate((e) => e.click());
+      const box = await until(() => textOf(p.locator('main [aria-live]').first()), (v) => /Level 16/.test(v));
+      await p.locator('[data-riddle]').nth(1).click();
+      const riddle = await until(() => textOf(p.locator('main [aria-live]').last()), (v) => /^Таавар/.test(v));
+      const taps = await smallTaps(p, 'main');
+      check('flow: opening: before it: a box pressed says when it opens, a secret gives a riddle; no tap under 44px', /Level 16 хүрэхэд нээгдэнэ\. Энэ нь том бэлэг\./.test(box) && /^Таавар: /.test(riddle) && !SECRETS.test(box + riddle) && !taps.length && (await wide(p)) === 0, `${box}; ${riddle}; ${taps}`);
+      // Where else a student could come on it: the games, the address itself, the bell, the profile's choices and achievements.
+      await p.goto(`${B}/games`);
+      await p.locator('[data-daily-card]').waitFor({timeout: 15000});
+      const games = await main();
+      await p.goto(`${B}/games/sled`);
+      const sled = await until(main, (v) => /нээгдэнэ/.test(v), 15000);
+      await p.getByRole('button', {name: /^Мэдэгдэл/}).click();
+      const bell = await until(() => textOf(p.getByRole('dialog', {name: 'Мэдэгдэл'})), (v) => v.length > 10);
+      await p.keyboard.press('Escape');
+      await p.goto(`${B}/profile?edit=1`);
+      const sheets = [];
+      for (const what of ['Frame', 'Banner']) {
+        await p.locator(`main [data-tile="${what}"]`).click();
+        await p.getByRole('tab', {name: 'Тусгай'}).click();
+        sheets.push(await until(() => textOf(p.locator('[role=dialog]')), (v) => /Flame|түгжээ|Тусгай/.test(v)));
+        await p.locator('[role=dialog]').getByRole('button', {name: 'Болих'}).click();
+        await p.locator('[role=dialog]').waitFor({state: 'detached', timeout: 5000});
+      }
+      await p.goto(`${B}/profile`);
+      await p.getByText('Бүх амжилт').click();
+      const badges = await until(main, (v) => /First Step/.test(v), 8000);
+      const found = Object.entries({games, sled, bell, sheets: sheets.join(' '), badges: badges.replace(/Frost Bite/g, '')}).flatMap(([k, v]) => (SECRETS.test(v) || /Downhill/.test(v) ? [`${k}: ${v.match(SECRETS) ?? 'Downhill'}`] : []));
+      check('flow: opening: before it nothing of it among the games, in the bell, or in the profile; «Чарга» says only the day', !found.length && new RegExp(`${day(3).slice(5).replace('-', '.')}-нд нээгдэнэ`).test(sled) && !(await p.locator('[data-scene]').count()), `${found.join('; ')}; ${sled.slice(0, 80)}`);
+      check('flow: opening: before it the film and its music are not fetched, nor does it come up', !asked.length && (await stage(p)) === '-', asked.slice(0, 3).join());
+      // One who has begun on «Чарга» already keeps it.
+      await owner('PUT', `stats/${A}/sled`, '2');
+      await p.goto(`${B}/games`);
+      const card = await p.locator('[data-sled-card="1"]').waitFor({timeout: 15000}).then(() => true, () => false);
+      await owner('DELETE', `stats/${A}/sled`);
+      check('flow: opening: one who has begun on «Чарга» already still has it', card);
+      check('flow: opening: before it: no page errors', !p.errs.length, p.errs.join(' | '));
+    };
+
+    // The page left open: at the moment itself the season is there, under its opening; passed over; a place of its menu.
+    const moment = async () => {
+      const p = await enter('chk1', phone, 'light', from(1, opens));
+      await p.addInitScript(() => {
+        const Real = Date;
+        let later = 0;
+        window.__later = (ms) => (later = ms);
+        window.Date = class extends Real {
+          constructor(...a) {
+            super(...(a.length ? a : [Real.now() + later]));
+          }
+          static now() {
+            return Real.now() + later;
+          }
+        };
+      });
+      await p.goto(`${B}/ayan`);
+      const last = await until(() => p.locator('[data-countdown]').getAttribute('aria-label', {timeout: 2000}).catch(() => ''), (v) => /секунд/.test(v), 15000);
+      // (The phone taken up again two seconds before midnight.)
+      await p.evaluate((ms) => window.__later(ms), DAY - ((Date.now() + 8 * 3600e3) % DAY) - 2000);
+      await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      const door = await reach(p, 'gate', 30000);
+      const under = [await p.locator('[data-countdown]').count(), await p.locator('[data-road]').count()].join();
+      check('flow: opening: a page left open turns to the season at that very moment, its opening over it', /^Нээгдэхэд \d+ цаг \d+ минут \d+ секунд$/.test(last) && door === 'gate' && under === '0,1', `${last}; ${door}; ${under}`);
+      const named = [await p.locator('[data-opening]').getAttribute('aria-label'), await textOf(p.locator('[data-opening] h1')), await until(() => p.evaluate(() => document.activeElement?.textContent), (v) => v === 'Нээх', 5000)];
+      await press(button(p, 'Алгасах'));
+      const menu = [await reach(p, 'menu', 5000), await items(p, '[data-opening]')];
+      check('flow: opening: a door to press, and «Алгасах» straight to the menu with its five places', named.join() === 'Winter Pass-ын нээлт,Winter Pass эхэллээ,Нээх' && menu.join() === `menu,${ALL}`, `${named}; ${menu}`);
+      await press(p.locator('[data-opening] [data-event=cards]'));
+      const gone = await reach(p, '-', 10000);
+      const at = await until(() => p.locator('[data-numbers]').evaluate((e) => [location.pathname + location.hash, e.getBoundingClientRect().top < innerHeight && e.getBoundingClientRect().bottom > 0].join()), (v) => v === '/ayan#cards,true', 12000);
+      const row = await items(p, 'nav[aria-label="Winter Pass-ын цэс"]');
+      check("flow: opening: a place of the menu leads to it on the season's page, where the same menu stays", gone === '-' && at === '/ayan#cards,true' && row === ALL, `${gone}; ${at}; ${row}`);
+      const side = await until(() => wide(p), (v) => v === 0, 3000);
+      check('flow: opening: the season’s page after it: nothing sideways', side === 0, `${side}px`);
+      await p.evaluate((d) => sessionStorage.setItem('check.from', d), day(0));
+      await p.goto(`${B}/`);
+      await p.locator('[data-ayan="on"]').waitFor({timeout: 15000});
+      await sleep(1500);
+      check('flow: opening: once for each student', (await stage(p)) === '-');
+      // Again when asked for: Escape to the menu, and out of it.
+      await p.goto(`${B}/ayan`);
+      await p.locator('[data-again]').click({timeout: 15000});
+      const again = [await reach(p, 'gate')];
+      await p.keyboard.press('Escape');
+      again.push(await reach(p, 'menu', 5000));
+      await p.keyboard.press('Escape');
+      again.push(await reach(p, '-', 5000), new URL(p.url()).pathname);
+      check('flow: opening: «Нээлтийг дахин үзэх» shows it again; Escape goes to its menu, then out', again.join() === 'gate,menu,-,/ayan', again.join());
+      check('flow: opening: passed over: no page errors', !p.errs.length, p.errs.join(' | '));
+    };
+
+    // The film itself, from the home page (not from another one): it runs to its menu, and «Эхлэх» leads to the season's page.
+    const whole = async () => {
+      const p = await enter('chk1', {...phone, viewport: {width: 320, height: 640}}, 'dark', from(0, opens));
+      const song = [];
+      p.on('request', (r) => music(r) && song.push(r.url()));
+      await p.goto(`${B}/topics`);
+      await p.locator('main h1').waitFor({timeout: 15000});
+      await sleep(1200);
+      const other = await stage(p);
+      await p.locator('header a[href="/"]').first().click();
+      const door = await reach(p, 'gate');
+      const taps = await smallTaps(p, '[data-opening]');
+      await press(button(p, 'Нээх'));
+      const runs = await reach(p, 'film', 8000);
+      const t0 = Date.now();
+      const end = await reach(p, 'menu', 90000);
+      const took = Date.now() - t0;
+      // (Its places have come out by then.)
+      await sleep(2500);
+      taps.push(...(await smallTaps(p, '[data-opening]')));
+      check('flow: opening: only on the home page and the season’s own; the film runs by itself to the menu, with its music', other === '-' && door === 'gate' && runs === 'film' && end === 'menu' && took > 15000 && song.length === 1 && !taps.length, `${other}; ${door}; ${runs}; ${end}; ${took}ms; ${song.length}; ${taps}`);
+      const fits = await p.locator('[data-opening] [data-event], [data-opening] .op-begin').evaluateAll((all) => all.every((x) => { const r = x.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }));
+      await press(p.locator('.op-begin'));
+      const after = [await reach(p, '-', 10000), new URL(p.url()).pathname, await p.locator('[data-road]').count()].join();
+      check('flow: opening: the menu fits the narrowest phone; «Эхлэх» leads to the season’s page', fits && after === '-,/ayan,1', `${fits}; ${after}`);
+      check('flow: opening: the film: no page errors', !p.errs.length, p.errs.join(' | '));
+    };
+
+    // With less motion asked for: its last picture with the menu at once, no music. Where it can't be drawn: the menu alone.
+    const still = async () => {
+      const [calm, plain] = await Promise.all([
+        enter('chk1', {...phone, reducedMotion: 'reduce'}, 'dark', from(0, opens)),
+        enter('chk1', phone, 'light', from(0, opens)),
+      ]);
+      const song = [];
+      calm.on('request', (r) => music(r) && song.push(r.url()));
+      await plain.addInitScript(() => {
+        const get = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (kind, ...a) {
+          return kind === 'webgl2' ? null : get.call(this, kind, ...a);
+        };
+      });
+      const out = [];
+      for (const p of [calm, plain]) {
+        await p.goto(`${B}/`);
+        out.push([await reach(p, 'menu'), await items(p, '[data-opening]'), await p.locator('[data-opening] canvas').count(), await button(p, 'Дуу').count()].join());
+        await press(p.locator('.op-begin'));
+        out.push([await reach(p, '-', 10000), new URL(p.url()).pathname].join());
+      }
+      check('flow: opening: with less motion its last picture and the menu at once, without music; where it can’t be drawn, the menu alone', out.join(' ') === `menu,${ALL},1,0 -,/ayan menu,${ALL},0,0 -,/ayan` && !song.length, `${out.join(' ')}; ${song.length}`);
+      check('flow: opening: still: no page errors', !calm.errs.length && !plain.errs.length, [...calm.errs, ...plain.errs].join(' | '));
+    };
+    await Promise.all([before(), moment().then(still), whole()]);
+    const now = [await used('opening'), await used('opening-skip')];
+    check('flow: opening: how many saw it and how many passed it over is counted, nameless', now[0] >= counted[0] + 1 && now[1] >= counted[1] + 1, `${counted} → ${now}`);
+
+    // On its way: the fifth level's gift is a surprise until it is opened; the crown's treasures until the last gift is.
+    await owner('PUT', `stats/${A}`, {streak: 1, best: 1, last: day(-6), days: {[day(-6)]: 5}, ayan: {w26: 50, w26g: 15}});
+    const p = await enter('chk1', phone, 'dark', from(-7));
+    await p.goto(`${B}/`);
+    const strip = await until(() => textOf(p.locator('[data-ayan]')), (v) => /оноо/.test(v), 15000);
+    await p.locator('[data-ayan]').click();
+    const panel = p.locator('[data-stage]');
+    await panel.waitFor({timeout: 15000});
+    const next = await textOf(panel);
+    const secret = await p.locator('[data-step]').evaluateAll((all) => all.filter((x) => x.querySelector('[data-secret]')).map((x) => x.dataset.step).join());
+    const named = await p.locator('[data-step="13"]').getAttribute('aria-label');
+    check('flow: opening: three levels’ gifts are a surprise, the next one too: said so, not named', /Level 4\. Гэнэтийн бэлэг хүртэл 8 оноо/.test(strip) && /^Гэнэтийн бэлэг Level 5 хүртэл 8 оноо/.test(next) && !/Snowflakes/.test(next) && secret === '5,13,21' && /гэнэтийн бэлэг/.test(named) && !/Fireworks/.test(named), `${strip}; ${next}; ${secret}; ${named}`);
+    const offers = async (q) => {
+      await q.goto(`${B}/profile?edit=1`);
+      await q.locator('main [data-tile="Картын өнгө"]').click();
+      const v = await until(() => textOf(q.locator('[role=dialog]')), (x) => /Hearts/.test(x));
+      await q.locator('[role=dialog]').getByRole('button', {name: 'Болих'}).click();
+      return /Snowflakes/.test(v);
+    };
+    const offered = [await offers(p)];
+    await owner('PATCH', `stats/${A}/ayan`, {w26: 60});
+    await p.goto(`${B}/ayan?gift=1`);
+    await p.locator('[data-gift-open="5"][data-phase="done"]').waitFor({timeout: 15000});
+    const inside = await textOf(p.locator('[data-gift-open="5"]'));
+    await p.locator('[data-gift-open]').getByRole('button', {name: 'Болсон'}).click();
+    await p.locator('[data-step="5"]').evaluate((e) => e.click());
+    const known = await until(() => textOf(panel), (v) => /Snowflakes/.test(v), 6000);
+    const fewer = await until(() => p.locator('[data-step]').evaluateAll((all) => all.filter((x) => x.querySelector('[data-secret]')).map((x) => x.dataset.step).join()), (v) => v === '13,21', 5000);
+    offered.push(await offers(p));
+    check('flow: opening: opened, a surprise is named everywhere and offered in the profile; not before', /«Snowflakes»/.test(inside) && /«Snowflakes»/.test(known) && fewer === '13,21' && offered.join() === 'false,true', `${inside.slice(0, 80)}; ${known.slice(0, 60)}; ${fewer}; ${offered}`);
+    await owner('PUT', `stats/${A}/ayan`, {w26: 300, w26g: 2 ** 23 - 1});
+    await p.goto(`${B}/ayan`);
+    await p.locator('.ev-row [data-event=crown]').click({timeout: 15000});
+    const crown = [await until(() => textOf(panel), (v) => /Ice Crown/.test(v), 6000), await p.locator('[data-part]').count()];
+    await owner('PUT', `stats/${A}/ayan/w26g`, 2 ** 24 - 1);
+    await sleep(500);
+    await p.locator('.ev-row [data-event=crown]').click();
+    const gems = await until(() => textOf(p.locator('[data-stage="crown"]')), (v) => /эрдэнэ/.test(v), 6000);
+    check('flow: opening: «Титэм»: the last level’s gift, and its treasures only once that is opened', /Level 24/.test(crown[0]) && !/эрдэнэ/.test(crown[0]) && crown[1] === 3 && /5 эрдэнэ/.test(gems), `${crown.join('; ')}; ${gems}`);
+    check('flow: opening: on its way: no page errors', !p.errs.length, p.errs.join(' | '));
+
+    // The teacher's look at it, before the day: nothing noted or counted, whatever is pressed in the menu only closes it.
+    const had = [await used('opening'), await used('opening-skip')].join();
+    const t = await enter('chkt', {viewport: {width: 1280, height: 800}}, 'dark', from(3));
+    await t.goto(`${B}/ayan`);
+    const [parts, tells] = [await until(() => t.locator('[data-part]').count(), (n) => n === 4, 15000), await textOf(t.locator('main'))];
+    await t.locator('[data-film]').click();
+    const tried = [await reach(t, 'gate')];
+    await press(button(t, 'Алгасах'));
+    tried.push(await reach(t, 'menu', 5000), await items(t, '[data-opening]'));
+    await press(t.locator('[data-opening] [data-event=sled]'));
+    tried.push(await reach(t, '-', 5000), new URL(t.url()).pathname, await t.evaluate(() => Object.keys(localStorage).filter((k) => /opening\.w26/.test(k)).length));
+    check('flow: opening: the teacher sees it all beforehand; nothing noted, nothing counted', parts === 4 && /Тэр хүртэл бэлэг, шинэ зүйлс сурагчдад харагдахгүй/.test(tells) && tried.join() === `gate,menu,${ALL},-,/ayan,0` && [await used('opening'), await used('opening-skip')].join() === had && !t.errs.length, `${parts}; ${tried}; ${t.errs}`);
+  } finally {
+    for (const x of pages) await x.context().close().catch(() => {});
+    for (const [x, v] of Object.entries(was)) await (v === null ? owner('DELETE', x) : owner('PUT', x, v));
+  }
+}
+
 // «Winter Pass» (lib/ayan) on other days (`batnab.ayan.from`: against the emulators only): its points from the work done,
 // kept; the home page's strip before, in and after it, nothing outside it; the gifts opened one after the other and noted,
 // put on and taken off again; the road and its parts, the class on it; the number cards; the note after a practice; the profile's locks; the teacher's try-out
@@ -5916,16 +6179,20 @@ async function ayanFlow(b, o) {
     await sleep(800);
     const [soon, broken] = [await textOf(p.locator('[data-ayan]')), await textOf(p.locator('[data-today]'))];
     check('flow: streak: a second day missed within the week ends it', !/Streak|амарсан/.test(broken), broken);
-    // Before it: shown once from the top back to the start; all of it to look at, the first day's quests, nothing counted.
-    await p.locator('[data-ayan="soon"]').click();
+    // (What else is there before it, and its opening: openingFlow.)
+    check('flow: ayan: the week before it the home page says when it begins', /3 өдрийн дараа эхэлнэ/.test(soon) && (await owner('GET', `stats/${A}/ayan`)) === null, soon);
+    await closed(p);
+    // Its first day: the road shown once from its top back to the start; the first day's quests.
+    p = await login(b, 'chk1', phone, 'light', from(0));
+    await p.goto(`${B}/ayan`);
     const scroll = p.locator('[data-road-scroll]');
     await scroll.waitFor({timeout: 15000});
     const top = await scroll.evaluate((e) => e.scrollLeft);
     const start = await until(() => scroll.evaluate((e) => e.scrollLeft), (v) => v < 40, 9000);
     await p.locator('[data-step="16"]').evaluate((e) => e.click());
     const ahead = await until(() => textOf(p.locator('[data-stage]')), (v) => /Ice Breaker/.test(v));
-    const plan = await p.locator('[data-quest="day"], [data-quest="game"]').allInnerTexts();
-    check('flow: ayan: the week before it: when it begins, the road seen once from its top, its gifts and first quests to look at', /3 өдрийн дараа эхэлнэ/.test(soon) && top > 1500 && start < 40 && /Level 16, 190 оноо/.test(ahead) && /Эхний өдрийн quest/.test(await textOf(p.locator('main'))) && plan.length === 3 && (await p.locator('[data-quest]:not([data-quest="sled"]) a').count()) === 0 && (await owner('GET', `stats/${A}/ayan`)) === null, `${soon}; ${top} → ${start}; ${ahead}; ${plan.length}`);
+    const plan = await p.locator('[data-quest="day"], [data-quest="game"]').count();
+    check('flow: ayan: its first day: the road seen once from its top, its gifts to look at, the first quests', top > 1500 && start < 40 && /Level 16 хүртэл \d+ оноо/.test(ahead) && plan === 3, `${top} → ${start}; ${ahead}; ${plan}`);
     await p.goto(`${B}/ayan`);
     await scroll.waitFor({timeout: 15000});
     await sleep(300);
@@ -5941,9 +6208,9 @@ async function ayanFlow(b, o) {
     await p.locator('[data-road-picture="made"]').waitFor({timeout: 15000});
     check('flow: ayan: just over: what was done in it, only what there is of, and its picture', /^Энэ өвөл хийсэн нь 4 өдөр/.test(said2) && !/(^| )0 /.test(said2) && !(await p.locator('[data-quest]').count()), said2);
     await closed(p);
-    // With a friend. Before it begins: one who picked them is picked back with one press; the bell has said so.
+    // With a friend. On its first day: one who picked them is picked back with one press; the bell has said so.
     await owner('PATCH', '', {'users/chkm1': {username: 'chkm1', name: 'Зам Найз', class: 'CA'}, 'people/chkm1': {name: '@chkm1', cls: 'CA'}, [`users/${A}/prefs/notesCleared`]: null, [`stats/${A}`]: {streak: 1, best: 9, last: day(-1), days: days(-1)}, 'ayanPal/w26/CA': {chkm1: {to: A, at: Date.now() - 60000}}});
-    p = await login(b, 'chk1', phone, 'dark', from(3));
+    p = await login(b, 'chk1', phone, 'dark', from(0));
     await p.goto(`${B}/`);
     await p.getByRole('button', {name: /^Мэдэгдэл/}).click();
     const told = p.getByRole('dialog', {name: 'Мэдэгдэл'}).getByText('Зам Найз чамайг Winter Pass-ийн найзаараа сонголоо.');
@@ -5953,7 +6220,7 @@ async function ayanFlow(b, o) {
     const seenAt = await until(() => card2.evaluate((e) => (e.getBoundingClientRect().top >= 0 && e.getBoundingClientRect().bottom <= innerHeight ? 'in sight' : `${e.getBoundingClientRect().top}`)), (v) => v === 'in sight', 5000);
     await card2.getByRole('button', {name: 'Хамт явах'}).click();
     const back2 = await until(() => owner('GET', `ayanPal/w26/CA/${A}`), (v) => v?.to === 'chkm1');
-    const both = await until(() => textOf(card2), (v) => /хамт эхэлнэ/.test(v));
+    const both = await until(() => textOf(card2), (v) => /хоёулаа хийгээрэй/.test(v));
     check('flow: ayan: a classmate picked them: the bell says so and leads to it; picked back with one press', /^Найзтайгаа .*Зам Найз чамайг сонголоо/.test(invited) && seenAt === 'in sight' && back2?.to === 'chkm1' && /Зам Найз/.test(both), `${invited}; ${seenAt}; ${JSON.stringify(back2)}; ${both}`);
     // Another picked from the class: only those who can be seen; and the choice taken back.
     await card2.getByRole('button', {name: 'Найзаа солих'}).click();
@@ -6724,6 +6991,8 @@ async function reminders() {
     chkr5: {line: /^Winter Pass: өнөөдрийн дасгалаа хийвэл дараагийн бэлэг нээгдэнэ: «Pine» frame\.$/},
     chkr6: {stats: {streak: 9, last: day(-9), ayan: {w26: 107, w26g: 511}}, line: /^Winter Pass: дараагийн бэлэг хүртэл 11 оноо\. Өдрийн дасгал 10 оноо\.$/},
     chkr7: {stats: {streak: 5, last: day(0), days: days(0)}, line: null}, // practised today
+    chkr20: {stats: {streak: 1, last: day(-9), ayan: {w26: 50, w26g: 15}}, line: /^Winter Pass: өнөөдрийн дасгалаа хийвэл гэнэтийн бэлэг нээгдэнэ\.$/}, // the next one is a surprise: not named
+    chkr21: {stats: {streak: 1, last: day(-9), ayan: {w26: 143, w26g: 4095}}, line: /^Winter Pass: гэнэтийн бэлэг хүртэл 11 оноо\. Өдрийн дасгал 10 оноо\.$/},
     chkr8: {timeOn: {pX: {all: 60, at: now - 3600e3}}, line: null}, // at a topic today
     chkr9: {line: null}, // signed in today
     chkr10: {user: {prefs: {remindOff: true}}, line: null},
@@ -6777,7 +7046,7 @@ async function reminders() {
     const wrong = Object.entries(who).filter(([u, w]) => (w.line ? lines(u).length !== 1 || !w.line.test(lines(u)[0]) : lines(u).length));
     check('reminder: one line each to those who did not come, the right one; none to the rest', !wrong.length, wrong.map(([u]) => `${u}: ${JSON.stringify(lines(u))}`).join('; '));
     const one = Object.values(log.chkr1 ?? {})[0];
-    check('reminder: it leads where the work is, to every device, not after midnight', one?.href === '/topics/CHKR' && one.ttl === 5 * 3600 && Object.values(log.chkr2 ?? {})[0]?.n === 2 && Object.values(log.chkr2 ?? {})[0]?.href === '/daily' && r.reminded === 10, JSON.stringify([one, r]));
+    check('reminder: it leads where the work is, to every device, not after midnight', one?.href === '/topics/CHKR' && one.ttl === 5 * 3600 && Object.values(log.chkr2 ?? {})[0]?.n === 2 && Object.values(log.chkr2 ?? {})[0]?.href === '/daily' && r.reminded === 12, JSON.stringify([one, r]));
     const state = (await owner('GET', 'pushState')) ?? {};
     check('reminder: counted: once more, or from one again for those who came', state.reminded === '2027-01-05' && state.remind?.chkr13?.n === 4 && state.remind?.chkr15?.n === 1 && state.remind?.chkr5?.n === 1 && state.remind?.chkr14?.n === 6, JSON.stringify(state));
     const again = await remind(db, opts);
@@ -7221,6 +7490,7 @@ async function main() {
         [2, () => tasksFlow(b, o)],
         [2, () => leadFlow(b, o)],
         [2, () => ayanFlow(b, o)],
+        [2, () => openingFlow(b, o)],
         [2, () => sledFlow(b, o)],
         [2, () => parentsFlow(b, o)],
         [2, () => teacherPhoneFlow(b, o)],
@@ -7250,4 +7520,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {flows, leadFlow, smallTaps, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, playFlow, sledFlow, englishFlow, parentsFlow, teacherPhoneFlow, narrowFlow, profileFlow, profileEditFlow, profileMoreFlow, ownColorsFlow, accountFlow, passwordFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, ayanFlow, learnFlow, liveFlow, reminders, rules, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up, mathFlow};
+module.exports = {flows, leadFlow, smallTaps, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, playFlow, sledFlow, englishFlow, parentsFlow, teacherPhoneFlow, narrowFlow, profileFlow, profileEditFlow, profileMoreFlow, ownColorsFlow, accountFlow, passwordFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, ayanFlow, openingFlow, learnFlow, liveFlow, reminders, rules, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up, mathFlow};

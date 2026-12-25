@@ -2,16 +2,18 @@ import {get, ref, serverTimestamp, set, update} from 'firebase/database';
 import {Suspense, useEffect, useMemo, useState} from 'react';
 import {extra} from '../lib/extra';
 import {useAssignments} from '../lib/classroom';
-import {keepPlace, keepPoints, levelOf, phase, placeNow, startsAt, useAyan, useMyPlace} from '../lib/ayan';
+import {keepPlace, keepPoints, levelOf, phase, placeNow, startsAt, useAyan, useMyPlace, useStart} from '../lib/ayan';
 import {useDbConnected} from '../lib/connection';
 import {openKeys} from '../lib/cosmetics';
 import {db} from '../lib/firebase';
+import {useGuideOpen} from '../lib/guide';
 import {setMyWork, useMyWork, type Work} from '../lib/lead';
 import {pubOf} from '../lib/leaderboard';
 import {sigOf} from '../lib/keptLive';
 import {useLive} from '../lib/live';
 import {entryOf, fieldsOf, syncMine, usePerson} from '../lib/people';
 import {flushKept} from '../lib/outbox';
+import {noteOpening, openingDue, setOpeningUp, useOpeningAsked} from '../lib/opening';
 import {useMyResults} from '../lib/results';
 import {isStudent, useSession, type Profile} from '../lib/session';
 import {useLocation} from '../lib/router';
@@ -24,6 +26,7 @@ import {assignmentFor, assignmentState, useTaskHistory} from '../lib/tasks';
 const DAY = 86_400_000;
 // (What was just done, said at the top of the screen: only while the season is on.)
 const AyanMoment = extra(() => import('./AyanMoment'));
+const Opening = extra(() => import('./Opening'));
 
 /**
  * Kept from whatever page a student is on (nothing on screen): how far they are with each of their class's assignments
@@ -32,7 +35,8 @@ const AyanMoment = extra(() => import('./AyanMoment'));
  * the frames and banners those open. And what they sent without a connection and closed the app before it went
  * (lib/outbox): sent once the database is reachable again. From the teacher's pages: the topics' signatures, and that
  * the account is signed in here (lib/signins). And for the teacher's pages: whether this one's record has changed
- * (lib/students), and nothing of the students left here once it isn't a teacher's device.
+ * (lib/students), and nothing of the students left here once it isn't a teacher's device. (What does come on the screen
+ * from here: the season's opening, and what was just done for it.)
  */
 export default function WorkSync() {
   const session = useSession();
@@ -50,6 +54,7 @@ export default function WorkSync() {
   const busy = /^\/(test|live|print)(\/|$)/.test(path);
   // While the season is on, there is snow on the site's mark (components/Logo). (Also on a page left open since before it.)
   useNow(60_000);
+  useStart();
   const winter = phase() === 'on';
   useEffect(() => void document.documentElement.toggleAttribute('data-winter', winter), [winter]);
   const teacher = session.live && session.admin;
@@ -61,17 +66,51 @@ export default function WorkSync() {
   useEffect(() => {
     if (notTeacher) void forgetStudents().catch(() => {});
   }, [notTeacher]);
-  const signature = session.live && session.user && session.profile ? <Signature uid={session.user.uid} profile={session.profile} /> : null;
-  if (!uid) return signature;
+  const always = (
+    <>
+      {session.live && session.user && session.profile && <Signature uid={session.user.uid} profile={session.profile} />}
+      {/* (With the account as this device keeps it: before the database has answered.) */}
+      {isStudent(session) && !session.admin && <SeasonOpens key={session.user!.uid} uid={session.user!.uid} me={session.profile!} path={path} />}
+    </>
+  );
+  if (!uid) return always;
   return (
     <>
-      {signature}
+      {always}
       <Unsent uid={uid} />
       {cls && <Marks uid={uid} cls={cls} />}
       <Mine uid={uid} profile={session.profile!} />
       {late && !busy && <Earned uid={uid} profile={session.profile!} />}
       {late && !busy && phase() && serverNow() >= startsAt && <Points uid={uid} cls={cls} away={!!(session.profile!.prefs?.profileHidden || session.profile!.prefs?.lbOff)} />}
     </>
+  );
+}
+
+/** The season's opening (components/Opening), on the front page or the season's own: when it is due, or asked for (lib/opening). */
+function SeasonOpens({uid, me, path}: {uid: string; me: Profile; path: string}) {
+  const asked = useOpeningAsked();
+  const guide = useGuideOpen();
+  const [on, setOn] = useState(false);
+  const here = path === '/' || path === '/ayan';
+  // (One new to the site reads its guide first.)
+  const due = here && !guide && (asked || openingDue(uid));
+  useEffect(() => {
+    if (due) setOn(true);
+  }, [due]);
+  const up = on && here;
+  useEffect(() => {
+    if (!up) return;
+    setOpeningUp(true);
+    return () => {
+      setOpeningUp(false);
+      setOn(false);
+    };
+  }, [up]);
+  if (!up) return null;
+  return (
+    <Suspense fallback={null}>
+      <Opening me={me} onSeen={() => noteOpening(uid)} onLeave={() => setOpeningUp(false)} onClose={() => setOn(false)} />
+    </Suspense>
   );
 }
 

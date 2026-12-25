@@ -56,7 +56,9 @@ async function lineFor(db, uid, cls, stats, work, now) {
     const next = SEASON.steps.find((s) => points < s.at);
     if (next)
       return [
-        points + ofDay(today) >= next.at ? `${SEASON.name}: өнөөдрийн дасгалаа хийвэл дараагийн бэлэг нээгдэнэ: ${next.name}.` : `${SEASON.name}: дараагийн бэлэг хүртэл ${next.at - points} оноо. Өдрийн дасгал ${ofDay(today)} оноо.`,
+        points + ofDay(today) < next.at
+          ? `${SEASON.name}: ${next.secret ? 'гэнэтийн' : 'дараагийн'} бэлэг хүртэл ${next.at - points} оноо. Өдрийн дасгал ${ofDay(today)} оноо.`
+          : `${SEASON.name}: өнөөдрийн дасгалаа хийвэл ${next.secret ? 'гэнэтийн бэлэг нээгдэнэ' : `дараагийн бэлэг нээгдэнэ: ${next.name}`}.`,
         '/daily',
       ];
   }

@@ -155,13 +155,56 @@ export const waitingKeys = (ayan: Record<string, number>) => {
   const [bits, reached] = [openBits(ayan), reachedOf(ayan[SEASON.id] ?? 0)];
   return GIFTS.filter((_, i) => i < reached && !(bits & (1 << i))).map((s) => s.key);
 };
-/** Whether a special look is on offer: always, or (a season's) while it can be earned or once it is theirs. */
+
+// ---- what isn't said yet ----
+// Before the season has begun, nothing of what is in it. In it, a gift in each part of the road is a surprise until it is
+// opened, and the crown's treasures until the crown is.
+/** (scripts/push.mjs reads this line.) */
+const SURPRISES = [5, 13, 21];
+export const isSurprise = (i: number, open: number) => SURPRISES.includes(i + 1) && !(open & (1 << i));
+/** The next gift, by the name it can be called. */
+export const nextGift = (points: number) => (isSurprise(GIFTS.findIndex((s) => points < s.at), 0) ? 'Гэнэтийн бэлэг' : 'Дараагийн бэлэг');
+/** The last level's gift is opened: the crown, and with it what comes after. */
+export const hasCrown = (open: number) => !!(open & (1 << (LEVELS - 1)));
+/** A part of the road to wear together, without what is still a surprise in it. */
+export const knownSet = (c: number, open: number): Gives => {
+  const {effect, ...rest} = setOf(c);
+  return isSurprise(SURPRISES[c] - 1, open) ? rest : {effect, ...rest};
+};
+/** Whether a special look is shown in the profile's pickers: always; a season's once it is theirs, or while it can be earned and is known. */
 export const offered = (x: {earn?: {badge?: string; season?: true}}, open: Set<string>) => {
   const e = x.earn;
   if (!e?.season) return !!e;
-  const p = phase();
-  return p === 'soon' || p === 'on' || (!!e.badge && open.has(e.badge));
+  if (e.badge && open.has(e.badge)) return true;
+  const i = GIFTS.findIndex((s) => s.key === e.badge);
+  return phase() === 'on' && !SURPRISES.includes(i + 1) && (i < LEVELS || open.has(GIFTS[LEVELS - 1].key));
 };
+/** «Чарга» (pages/Sled) comes out with the season, and stays. */
+export const sledOut = (now = serverNow()) => now >= startsAt;
+/** Drawn again at the very moment the season begins (a page waiting for it). */
+export function useStart() {
+  const [, begun] = useState(false);
+  useEffect(() => {
+    if (startsAt <= serverNow()) return;
+    let t = 0;
+    // (Looked at each minute, and as soon as the page is seen again: a phone left aside stops its timers.)
+    const look = () => {
+      clearTimeout(t);
+      const left = startsAt - serverNow();
+      if (left <= 0) begun(true);
+      else t = window.setTimeout(look, Math.min(left + 50, 60_000));
+    };
+    look();
+    const back = () => {
+      if (document.visibilityState === 'visible') look();
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener('visibilitychange', back);
+    };
+  }, []);
+}
 
 // ---- the quests ----
 export interface Quest {

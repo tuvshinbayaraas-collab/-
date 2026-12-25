@@ -4,12 +4,12 @@ import {season} from '../lib/ayan';
 import {useModal} from '../lib/modal';
 import {Link, navigate} from '../lib/router';
 import {shownName, type Profile} from '../lib/session';
-import {useSettings} from '../lib/settings';
 import {setSoundOn, sfx, soundOn, unlock} from '../lib/sfx';
+import {countUse} from '../lib/usage';
 import music from '../opening/opening.mp3';
 import type {Film} from '../opening/film';
 import Avatar from './Avatar';
-import {CrownArt, EventArt, eventItems} from './EventMenu';
+import {CrownArt, EventArt, useEvents} from './EventMenu';
 import './opening.css';
 
 // The film's moments (opening/film has them; here so that they are known before it is in).
@@ -39,8 +39,8 @@ const tries = (add?: number) => {
   }
 };
 
-/** The film's music: fetched while the student is still at the door. `film`: the moment the film is at. */
-function useMusic(film: () => number) {
+/** The film's music: fetched while the student is still at the door. `film`: the moment the film is at; `none`: there will be no film. */
+function useMusic(film: () => number, none: boolean) {
   const m = useRef<{ctx?: AudioContext; gain?: GainNode; data?: AudioBuffer; node?: AudioBufferSourceNode; from: number; on: boolean}>({from: 0, on: false});
   /** Plays from where the film is (when the music is in, and a tap has let it sound). */
   const play = useCallback(() => {
@@ -57,6 +57,7 @@ function useMusic(film: () => number) {
   useEffect(() => {
     const v = m.current;
     let gone = false;
+    if (none) return;
     void fetch(music)
       .then((r) => r.arrayBuffer())
       .then((b) => new OfflineAudioContext(2, 1, 44100).decodeAudioData(b))
@@ -77,7 +78,7 @@ function useMusic(film: () => number) {
       gain.gain.setTargetAtTime(0, ctx.currentTime, 0.15);
       setTimeout(() => void ctx.close().catch(() => {}), 700);
     };
-  }, [play]);
+  }, [play, none]);
   /** (A phone's sound comes out a little after it is played.) */
   const late = () => Math.min(0.25, m.current.ctx?.outputLatency || 0);
   return useMemo(
@@ -118,12 +119,15 @@ function useMusic(film: () => number) {
  * Winter Pass opens (lib/ayan): a film drawn on the phone itself (src/opening), in which the student's own picture is the
  * light that runs the season's road up to the crown; then the season's menu, its places coming out one by one. It waits
  * at the door for a tap (so that it has its music); «Алгасах» goes to the menu. `onSeen`: begun or passed over, not to be
- * shown again by itself. Without WebGL 2, or with less motion asked for, there is only the last picture and the menu.
+ * shown again by itself (without it, the teacher's try-out: whatever is pressed in the menu only closes it); `onLeave`: it
+ * begins to clear away over the page. Without WebGL 2, or with less motion asked for, there is only the last picture and the menu.
  */
-export default function Opening({me, onSeen, onClose}: {me: Profile | null; onSeen?: () => void; onClose: () => void}) {
+export default function Opening({me, onSeen, onLeave, onClose}: {me: Profile | null; onSeen?: () => void; onLeave?: () => void; onClose: () => void}) {
+  const trial = !onSeen;
   const [stage, setStage] = useState<'wait' | 'gate' | 'film' | 'menu'>('wait');
   const [plain, setPlain] = useState(false);
   const [sound, setSound] = useState(soundOn);
+  const [leaving, setLeaving] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const place = useRef<HTMLDivElement>(null);
   const face = useRef<HTMLSpanElement>(null);
@@ -134,7 +138,11 @@ export default function Opening({me, onSeen, onClose}: {me: Profile | null; onSe
   const eager = useRef(false);
   /** The story's moment, the clock of what goes on by itself, and how far the menu is out (0–1). */
   const at = useRef({stage: 'wait', t: 0, clock: 0, menu: 0, words: 0});
-  const song = useMusic(useCallback(() => at.current.t, []));
+  /** Less motion asked for: only the last picture, so no music either. */
+  const [still] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const song = useMusic(useCallback(() => at.current.t, []), still);
+  /** The film's part of the site couldn't be fetched: it comes again another time. */
+  const missed = useRef(false);
   const to = useCallback((s: 'gate' | 'film' | 'menu') => {
     at.current.stage = s;
     setStage(s);
@@ -145,7 +153,6 @@ export default function Opening({me, onSeen, onClose}: {me: Profile | null; onSe
     const canvas = document.createElement('canvas');
     canvas.className = 'op-canvas';
     el.append(canvas);
-    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     let film: Film | null = null;
     let id = 0;
     let gone = false;
@@ -197,10 +204,13 @@ export default function Opening({me, onSeen, onClose}: {me: Profile | null; onSe
       paint();
     };
     (async () => {
+      const m = await import('../opening/film').catch((e) => {
+        missed.current = true;
+        throw e;
+      });
+      if (gone) return;
       if (tries() > 1) throw new Error('tried');
       tries(1);
-      const m = await import('../opening/film');
-      if (gone) return;
       const made = await m.makeFilm(canvas, {lite: weak()});
       if (gone) return made.end();
       film = made;
@@ -243,15 +253,18 @@ export default function Opening({me, onSeen, onClose}: {me: Profile | null; onSe
       film?.end();
       canvas.remove();
     };
-  }, [to, song]);
+  }, [to, song, still]);
 
   const noted = useRef(onSeen);
   noted.current = onSeen;
   // Seen once it has begun or been passed over; and it got this far, so the graphics hold.
   useEffect(() => {
     if (stage === 'gate' || stage === 'menu') tries(0);
-    if (stage === 'film' || stage === 'menu') noted.current?.();
+    if (stage === 'film' || (stage === 'menu' && !missed.current)) noted.current?.();
     if (stage === 'gate' || stage === 'menu') go.current?.focus({preventScroll: true});
+    if (stage === 'film' && noted.current) countUse('opening');
+    // (The season's page, ready behind it by the time it is wanted.)
+    if (stage === 'gate' || stage === 'menu') void import('../pages/Ayan').catch(() => {});
   }, [stage]);
 
   const open = () => {
@@ -263,6 +276,7 @@ export default function Opening({me, onSeen, onClose}: {me: Profile | null; onSe
   };
   /** To the crown and the name, and the menu with them. */
   const skip = () => {
+    if (onSeen) countUse('opening-skip');
     unlock();
     if (!plain) {
       at.current.t = Math.max(at.current.t, HIT);
@@ -270,11 +284,22 @@ export default function Opening({me, onSeen, onClose}: {me: Profile | null; onSe
     }
     to('menu');
   };
-  useModal(box, () => (stage === 'menu' ? onClose() : skip()));
-  const begin = () => {
-    onClose();
-    navigate('/ayan');
+  /** Goes to `href` (or stays), and clears away once that page's road is up under it. */
+  const leave = (href?: string) => {
+    if (leaving) return;
+    setLeaving(true);
+    const from = performance.now();
+    const clear = () => {
+      if (href?.startsWith('/ayan') && !document.querySelector('[data-road]') && performance.now() - from < 2500) return void setTimeout(clear, 50);
+      onLeave?.();
+      if (!box.current) return;
+      box.current.dataset.gone = '';
+      setTimeout(onClose, still ? 0 : 420);
+    };
+    if (href && !trial) navigate(href);
+    clear();
   };
+  useModal(box, () => (stage === 'menu' ? leave() : skip()));
   const quiet = () => {
     setSoundOn(!sound);
     song.loud(!sound);
@@ -289,15 +314,17 @@ export default function Opening({me, onSeen, onClose}: {me: Profile | null; onSe
         </span>
       )}
       <div className="absolute inset-x-3 top-3 z-10 flex justify-between">
-        <button type="button" onClick={quiet} aria-pressed={sound} aria-label="Дуу" title={sound ? 'Дууг хаах' : 'Дууг нээх'} className="go-corner">
-          {sound ? <Volume2 size={20} /> : <VolumeX size={20} />}
-        </button>
+        {!still && !plain && (
+          <button type="button" onClick={quiet} aria-pressed={sound} aria-label="Дуу" title={sound ? 'Дууг хаах' : 'Дууг нээх'} className="op-corner">
+            {sound ? <Volume2 size={20} /> : <VolumeX size={20} />}
+          </button>
+        )}
         {stage === 'menu' ? (
-          <button type="button" onClick={onClose} aria-label="Хаах" className="go-corner">
+          <button type="button" onClick={() => leave()} aria-label="Хаах" className="op-corner ml-auto">
             <X size={22} />
           </button>
         ) : (
-          <button type="button" onClick={skip} className="op-skip press">
+          <button type="button" onClick={skip} className="op-skip press ml-auto">
             Алгасах
           </button>
         )}
@@ -313,15 +340,14 @@ export default function Opening({me, onSeen, onClose}: {me: Profile | null; onSe
           </p>
         </div>
       )}
-      {stage === 'menu' && <Menu me={me} plain={plain} go={go} onGo={onClose} onBegin={begin} />}
+      {stage === 'menu' && <Menu me={me} plain={plain} trial={trial} go={go} onGo={leave} />}
     </div>
   );
 }
 
 /** The season's places, coming out of the crown one after another, and the way in. */
-function Menu({me, plain, go, onGo, onBegin}: {me: Profile | null; plain: boolean; go: RefObject<HTMLButtonElement | null>; onGo: () => void; onBegin: () => void}) {
-  const games = useSettings()?.games !== false;
-  const items = eventItems(me?.class ?? undefined, games);
+function Menu({me, plain, trial, go, onGo}: {me: Profile | null; plain: boolean; trial: boolean; go: RefObject<HTMLButtonElement | null>; onGo: (href: string) => void}) {
+  const items = useEvents(me, trial);
   const list = useRef<HTMLUListElement>(null);
   // Each comes from where the crown is, with a note of its own.
   useEffect(() => {
@@ -337,14 +363,14 @@ function Menu({me, plain, go, onGo, onBegin}: {me: Profile | null; plain: boolea
       <ul ref={list} className="op-items" data-n={items.length}>
         {items.map((it, i) => (
           <li key={it.id} style={{'--i': i, '--side': (i % 3) - 1} as CSSProperties}>
-            <Link href={it.href} onClick={onGo} className="op-item press" data-event={it.id}>
+            <Link href={it.href} onClick={(e) => (e.preventDefault(), onGo(it.href))} className="op-item press" data-event={it.id}>
               <EventArt id={it.id} me={me} size={78} />
               <span className="op-label">{it.name}</span>
             </Link>
           </li>
         ))}
       </ul>
-      <button ref={go} type="button" onClick={onBegin} className="op-begin btn btn-main press min-h-14 w-full max-w-sm !rounded-[28px] !text-lg">
+      <button ref={go} type="button" onClick={() => onGo('/ayan')} className="op-begin btn btn-main press min-h-14 w-full max-w-sm !rounded-[28px] !text-lg">
         Эхлэх
       </button>
     </div>

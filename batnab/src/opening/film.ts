@@ -135,8 +135,10 @@ export interface Film {
   size(w: number, h: number): void;
   end(): void;
 }
-/** `lite`: fewer trees and flakes, no smoothed edges. Throws when the phone can't draw it. */
-export function makeFilm(canvas: HTMLCanvasElement, {lite = false, numbers = true} = {}): Film {
+/** A moment for the page: what was tapped meanwhile is answered. */
+const rest = (ms = 0) => new Promise<void>((r) => setTimeout(r, ms));
+/** `lite`: fewer trees and flakes, no smoothed edges. Made a piece at a time, so a slow phone still answers a tap. Throws when the phone can't draw it. */
+export async function makeFilm(canvas: HTMLCanvasElement, {lite = false, numbers = true} = {}): Promise<Film> {
   const gl = canvas.getContext('webgl2', {alpha: false, antialias: !lite, depth: true, powerPreference: 'high-performance'});
   if (!gl) throw new Error('webgl2');
   const make = {
@@ -158,17 +160,22 @@ export function makeFilm(canvas: HTMLCanvasElement, {lite = false, numbers = tru
     wash: [S.WASH_V, S.WASH_F],
   } as const;
   const P = Object.fromEntries(Object.entries(make).map(([k, [v, f]]) => [k, program(gl, v, f)])) as Record<keyof typeof make, ReturnType<typeof program>>;
-  Object.values(P).forEach((p) => p.check());
 
   // ---- what stands still ----
+  // (The phone's compiler goes on with the programs beside it, where it can.)
+  await rest();
+  const field = solid(gl, land());
+  await rest();
   const all = woods();
+  await rest();
   const parts = {
-    land: solid(gl, land()),
+    land: field,
     tree: solid(gl, spruce(), lite ? all.slice(0, Math.floor(all.length / 8) * 4) : all),
     ger: solid(gl, ger()),
     crown: solid(gl, crown()),
   };
   const name = title().map((l) => ({...l, draw: solid(gl, l.mesh)}));
+  await rest();
   const own = (data: Float32Array | null, places: [number, number][], each = 0) => attributes(gl, data, places, each);
   const array = (f: () => void) => {
     const v = gl.createVertexArray();
@@ -285,6 +292,14 @@ export function makeFilm(canvas: HTMLCanvasElement, {lite = false, numbers = tru
     pic = picture(gl, digits);
   }
 
+  // The programs, one by one: ready, or waited for.
+  const beside = gl.getExtension('KHR_parallel_shader_compile');
+  for (const p of Object.values(P)) {
+    for (let i = 0; beside && i < 400 && !gl.isContextLost() && !gl.getProgramParameter(p.p, beside.COMPLETION_STATUS_KHR); i++) await rest(16);
+    p.check();
+    await rest();
+  }
+
   // ---- the sky, painted small first: the ice shows it again ----
   const [DW, DH] = lite ? [512, 80] : [1024, 144];
   const dome = gl.createTexture();
@@ -379,7 +394,7 @@ export function makeFilm(canvas: HTMLCanvasElement, {lite = false, numbers = tru
     // The door's light on the snow, and smoke of sparks from the roof.
     if (t < 6) {
       const flick = 0.9 + 0.1 * Math.sin(clock * 11) * Math.sin(clock * 7.3);
-      shine(add(GER, [0, 1, -5.2]), 5.4, [1, 0.5, 0.16], 0.34 * flick);
+      shine(add(GER, [0, 1, -5.2]), 5.4, [1, 0.5, 0.16], 0.34 * flick, 0, 0.9);
       shine(add(GER, [0, 4.8, 0]), 4.4, [1, 0.62, 0.24], 0.5 * flick);
       for (let i = 0; i < 12; i++) {
         const k = (clock * 0.45 + i / 12) % 1;

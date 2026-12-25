@@ -31,16 +31,17 @@ const TESTS = Object.fromEntries(
 );
 
 // The season (src/lib/ayan.ts: id: 'w26', name: '…', from: '…', to: '…'; its steps {at: 10, key: '…', name: '…'}; a day's
-// points, POINTS, and the feasts' days, on which it is twice as many).
+// points, POINTS; the levels whose gift is a surprise, SURPRISES; and the feasts' days, on which it is twice as many).
 const AYAN = readFileSync(new URL('../src/lib/ayan.ts', import.meta.url), 'utf8');
 const [, id, name, from, to] = AYAN.match(/id: '(\w+)', name: '([^']+)', from: '([\d-]+)', to: '([\d-]+)'/);
+const surprises = JSON.parse(AYAN.match(/SURPRISES = (\[[\d, ]+\]);/)[1]);
 const feasts = [...AYAN.matchAll(/\{id: '\w+', name: '([^']+)', over: '[^']+', from: (\d+), to: (\d+)\}/g)].map((m) => ({name: m[1], from: Number(m[2]), to: Number(m[3])}));
 export const SEASON = {
   id,
   name,
   from,
   to,
-  steps: [...AYAN.matchAll(/at: (\d+), key: '\w+', name: '([^']+)'/g)].map((m) => ({at: Number(m[1]), name: m[2]})),
+  steps: [...AYAN.matchAll(/at: (\d+), key: '\w+', name: '([^']+)'/g)].map((m, i) => ({at: Number(m[1]), name: m[2], secret: surprises.includes(i + 1)})),
   day: Number(AYAN.match(/POINTS = \{day: (\d+)/)[1]),
   feasts,
   /** Whether a day's practice counts twice on the season's day `i`. */
@@ -152,8 +153,8 @@ async function notesOf(db, users, now) {
   const perClass = {};
   const classBits = (cls, lead) =>
     (perClass[`${cls}|${lead}`] ??= Promise.all([val(db, `classReminders/${cls}`), val(db, `classNotes/${cls}`), lead ? val(db, `helpQueue/${cls}`) : null]));
-  // Who picked whom for «Найзтайгаа» (src/lib/ayan.ts), from the week before the season to its end.
-  const near = now >= midnight(SEASON.from) - 7 * DAY && now < midnight(SEASON.to) + DAY && (await val(db, 'settings/classGoal')) !== false;
+  // Who picked whom for «Найзтайгаа» (src/lib/ayan.ts), while the season is on.
+  const near = now >= midnight(SEASON.from) && now < midnight(SEASON.to) + DAY && (await val(db, 'settings/classGoal')) !== false;
   const palsOf = {};
   const pals = (cls) => (palsOf[cls] ??= val(db, `ayanPal/${SEASON.id}/${cls}`));
 

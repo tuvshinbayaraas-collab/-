@@ -1,5 +1,9 @@
-import type {ReactNode} from 'react';
+import type {CSSProperties, ReactNode} from 'react';
+import {goToPart} from '../lib/anchor';
+import {season} from '../lib/ayan';
+import {Link} from '../lib/router';
 import {shownName, type Profile} from '../lib/session';
+import {useSettings} from '../lib/settings';
 import Avatar from './Avatar';
 import SledOn, {sledSize} from './SledOn';
 import './opening.css';
@@ -11,13 +15,17 @@ export interface EventItem {
   name: string;
   href: string;
 }
-/** Those a student has (`cls`: the ones done with a class; `games`: the teacher has them open). */
-export const eventItems = (cls: string | undefined, games: boolean): EventItem[] => [
-  ...(games ? [{id: 'sled', name: 'Чарга', href: '/games/sled'} as const] : []),
-  ...(cls ? [{id: 'pal', name: 'Найзтайгаа', href: '/ayan#pal'} as const, {id: 'town', name: 'Мөсөн хотхон', href: '/ayan#town'} as const] : []),
-  {id: 'cards', name: 'Тооны карт', href: '/ayan#cards'},
-  {id: 'crown', name: 'Титэм', href: '/ayan#crown'},
-];
+/** Those a student has, in the order they come out: not «Чарга» while the games are shut, nor what is done with a class for one without a class (or with its goal off). `all`: the teacher's look at it. */
+export function useEvents(me: Profile | null, all?: boolean): EventItem[] {
+  const s = useSettings();
+  const cls = all || (!!me?.class && s?.classGoal !== false);
+  return [
+    ...(all || s?.games !== false ? [{id: 'sled', name: 'Чарга', href: '/games/sled'} as const] : []),
+    ...(cls ? [{id: 'pal', name: 'Найзтайгаа', href: '/ayan#pal'} as const, {id: 'town', name: 'Мөсөн хотхон', href: '/ayan#town'} as const] : []),
+    {id: 'cards', name: 'Тооны карт', href: '/ayan#cards'},
+    {id: 'crown', name: 'Титэм', href: '/ayan#crown'},
+  ];
+}
 
 const svg = (inside: ReactNode) => (
   <svg viewBox="0 0 100 100" className="absolute inset-0 h-full w-full">
@@ -71,17 +79,11 @@ const card = (x: number, turn: number, back: string, text: string) => (
   </g>
 );
 
-/** One place's picture, round, `size` across; `shut`: not known yet. */
-export function EventArt({id, me, size, shut}: {id: EventId; me: Profile | null; size: number; shut?: boolean}) {
+/** One place's picture, round, `size` across. */
+export function EventArt({id, me, size}: {id: EventId; me: Profile | null; size: number}) {
   const face = Math.round(size * 0.34);
   const sled = sledSize(face);
   const name = me ? shownName(me) : 'Сурагч';
-  if (shut)
-    return (
-      <span className="ev-disc ev-shut" style={{width: size, height: size, fontSize: size * 0.42}}>
-        ?
-      </span>
-    );
   return (
     <span className="ev-disc" style={{width: size, height: size, background: SKY[id]}}>
       {id === 'sled' && (
@@ -122,5 +124,39 @@ export function EventArt({id, me, size, shut}: {id: EventId; me: Profile | null;
       {id === 'cards' && svg([card(30, -14, '#4353b8', '7'), card(70, 14, '#0f7f97', '21'), card(50, 0, '#c2557f', '1')].map((c, i) => <g key={i}>{c}</g>))}
       {id === 'crown' && svg(crown)}
     </span>
+  );
+}
+
+/**
+ * The places in a row on the season's page: down to its part of the page, or to a page of its own. (`onCrown`: the road goes
+ * to its end with it.)
+ */
+export function EventRow({items, me, onCrown}: {items: EventItem[]; me: Profile | null; onCrown: () => void}) {
+  return (
+    <nav aria-label={`${season.name}-ын цэс`} className="-mx-gut mt-4 sm:mx-0">
+      <ul className="ev-row" data-events={items.length}>
+        {items.map((it, i) => {
+          const part = it.href.split('#')[1];
+          return (
+            <li key={it.id} style={{'--i': i} as CSSProperties}>
+              <Link
+                href={it.href}
+                onClick={(e) => {
+                  if (!part) return;
+                  e.preventDefault();
+                  if (it.id === 'crown') onCrown();
+                  goToPart(part);
+                }}
+                className="ev-item press"
+                data-event={it.id}
+              >
+                <EventArt id={it.id} me={me} size={56} />
+                <span className="ev-label">{it.name}</span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
   );
 }

@@ -6,6 +6,7 @@ import Loading from '../components/Loading';
 import {InactiveNote, LockedNote} from '../components/Notices';
 import PageHeader from '../components/PageHeader';
 import SledPicture from '../components/SledPicture';
+import {sledOut, useStart} from '../lib/ayan';
 import {dailyGame, GAMES, liveStreak, standing, ubDay, untilMedals, useDailyBoard, useGameBoard, useMyScore, useStreak, useTry, type GameInfo} from '../lib/games';
 import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
@@ -122,6 +123,9 @@ function SledCard() {
   const student = !!session.profile && !session.admin;
   const stats = useStats(student ? session.user?.uid : undefined);
   const n = hillsDone(stats?.sled ?? '');
+  // (Until then only for one who has begun on it already.)
+  useStart();
+  if (!session.admin && !n && !sledOut()) return null;
   return (
     <Link href="/games/sled" className="press card mt-3 block overflow-hidden p-0 hover:bg-neutral-800" data-sled-card={n}>
       <SledPicture me={session.profile ?? null} />

@@ -44,8 +44,6 @@ export interface Note {
 const DAY = 86_400_000;
 /** Older than this, a note isn't listed any more. */
 const KEEP = 30 * DAY;
-/** «Чарга» opened. */
-const SLED_AT = Date.parse('2026-12-25T00:00:00+08:00');
 const PLACES = ['', '🥇', '🥈', '🥉'];
 
 const seenKey = (uid: string) => `batnab.notes.seen.${uid}`;
@@ -106,9 +104,9 @@ function useStudentNotes(uid: string | undefined, classId: string | undefined, o
   const games = settings?.games !== false;
   const duelIds = useMyDuelIds(on && games ? uid : undefined);
   const duels = useDuels(duelIds ? duelIds.filter((x) => x.at > now - 2 * DAY).slice(0, 20).map((x) => x.id) : null);
-  // Who picked them for «Найзтайгаа» (lib/ayan), while the season is near or on.
+  // Who picked them for «Найзтайгаа» (lib/ayan), while the season is on.
   const near = phase(now);
-  const pickers = usePickers(on && settings?.classGoal && (near === 'soon' || near === 'on') ? uid : undefined, classId);
+  const pickers = usePickers(on && settings?.classGoal && near === 'on' ? uid : undefined, classId);
   const roster = useRoster(classId, on && !!(duels?.length || pickers?.length));
   if (!on || !uid) return [];
   if (!assignments || !announcements || !exams || !results || !topics || !progress || !marks || !questions || !history) return null;
@@ -175,8 +173,6 @@ function useStudentNotes(uid: string | undefined, classId: string | undefined, o
     const what = opened(g.keys);
     if (what.length) notes.push({id: `ul:${g.keys.join('+')}`, kind: 'unlock', at: g.at, text: `Шинэ зүйл нээгдлээ: ${what.join(', ')}`, href: '/profile?edit=1'});
   }
-  // A new game (pages/Sled), for a while after it opened.
-  if (games) notes.push({id: 'new:sled', kind: 'season', at: SLED_AT, text: 'Шинэ тоглоом: «Чарга». Функцийн тоог тааруулж гурван тугаар бууна.', href: '/games/sled'});
   // The season begins, and halfway the ice feast (lib/ayan): that morning.
   if (near === 'on')
     for (const [id, n] of [['', startNote], [':ice', iceNote]] as const) notes.push({id: `ay:${season.id}${id}`, kind: 'season', at: n.at, text: n.text, href: '/ayan'});

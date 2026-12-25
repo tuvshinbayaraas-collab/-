@@ -1,6 +1,6 @@
 import {Check, Gift} from 'lucide-react';
 import {useEffect, useRef, useState, type CSSProperties} from 'react';
-import {isDone, nextStep, POINTS, reachedOf, season, starsOf, todayIndex, towardNext, type Ayan} from '../lib/ayan';
+import {isDone, nextGift, nextStep, POINTS, reachedOf, season, starsOf, todayIndex, towardNext, type Ayan} from '../lib/ayan';
 import {Link, useLocation} from '../lib/router';
 import {came} from './Ayan';
 import Stars from './Stars';
@@ -54,7 +54,7 @@ function newsOf(a: Ayan, was: NonNullable<typeof last>, path: string, shown: New
     : a.today.length > 0 && a.today.every(isDone)
       ? 'Өнөөдрийн quest бүгд боллоо.'
       : next
-        ? `Дараагийн бэлэг хүртэл ${next.at - a.points} оноо.`
+        ? `${nextGift(a.points)} хүртэл ${next.at - a.points} оноо.`
         : 'Титэм бүтэн боллоо.';
   return {lines: [...(shown?.lines.filter((l) => !lines.some((x) => x.text === l.text)) ?? []), ...lines], from, before, points: a.points, text, gift};
 }

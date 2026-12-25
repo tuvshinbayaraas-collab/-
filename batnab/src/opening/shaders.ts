@@ -66,7 +66,7 @@ vec3 lit(vec3 base, vec3 N, vec3 p, float roadx){
   l += uAur * vec3(.02, .30, .22) * (N.y * .5 + .5);
   l += uDawn * vec3(1.0, .42, .26) * max(dot(N, vec3(0., .20, .98)), 0.) * .55;
   float d = p.x - roadx;
-  float on = smoothstep(uZ + 3., uZ - 12., p.z) * step(-2., p.z - 4.);
+  float on = smoothstep(uZ + 3., uZ - 12., p.z) * smoothstep(-5., 8., p.z);
   l += vec3(1.5, .72, .20) * on * (exp(-d * d * .16) * .34 + exp(-abs(d) * .20) * .22) * (.35 + .65 * max(dot(N, normalize(vec3(-d, 3., 0.))), 0.));
   vec3 L = uSpark - p; float r = dot(L, L);
   l += vec3(1.5, .82, .32) * uGlow * (.25 + .75 * max(dot(N, normalize(L)), 0.)) * 26. / (22. + r);
@@ -219,9 +219,9 @@ void main(){
   v = q; c = tint; k = how.x; x = how.y;
   gl_Position = uVP * vec4(at.xyz + (r * w.x + u * w.y) * at.w, 1.);
   if (how.x != 1.) {
-    // (As deep as a point nearer to the eye, so the ground doesn't cut it.)
+    // (As deep as a point nearer to the eye, so the ground doesn't cut it; a soft one may say how near, 0–1.)
     vec3 e = uEye - at.xyz; float l = length(e);
-    vec4 n = uVP * vec4(at.xyz + e / l * min(at.w * 1.3, l * .6), 1.);
+    vec4 n = uVP * vec4(at.xyz + e / l * (how.x == 0. && how.y > 0. ? l * how.y : min(at.w * 1.3, l * .6)), 1.);
     gl_Position.z = n.z / n.w * gl_Position.w;
   }
 }`;

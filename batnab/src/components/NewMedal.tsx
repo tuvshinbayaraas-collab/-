@@ -2,6 +2,7 @@ import {useEffect, useState} from 'react';
 import {celebrate} from './Perfect';
 import {medalEnd, medalName, PLACES, type Medal} from '../lib/leaderboard';
 import {kindOf, medalFor, useMedals} from '../lib/medals';
+import {useOpeningAhead} from '../lib/opening';
 import {navigate} from '../lib/router';
 import {serverNow} from '../lib/time';
 import {Art, testTitle} from './MedalBadge';
@@ -35,8 +36,10 @@ export default function NewMedal({uid}: {uid: string}) {
   const medals = useMedals(uid, true);
   const [fresh, setFresh] = useState<Medal[]>([]);
   const sig = medals ? medals.map((m) => m.key).join(',') : null;
+  // (After the season's opening, not over or under it.)
+  const wait = useOpeningAhead(uid);
   useEffect(() => {
-    if (!medals) return;
+    if (!medals || wait) return;
     const seen = new Set(seenBy(uid));
     const now = serverNow();
     const unseen = medals.filter((m) => !seen.has(m.key));
@@ -48,8 +51,8 @@ export default function NewMedal({uid}: {uid: string}) {
     return () => clearTimeout(t);
     // `sig` stands for the medals (a new list each time it is read).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [uid, sig]);
-  if (!fresh.length) return null;
+  }, [uid, sig, wait]);
+  if (!fresh.length || wait) return null;
   const close = () => {
     note(uid, fresh.map((m) => m.key));
     setFresh([]);

@@ -107,6 +107,23 @@ function EffectArt({id}: {id: string}) {
   );
 }
 
+/** What isn't known yet: a round of ice, `size` across. */
+export const Secret = ({size, className = ''}: {size: number; className?: string}) => (
+  <svg viewBox="0 0 100 100" width={size} height={size} className={`shrink-0 overflow-hidden rounded-full ${className}`} aria-hidden data-secret>
+    <path d="M0 0H100V100H0Z" fill="#3a68c4" />
+    <path d="M0 0H62L30 44L0 30Z" fill="#7fb4f2" />
+    <path d="M62 0H100V38L72 30Z" fill="#5a8fe0" />
+    <path d="M30 44L62 0L72 30L56 62Z" fill="#4c7fd6" />
+    <path d="M100 38V100H70L56 62L72 30Z" fill="#2c51a8" />
+    <path d="M0 30L30 44L22 100H0Z" fill="#4a7bd2" />
+    <path d="M22 100L30 44L56 62L70 100Z" fill="#3560bb" />
+    <path d="M62 0L30 44L56 62L72 30ZM30 44L0 30M30 44L22 100M56 62L70 100M72 30L100 38" fill="none" stroke="#e6f4ff" strokeWidth="1.2" opacity=".5" />
+    <text x="50" y="69" textAnchor="middle" fontSize="54" fontWeight="800" fill="#ffffff">
+      ?
+    </text>
+  </svg>
+);
+
 /** What a level gives, as a round picture `size` across: a frame round the student's own picture, a banner's view, … */
 export function RewardMini({gives: g, me, size}: {gives: Gives; me?: Profile | null; size: number}) {
   const name = me ? shownName(me) : 'Б';
