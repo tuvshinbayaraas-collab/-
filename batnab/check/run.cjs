@@ -5811,6 +5811,31 @@ async function ayanFlow(b, o) {
     const after = await until(() => road.getAttribute('data-points', {timeout: 2000}).catch(() => null), (v) => v === '135', 15000);
     check('flow: ayan: homework taken down later: the points stay', after === '135', String(after));
     await closed(p);
+    // Left open on the evening before the season: it is on as soon as the page is looked at again (no wait for the minute's tick).
+    {
+      const q = await login(b, 'chk1', phone, 'dark', from(1));
+      await q.addInitScript(() => {
+        const Real = Date;
+        let later = 0;
+        window.__later = (ms) => (later = ms);
+        window.Date = class extends Real {
+          constructor(...a) {
+            super(...(a.length ? a : [Real.now() + later]));
+          }
+          static now() {
+            return Real.now() + later;
+          }
+        };
+      });
+      await q.goto(`${B}/`);
+      const state = () => q.evaluate(() => `${document.querySelector('[data-ayan]')?.getAttribute('data-ayan')} ${document.documentElement.hasAttribute('data-winter')}`);
+      const eve = await until(state, (v) => v === 'soon false', 15000);
+      await q.evaluate((ms) => window.__later(ms), DAY - ((Date.now() + 8 * 3600e3) % DAY) + 8 * 3600e3);
+      await q.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+      const morning = await until(state, (v) => v === 'on true', 3000);
+      check('flow: ayan: a page left open the evening before: the season is on as soon as it is looked at again', eve === 'soon false' && morning === 'on true', `${eve}; ${morning}`);
+      await closed(q);
+    }
     // What was just done is said at once, wherever on the site: a quest, then (kept back over a live quiz) a star that brings a level.
     {
       const kept1 = Object.fromEntries(await Promise.all([`stats/${A}`, `englishDays/${A}`, `topicProgress/${A}`, `gameTries/${A}`].map(async (x) => [x, await owner('GET', x)])));
