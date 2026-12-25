@@ -11,14 +11,23 @@ onValue(ref(db, '.info/serverTimeOffset'), (s) => {
 
 export const serverNow = () => Date.now() + offset;
 
-/** Server time, refreshed every `ms` milliseconds (0: not refreshed). */
+/** Server time, refreshed every `ms` milliseconds and as soon as the page is looked at again (0: not refreshed). */
 export function useNow(ms = 1000) {
   const [now, setNow] = useState(serverNow);
   useEffect(() => {
     if (!ms) return;
-    setNow(serverNow());
-    const t = setInterval(() => setNow(serverNow()), ms);
-    return () => clearInterval(t);
+    const tick = () => setNow(serverNow());
+    tick();
+    const t = setInterval(tick, ms);
+    // (A phone stops the timers of a page left behind: opened again the next morning, it would say yesterday's for up to `ms` more.)
+    const back = () => {
+      if (document.visibilityState === 'visible') tick();
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener('visibilitychange', back);
+    };
   }, [ms]);
   return now;
 }

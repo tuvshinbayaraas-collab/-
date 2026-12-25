@@ -48,7 +48,8 @@ export default function WorkSync() {
     return () => clearTimeout(t);
   }, []);
   const busy = /^\/(test|live|print)(\/|$)/.test(path);
-  // While the season is on, there is snow on the site's mark (components/Logo).
+  // While the season is on, there is snow on the site's mark (components/Logo). (Also on a page left open since before it.)
+  useNow(60_000);
   const winter = phase() === 'on';
   useEffect(() => void document.documentElement.toggleAttribute('data-winter', winter), [winter]);
   const teacher = session.live && session.admin;
