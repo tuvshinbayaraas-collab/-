@@ -1,6 +1,7 @@
 import {ChevronRight, Snowflake} from 'lucide-react';
 import {lazy, Suspense, useState, type CSSProperties, type ReactNode} from 'react';
 import {dayPoints, daysTo, endsAt, feastNow, isDone, LEVELS, nextStep, openGifts, phase, POINTS, reachedOf, season, startsAt, todayIndex, towardNext, useAyan, type Ayan} from '../lib/ayan';
+import {extra} from '../lib/extra';
 import {useRoster} from '../lib/lead';
 import {Link} from '../lib/router';
 import {useSession, type Profile} from '../lib/session';
@@ -8,9 +9,9 @@ import {useNow} from '../lib/time';
 
 const GiftOpen = lazy(() => import('./GiftOpen'));
 // (The pictures come after the words: the home page doesn't wait for them, nor bring them when there is no season.)
-const Art = lazy(() => import('./AyanArt'));
-const NewNumbers = lazy(() => import('./Numbers').then((m) => ({default: m.NewNumbers})));
-const PalNote = lazy(() => import('./Pal').then((m) => ({default: m.PalNote})));
+const Art = extra(() => import('./AyanArt'));
+const NewNumbers = extra(() => import('./Numbers').then((m) => ({default: m.NewNumbers})));
+const PalNote = extra(() => import('./Pal').then((m) => ({default: m.PalNote})));
 
 /** "12.28" of "2026-12-28". */
 export const dotted = (day: string) => day.slice(5).replace('-', '.');

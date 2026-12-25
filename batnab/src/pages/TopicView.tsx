@@ -1,5 +1,5 @@
 import {ArrowDown, ArrowLeft, BookOpen, ChevronDown, ListChecks, NotebookPen, Pencil, RotateCcw} from 'lucide-react';
-import {lazy, Suspense, useEffect, useRef, useState, type MouseEvent} from 'react';
+import {Suspense, useEffect, useRef, useState, type MouseEvent} from 'react';
 import {flushSync} from 'react-dom';
 import {loadKatex} from '../components/katexLoad';
 import {AyanNote} from '../components/Ayan';
@@ -8,6 +8,7 @@ import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import {isPerfect, PerfectTitle, ResultCard} from '../components/Perfect';
 import {ProblemView, Rich, TopicPicture} from '../components/TopicParts';
 import type {TopicTalk} from '../components/FloatBuddy';
+import {extra} from '../lib/extra';
 import {buddyFor, usePrefs} from '../lib/prefs';
 import VideoEmbed from '../components/VideoEmbed';
 import {addMistakes, useMistakes} from '../lib/mistakes';
@@ -28,7 +29,7 @@ import {useAllUsers} from '../lib/students';
 void loadKatex();
 
 // Бодоо comes after the page is on screen (its code and what it reads are not needed to read or solve a problem).
-const TopicBuddy = lazy(() => import('../components/FloatBuddy').then((m) => ({default: m.TopicBuddy})));
+const TopicBuddy = extra(() => import('../components/FloatBuddy').then((m) => ({default: m.TopicBuddy})));
 
 /** How a problem went in one time at the topic. */
 type State = 'right' | 'wrong' | 'wait' | 'free' | 'todo';

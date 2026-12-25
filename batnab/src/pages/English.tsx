@@ -2,6 +2,7 @@ import {Archive, ArchiveRestore, ArrowLeft, BarChart3, Check, ChevronRight, Clip
 import {lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode} from 'react';
 import Empty from '../components/Empty';
 import Loading from '../components/Loading';
+import TopThree from '../components/TopThree';
 import {WordMedalArt} from '../components/MedalBadge';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import PageHeader from '../components/PageHeader';
@@ -801,26 +802,27 @@ function Board({uid, admin, mine, days}: {uid: string; admin: boolean; mine: Wor
       .finally(() => setBusy(null));
   };
   const remove = (e: BoardEntry) => confirm(`${e.name}-г энэ улирлын самбараас хасах уу? Улирал дуустал дахин гарахгүй.`) && act(e.uid, () => takeOff(e.uid, season));
+  const drop = (e: BoardEntry, className: string) =>
+    admin && (
+      <button type="button" disabled={busy === e.uid} onClick={() => remove(e)} aria-label={`${e.name}-г самбараас хасах`} className={`hit shrink-0 rounded-lg p-1.5 text-neutral-500 hover:bg-neutral-800 hover:text-red-400 ${className}`} data-board-remove>
+        <Trash2 size={15} />
+      </button>
+    );
+  const under = (e: BoardEntry) => `${view === 'all' && e.cls && className(e.cls) ? `${className(e.cls)} · ` : ''}нийт ${e.w} үг сурсан`;
   const row = (e: BoardEntry, i: number) => (
     <li key={e.uid} className={`flex flex-wrap items-center gap-3 px-4 py-2.5 ${e.uid === uid ? 'bg-blue-500/10' : ''}`} data-board-row={e.uid}>
-      <span className={`w-7 shrink-0 text-center font-bold tabular-nums ${i === 0 ? 'text-amber-300' : i < 3 ? 'text-neutral-200' : 'text-neutral-500'}`}>{i < 3 ? ['🥇', '🥈', '🥉'][i] : i + 1}</span>
+      <span className="w-7 shrink-0 text-center font-bold tabular-nums text-neutral-500">{i + 1}</span>
       <span className="row-words">
         <span className="block [overflow-wrap:anywhere]">
           {e.name}
           {e.uid === uid && <span className="ml-1.5 rounded-full bg-blue-500/20 px-1.5 py-px text-[10px] font-semibold text-blue-200">Чи</span>}
         </span>
-        <span className="block text-xs text-neutral-500">
-          {view === 'all' && e.cls && className(e.cls) ? `${className(e.cls)} · ` : ''}нийт {e.w} үг сурсан
-        </span>
+        <span className="block text-xs text-neutral-500">{under(e)}</span>
       </span>
       <span className="shrink-0 text-right">
         <b className="tabular-nums">{e.s}</b> <span className="text-xs text-neutral-400">үг</span>
       </span>
-      {admin && (
-        <button type="button" disabled={busy === e.uid} onClick={() => remove(e)} aria-label={`${e.name}-г самбараас хасах`} className="-mr-1 shrink-0 rounded-lg p-1.5 text-neutral-500 hover:bg-neutral-800 hover:text-red-400" data-board-remove>
-          <Trash2 size={15} />
-        </button>
-      )}
+      {drop(e, '-mr-1')}
     </li>
   );
   return (
@@ -929,17 +931,20 @@ function Board({uid, admin, mine, days}: {uid: string; admin: boolean; mine: Wor
           </p>
         ) : (
           <>
-            <ol className="mt-2 divide-y divide-neutral-800">
-              {shown.map(row)}
-              {!more && at >= shown.length && (
-                <>
-                  <li className="px-4 py-1 text-center text-neutral-600" aria-hidden>
-                    ⋯
-                  </li>
-                  {row(list[at], at)}
-                </>
-              )}
-            </ol>
+            <TopThree top={shown.map((e) => ({uid: e.uid, name: e.name, s: e.s, sub: under(e)}))} me={uid} unit="үг" aside={admin ? (i) => drop(shown[i], '') : undefined} />
+            {shown.length > 3 && (
+              <ol className="mt-1 divide-y divide-neutral-800 border-t border-neutral-800" start={4}>
+                {shown.slice(3).map((e, i) => row(e, i + 3))}
+                {!more && at >= shown.length && (
+                  <>
+                    <li className="px-4 py-1 text-center text-neutral-600" aria-hidden>
+                      ⋯
+                    </li>
+                    {row(list[at], at)}
+                  </>
+                )}
+              </ol>
+            )}
             {list.length > shown.length && (
               <button type="button" onClick={() => setMore(true)} className="w-full border-t border-neutral-800 py-2.5 text-sm text-neutral-400 hover:text-neutral-200">
                 Бүгдийг харах ({list.length})

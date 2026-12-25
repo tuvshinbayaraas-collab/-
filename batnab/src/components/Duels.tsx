@@ -9,6 +9,7 @@ import {Link, navigate} from '../lib/router';
 import {useSession} from '../lib/session';
 import {useNow} from '../lib/time';
 import {until} from '../lib/week';
+import Face from './Face';
 import GameIcon from './GameIcon';
 import Sheet from './Sheet';
 
@@ -45,6 +46,8 @@ export default function DuelSection() {
   const roster = useRoster(session.profile?.class, student);
   const now = useNow(30_000);
   const [picking, setPicking] = useState(false);
+  // (The finished ones' pictures only once the fold is open.)
+  const [past, setPast] = useState(false);
   const inviteList = useListMotion<HTMLUListElement>();
   const rowList = useListMotion<HTMLUListElement>();
   if (!student || !uid) return null;
@@ -92,14 +95,14 @@ export default function DuelSection() {
         ))}
       </ul>
       {over.length > 0 && (
-        <details className="group mt-2 border-t border-neutral-800" data-duel-last>
+        <details className="group mt-2 border-t border-neutral-800" onToggle={(e) => setPast(e.currentTarget.open)} data-duel-last>
           <summary className="hit flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 text-sm font-medium text-neutral-200 [&::-webkit-details-marker]:hidden">
             Сүүлийн дүн ({over.length})
             <ChevronDown size={18} aria-hidden className="shrink-0 text-neutral-400 transition-transform group-open:rotate-180" />
           </summary>
           <ul className="divide-y divide-neutral-800 border-t border-neutral-800">
             {over.map(({d, st}) => (
-              <Row key={d.id} d={d} me={uid} st={st} rival={name(rivalOf(d, uid))} note={outcomeWord(st)} tone={TONE[st.outcome!]} />
+              <Row key={d.id} d={d} me={uid} st={st} rival={name(rivalOf(d, uid))} note={outcomeWord(st)} tone={TONE[st.outcome!]} face={past} />
             ))}
           </ul>
         </details>
@@ -115,11 +118,11 @@ function Invite({d, from, now, main}: {d: Duel; from: string | null; now: number
   const [busy, setBusy] = useState(false);
   return (
     <li className="row flex-wrap gap-x-2.5 gap-y-0.5 py-1.5" data-duel-invite={d.id}>
-      <GameIcon game={game.id} size={20} className="shrink-0 text-blue-300" />
+      <Face uid={d.a} name={from} size={40} />
       <span className="min-w-[6rem] flex-1">
         <span className="block font-semibold leading-snug break-words">{from ?? <Pulse className="h-4 w-16" />} урилаа</span>
         <span className="block text-xs text-neutral-400">
-          {game.title} · {until(d.at + DUEL_OPEN, now)}
+          <span className="inline-block">{game.title} ·</span> <span className="inline-block">{until(d.at + DUEL_OPEN, now)}</span>
         </span>
       </span>
       <span className="ml-auto flex flex-wrap items-center justify-end gap-1">
@@ -150,15 +153,16 @@ function Invite({d, from, now, main}: {d: Duel; from: string | null; now: number
  * One duel as a row (44px high at least). A classmate's name wraps by words, and by letters if one word is longer than the
  * row (never cut short with «…»); with big text the score and the note go under it.
  */
-function Row({d, me, st, rival, note, hot, tone}: {d: Duel; me: string; st: DuelState; rival: string | null; note: string; hot?: boolean; tone?: string}) {
+function Row({d, me, st, rival, note, hot, tone, face = true}: {d: Duel; me: string; st: DuelState; rival: string | null; note: string; hot?: boolean; tone?: string; face?: boolean}) {
   const game = gameOf(d.g)!;
   const theirs = !!d.p[rivalOf(d, me)];
   return (
     <li>
       <Link href={`/games/duel/${d.id}`} className="flex min-h-11 flex-wrap items-center gap-x-2.5 gap-y-0.5 py-1.5 hover:bg-neutral-800/60" data-duel-row={d.id} title={game.title}>
-        <GameIcon game={game.id} size={18} className="shrink-0 text-blue-300" />
+        {face && <Face uid={rivalOf(d, me)} name={rival} size={32} />}
         <span className="min-w-0 flex-1 basis-16 break-words">
           {rival ?? <Pulse className="h-4 w-20" />}
+          <GameIcon game={game.id} size={16} className="ml-1.5 inline-block align-[-0.2em] text-neutral-400" />
           <span className="sr-only"> · {game.title}</span>
         </span>
         {(st.played || theirs) && st.outcome !== 'off' && (

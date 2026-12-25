@@ -1,5 +1,6 @@
-import {Check, Crown, Play, Timer, Trophy, Users, X, Zap} from 'lucide-react';
+import {Check, ChevronDown, Crown, Play, Timer, Trophy, Users, X, Zap} from 'lucide-react';
 import {useEffect, useRef, useState, type FormEvent} from 'react';
+import Face, {MEDAL} from '../components/Face';
 import PageHeader from '../components/PageHeader';
 import ReadyButton from '../components/ReadyButton';
 import {loadKatex} from '../components/katexLoad';
@@ -352,8 +353,8 @@ function Board({quiz}: {quiz: LiveQuiz}) {
           <ul className="mt-5 flex flex-wrap justify-center gap-2">
             {!quiz.teams &&
               players.map((p) => (
-                <li key={p.uid} className="animate-[pop-in_.35s_var(--ease-out)] rounded-full bg-neutral-800 px-3 py-1.5 font-medium">
-                  {p.name}
+                <li key={p.uid} className="flex animate-[pop-in_.35s_var(--ease-out)] items-center gap-2 rounded-full bg-neutral-800 py-1.5 pl-1.5 pr-4 text-left font-medium">
+                  <Face uid={p.uid} name={p.name} size={44} /> {p.name}
                 </li>
               ))}
           </ul>
@@ -368,8 +369,8 @@ function Board({quiz}: {quiz: LiveQuiz}) {
                     </p>
                     <ul className="mt-2 flex flex-wrap gap-1.5">
                       {members.map((p) => (
-                        <li key={p.uid} className="animate-[pop-in_.35s_var(--ease-out)] rounded-full bg-neutral-800 px-2.5 py-1 text-sm">
-                          {p.name}
+                        <li key={p.uid} className="flex animate-[pop-in_.35s_var(--ease-out)] items-center gap-1.5 rounded-full bg-neutral-800 py-1 pl-1 pr-3 text-sm">
+                          <Face uid={p.uid} name={p.name} size={32} /> {p.name}
                         </li>
                       ))}
                     </ul>
@@ -444,15 +445,19 @@ function Board({quiz}: {quiz: LiveQuiz}) {
             </div>
           )}
           <Podium ranked={ranked} />
-          <ol className="mx-auto max-w-md divide-y divide-neutral-800 rounded-2xl bg-neutral-800/40">
-            {ranked.map((r, i) => (
-              <li key={r.uid} className="flex items-center gap-3 px-4 py-2">
-                <span className="w-6 text-right font-semibold tabular-nums text-neutral-400">{r.place}.</span>
-                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{r.name}</span>
-                <span className="font-semibold tabular-nums">{r.score}</span>
-              </li>
-            ))}
-          </ol>
+          {/* (After the podium's three: up to the tenth, which the class sees on the wall; the others a tap away, for the teacher.) */}
+          <div className="mx-auto max-w-md empty:hidden">
+            {ranked.length > 3 && <Rest list={ranked.slice(3, 10)} />}
+            {ranked.length > 10 && (
+              <details className="group mt-2">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center gap-1 text-sm text-neutral-400 [&::-webkit-details-marker]:hidden">
+                  Бусад {ranked.length - 10} сурагч
+                  <ChevronDown size={16} className="transition-transform group-open:rotate-180" />
+                </summary>
+                <Rest list={ranked.slice(10)} />
+              </details>
+            )}
+          </div>
           <div className="flex flex-wrap justify-center gap-2">
             <button onClick={() => run(closeLive)} disabled={busy} className="btn btn-main press">
               Тэмцээнийг хаах
@@ -534,8 +539,9 @@ function Top({ranked}: {ranked: ReturnType<typeof ranking>}) {
   return (
     <ol className="min-w-64 flex-1 space-y-1.5">
       {ranked.map((r) => (
-        <li key={r.uid} className="flex items-center gap-3 rounded-xl bg-neutral-800/60 px-3 py-2">
+        <li key={r.uid} className="flex items-center gap-3 rounded-xl bg-neutral-800/60 px-3 py-1.5">
           <span className="w-6 text-right font-bold tabular-nums">{r.place}</span>
+          <Face uid={r.uid} name={r.name} size={32} />
           <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{r.name}</span>
           {r.last > 0 && <span className="text-sm font-semibold text-green-300">+{r.last}</span>}
           <span className="w-16 text-right font-bold tabular-nums">{r.score}</span>
@@ -545,25 +551,42 @@ function Top({ranked}: {ranked: ReturnType<typeof ranking>}) {
   );
 }
 
+/** The end's places under the podium. */
+function Rest({list}: {list: ReturnType<typeof ranking>}) {
+  return (
+    <ol className="divide-y divide-neutral-800 rounded-2xl bg-neutral-800/40" data-live-rest>
+      {list.map((r) => (
+        <li key={r.uid} className="flex items-center gap-3 px-4 py-2">
+          <span className="min-w-6 shrink-0 text-right font-semibold tabular-nums text-neutral-400">{r.place}</span>
+          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{r.name}</span>
+          <span className="font-semibold tabular-nums">{r.score}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function Podium({ranked}: {ranked: ReturnType<typeof ranking>}) {
   const [first, second, third] = ranked;
   // The same score shares a place (the step shows it), the first one in order stands highest.
-  const step = (r: (typeof ranked)[number] | undefined, h: string, tone: string) =>
+  const step = (r: (typeof ranked)[number] | undefined, h: string, background: string, size: number) =>
     r ? (
       <div className="flex w-28 flex-col items-center sm:w-36">
-        {r.place === 1 && <Crown size={32} className="mb-1 text-amber-300" />}
-        <p className="max-w-full text-center font-bold [overflow-wrap:anywhere]">{r.name}</p>
+        <Face uid={r.uid} name={r.name} size={size} won={r.place === 1} />
+        <p className="mt-3 max-w-full text-center font-bold [overflow-wrap:anywhere]">{r.name}</p>
         <p className="text-sm tabular-nums text-neutral-400">{r.score}</p>
-        <div className={`mt-2 flex w-full items-start justify-center rounded-t-xl pt-2 text-3xl font-extrabold text-black ${tone} ${h}`}>{r.place}</div>
+        <div className={`mt-2 flex w-full items-start justify-center rounded-t-xl pt-2 text-3xl font-extrabold text-black ${h}`} style={{background}}>
+          {r.place}
+        </div>
       </div>
     ) : (
       <div className="w-28 sm:w-36" />
     );
   return (
     <div className="flex items-end justify-center gap-2 sm:gap-4">
-      {step(second, 'h-24', 'bg-slate-300')}
-      {step(first, 'h-36', 'bg-amber-400')}
-      {step(third, 'h-16', 'bg-orange-400')}
+      {step(second, 'h-24', MEDAL[1], 64)}
+      {step(first, 'h-36', MEDAL[0], 88)}
+      {step(third, 'h-16', MEDAL[2], 64)}
     </div>
   );
 }
@@ -662,8 +685,8 @@ function Player({uid, name, classId}: {uid: string; name: string; classId?: stri
   return (
     <div className="mx-auto max-w-xl space-y-4 py-2">
       <header className="flex items-center gap-2">
-        <Zap size={20} className="text-blue-300" />
-        <h1 className="mr-auto min-w-0 truncate font-bold">{quiz.title}</h1>
+        <Zap size={20} className="shrink-0 text-blue-300" />
+        <h1 className="mr-auto min-w-0 font-bold leading-snug [overflow-wrap:anywhere]">{quiz.title}</h1>
         {quiz.state !== 'lobby' && quiz.state !== 'done' && (
           <span className="shrink-0 rounded-full bg-neutral-800 px-2.5 py-0.5 text-sm tabular-nums">
             {quiz.cur + 1}/{quiz.pids.length}
@@ -678,8 +701,9 @@ function Player({uid, name, classId}: {uid: string; name: string; classId?: stri
       </header>
 
       {quiz.state === 'lobby' && (
-        <div className="rounded-3xl bg-neutral-900 p-8 text-center">
-          <p className="text-2xl font-bold">Нэгдлээ!</p>
+        <div className="flex flex-col items-center rounded-3xl bg-neutral-900 p-8 text-center">
+          <Face uid={uid} name={name} size={88} />
+          <p className="mt-4 text-2xl font-bold">Нэгдлээ!</p>
           {quiz.teams &&
             (team ? (
               <p className="mt-3 flex items-center justify-center gap-2 text-lg">
@@ -756,7 +780,7 @@ function Player({uid, name, classId}: {uid: string; name: string; classId?: stri
           <p className="text-2xl font-bold">Тэмцээн дууслаа!</p>
           {place > 0 && (
             <p className="text-lg">
-              Та <b>{place}-р</b> байр, <b>{mine?.score ?? 0}</b> оноо
+              Чи <b>{place}-р</b> байр, <b>{mine?.score ?? 0}</b> оноо
             </p>
           )}
           {teamLine}

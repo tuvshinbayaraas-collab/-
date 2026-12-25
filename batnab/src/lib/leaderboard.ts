@@ -8,13 +8,13 @@
 // pub/{uid}/photo carries the photo (or ready-made picture) of students on the leaderboard, so the podium can show it;
 // pub/{uid}/frame the frame around it (lib/frames).
 import {get, onValue, ref, serverTimestamp, update} from 'firebase/database';
-import {useEffect, useState} from 'react';
+import {useEffect, useReducer, useState} from 'react';
 import {TESTS} from '../tests';
 import {isDrawn} from './avatars';
 import {auth, db} from './firebase';
-import {useSignIns} from './live';
+import {onSignInChange, useSignIns} from './live';
 import {percent, type Grade} from './keys';
-import type {Profile} from './session';
+import {useSession, type Profile} from './session';
 import {photosAllowed} from './settings';
 import {SEASON, seasonLabel, seasonOf} from './englishBoard';
 import {serverNow} from './time';
@@ -163,25 +163,42 @@ export function useWeekBoard(enabled = true) {
   return board?.week === week ? board.byTest : null;
 }
 
-/** The pictures of the students shown, each with its frame (missing while loading; nulls when there is none). */
+// The pictures read on this visit: a photo is the heaviest thing a list of classmates brings, so where one is needed again
+// it is there at once, and isn't read again for ten minutes.
+interface Pic {
+  photo: string | null;
+  frame: string | null;
+}
+const read = new Map<string, {at: number; pic: Pic}>();
+const FRESH = 10 * 60_000;
+onSignInChange(() => read.clear());
+
+/** The pictures of the students shown, each with its frame (missing while loading; nulls when there is none). One's own is one's profile's. */
 export function usePics(uids: string[]) {
-  const [pics, setPics] = useState<Record<string, {photo: string | null; frame: string | null}>>({});
-  const sig = uids.join(',');
+  const {user, profile} = useSession();
+  const own = profile ? user?.uid : undefined;
+  const sig = uids.filter((uid) => uid !== own).join(',');
   const signIns = useSignIns();
+  const [, draw] = useReducer((n: number) => n + 1, 0);
   useEffect(() => {
     const str = (v: unknown) => (typeof v === 'string' ? v : null);
     const stops = sig
       .split(',')
-      .filter(Boolean)
-      .map((uid) =>
-        onValue(
-          ref(db, `pub/${uid}`),
-          (s) => setPics((p) => ({...p, [uid]: {photo: str(s.val()?.photo), frame: str(s.val()?.frame)}})),
-          () => setPics((p) => ({...p, [uid]: {photo: null, frame: null}})),
-        ),
-      );
+      .filter((uid) => uid && Date.now() - (read.get(uid)?.at ?? 0) > FRESH)
+      .map((uid) => {
+        const got = (v: {photo?: unknown; frame?: unknown} | null) => {
+          read.set(uid, {at: Date.now(), pic: {photo: str(v?.photo), frame: str(v?.frame)}});
+          draw();
+        };
+        return onValue(ref(db, `pub/${uid}`), (s) => got(s.val()), () => got(null));
+      });
     return () => stops.forEach((f) => f());
   }, [sig, signIns]);
+  const pics: Record<string, Pic> = {};
+  for (const uid of uids) {
+    const pic = uid === own ? {photo: profile?.photo ?? null, frame: profile?.frame ?? null} : read.get(uid)?.pic;
+    if (pic) pics[uid] = pic;
+  }
   return pics;
 }
 

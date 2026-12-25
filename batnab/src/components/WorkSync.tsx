@@ -1,5 +1,6 @@
 import {get, ref, serverTimestamp, set, update} from 'firebase/database';
-import {lazy, Suspense, useEffect, useMemo, useState} from 'react';
+import {Suspense, useEffect, useMemo, useState} from 'react';
+import {extra} from '../lib/extra';
 import {useAssignments} from '../lib/classroom';
 import {keepPlace, keepPoints, levelOf, phase, placeNow, startsAt, useAyan, useMyPlace} from '../lib/ayan';
 import {useDbConnected} from '../lib/connection';
@@ -22,7 +23,7 @@ import {assignmentFor, assignmentState, useTaskHistory} from '../lib/tasks';
 
 const DAY = 86_400_000;
 // (What was just done, said at the top of the screen: only while the season is on.)
-const AyanMoment = lazy(() => import('./AyanMoment').catch(() => ({default: () => <></>})));
+const AyanMoment = extra(() => import('./AyanMoment'));
 
 /**
  * Kept from whatever page a student is on (nothing on screen): how far they are with each of their class's assignments
