@@ -1,6 +1,6 @@
 // Site settings the teacher controls (settings/…, readable by everyone).
 import {onValue, ref, set} from 'firebase/database';
-import {useSyncExternalStore} from 'react';
+import {useState, useSyncExternalStore} from 'react';
 import {db} from './firebase';
 
 export interface Settings {
@@ -29,6 +29,24 @@ export interface Settings {
 
 const DEFAULTS: Settings = {trial: '1A', retakes: true, leaderboard: true, photos: true, shuffleChoices: true, studentPolls: true, leadRemind: true, leadNotes: true, leadReports: true, leadHelp: true, games: true, classGoal: true};
 
+// The settings as last read here: what a page may show before the database answers (never for what may be written).
+const KEPT = 'batnab.settings';
+function keep(s: Settings) {
+  try {
+    localStorage.setItem(KEPT, JSON.stringify(s));
+  } catch {
+    // A private window: the page waits for them.
+  }
+}
+function lastHere(): Partial<Settings> | null {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEPT) ?? 'null') as Partial<Settings> | null;
+    return v && typeof v === 'object' ? v : null;
+  } catch {
+    return null;
+  }
+}
+
 let current: Settings | null = null;
 const listeners = new Set<() => void>();
 let started = false;
@@ -54,6 +72,7 @@ function start() {
         games: v.games !== false,
         classGoal: v.classGoal !== false,
       };
+      keep(current);
       listeners.forEach((l) => l());
     },
     () => {
@@ -76,6 +95,16 @@ export const classGoalOn = () => current?.classGoal !== false;
 
 /** Null while loading. */
 export const useSettings = () => useSyncExternalStore(subscribe, () => current);
+
+/**
+ * Whether the games are open to students (null: not known yet). On a slow line, open the last time it was asked here is
+ * open, until the database says otherwise: the games come up at once.
+ */
+export function useGamesOpen(): boolean | null {
+  const s = useSettings();
+  const [last] = useState(() => lastHere()?.games === true || null);
+  return s ? s.games : last;
+}
 
 /** The settings once they are in (the defaults if they haven't come within `ms`, say offline). */
 export function settingsReady(ms = 4000): Promise<Settings> {

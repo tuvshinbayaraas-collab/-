@@ -222,7 +222,7 @@ function PalSheet({uid, cls, roster, asked, pal, onPick, onClose}: {uid: string;
       ) : (
         <>
           {all.length > 8 && (
-            <label className="mb-2 flex items-center gap-2 rounded-xl bg-neutral-800/70 px-3">
+            <label className="mb-2 flex items-center gap-2 rounded-xl bg-neutral-800/70 px-3 ring-1 ring-transparent focus-within:ring-blue-500">
               <Search size={16} className="shrink-0 text-neutral-500" aria-hidden />
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Нэрээр хайх" aria-label="Нэрээр хайх" className="h-11 min-w-0 flex-1 bg-transparent outline-none" />
             </label>

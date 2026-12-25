@@ -1,5 +1,6 @@
 import {BookMarked, ChevronDown, CircleHelp, Download, GraduationCap, ListChecks, LogIn, LogOut, Moon, Settings, Sun, UserRound} from 'lucide-react';
-import {Fragment, lazy, Suspense, useState, type ReactNode} from 'react';
+import {Fragment, Suspense, useState, type ReactNode} from 'react';
+import {extra} from '../lib/extra';
 import {useOffline} from '../lib/connection';
 import {Link, useLocation} from '../lib/router';
 import {logOut, shownName, useSession} from '../lib/session';
@@ -13,8 +14,8 @@ import {useGuideRole} from './Guide';
 import Logo from './Logo';
 
 // The bell and its list come in their own file, after the page (it reads a fair bit to know what's new).
-const Bell = lazy(() => import('./Bell'));
-const TaskCount = lazy(() => import('./TaskCount'));
+const Bell = extra(() => import('./Bell'));
+const TaskCount = extra(() => import('./TaskCount'));
 
 const navItem = 'whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium transition-colors';
 const look = (on: boolean) => `${navItem} ${on ? 'bg-blue-500/15 text-blue-200' : 'text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100'}`;

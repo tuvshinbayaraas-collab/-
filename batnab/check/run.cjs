@@ -2377,6 +2377,19 @@ async function playFlow(b, o) {
     const all = await until(() => textOf(p.locator('[data-game-board]')), (v) => /Болд/.test(v), 5000);
     check('flow: play: a game\'s board: the class first, everyone\'s when asked for', before === 0 && whole().length === 1 && /Болд.*520/.test(all) && /Медаль авахад 411 оноо хэрэгтэй/.test(all), JSON.stringify({before, after: whole(), all: all.slice(0, 200)}));
 
+    // The first three with their pictures: read once, whichever list they are in.
+    const pictures = () => sent.filter((x) => x.a === 'q' && /^\/?pub\//.test(x.p)).length;
+    const three = await p.locator('[data-top-three] li').count();
+    const link = await p.locator('[data-top-three] a').first().getAttribute('href');
+    await sleep(500);
+    const once = pictures();
+    await p.getByRole('tab', {name: 'Миний анги'}).click();
+    await sleep(500);
+    await p.getByRole('tab', {name: 'Бүгд'}).click();
+    await p.locator('[data-top-three]', {hasText: 'Болд'}).waitFor({timeout: 5000}).catch(() => {});
+    await sleep(500);
+    check('flow: play: the first three of a board side by side with their pictures, each leading to their profile, read once', three === 3 && /^\/u\/\w+$/.test(link) && once > 0 && pictures() === once, JSON.stringify({three, link, once, again: pictures()}));
+
     // Practice, without a clock.
     const writes = () => sent.filter((x) => x.a !== 'q' && !/^\/?usage\//.test(x.p) && /gameScores|gameTries|gameDaily|games/.test(`${x.p} ${x.keys}`));
     const answer = (t) => {
@@ -3057,9 +3070,9 @@ async function gamesFlow(b, o) {
     await names.keyboard.press('Escape');
     const named = await until(() => textOf(names.locator('[data-duel-invite=chkd1]')), (v) => /Дорж урилаа/.test(v), 15000);
     check('flow: games: class list late: «Invite» pressed with nobody chosen says «Ангийн жагсаалт ачаалж байна.»', loading === 'Ангийн жагсаалт ачаалж байна.', loading);
-    check('flow: games: class list late: an invitation shows with a pulse for the name, never «Ангийн сурагч», then «Дорж урилаа»', shown && namePulses === 1 && !standIn && !/Ангийн сурагч|Дорж/.test(inviteEarly) && /Дорж урилаа/.test(named), `${shown}; pulses ${namePulses}; stand-in ${standIn}; ${inviteEarly} → ${named}`);
+    check('flow: games: class list late: an invitation shows with a pulse for the name and one for the picture, never «Ангийн сурагч», then «Дорж урилаа»', shown && namePulses === 2 && !standIn && !/Ангийн сурагч|Дорж/.test(inviteEarly) && /Дорж урилаа/.test(named), `${shown}; pulses ${namePulses}; stand-in ${standIn}; ${inviteEarly} → ${named}`);
 
-    // The database 5s late: the heading shows at once from the saved session (not a loading page until the settings come).
+    // The database 5s late: the heading and the games show at once from what this device kept (they were open the last time).
     const slow = await login2('dark');
     await slow.routeWebSocket(/127\.0\.0\.1:9000/, async (ws) => {
       await sleep(5000);
@@ -3070,7 +3083,7 @@ async function gamesFlow(b, o) {
     await slow.goto(`${B}/games`);
     const slowFrame = await slow.locator('main h1').waitFor({timeout: 4000}).then(() => Date.now() - t1, () => null);
     const slowTiles = slowFrame === null ? -1 : await slow.locator('[data-game-tile]:visible').count();
-    check('flow: games: a student opening /games again sees the heading before the database answers (and no game before the settings)', slowFrame !== null && slowTiles === 0, `${slowFrame}ms; ${slowTiles} games on screen`);
+    check('flow: games: a student opening /games again sees the heading and the games before the database answers', slowFrame !== null && slowTiles > 0, `${slowFrame}ms; ${slowTiles} games on screen`);
 
     // The games switched off: a student never sees the games and then the closed note (the settings come last, 3s late).
     await owner('PUT', 'settings/games', false);
@@ -3085,6 +3098,12 @@ async function gamesFlow(b, o) {
     await off.goto(`${B}/games`);
     const closed = await off.getByText('Тоглоом түр хаалттай').first().waitFor({timeout: 12000}).then(() => true, () => false);
     check('flow: games: with the games off a student never sees a game on the way to «Тоглоом түр хаалттай»', closed && !(await off.evaluate(() => window.__flash)) && (await off.locator('[data-game-tile]').count()) === 0, `closed ${closed}; flash ${await off.evaluate(() => window.__flash)}`);
+    // Switched off since this device last saw them open: closed as soon as the database says so.
+    await off.evaluate(() => localStorage.setItem('batnab.settings', JSON.stringify({games: true})));
+    await off.goto(`${B}/games`);
+    const before = await off.locator('[data-game-tile]:visible').first().waitFor({timeout: 2500}).then(() => true, () => false);
+    const after = await off.getByText('Тоглоом түр хаалттай').first().waitFor({timeout: 12000}).then(() => true, () => false);
+    check('flow: games: switched off since they were last seen here, they close as soon as the database says so', before && after && (await off.locator('[data-game-tile]').count()) === 0, `${before}; ${after}`);
   } finally {
     await owner('PUT', 'settings/games', true);
     for (const pg of pages) await pg.context().close().catch(() => {});
@@ -5194,9 +5213,110 @@ async function keptFlow(b, o) {
     const said = [await as(a, 'GET', 'topicSigs'), await as(null, 'GET', 'topicSigs'), await as(a, 'PUT', 'topicSigs/KP1', 'abc'), await as(T, 'PUT', 'topicSigs/KP1', 'x y'), await as(T, 'PUT', 'topicSigs/none', 'abc')];
     check('rules: topics\' signatures: students read, the teacher writes, only of topics there are', said.join() === '200,401,401,401,401', said.join());
     check('flow: kept: no page errors', !s.errs.length && !t.errs.length, [...s.errs, ...t.errs].join(' | '));
+    // The database keeps silent: the games come up all the same, as they were last known here. Without internet a page not
+    // seen here says so, and comes by itself once it is back.
+    {
+      const w = await login(b, 'chk1', devices['Pixel 7'], 'dark');
+      pages.push(w);
+      let quiet = false;
+      await w.routeWebSocket(/127\.0\.0\.1:9000/, (ws) => {
+        const server = ws.connectToServer();
+        ws.onMessage((m) => server.send(m));
+        server.onMessage((m) => void (quiet || ws.send(m)));
+      });
+      await w.goto(`${B}/games`);
+      await w.locator('[data-games]').waitFor();
+      quiet = true;
+      await w.goto(`${B}/games`);
+      const up = await until(() => w.locator('[data-games]').isVisible(), 5000);
+      await w.goto(`${B}/games/sprint`);
+      const one = await until(() => w.getByRole('heading', {name: 'Хурдан тооцоо'}).first().isVisible(), 5000);
+      check('flow: kept: the database silent, the games and a game still come up', up && one, `${up}; ${one}`);
+      quiet = false;
+      // (Its code neither kept from an earlier look: what goes through a route isn't.)
+      await w.route(/\/src\/pages\/Books/, (r) => r.continue());
+      await w.goto(`${B}/settings`);
+      await w.locator('main h1').first().waitFor();
+      await w.context().setOffline(true);
+      await w.evaluate(() => (history.pushState(null, '', '/books'), dispatchEvent(new PopStateEvent('popstate'))));
+      const gone = await until(async () => /Интернэт алга Холбогдоход хуудас өөрөө гарч ирнэ/.test(await textOf(w.locator('main'))), 8000);
+      await w.context().setOffline(false);
+      const back = await until(async () => (await textOf(w.locator('main h1').first())) === 'Ном', 15000);
+      check('flow: kept: without internet a page not seen here says so, and comes by itself once it is back', gone && back, `${gone}; ${back}; ${await textOf(w.locator('main'))}`.slice(0, 200));
+      // The small parts (the bell, a count, a new medal) not to be had: the page stands without them, and they come by themselves.
+      let cut = true;
+      await w.route(/\/src\/components\/(Bell|TaskCount|NewMedal|WorkSync)\.tsx/, (r) => (cut ? r.abort() : r.continue()));
+      await w.goto(`${B}/topics`);
+      const stands = await until(async () => (await textOf(w.locator('main h1').first())) === 'Сэдвүүд', 15000);
+      await sleep(1000);
+      const bell = w.locator('header button[aria-label^="Мэдэгдэл"]');
+      const without = (await textOf(w.locator('main h1').first())) === 'Сэдвүүд' && !(await bell.count());
+      cut = false;
+      const came = await until(async () => (await bell.count()) > 0, 15000);
+      check('flow: kept: the bell or a count not to be had: the page stands without it, and it comes by itself', stands && without && came, `${stands}; ${without}; ${came}`);
+    }
   } finally {
     for (const p of pages) await p.context().close().catch(() => {});
     for (const id of [...ids, 'KP9new']) await owner('DELETE', `topics/${id}`);
+  }
+}
+
+// «Live тэмцээн» from its opening to its end: the teacher opens it, two join (their pictures in their frames on the teacher's
+// screen), both answer two problems (one too few points for a tie), the podium with the first ones in their frames on both
+// sides; the pictures of those in it are read once.
+async function liveFlow(b, o) {
+  const [A, C] = [o.A.localId, o.C.localId];
+  const pages = [];
+  const [picA, picC, frameA, frameC, photoA] = await Promise.all([`pub/${A}`, `pub/${C}`, `users/${A}/frame`, `users/${C}/frame`, `users/${A}/photo`].map((x) => owner('GET', x)));
+  const frames = (p) => p.locator('main [data-frame]').evaluateAll((l) => l.map((x) => x.dataset.frame).join());
+  try {
+    await owner('PATCH', '', {[`users/${A}/photo`]: 'avatar:fox', [`users/${A}/frame`]: 'snow', [`pub/${A}`]: {photo: 'avatar:fox', frame: 'snow'}, [`users/${C}/frame`]: 'mint', [`pub/${C}`]: {frame: 'mint'}});
+    const t = await login(b, 'chkt', {viewport: {width: 1280, height: 900}}, 'dark');
+    pages.push(t);
+    const sent = [];
+    await watchSocket(t, sent);
+    await t.goto(`${B}/live?topic=CHK`);
+    // (Its third problem off: two are enough.)
+    await t.getByRole('button', {name: '3', exact: true}).click();
+    await t.getByRole('button', {name: 'Тэмцээн нээх'}).click();
+    const begin = t.getByRole('button', {name: 'Эхлэх'});
+    await begin.waitFor();
+    const s = await login(b, 'chk1', devices['Pixel 7'], 'dark');
+    pages.push(s);
+    const r = await login(b, 'chk2', devices['Pixel 7'], 'light');
+    pages.push(r);
+    for (const p of [s, r]) {
+      await p.goto(`${B}/live`);
+      await p.getByRole('button', {name: 'Нэгдэх'}).click();
+      await p.getByText('Нэгдлээ!').waitFor({timeout: 10000});
+    }
+    const lobby = await until(() => frames(t), (v) => v === 'snow,mint', 8000);
+    const wide = await t.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    check("flow: live: those who joined are on the teacher's screen with their picture in their frame", lobby === 'snow,mint' && wide <= 0, `${lobby}; ${wide}`);
+    await begin.click();
+    await s.getByRole('button', {name: /^Б: 4/}).click({timeout: 10000});
+    await r.getByRole('button', {name: /^В: 5/}).click({timeout: 10000});
+    // Everyone has answered: the answer comes by itself.
+    const right = await until(() => textOf(s.locator('main')), (v) => /Зөв! \+\d+ Чи одоо 1-р байранд/.test(v), 10000);
+    const wrong = await until(() => textOf(r.locator('main')), (v) => /Буруу Зөв хариулт: Б/.test(v), 10000);
+    check('flow: live: both answered: each sees at once how it went', /Зөв! \+\d+/.test(right) && /Буруу/.test(wrong), `${right.slice(-90)} | ${wrong.slice(-90)}`);
+    await t.getByRole('button', {name: 'Дараагийн бодлого'}).click();
+    for (const p of [s, r]) {
+      await p.getByLabel('Хариулт').fill('25');
+      await p.getByRole('button', {name: 'Илгээх'}).click();
+    }
+    await t.getByRole('button', {name: 'Үр дүн'}).click({timeout: 12000});
+    const end = await until(() => textOf(s.locator('main')), (v) => /Тэмцээн дууслаа/.test(v), 10000);
+    const [board, phone] = [await until(() => frames(t), (v) => v === 'mint,snow', 8000), await until(() => frames(s), (v) => v === 'mint,snow', 8000)];
+    const side = await Promise.all([s, r].map((p) => p.evaluate(() => document.documentElement.scrollWidth - innerWidth)));
+    check('flow: live: the end: one\'s place, and the podium with the first ones in their frames on both screens', /Чи 1-р байр, \d+ оноо/.test(end) && board === 'mint,snow' && phone === 'mint,snow' && side.every((x) => x <= 0), `${end.slice(-120)}; ${board}; ${phone}; ${side}`);
+    const reads = sent.filter((x) => x.a === 'q' && /^\/?pub\//.test(x.p)).length;
+    check("flow: live: each one's picture is read once on the teacher's device", reads === 2, String(reads));
+    const small = (await smallTaps(s, 'main')).concat(await smallTaps(t, 'main'));
+    check('flow: live: no tap under 44px, no page errors', !small.length && !pages.some((p) => p.errs.length), `${small.join(', ')} ${pages.flatMap((p) => p.errs).join(' | ')}`);
+  } finally {
+    for (const p of pages) await p.context().close().catch(() => {});
+    await owner('PATCH', '', {live: null, liveQ: null, livePlayers: null, liveAnswers: null, liveScores: null, [`pub/${A}`]: picA ?? null, [`pub/${C}`]: picC ?? null, [`users/${A}/frame`]: frameA ?? null, [`users/${C}/frame`]: frameC ?? null, [`users/${A}/photo`]: photoA ?? null});
   }
 }
 
@@ -5662,6 +5782,40 @@ async function ayanFlow(b, o) {
     const after = await until(() => road.getAttribute('data-points', {timeout: 2000}).catch(() => null), (v) => v === '135', 15000);
     check('flow: ayan: homework taken down later: the points stay', after === '135', String(after));
     await closed(p);
+    // What was just done is said at once, wherever on the site: a quest, then (kept back over a live quiz) a star that brings a level.
+    {
+      const kept1 = Object.fromEntries(await Promise.all([`stats/${A}`, `englishDays/${A}`, `topicProgress/${A}`, `gameTries/${A}`].map(async (x) => [x, await owner('GET', x)])));
+      await owner('PATCH', '', {[`stats/${A}`]: {streak: 1, best: 9, last: day(-1), days: days(-1), ayan: {w26: 10, w26g: 1}}, [`englishDays/${A}`]: {[nth(0)]: {n: 5}}, [`topicProgress/${A}`]: null, [`gameTries/${A}`]: null});
+      p = await login(b, 'chk1', phone, 'dark', from(-1));
+      await p.goto(`${B}/topics`);
+      await p.locator('[data-ayan-watch=on]').waitFor({state: 'attached', timeout: 20000});
+      const words = (n) => owner('PUT', `englishDays/${A}/${nth(0)}`, {n});
+      const go = (to) => p.evaluate((x) => (history.pushState(null, '', x), dispatchEvent(new PopStateEvent('popstate'))), to);
+      const moment = p.locator('[data-ayan-moment]');
+      await words(22);
+      const quest = await until(() => textOf(moment), (v) => /\+5/.test(v), 8000);
+      const [tall, over, snow] = [await moment.boundingBox(), await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), await p.locator('header .logo-snow').isVisible()];
+      const left = await until(() => moment.count(), (n) => n === 0, 9000);
+      check('flow: ayan: a quest done is said at once at the top of the page, and goes by itself', /^Англи 20 үг давтах Winter Pass: Дараагийн бэлэг хүртэл 7 оноо\. \+5$/.test(quest) && tall?.height < 72 && over <= 0 && left === 0, `${quest}; ${JSON.stringify(tall)}; ${over}; ${left}`);
+      check("flow: ayan: snow on the site's mark while the season is on", snow === true, String(snow));
+      await go('/live');
+      await p.waitForTimeout(800);
+      await words(100);
+      await p.waitForTimeout(2000);
+      const inQuiz = await moment.count();
+      await go('/topics');
+      const star = await until(() => textOf(moment), (v) => /\+10/.test(v), 12000);
+      const to = await moment.getAttribute('href').catch(() => null);
+      await moment.click().catch(() => {});
+      const box2 = p.locator('[data-gift-open]');
+      const opened = await box2.getAttribute('data-gift-open', {timeout: 12000}).catch(() => null);
+      check('flow: ayan: not during a live quiz: said after it; a level reached leads straight to its gift', inQuiz === 0 && /^Давтсан англи үг .*Level 2 боллоо\. Бэлгээ нээгээрэй\. \+10$/.test(star) && to === '/ayan?gift=1' && opened === '2', `${inQuiz}; ${star}; ${to}; ${opened}`);
+      await words(260);
+      await p.waitForTimeout(2500);
+      check("flow: ayan: nothing of it on the season's own page", (await moment.count()) === 0);
+      await closed(p);
+      await owner('PATCH', '', kept1);
+    }
     // Over New Year: the strip and the road say that today counts twice, under fireworks.
     const kept0 = await owner('GET', `stats/${A}`);
     await owner('PUT', `stats/${A}`, {streak: 3, best: 9, last: day(-1), days: days(-3, -2, -1), ayan: {w26: 40, w26g: 0xfff}});
@@ -7019,6 +7173,7 @@ async function main() {
         [2, () => keptFlow(b, o)],
         [2, () => studentsFlow(b, o)],
         [2, () => learnFlow(b, o)],
+        [2, () => liveFlow(b, o)],
         [2, () => gameFlow(b, o)],
         [2, () => keysFlow(b)],
         [2, () => mathFlow(b, o)],
@@ -7041,4 +7196,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {flows, leadFlow, smallTaps, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, playFlow, sledFlow, englishFlow, parentsFlow, teacherPhoneFlow, narrowFlow, profileFlow, profileEditFlow, profileMoreFlow, ownColorsFlow, accountFlow, passwordFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, ayanFlow, reminders, rules, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up, mathFlow};
+module.exports = {flows, leadFlow, smallTaps, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, playFlow, sledFlow, englishFlow, parentsFlow, teacherPhoneFlow, narrowFlow, profileFlow, profileEditFlow, profileMoreFlow, ownColorsFlow, accountFlow, passwordFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, ayanFlow, learnFlow, liveFlow, reminders, rules, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up, mathFlow};

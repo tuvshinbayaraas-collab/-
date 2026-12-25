@@ -266,4 +266,4 @@ export function ranking(players: LivePlayer[], scores: Record<string, LiveScore>
   return list.map((r) => ({...r, place: 1 + list.filter((x) => x.score > r.score).length}));
 }
 
-export const LIVE_COLORS: Record<Letter, string> = {A: 'bg-red-500', B: 'bg-sky-600', C: 'bg-amber-500', D: 'bg-green-500', E: 'bg-violet-500'};
+export const LIVE_COLORS: Record<Letter, string> = {A: 'bg-[#c9203b]', B: 'bg-[#0b66c3]', C: 'bg-[#a95700]', D: 'bg-[#1c7a35]', E: 'bg-[#7c3aed]'};

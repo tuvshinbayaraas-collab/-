@@ -1,12 +1,13 @@
 import {ClipboardList, Home, Languages, MoreHorizontal, Settings, Sigma, UserRound} from 'lucide-react';
-import {lazy, Suspense, useEffect, useState, type ReactNode} from 'react';
+import {Suspense, useEffect, useState, type ReactNode} from 'react';
+import {extra} from '../lib/extra';
 import {Link, useLocation} from '../lib/router';
 import {isAt, OTHER, PROMO, promoHere, useSections, type Place} from '../lib/sections';
 import {looksStudent, useSession} from '../lib/session';
 import {useWide} from '../lib/wide';
 import Sheet from './Sheet';
 
-const TaskCount = lazy(() => import('./TaskCount'));
+const TaskCount = extra(() => import('./TaskCount'));
 
 /** The bar's height (and the room left for it at the foot of the page). */
 const BAR = 56;

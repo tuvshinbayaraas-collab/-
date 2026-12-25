@@ -1,6 +1,7 @@
 import {Check, ChevronLeft, ChevronRight} from 'lucide-react';
-import {lazy, memo, Suspense, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref} from 'react';
+import {memo, Suspense, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref} from 'react';
 import {isBig, levelOf, PART, season, towardNext, type Feast, type IceStage} from '../lib/ayan';
+import {extra} from '../lib/extra';
 import {shownName, type Profile} from '../lib/session';
 import {FAR, FRONT, front, ground, lantern, MID, mid, NODES, placeOf, roadTo} from '../lib/winterScene';
 import {aurora, far, H, moon, stars, W} from '../lib/winterSky';
@@ -9,8 +10,8 @@ import {GiftBox, RewardMini} from './Gift';
 import {ProfileEffect} from './ProfileCard';
 import './winter.css';
 
-const IceFeast = lazy(() => import('./IceFeast'));
-const Beams = lazy(() => import('./IceFeast').then((m) => ({default: m.Beams})));
+const IceFeast = extra(() => import('./IceFeast'));
+const Beams = extra(() => import('./IceFeast').then((m) => ({default: m.Beams})));
 
 // The browser moves the layers by itself (winter.css), or this does.
 const AUTO = typeof CSS !== 'undefined' && !!CSS.supports?.('timeline-scope', '--a') && CSS.supports('animation-timeline', '--a');

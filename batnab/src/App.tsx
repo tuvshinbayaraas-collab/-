@@ -9,6 +9,7 @@ import BottomBar from './components/BottomBar';
 import {LogoMark} from './components/Logo';
 import {CenterNote} from './components/Notices';
 import Home from './pages/Home';
+import {extra} from './lib/extra';
 import {Link, useLocation} from './lib/router';
 import {useUsage} from './lib/usage';
 import {useDbLost} from './lib/connection';
@@ -68,10 +69,10 @@ const Games = lazy(() => import('./pages/Games'));
 const GamePage = lazy(() => import('./pages/GamePage'));
 const Sled = lazy(() => import('./pages/Sled'));
 const DuelPage = lazy(() => import('./pages/DuelPage'));
-const NewMedal = lazy(() => import('./components/NewMedal'));
-const AgentKick = lazy(() => import('./components/AgentKick'));
-// (Nothing on screen: it comes once the page is up, and a page isn't lost when it can't.)
-const WorkSync = lazy(() => import('./components/WorkSync').catch(() => ({default: () => null})));
+const NewMedal = extra(() => import('./components/NewMedal'));
+const AgentKick = extra(() => import('./components/AgentKick'));
+// (Nothing on screen: it comes once the page is up.)
+const WorkSync = extra(() => import('./components/WorkSync'));
 const Learn = lazy(() => import('./pages/Learn'));
 const Lessons = lazy(() => import('./pages/Lessons'));
 

@@ -1,7 +1,8 @@
-import {lazy, Suspense, useEffect, useSyncExternalStore} from 'react';
+import {Suspense, useEffect, useSyncExternalStore} from 'react';
+import {extra} from '../lib/extra';
 import {downloadWindowsApp, install, isWindows, platform, runningAsApp, useInstall} from '../lib/install';
 
-const InstallHelp = lazy(() => import('./InstallHelp'));
+const InstallHelp = extra(() => import('./InstallHelp'));
 
 // The step-by-step guide has one place on the page (InstallHelpHost in App), so any button can open it.
 let helpOpen = false;

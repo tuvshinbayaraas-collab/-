@@ -1,9 +1,10 @@
-import {lazy, Suspense, useEffect} from 'react';
+import {Suspense, useEffect} from 'react';
+import {extra} from '../lib/extra';
 import {guideHidden, openGuide, useGuideOpen, type GuideRole} from '../lib/guide';
 import {useLocation} from '../lib/router';
 import {isStudent, useSession} from '../lib/session';
 
-const GuideDialog = lazy(() => import('./GuideDialog'));
+const GuideDialog = extra(() => import('./GuideDialog'));
 
 /** Who the guide is for right now (null for an account that can't use the site). */
 export function useGuideRole(): GuideRole | null {

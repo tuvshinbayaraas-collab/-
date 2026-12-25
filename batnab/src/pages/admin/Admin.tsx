@@ -129,7 +129,7 @@ export default function Admin({student, topic, report}: {student?: string; topic
                 <span className="absolute right-1 top-1 min-w-4 rounded-full bg-blue-500 px-1 text-center text-[10px] font-bold leading-4 text-black sm:static sm:ml-0.5">{unanswered}</span>
               )}
               {t.id === 'agent' && toDecide > 0 && (
-                <span className="absolute right-1 top-1 min-w-4 rounded-full bg-amber-400 px-1 text-center text-[10px] font-bold leading-4 text-black sm:static sm:ml-0.5">{toDecide}</span>
+                <span className="absolute right-1 top-1 min-w-4 rounded-full bg-[#fbbf24] px-1 text-center text-[10px] font-bold leading-4 text-black sm:static sm:ml-0.5">{toDecide}</span>
               )}
             </Link>
           );

@@ -1,10 +1,11 @@
-import {lazy, Suspense, useState} from 'react';
+import {Suspense, useState} from 'react';
 import {avatarOf, letterOf} from '../lib/avatars';
+import {extra} from '../lib/extra';
 import {frameOf} from '../lib/frames';
 import {useSettings} from '../lib/settings';
 
-const AvatarArt = lazy(() => import('./AvatarArt'));
-const FrameOrnament = lazy(() => import('./FrameOrnament'));
+const AvatarArt = extra(() => import('./AvatarArt'));
+const FrameOrnament = extra(() => import('./FrameOrnament'));
 
 // Deep enough for the white letter on them (4.5:1 and up).
 const AVATAR_COLORS = ['#dc2626', '#c2410c', '#b45309', '#15803d', '#0f766e', '#0369a1', '#7c3aed', '#db2777'];

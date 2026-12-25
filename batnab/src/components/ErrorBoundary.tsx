@@ -9,7 +9,7 @@ interface State {
 
 /**
  * A message instead of a blank page when part of the site fails to load or show. After an update it reloads onto the
- * new version by itself; otherwise it offers a reload.
+ * new version by itself; without internet, once the internet is back; otherwise it offers a reload.
  */
 export default class ErrorBoundary extends Component<{children: ReactNode; resetKey?: string}, State> {
   state: State = {error: null, reloading: false};
@@ -22,6 +22,18 @@ export default class ErrorBoundary extends Component<{children: ReactNode; reset
     if (isChunkError(error)) this.setState({reloading: reloadForUpdate()});
   }
 
+  componentDidMount() {
+    window.addEventListener('online', this.back);
+  }
+
+  componentWillUnmount() {
+    window.removeEventListener('online', this.back);
+  }
+
+  back = () => {
+    if (this.state.error) location.reload();
+  };
+
   // Going to another page clears the message.
   componentDidUpdate(prev: {resetKey?: string}) {
     if (this.state.error && prev.resetKey !== this.props.resetKey) this.setState({error: null, reloading: false});
@@ -33,7 +45,7 @@ export default class ErrorBoundary extends Component<{children: ReactNode; reset
     const [title, text] = reloading
       ? ['Сайт шинэчлэгдсэн байна', 'Шинэ хувилбарыг ачаалж байна…']
       : !navigator.onLine
-        ? ['Интернэт алга', 'Холбогдоод дахин ачаалаарай.']
+        ? ['Интернэт алга', 'Холбогдоход хуудас өөрөө гарч ирнэ.']
         : isChunkError(error)
           ? ['Хуудсыг ачаалж чадсангүй', 'Дахин ачаалаад үзээрэй.']
           : ['Алдаа гарлаа', 'Хуудсаа дахин ачаалаад үзээрэй.'];

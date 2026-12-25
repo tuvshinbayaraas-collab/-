@@ -9,7 +9,7 @@ import SledPicture from '../components/SledPicture';
 import {dailyGame, GAMES, liveStreak, standing, ubDay, untilMedals, useDailyBoard, useGameBoard, useMyScore, useStreak, useTry, type GameInfo} from '../lib/games';
 import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
-import {useSettings} from '../lib/settings';
+import {useGamesOpen} from '../lib/settings';
 import {HILLS, hillsDone, useStats} from '../lib/stats';
 
 /** Where a value will be while it is on its way: never a sentence that may turn out wrong, and never «…». */
@@ -17,25 +17,25 @@ const Pulse = ({className}: {className: string}) => <span aria-hidden className=
 
 /**
  * /games — «Тоглоом»: the day's challenge, duels with classmates, «Чарга» (pages/Sled), then the six games, each with the student's best this
- * round and who leads, and a line on the medals every 14 days. As short as it can be. The frame (the heading) shows from the
- * saved session at once; the rest is drawn (but kept hidden, so its reads start now) until the teacher's settings are in,
- * so a student never sees the games and then «Тоглоом түр хаалттай». The page only reads.
+ * round and who leads, and a line on the medals every 14 days. As short as it can be. Open the last time they were seen on
+ * this device, the games show from the saved session at once (and close if the database says so); otherwise only the heading
+ * does, and the rest is drawn (but kept hidden, so its reads start now) until the teacher's settings are in. The page only reads.
  */
 export default function Games() {
   const session = useSession();
-  const settings = useSettings();
+  const open = useGamesOpen();
   const allowed = session.ready && !!session.user && (session.admin || (!!session.profile && !session.profile.disabled));
   if (session.ready && !session.user) return <LockedNote />;
   if (session.ready && !allowed) return <InactiveNote blocked={!!session.profile?.disabled} />;
   if (!allowed) return <Loading />;
-  if (settings && !settings.games && !session.admin) return <GamesClosed />;
+  if (open === false && !session.admin) return <GamesClosed />;
 
   return (
     <div className="mx-auto max-w-2xl py-4 sm:py-6">
       <PageHeader title="Тоглоом" />
-      {!settings && <Loading small what="Ачаалж байна…" />}
-      <div hidden={!settings}>
-        {session.admin && settings && !settings.games && (
+      {open === null && <Loading small what="Ачаалж байна…" />}
+      <div hidden={open === null}>
+        {session.admin && open === false && (
           <p className="mt-3 rounded-xl bg-amber-500/10 px-3 py-2 text-sm text-amber-200">Сурагчдад хаалттай. Самбарын «Тохиргоо» хэсгээс нээнэ.</p>
         )}
         <Daily />
