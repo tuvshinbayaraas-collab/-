@@ -77,6 +77,8 @@ export const sfx = {
   record: () => play(() => [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.09, 0.16, 'triangle', 0.05))),
   /** A gift opened (components/GiftOpen): a few soft bells going up. */
   gift: (big: boolean) => play(() => (big ? [659, 784, 988, 1319, 1568, 1976] : [784, 988, 1319, 1568]).forEach((f, i) => (tone(f, i * 0.075, 0.55, 'sine', 0.04), tone(f * 2.76, i * 0.075, 0.22, 'sine', 0.008)))),
+  /** A place of the season's menu coming out (components/Opening), each a step higher. */
+  out: (i: number) => play(() => [784, 880, 1047, 1175, 1319, 1568].slice(i, i + 1).forEach((f) => (tone(f, 0, 0.5, 'triangle', 0.05), tone(f * 2, 0.02, 0.35, 'sine', 0.03), tone(f * 2.76, 0, 0.2, 'sine', 0.012)))),
   end: () =>
     play(() => {
       tone(523, 0, 0.18, 'triangle');
