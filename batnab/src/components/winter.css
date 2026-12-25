@@ -55,6 +55,12 @@
 .wr-dusk {
   background: linear-gradient(#0c163f, #22337c 42%, #5668b8 70%, #93a8e0);
 }
+/* (Snow hills to look at until the road comes.) */
+.wr-hills {
+  background:
+    radial-gradient(90% 34% at 18% 100%, #e9f0fd 99.4%, transparent),
+    radial-gradient(80% 46% at 88% 100%, #c5d3f3 99.4%, transparent);
+}
 .wr-night {
   background: linear-gradient(#040819, #0a1c46 45%, #12486b 72%, #2b8a97);
   opacity: 0;

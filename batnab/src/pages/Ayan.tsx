@@ -7,26 +7,23 @@ import {Treasure} from '../components/FrameOrnament';
 import GiftOpen from '../components/GiftOpen';
 import Loading from '../components/Loading';
 import {InactiveNote, LockedNote} from '../components/Notices';
-import IceTown, {ClassTown, TownView} from '../components/IceTown';
+import IceTown from '../components/IceTown';
 import PalCard from '../components/Pal';
 import SledPicture from '../components/SledPicture';
 import Stars from '../components/Stars';
 import WearButton from '../components/WearButton';
 import WinterRoad, {type Mate, type RoadHandle} from '../components/WinterRoad';
-import {CARDS, CHAPTERS, DAYS, daysTo, endsAt, factsOf, feastAhead, feastNow, FEASTS, firstQuests, freshLong, GIFTS, hasSet, iceStage, isDone, levelOf, LEVELS, nextStep, openGifts, PART, phase, POINTS, reachedOf, season, setOf, starsOf, startsAt, STONES, towardNext, useAyan, useMates, type Ayan, type Fact, type Feast, type Gives, type LongQuest, type Phase, type Quest} from '../lib/ayan';
-import {pickClass, useClasses, usePickedClass} from '../lib/classes';
+import {CARDS, CHAPTERS, daysTo, endsAt, factsOf, feastAhead, feastNow, firstQuests, hasSet, iceStage, isDone, levelOf, LEVELS, nextStep, openGifts, PART, phase, POINTS, reachedOf, season, setOf, starsOf, startsAt, STONES, towardNext, useAyan, useMates, type Ayan, type Fact, type Gives, type LongQuest, type Phase, type Quest} from '../lib/ayan';
 import {useRoster} from '../lib/lead';
 import {usePics} from '../lib/leaderboard';
 import {isUploaded} from '../lib/ownPhoto';
 import {Link} from '../lib/router';
 import {isStudent, shownName, useSession, type Profile} from '../lib/session';
 import {useSettings} from '../lib/settings';
-import {useAllUsers} from '../lib/students';
 import {dueLeft, nextTask} from '../lib/tasks';
 import {useNow} from '../lib/time';
-import {useAllDays} from './admin/data';
 
-const DAY = 86_400_000;
+export const DAY = 86_400_000;
 const ICONS: Record<string, LucideIcon> = {day: Flame, days: Flame, topic: BookOpen, game: Gamepad2, words: Languages, fixed: NotebookPen, task: ClipboardList, pal: Users};
 
 /** What is picked: a level (0: the first), or a whole part of the road. */
@@ -93,7 +90,7 @@ const says = (p: Phase, now: number, points?: number): [string, string] => {
   return [next ? `Дараагийн бэлэг хүртэл ${next.at - points} оноо` : 'Титэм бүтэн боллоо', left(p, now)];
 };
 /** The scene's title over its sky. (With large text only the name is there; the lines are under the scene, `Under`.) */
-function Title({p, now, points, onPicture}: {p: Phase; now: number; points?: number; onPicture?: () => void}) {
+export function Title({p, now, points, onPicture}: {p: Phase; now: number; points?: number; onPicture?: () => void}) {
   const [a, b] = says(p, now, points);
   return (
     <div className="flex items-start justify-between gap-3 px-4 pt-4 sm:px-6 sm:pt-5">
@@ -111,15 +108,15 @@ function Title({p, now, points, onPicture}: {p: Phase; now: number; points?: num
     </div>
   );
 }
-const Under = ({p, now, points}: {p: Phase; now: number; points?: number}) => (
+export const Under = ({p, now, points}: {p: Phase; now: number; points?: number}) => (
   <p className="mt-6 hidden text-sm @max-[14rem]:block">{says(p, now, points).join('. ')}</p>
 );
 
 /** The crown (after the last level) comes after the road's three parts. */
-const CROWN = CHAPTERS.length;
+export const CROWN = CHAPTERS.length;
 const GEM_COLORS = ['#2dd4bf', '#f43f5e', '#3b82f6', '#c4b5fd', '#fbbf24'];
 /** The road's three parts: pressed, the road goes there, and the card under it wears everything of it. Then the crown. */
-function Parts({chapter, pick, open, onPick}: {chapter: number; pick: Pick; open: number; onPick: (c: number) => void}) {
+export function Parts({chapter, pick, open, onPick}: {chapter: number; pick: Pick; open: number; onPick: (c: number) => void}) {
   return (
     <div className="mt-3 grid grid-cols-4 gap-2 @max-[19rem]:grid-cols-2" role="group" aria-label="Замын хэсгүүд">
       {[...CHAPTERS, 'Титэм'].map((name, c) => {
@@ -150,7 +147,7 @@ function Parts({chapter, pick, open, onPick}: {chapter: number; pick: Pick; open
 }
 
 /** The picked gift on the student's own card, and what to do with it now. */
-function Stage({pick, points, open, me, live, mates, onOpen}: {pick: Pick; points: number; open: number; me: Profile; live?: boolean; mates?: Mate[]; onOpen?: (levels: number[]) => void}) {
+export function Stage({pick, points, open, me, live, mates, onOpen}: {pick: Pick; points: number; open: number; me: Profile; live?: boolean; mates?: Mate[]; onOpen?: (levels: number[]) => void}) {
   const set = 'set' in pick;
   const step = set ? null : season.steps[pick.level];
   // (A part worn whole leaves an uploaded picture as it is, and puts on the rest.)
@@ -186,7 +183,7 @@ function Stage({pick, points, open, me, live, mates, onOpen}: {pick: Pick; point
 }
 
 /** The crown's treasures, one for every 60 points after the last level: the crown with them on the student's own picture, and which are had. */
-function Crown({points, open, me, live, onOpen}: {points: number; open: number; me: Profile; live?: boolean; onOpen: (gifts: number[]) => void}) {
+export function Crown({points, open, me, live, onOpen}: {points: number; open: number; me: Profile; live?: boolean; onOpen: (gifts: number[]) => void}) {
   const [picked, setPicked] = useState<number | null>(null);
   const reached = reachedOf(points);
   const has = (n: number) => !!(open & (1 << (LEVELS + n - 1)));
@@ -272,7 +269,7 @@ function Here({mates}: {mates: Mate[]}) {
   );
 }
 /** The class by the level they are at (0: the first), the student's friend and those with a picture first. */
-const byLevel = (all: (Mate & {level: number})[]) => {
+export const byLevel = (all: (Mate & {level: number})[]) => {
   const at: Record<number, Mate[]> = {};
   for (const {level, ...m} of [...all].sort((x, y) => Number(!!y.pal) - Number(!!x.pal) || Number(!!y.photo) - Number(!!x.photo) || x.name.localeCompare(y.name))) if (level) (at[level - 1] ??= []).push(m);
   return at;
@@ -355,7 +352,7 @@ function Row({id, title, points, done, href, sub, bar, side}: {id: string; title
 const LIST = 'mt-2 divide-y divide-neutral-800 overflow-hidden rounded-2xl bg-neutral-900';
 
 /** Today's small ones and the homework; before the season, those of its first day. */
-function Today({p, quests, a, now}: {p: Phase; quests: Quest[]; a: Ayan | null; now: number}) {
+export function Today({p, quests, a, now}: {p: Phase; quests: Quest[]; a: Ayan | null; now: number}) {
   const on = p === 'on';
   const next = on && a ? nextTask(a.tasks, now) : undefined;
   const done = (on && a?.tasks.filter((t) => t.done).length) || 0;
@@ -383,7 +380,7 @@ function Today({p, quests, a, now}: {p: Phase; quests: Quest[]; a: Ayan | null; 
 }
 
 /** The season's long ones, three stars each. */
-function Long({p, quests}: {p: Phase; quests: LongQuest[]}) {
+export function Long({p, quests}: {p: Phase; quests: LongQuest[]}) {
   return (
     <section>
       <h2 className="type-section flex items-baseline justify-between gap-3">
@@ -401,7 +398,7 @@ function Long({p, quests}: {p: Phase; quests: LongQuest[]}) {
 }
 
 /** «Чарга» (pages/Sled), the long quest with a picture: open before the season too. */
-function Sledding({q, me}: {q: LongQuest; me: Profile | null}) {
+export function Sledding({q, me}: {q: LongQuest; me: Profile | null}) {
   const n = starsOf(q);
   const goal = q.steps[Math.min(2, n)];
   return (
@@ -451,9 +448,10 @@ function Recap({facts, onPicture}: {facts: Fact[]; onPicture: () => void}) {
 }
 
 const RoadPicture = lazy(() => import('../components/RoadPicture'));
+const Theirs = lazy(() => import('./AyanTeacher'));
 const Numbers = lazy(() => import('../components/Numbers'));
 /** The number cards (components/Numbers): one more opened with each day practised. */
-function Cards({uid, open, p, now}: {uid?: string; open: number; p: Phase; now: number}) {
+export function Cards({uid, open, p, now}: {uid?: string; open: number; p: Phase; now: number}) {
   const feast = feastAhead(now);
   return (
     <section>
@@ -479,7 +477,7 @@ function Cards({uid, open, p, now}: {uid?: string; open: number; p: Phase; now: 
 
 const seenKey = (uid: string) => `batnab.ayan.seen.${season.id}.${uid}`;
 /** The points at the last visit here (null: the first). */
-const seenAt = (uid: string) => {
+export const seenAt = (uid: string) => {
   try {
     const v = localStorage.getItem(seenKey(uid));
     return v === null ? null : Number(v) || 0;
@@ -487,7 +485,7 @@ const seenAt = (uid: string) => {
     return 0;
   }
 };
-const keepSeen = (uid: string, points: number) => {
+export const keepSeen = (uid: string, points: number) => {
   try {
     localStorage.setItem(seenKey(uid), String(points));
   } catch {
@@ -495,8 +493,8 @@ const keepSeen = (uid: string, points: number) => {
   }
 };
 
-/** The road, its parts, and the picked gift: the same for a student and the teacher's try-out. */
-function useRoad(points: number, p: Phase) {
+/** The road, its parts, and the picked gift: the same for a student and the teacher's try-out (pages/AyanTeacher). */
+export function useRoad(points: number, p: Phase) {
   const road = useRef<RoadHandle>(null);
   const [picked, setPicked] = useState<Pick | null>(null);
   const [chapter, setChapter] = useState(0);
@@ -510,13 +508,28 @@ function useRoad(points: number, p: Phase) {
   return {road, pick, setPicked, chapter, setChapter, part};
 }
 
-const COLUMNS = 'mt-3 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_23rem] lg:grid-rows-[auto_1fr]';
+export const COLUMNS = 'mt-3 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_23rem] lg:grid-rows-[auto_1fr]';
 
 function Mine({uid, me, live}: {uid: string; me: Profile; live: boolean}) {
   const now = useNow(60_000);
   const a = useAyan(uid, me.class);
   const p = phase(now);
-  if (!a) return <Loading />;
+  if (!a)
+    return (
+      <>
+        {/* (The scene's sky and snow at its own height, with the title in it: nothing moves when the road comes.) */}
+        <div className="-mx-gut -mt-4 overflow-hidden sm:mx-0 sm:mt-0 sm:rounded-2xl">
+          <div className="wr" data-road-soon>
+            <div className="wr-sky wr-dusk" />
+            <div className="wr-sky wr-hills" />
+            <div className="relative">
+              <Title p={p} now={now} />
+            </div>
+          </div>
+        </div>
+        <Loading small />
+      </>
+    );
   return <Season uid={uid} me={me} live={live} a={a} p={p} now={now} />;
 }
 
@@ -585,173 +598,6 @@ function Season({uid, me, live, a, p, now}: {uid: string; me: Profile; live: boo
   );
 }
 
-// ---- the teacher's page ----
-
-const SAMPLE = {name: 'Сурагч', username: 'sample', photo: 'avatar:fox'} as unknown as Profile;
-/** The teacher's: the same road, with a class on it, to try out at any level (nothing is written), and how far each student is. */
-function Theirs({profile}: {profile: Profile | null}) {
-  const now = useNow(60_000);
-  const p = phase(now);
-  const settings = useSettings();
-  const games = settings?.games !== false;
-  const me = profile?.photo ? profile : {...SAMPLE, ...(profile?.name ? {name: shownName(profile)} : {})};
-  const [level, setLevel] = useState(0);
-  const [opened, setOpened] = useState(0);
-  const [opening, setOpening] = useState<number[] | null>(null);
-  // (A feast tried out: its first day.)
-  const [feast, setFeast] = useState<Feast | null>(null);
-  const day = feast ? startsAt + feast.from * DAY : now;
-  const points = level ? GIFTS[level - 1].at : 0;
-  // (All below it opened, but the last one: to be opened here.)
-  const open = (2 ** Math.max(0, level - 1) - 1) | (opened & (2 ** level - 1));
-  const waiting = level && !(open & (1 << (level - 1))) ? [level - 1] : [];
-  const {road, pick, setPicked, chapter, setChapter, part} = useRoad(points, 'on');
-  const press = useCallback((i: number) => (waiting.includes(i) ? setOpening([i]) : setPicked({level: i})), [waiting, setPicked]);
-  const [toured] = useState(() => seenAt('teacher'));
-  const long = freshLong(games, !!settings?.classGoal);
-  const sled = long.find((q) => q.id === 'sled');
-  const all = useGoing();
-  const mates = useMemo(() => (all ? byLevel(all.going) : undefined), [all]);
-  return (
-    <>
-      <div className="-mx-gut -mt-4 overflow-hidden sm:mx-0 sm:mt-0 sm:rounded-2xl">
-        <WinterRoad ref={road} points={points} open={open} me={me} pick={'level' in pick ? pick.level : -1} onPick={press} onChapter={setChapter} quick tour={toured === null} onToured={() => keepSeen('teacher', 0)} hold={!!opening} mates={mates} feast={feastNow(day)?.id} ice={iceStage(day)}>
-          <Title p={phase(day)} now={day} points={level ? points : undefined} />
-        </WinterRoad>
-      </div>
-      <Under p={phase(day)} now={day} points={level ? points : undefined} />
-      <Parts chapter={chapter} pick={pick} open={open} onPick={part} />
-      <div className={COLUMNS}>
-        <div className="space-y-3 lg:col-start-2">
-          {'set' in pick && pick.set === CROWN ? <Crown points={points} open={open} me={me} onOpen={setOpening} /> : <Stage pick={pick} points={points} open={open} me={me} mates={'level' in pick ? mates?.[pick.level] : undefined} onOpen={setOpening} />}
-          <div className="rounded-2xl bg-neutral-900 p-4" data-try={level}>
-            <label htmlFor="ayan-try" className="flex items-baseline justify-between gap-3 text-sm font-semibold">
-              Сурагч шиг туршиж үзэх <span className="tabular-nums text-neutral-400">{level > LEVELS ? `Титэм ${level - LEVELS}/${STONES.length}` : `Level ${level}`}</span>
-            </label>
-            <input id="ayan-try" type="range" min={0} max={GIFTS.length} value={level} onChange={(e) => (setLevel(Number(e.target.value)), setPicked(null))} className="mt-2 h-11 w-full accent-blue-500" />
-            {waiting.length > 0 && (
-              <button type="button" onClick={() => setOpening(waiting)} className="btn btn-quiet press mt-1 w-full">
-                <GiftBox level={waiting[0]} size={24} /> Бэлгийг нь нээж үзэх
-              </button>
-            )}
-            <div role="group" aria-label="Зам аль өдөр ямар харагдах" className="mt-2 flex flex-wrap gap-2">
-              {[null, ...FEASTS].map((f) => (
-                <button key={f?.id ?? 'day'} type="button" aria-pressed={feast === f} onClick={() => (setFeast(f), window.scrollTo({top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}))} className="chip">
-                  {f?.name ?? 'Энгийн өдөр'}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-        <div className="space-y-6 lg:col-start-1 lg:row-span-2 lg:row-start-1">
-          <Students now={now} all={all} />
-          {settings?.classGoal && <Towns p={p} level={level} />}
-          <Today p="soon" quests={firstQuests(games)} a={null} now={now} />
-          {sled && <Sledding q={sled} me={profile} />}
-          <Long p="soon" quests={long.filter((q) => q.id !== 'town' && q !== sled)} />
-        </div>
-        <div className="lg:col-start-2">
-          <Cards open={CARDS} p={p ?? 'soon'} now={now} />
-        </div>
-      </div>
-      {opening && <GiftOpen levels={opening} me={me} live={false} onClose={() => (setOpened((v) => opening.reduce((b, i) => b | (1 << i), v)), setOpening(null))} />}
-    </>
-  );
-}
-/** Every class's ice town (the picked class's, large); before the season, how one grows with the try-out's level. */
-function Towns({p, level}: {p: Phase; level: number}) {
-  const classes = useClasses();
-  const picked = usePickedClass();
-  const one = classes?.find((c) => c.id === picked) ?? (classes?.length === 1 ? classes[0] : undefined);
-  if ((p !== 'on' && p !== 'over') || !classes?.length) return <TownView p={level ? 'on' : 'soon'} count={Math.round((100 * level) / LEVELS)} size={25} today={[]} mine={false} />;
-  if (one) return <ClassTown key={one.id} cls={one.id} name={one.name} p={p} />;
-  return (
-    <section>
-      <h2 className="type-section">Ангиудын мөсөн хотхон</h2>
-      <ul className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(min(100%,11rem),1fr))] gap-3">
-        {classes.map((c) => (
-          <li key={c.id}>
-            <ClassTown cls={c.id} name={c.name} p={p} onPick={() => pickClass(c.id)} />
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-interface Going extends Mate {
-  cls?: string;
-  days: number;
-  points: number;
-  level: number;
-}
-/** The picked class's students (or everyone's): how many, and those who have begun, the furthest first (null while loading). */
-function useGoing(): {n: number; going: Going[]} | null {
-  const users = useAllUsers();
-  const stats = useAllDays();
-  const cls = usePickedClass();
-  return useMemo(() => {
-    if (!users || !stats) return null;
-    const all = Object.entries(users)
-      .filter(([, u]) => !u.disabled && u.username && u.class && (!cls || u.class === cls))
-      .map(([uid, u]): Going => {
-        const days = Object.keys(stats[uid]?.days ?? {}).filter((d) => d >= season.from && d <= season.to).length;
-        const points = Math.max(stats[uid]?.ayan?.[season.id] ?? 0, days * POINTS.day);
-        return {uid, name: u.name ?? shownName(u), photo: u.photo, cls: u.class, days, points, level: levelOf(points)};
-      });
-    return {n: all.length, going: all.filter((r) => r.points > 0).sort((x, y) => y.points - x.points || x.name.localeCompare(y.name))};
-  }, [users, stats, cls]);
-}
-function Students({now, all}: {now: number; all: ReturnType<typeof useGoing>}) {
-  const classes = useClasses();
-  const picked = usePickedClass();
-  const past = Math.max(1, Math.min(DAYS, Math.ceil((now - startsAt) / DAY)));
-  const daily = (all?.going.reduce((n, r) => n + r.days, 0) ?? 0) / past;
-  return (
-    <section>
-      <h2 className="type-section">Сурагчид</h2>
-      {now < startsAt ? (
-        <p className="type-sub mt-1">{dotted(season.from)}-нд эхэлсний дараа хэн хэддүгээр level дээр яваа нь энд, зам дээр гарна.</p>
-      ) : (
-        <>
-          {!!classes && classes.length > 1 && (
-            <div role="group" aria-label="Анги" className="mt-2 flex flex-wrap gap-2">
-              {[{id: '', name: 'Бүх анги'}, ...classes].map((c) => (
-                <button key={c.id} type="button" aria-pressed={picked === c.id} onClick={() => pickClass(c.id)} className="chip">
-                  {c.name}
-                </button>
-              ))}
-            </div>
-          )}
-          {!all ? (
-            <Loading small />
-          ) : (
-            <p className="type-sub mt-3" data-ayan-class={all.going.length}>
-              {all.n} сурагчаас {all.going.length} нь явж байна.{all.going.length > 0 && ` Өдөрт дунджаар ${daily.toFixed(1).replace('.0', '')} сурагч дасгал хийсэн.`}
-            </p>
-          )}
-          {!!all?.going.length && (
-            <ol className="mt-3 divide-y divide-neutral-800 overflow-hidden rounded-2xl bg-neutral-900">
-              {all.going.map((r) => (
-                <li key={r.uid} className="flex items-center gap-3 px-4 py-2.5">
-                  <Avatar name={r.name} photo={r.photo} size={36} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block font-medium [overflow-wrap:anywhere]">{r.name}</span>
-                    <span className="type-sub block">
-                      {!picked && `${classes?.find((c) => c.id === r.cls)?.name ?? 'Анги'}, `}
-                      {r.days} өдөр, {r.points} оноо
-                    </span>
-                  </span>
-                  <span className="shrink-0 font-semibold tabular-nums">{reachedOf(r.points) > LEVELS ? `Титэм ${reachedOf(r.points) - LEVELS}/${STONES.length}` : `Level ${r.level}`}</span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </>
-      )}
-    </section>
-  );
-}
-
 /** /ayan: the season (lib/ayan) — the road with its gifts, the quests, the number cards; for the teacher, a try-out and who is how far. */
 export default function AyanPage() {
   const session = useSession();
@@ -759,5 +605,15 @@ export default function AyanPage() {
   if (!session.user) return <LockedNote />;
   const student = isStudent(session) && !session.admin;
   if (!student && !session.admin) return <InactiveNote blocked={!!session.profile?.disabled} />;
-  return <div className="@container mx-auto max-w-5xl">{student ? <Mine uid={session.user.uid} me={session.profile!} live={session.live} /> : <Theirs profile={session.profile ?? null} />}</div>;
+  return (
+    <div className="@container mx-auto max-w-5xl">
+      {student ? (
+        <Mine uid={session.user.uid} me={session.profile!} live={session.live} />
+      ) : (
+        <Suspense fallback={<Loading />}>
+          <Theirs profile={session.profile ?? null} />
+        </Suspense>
+      )}
+    </div>
+  );
 }

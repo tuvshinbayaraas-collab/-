@@ -457,6 +457,17 @@
 @keyframes accent-flow {
   to { background-position: 100% 0; }
 }
+/* Snow on the site's mark, only while the winter season is on: it comes down on it as the page opens. */
+.logo-snow {
+  display: none;
+}
+[data-winter] .logo-snow {
+  display: block;
+  animation: logo-snow 600ms var(--ease-out);
+}
+@keyframes logo-snow {
+  from { opacity: 0; transform: translateY(-7px); }
+}
 /* The season (components/Ayan, Gift): a gift waiting shakes now and then; new points fill the line from where it was. */
 @media (prefers-reduced-motion: no-preference) {
   .gift-live {
@@ -465,6 +476,13 @@
   }
   .ayan-fill {
     animation: ayan-fill 900ms cubic-bezier(0.22, 1, 0.36, 1) 300ms backwards;
+  }
+  /* What was just done, at the top of the screen (components/AyanMoment). */
+  .moment-in {
+    animation: moment-in 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .moment-out {
+    transition: transform 180ms ease-in, opacity 180ms ease-in;
   }
   .ayan-art {
     animation: ayan-art 220ms ease-out;
@@ -494,6 +512,13 @@
 }
 @keyframes number-in {
   from { transform: perspective(600px) rotateY(-88deg); }
+}
+.moment-out {
+  opacity: 0;
+  transform: translateY(calc(-100% - 5rem));
+}
+@keyframes moment-in {
+  from { transform: translateY(calc(-100% - 5rem)); }
 }
 @keyframes ayan-fill {
   from { transform: translateX(var(--from)); }

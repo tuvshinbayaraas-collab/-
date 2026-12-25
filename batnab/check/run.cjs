@@ -5662,6 +5662,40 @@ async function ayanFlow(b, o) {
     const after = await until(() => road.getAttribute('data-points', {timeout: 2000}).catch(() => null), (v) => v === '135', 15000);
     check('flow: ayan: homework taken down later: the points stay', after === '135', String(after));
     await closed(p);
+    // What was just done is said at once, wherever on the site: a quest, then (kept back over a live quiz) a star that brings a level.
+    {
+      const kept1 = Object.fromEntries(await Promise.all([`stats/${A}`, `englishDays/${A}`, `topicProgress/${A}`, `gameTries/${A}`].map(async (x) => [x, await owner('GET', x)])));
+      await owner('PATCH', '', {[`stats/${A}`]: {streak: 1, best: 9, last: day(-1), days: days(-1), ayan: {w26: 10, w26g: 1}}, [`englishDays/${A}`]: {[nth(0)]: {n: 5}}, [`topicProgress/${A}`]: null, [`gameTries/${A}`]: null});
+      p = await login(b, 'chk1', phone, 'dark', from(-1));
+      await p.goto(`${B}/topics`);
+      await p.locator('[data-ayan-watch=on]').waitFor({state: 'attached', timeout: 20000});
+      const words = (n) => owner('PUT', `englishDays/${A}/${nth(0)}`, {n});
+      const go = (to) => p.evaluate((x) => (history.pushState(null, '', x), dispatchEvent(new PopStateEvent('popstate'))), to);
+      const moment = p.locator('[data-ayan-moment]');
+      await words(22);
+      const quest = await until(() => textOf(moment), (v) => /\+5/.test(v), 8000);
+      const [tall, over, snow] = [await moment.boundingBox(), await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), await p.locator('header .logo-snow').isVisible()];
+      const left = await until(() => moment.count(), (n) => n === 0, 9000);
+      check('flow: ayan: a quest done is said at once at the top of the page, and goes by itself', /^Англи 20 үг давтах Winter Pass: Дараагийн бэлэг хүртэл 7 оноо\. \+5$/.test(quest) && tall?.height < 72 && over <= 0 && left === 0, `${quest}; ${JSON.stringify(tall)}; ${over}; ${left}`);
+      check("flow: ayan: snow on the site's mark while the season is on", snow === true, String(snow));
+      await go('/live');
+      await p.waitForTimeout(800);
+      await words(100);
+      await p.waitForTimeout(2000);
+      const inQuiz = await moment.count();
+      await go('/topics');
+      const star = await until(() => textOf(moment), (v) => /\+10/.test(v), 12000);
+      const to = await moment.getAttribute('href').catch(() => null);
+      await moment.click().catch(() => {});
+      const box2 = p.locator('[data-gift-open]');
+      const opened = await box2.getAttribute('data-gift-open', {timeout: 12000}).catch(() => null);
+      check('flow: ayan: not during a live quiz: said after it; a level reached leads straight to its gift', inQuiz === 0 && /^Давтсан англи үг .*Level 2 боллоо\. Бэлгээ нээгээрэй\. \+10$/.test(star) && to === '/ayan?gift=1' && opened === '2', `${inQuiz}; ${star}; ${to}; ${opened}`);
+      await words(260);
+      await p.waitForTimeout(2500);
+      check("flow: ayan: nothing of it on the season's own page", (await moment.count()) === 0);
+      await closed(p);
+      await owner('PATCH', '', kept1);
+    }
     // Over New Year: the strip and the road say that today counts twice, under fireworks.
     const kept0 = await owner('GET', `stats/${A}`);
     await owner('PUT', `stats/${A}`, {streak: 3, best: 9, last: day(-1), days: days(-3, -2, -1), ayan: {w26: 40, w26g: 0xfff}});

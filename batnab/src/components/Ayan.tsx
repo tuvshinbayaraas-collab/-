@@ -43,7 +43,7 @@ function Strip({title, text, side, bar, from, points, me}: {title: ReactNode; te
 }
 
 /** What has just been reached: a level, or a treasure for the crown. */
-const came = (a: Ayan) => (a.gifts[0] < LEVELS ? `Level ${a.level} боллоо. Бэлгээ нээгээрэй.` : 'Титмийн эрдэнэ ирлээ. Нээгээрэй.');
+export const came = (a: Ayan) => (a.gifts[0] < LEVELS ? `Level ${a.level} боллоо. Бэлгээ нээгээрэй.` : 'Титмийн эрдэнэ ирлээ. Нээгээрэй.');
 
 /**
  * The season (lib/ayan) on a student's home page: one low strip with the level and what comes next, or the gifts waiting
