@@ -98,7 +98,7 @@ export default function Admin({student, topic, report}: {student?: string; topic
 
   if (!session.ready) return <Loading />;
   if (!session.user) return <LockedNote title="Багшийн самбар" text="Багшийн бүртгэлээр нэвтэрнэ үү." />;
-  if (!session.admin) return <CenterNote title="Энэ хуудсыг зөвхөн багш харна" />;
+  if (!session.admin) return <CenterNote title="Энэ хуудсыг зөвхөн багш харна" href="/" go="Нүүр хуудас" />;
 
   return (
     <div className="mx-auto max-w-5xl py-4 print:max-w-none print:py-0" data-teacher>

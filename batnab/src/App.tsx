@@ -150,11 +150,7 @@ export default function App() {
     page = <Admin student={parts[1] === 'student' ? parts[2] : undefined} topic={parts[1] === 'topic' ? parts[2] : undefined} report={parts[1] === 'report'} />;
   else
     page = (
-      <CenterNote title="Хуудас олдсонгүй">
-        <Link href="/" className="text-blue-400 hover:underline">
-          Нүүр хуудас руу буцах
-        </Link>
-      </CenterNote>
+      <CenterNote title="Хуудас олдсонгүй" href="/" go="Нүүр хуудас" />
     );
 
   return (

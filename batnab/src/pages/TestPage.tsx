@@ -48,7 +48,7 @@ export default function TestPage({id}: {id: string}) {
   const examAnswer = useExamAnswer(id, exam && isStudent(session) ? session.user?.uid : undefined);
   const {query} = useLocation();
 
-  if (!info) return <CenterNote title="Ийм тест олдсонгүй" />;
+  if (!info) return <CenterNote title="Ийм тест олдсонгүй" href="/" go="Нүүр хуудас" />;
   if (!session.ready || !settings || !exams) return <Loading />;
 
   const mode: Mode | null = session.admin ? 'preview' : isStudent(session) ? 'student' : !session.user && settings.trial === id ? 'trial' : null;
@@ -59,7 +59,7 @@ export default function TestPage({id}: {id: string}) {
 
   // A test scheduled as an exam is closed until it starts, taken once while it runs, and shows its result afterwards.
   const state = exam ? examState(exam, now) : null;
-  if (exam && state !== 'ended' && mode === 'trial') return <CenterNote title="Энэ тестээр шалгалт авна" />;
+  if (exam && state !== 'ended' && mode === 'trial') return <CenterNote title="Энэ тестээр шалгалт авна" href="/" go="Нүүр хуудас" />;
   if (exam && mode === 'student') {
     if (examAnswer === undefined) return <Loading what="Шалгалтыг ачаалж байна…" />;
     if (state === 'upcoming') return <ExamWait id={id} exam={exam} now={now} />;
@@ -267,13 +267,8 @@ function Runner(props: {
 
   if (blocked)
     return (
-      <CenterNote title="Энэ тестийг өгсөн байна">
+      <CenterNote title="Энэ тестийг өгсөн байна" href={taken ? `/review/${taken.test}/${taken.id}` : '/'} go={taken ? 'Хариултаа харах' : 'Нүүр хуудас'}>
         <p>Багш дахин өгөхийг хаасан байна.</p>
-        {taken && (
-          <Link href={`/review/${taken.test}/${taken.id}`} className="hit mt-4 inline-block text-blue-400 hover:underline">
-            Хариултаа харах
-          </Link>
-        )}
       </CenterNote>
     );
   if (failed)
@@ -485,7 +480,6 @@ function Runner(props: {
                       setSkill(null);
                     }}
                     className="btn btn-quiet press"
-                    aria-pressed={onlyWrong}
                   >
                     {onlyWrong ? 'Бүх бодлогыг харах' : 'Зөвхөн алдсанаа харах'}
                   </button>

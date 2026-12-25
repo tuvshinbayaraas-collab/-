@@ -171,11 +171,7 @@ export default function TopicView({id}: {id: string}) {
   const t = t0;
   if (!t || (!session.admin && !forClassOf(t, session.profile?.class)))
     return (
-      <CenterNote title="Сэдэв олдсонгүй">
-        <Link href="/topics" className="text-blue-400 hover:underline">
-          Бүх сэдэв
-        </Link>
-      </CenterNote>
+      <CenterNote title="Сэдэв олдсонгүй" href="/topics" go="Сэдвүүд" />
     );
 
   // The student's answers, once they are in: the map, the counts and the problems wait for them (not counted from none).

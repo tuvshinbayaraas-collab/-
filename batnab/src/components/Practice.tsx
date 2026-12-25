@@ -190,9 +190,9 @@ export function MistakeItem({
     },
   };
   const label = mistakeLabel(m, topics);
-  // How far on the way to «Сурсан» (learned: every step).
+  // How far on the way to «Сурсан» (learned: every step), once the first step is made.
   const step = m.done ? STEPS : m.box;
-  const boxes = (
+  const boxes = step > 0 && (
     <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
       <span className="flex gap-0.5" aria-hidden>
         {Array.from({length: STEPS}, (_, i) => (
@@ -283,7 +283,7 @@ function TopicProblem({
   if (!t || !p) return null;
   return (
     <div className="space-y-1">
-      <div className="flex items-center justify-end px-1">{boxes}</div>
+      {boxes && <div className="flex items-center justify-end px-1">{boxes}</div>}
       <Suspense fallback={BodyWait}>
         <ol>
           <ProblemView tid={t.id} p={p} num={0} heading={heading} review={onAnswered} counts={!practice} ask={heading} stepped={!practice} tools={tools} early={early} />

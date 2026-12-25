@@ -952,7 +952,7 @@
     @apply hit min-h-8 px-3 py-1;
   }
   .chip {
-    @apply hit inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-full border border-neutral-700 px-3 py-1.5 text-center text-sm font-medium text-neutral-300 hover:border-neutral-500 hover:text-neutral-100 disabled:opacity-40;
+    @apply hit inline-flex min-h-9 max-w-full shrink-0 items-center justify-center gap-1.5 rounded-full border border-neutral-700 px-3 py-1.5 text-center text-sm font-medium text-neutral-300 hover:border-neutral-500 hover:text-neutral-100 disabled:opacity-40;
   }
   .seg > :is([aria-selected='true'], [aria-checked='true'], [aria-pressed='true'], [aria-current]) {
     @apply bg-blue-500/20 text-blue-100 ring-1 ring-inset ring-blue-400/50;

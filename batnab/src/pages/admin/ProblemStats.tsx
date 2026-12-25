@@ -1,5 +1,6 @@
 import {AlertTriangle, ChevronDown, ExternalLink, MessageCircleQuestion, X} from 'lucide-react';
 import {useEffect, useState} from 'react';
+import MathText from '../../components/MathText';
 import {Rich, TopicPicture} from '../../components/TopicParts';
 import {focusOn} from '../../lib/focus';
 import {Link} from '../../lib/router';
@@ -175,7 +176,7 @@ export default function ProblemStats({
               <button type="button" onClick={() => setOpen(isOpen ? null : x.p.id)} aria-expanded={isOpen} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-neutral-800/40">
                 <span className="w-9 shrink-0 font-semibold tabular-nums">{x.no}.</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm text-neutral-400">{x.p.text || (x.p.img ? 'Зурагтай бодлого' : '—')}</span>
+                  <MathText text={x.p.text || (x.p.img ? 'Зурагтай бодлого' : '—')} className="line-clamp-2 text-sm text-neutral-300" />
                   <StatBar x={x} />
                 </span>
                 {x.waiting > 0 && <span className="shrink-0 rounded-full bg-violet-500/15 px-2 py-0.5 text-xs text-violet-200">{x.waiting} шалгах</span>}

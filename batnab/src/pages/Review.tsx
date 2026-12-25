@@ -71,7 +71,7 @@ export default function Review({test: testId, id, uid: other}: {test: string; id
     loadTest(testId)?.then(setTest, () => setFailed(true));
   }, [testId]);
 
-  if (!info) return <CenterNote title="Ийм тест олдсонгүй" />;
+  if (!info) return <CenterNote title="Ийм тест олдсонгүй" href="/" go="Нүүр хуудас" />;
   if (session.ready && !session.user) return <LockedNote />;
   if (failed)
     return (
@@ -82,8 +82,8 @@ export default function Review({test: testId, id, uid: other}: {test: string; id
       </CenterNote>
     );
   if (!session.ready || result === undefined || !test) return <Loading what="Хариултыг ачаалж байна…" />;
-  if (!result) return <CenterNote title="Энэ дүн олдсонгүй" />;
-  if (isExam && !session.admin && exam && now <= exam.end) return <CenterNote title="Дүн шалгалт дууссаны дараа гарна" />;
+  if (!result) return <CenterNote title="Энэ дүн олдсонгүй" href={session.admin ? '/admin' : '/results'} go={session.admin ? 'Багшийн самбар' : 'Миний дүн'} />;
+  if (isExam && !session.admin && exam && now <= exam.end) return <CenterNote title="Дүн шалгалт дууссаны дараа гарна" href="/" go="Нүүр хуудас" />;
 
   const key = keys[testId];
   const g = grade(result.answers, key, test.questions.length);
@@ -151,7 +151,6 @@ export default function Review({test: testId, id, uid: other}: {test: string; id
                 setOnlyWrong((o) => !o);
                 setSkill(null);
               }}
-              aria-pressed={onlyWrong}
               className="btn btn-sm btn-quiet press"
             >
               {onlyWrong ? 'Бүх бодлогыг харах' : 'Зөвхөн алдсанаа харах'}

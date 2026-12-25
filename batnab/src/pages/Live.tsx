@@ -593,7 +593,7 @@ function Player({uid, name, classId}: {uid: string; name: string; classId?: stri
   // Not for this class, or left open and forgotten (and not joined): nothing to join.
   if (!quiz || !forClass(quiz.classes, classId) || (!me && !liveOn(quiz, now)))
     return (
-      <CenterNote icon={<Zap size={36} />} title="Одоогоор live тэмцээн алга">
+      <CenterNote icon={<Zap size={36} />} title="Одоогоор live тэмцээн алга" href="/daily" go="Өдрийн дасгал">
         <p>Багш нээхээр энд гарна.</p>
       </CenterNote>
     );

@@ -106,7 +106,7 @@ function TestSolutions({id}: {id: string}) {
     focusOn(el);
   });
 
-  if (!info) return <CenterNote title="Ийм тест алга" />;
+  if (!info) return <CenterNote title="Ийм тест олдсонгүй" href="/learn" go="Сурах" />;
   if (solutions === null || !test) return <Loading />;
   if (student && learnt === null) return <Loading />;
   const back = (
@@ -135,7 +135,7 @@ function TestSolutions({id}: {id: string}) {
     );
   }
   const numbers = test.questions.map((_, i) => i + 1).filter((n) => solutions[n]);
-  if (!numbers.length) return <CenterNote title={`${info.title}-гийн бодолт одоогоор алга`} />;
+  if (!numbers.length) return <CenterNote title={`${info.title}-гийн бодолт одоогоор алга`} href="/learn" go="Сурах" />;
 
   const g = last && key ? grade(last.answers, key, info.count) : null;
   // Their answer to each problem they got wrong ('-': none).

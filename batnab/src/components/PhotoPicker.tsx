@@ -2,8 +2,9 @@ import {Camera, ImagePlus, Lock, Minus, Plus, UserRound} from 'lucide-react';
 import {useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent} from 'react';
 import {AVATARS, avatarId, LETTERS, letterId} from '../lib/avatars';
 import {offered, season} from '../lib/ayan';
+import {asidePhoto} from '../lib/ownPhoto';
 import {clampCrop, coverScale, imageFile, loadImage, renderCrop, type Crop} from '../lib/photo';
-import {authError} from '../lib/session';
+import {authError, useSession} from '../lib/session';
 import {useSettings} from '../lib/settings';
 import Avatar from './Avatar';
 import {Why} from './ProfileParts';
@@ -20,12 +21,13 @@ const saveError = (e: unknown) => (/permission/i.test((e as Error)?.message ?? '
 /**
  * Changing one's picture: a photo (camera or gallery on a phone; choose, drop or paste on a PC) placed in a round frame
  * before it is saved, the first letter of one's name in a colour of one's own, or one of the ready-made pictures (a
- * season's with a lock until its gift is opened, `earned`). While the teacher has photos off, only the letter and the
- * ready-made ones. `wait` (a sentence) while the database hasn't
+ * season's with a lock until its gift is opened, `earned`); the uploaded one a ready-made one took the place of, to put
+ * back. While the teacher has photos off, only the letter and the ready-made ones. `wait` (a sentence) while the database hasn't
  * answered yet: nothing is saved, «Хадгалах» looks quiet, and pressed it says that.
  */
 export default function PhotoPicker({name, photo, frame, earned, wait, onSave, onClose}: {name: string; photo?: string; frame?: string; earned: {open: Set<string>; waiting: Set<string>} | null; wait?: string; onSave: (photo: string | null) => Promise<void>; onClose: () => void}) {
   const allowed = useSettings()?.photos !== false;
+  const aside = asidePhoto(useSession().user?.uid);
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   const [choice, setChoice] = useState<string | null>(photo ?? null);
   const [busy, setBusy] = useState(false);
@@ -148,6 +150,11 @@ export default function PhotoPicker({name, photo, frame, earned, wait, onSave, o
             </button>
           </div>
           {!touch && <p className="mt-2 text-xs text-neutral-500">{dragging ? 'Энд тавина уу' : 'эсвэл зургаа энд чирж оруулах, Ctrl+V-ээр буулгах'}</p>}
+          {aside && aside !== photo && (
+            <button type="button" onClick={() => setChoice(aside)} aria-pressed={choice === aside} className={`${secondary} mt-2 w-full ${choice === aside ? 'ring-2 ring-inset ring-blue-400' : ''}`} data-photo-aside>
+              <Avatar name={name} photo={aside} size={28} /> Өмнөх зургаа тавих
+            </button>
+          )}
           {input(galleryRef)}
           {input(cameraRef, 'user')}
         </div>

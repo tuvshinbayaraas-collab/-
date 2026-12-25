@@ -124,11 +124,7 @@ function Player({id, uid, admin}: {id: string; uid: string | null; admin: boolea
   const at = list.findIndex((l) => l.id === id);
   if (at < 0 || steps.length === 0)
     return (
-      <CenterNote title="Хичээл олдсонгүй">
-        <Link href="/lessons" className="text-blue-400 hover:underline">
-          Хичээлүүд рүү буцах
-        </Link>
-      </CenterNote>
+      <CenterNote title="Хичээл олдсонгүй" href="/lessons" go="Алхамт хичээл" />
     );
   return <Run key={id} info={list[at]} steps={steps} mine={mine} mem={mem} uid={uid} admin={admin} next={list[at + 1]} />;
 }

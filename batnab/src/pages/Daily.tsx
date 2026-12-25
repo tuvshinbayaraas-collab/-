@@ -141,7 +141,7 @@ export default function Daily() {
         title="Өдрийн дасгал"
         side={
           <>
-            {stats && (
+            {streak > 0 && (
               <button type="button" onClick={() => setBest((v) => !v)} aria-expanded={best} aria-label={`Streak ${streak} өдөр. Дэлгэрэнгүй`} className="hit flex items-center gap-1 text-xl font-bold tabular-nums text-orange-300">
                 <Flame size={20} /> {streak}
               </button>

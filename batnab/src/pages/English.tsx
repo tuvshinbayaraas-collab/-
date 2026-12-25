@@ -165,11 +165,7 @@ export default function English() {
     const s = sets.find((x) => x.id === sid);
     if (!s)
       return (
-        <CenterNote title="Тэмдэглэл олдсонгүй">
-          <Link href="/english?tab=notes" className="text-blue-400 hover:underline">
-            Бүх тэмдэглэл рүү буцах
-          </Link>
-        </CenterNote>
+        <CenterNote title="Тэмдэглэл олдсонгүй" href="/english?tab=notes" go="Бүх тэмдэглэл" />
       );
     return (
       <>
@@ -235,11 +231,8 @@ function Play({uid, q, sets, learn, aims, back}: {uid: string; q: URLSearchParam
   }, []);
   if (failed)
     return (
-      <CenterNote title="Үгсийг ачаалж чадсангүй">
+      <CenterNote title="Үгсийг ачаалж чадсангүй" href={back} go="Буцах">
         <p>Интернэтээ шалгаад дахин оролдоорой.</p>
-        <Link href={back} className="mt-3 inline-block text-blue-400 hover:underline">
-          Буцах
-        </Link>
       </CenterNote>
     );
   if (!loaded) return <Loading what="Үгсийг ачаалж байна…" />;
@@ -1896,11 +1889,8 @@ function Quiz({uid, everyWord, learn, mode, back, next, today: isToday}: {uid: s
 
   if (!qs.length)
     return (
-      <CenterNote title={isToday ? 'Өнөөдрийн давталт дууссан' : 'Асуух үг алга'} icon={<Check size={36} />}>
+      <CenterNote title={isToday ? 'Өнөөдрийн давталт дууссан' : 'Асуух үг алга'} icon={<Check size={36} />} href={back} go="Буцах">
         <p>{isToday ? 'Өнөөдрийн үгээ бүгдийг давтлаа.' : 'Сонгосон тэмдэглэлд асуух үг алга.'}</p>
-        <Link href={back} className="mt-3 inline-block text-blue-400 hover:underline">
-          Буцах
-        </Link>
       </CenterNote>
     );
   if (!q) {
@@ -2170,11 +2160,7 @@ function Cards({uid, words, learn, back}: {uid: string; words: PoolWord[]; learn
   };
   if (!deck.length)
     return (
-      <CenterNote title="Үг алга">
-        <Link href={back} className="text-blue-400 hover:underline">
-          Буцах
-        </Link>
-      </CenterNote>
+      <CenterNote title="Үг алга" href={back} go="Буцах" />
     );
   if (!w)
     return (

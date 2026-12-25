@@ -23,7 +23,7 @@ import {useEffect, useRef, useState, type PointerEvent, type ReactNode} from 're
 import appIcon from '../lib/appIcon';
 import {useBackdrop} from '../lib/backdrop';
 import {useSheetMotion} from '../lib/sheetMotion';
-import {closeGuide, guideHidden, type GuideRole} from '../lib/guide';
+import {closeGuide, type GuideRole} from '../lib/guide';
 import {navigate} from '../lib/router';
 import {shownName, useSession} from '../lib/session';
 import {useSettings} from '../lib/settings';
@@ -57,12 +57,11 @@ export default function GuideDialog({role}: {role: GuideRole}) {
   const session = useSession();
   const settings = useSettings();
   const app = useGetApp();
-  const [never, setNever] = useState(() => guideHidden(role));
   const [step, setStep] = useState(0);
   const [dir, setDir] = useState<'next' | 'back'>('next');
   const nextRef = useRef<HTMLButtonElement>(null);
   const swipe = useRef<{x: number; y: number} | null>(null);
-  const ok = () => closeGuide(role, never);
+  const ok = () => closeGuide(role);
   // Closing slides it away first (lib/sheetMotion); going somewhere from a step closes it at once.
   const motion = useSheetMotion(ok);
   const backdrop = useBackdrop(motion.close);
@@ -182,9 +181,6 @@ export default function GuideDialog({role}: {role: GuideRole}) {
           ]
         : [
             {
-              title: 'Batnab-д тавтай морил!',
-            },
-            {
               icon: <LogIn size={34} />,
               tone: 'blue',
               title: 'Нэвтрэх',
@@ -262,7 +258,7 @@ export default function GuideDialog({role}: {role: GuideRole}) {
           <span className="text-xs font-medium tabular-nums text-neutral-500">
             Заавар · {at + 1}/{steps.length}
           </span>
-          <button onClick={motion.close} aria-label="Хаах" className="-mr-1.5 rounded-full p-1.5 text-neutral-400 hover:bg-neutral-800">
+          <button onClick={motion.close} aria-label="Хаах" className="hit -mr-1.5 rounded-full p-1.5 text-neutral-400 hover:bg-neutral-800">
             <X size={18} />
           </button>
         </div>
@@ -340,10 +336,6 @@ export default function GuideDialog({role}: {role: GuideRole}) {
           </button>
         </div>
 
-        <label className="mt-3 flex cursor-pointer select-none items-center justify-center gap-2 text-sm text-neutral-400">
-          <input type="checkbox" checked={never} onChange={(e) => setNever(e.target.checked)} className="h-4 w-4 accent-blue-500" />
-          Дахин харахгүй
-        </label>
       </div>
     </div>
   );

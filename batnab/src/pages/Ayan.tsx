@@ -15,6 +15,7 @@ import {CARDS, CHAPTERS, DAYS, daysTo, endsAt, factsOf, feastAhead, feastNow, FE
 import {pickClass, useClasses, usePickedClass} from '../lib/classes';
 import {useRoster} from '../lib/lead';
 import {usePics} from '../lib/leaderboard';
+import {isUploaded} from '../lib/ownPhoto';
 import {Link} from '../lib/router';
 import {isStudent, shownName, useSession, type Profile} from '../lib/session';
 import {useSettings} from '../lib/settings';
@@ -150,7 +151,9 @@ function Parts({chapter, pick, open, onPick}: {chapter: number; pick: Pick; open
 function Stage({pick, points, open, me, live, mates, onOpen}: {pick: Pick; points: number; open: number; me: Profile; live?: boolean; mates?: Mate[]; onOpen?: (levels: number[]) => void}) {
   const set = 'set' in pick;
   const step = set ? null : season.steps[pick.level];
-  const gives: Gives = set ? setOf(pick.set) : step!.gives;
+  // (A part worn whole leaves an uploaded picture as it is, and puts on the rest.)
+  const {avatar, ...looks}: Gives = set ? setOf(pick.set) : step!.gives;
+  const gives: Gives = avatar && !(set && isUploaded(me.photo)) ? {...looks, avatar} : looks;
   const level = levelOf(points);
   const opened = set ? hasSet(open, pick.set) : !!(open & (1 << pick.level));
   const waiting = !set && !opened && pick.level < level;

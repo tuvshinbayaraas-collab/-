@@ -338,7 +338,7 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
     <div className="mx-auto max-w-xl py-4 sm:py-6" data-game={game.id}>
       <div className="flex items-center gap-2">
         <Link href="/games" className="hit inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
-          <ArrowLeft size={16} /> Тоглоомууд
+          <ArrowLeft size={16} /> Тоглоом
         </Link>
         <button
           type="button"

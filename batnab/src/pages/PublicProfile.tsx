@@ -92,11 +92,8 @@ export default function PublicProfile({uid, self}: {uid: string; self?: Self}) {
   const top = sumRank.findIndex((e) => e.uid === uid) + 1;
   if (!person && !places.length)
     return (
-      <CenterNote title="Профайл олдсонгүй">
-        <p className="text-sm text-neutral-400">Нуусан эсвэл байхгүй болсон байна.</p>
-        <Link href="/people" className="hit mt-3 inline-block text-blue-400 hover:underline">
-          Сурагчид
-        </Link>
+      <CenterNote title="Профайл олдсонгүй" href="/people" go="Сурагчид">
+        <p>Нуусан эсвэл байхгүй болсон байна.</p>
       </CenterNote>
     );
 

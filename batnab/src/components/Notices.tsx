@@ -3,12 +3,18 @@ import type {ReactNode} from 'react';
 import {logOut} from '../lib/session';
 import {Link} from '../lib/router';
 
-export function CenterNote({icon, title, children}: {icon?: ReactNode; title: string; children?: ReactNode}) {
+/** A page with nothing to show: why, and the way on (`href`, named `go`). */
+export function CenterNote({icon, title, children, href, go}: {icon?: ReactNode; title: string; children?: ReactNode; href?: string; go?: string}) {
   return (
     <div className="mx-auto flex max-w-md flex-col items-center py-20 text-center">
       {icon && <div className="mb-3 text-neutral-500">{icon}</div>}
       <h1 className="text-xl font-semibold">{title}</h1>
       {children && <div className="mt-2 text-neutral-400">{children}</div>}
+      {href && (
+        <Link href={href} className="btn btn-quiet press mt-5">
+          {go}
+        </Link>
+      )}
     </div>
   );
 }

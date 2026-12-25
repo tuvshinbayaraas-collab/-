@@ -834,13 +834,8 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
     );
   if ('failed' in book)
     return (
-      <CenterNote title="Нээж чадсангүй">
-        <p className="text-sm text-neutral-400" data-book-failed>
-          {book.failed}
-        </p>
-        <Link href="/books" className="mt-3 inline-block text-amber-300 hover:underline">
-          Номын сан руу буцах
-        </Link>
+      <CenterNote title="Нээж чадсангүй" href="/books" go="Ном">
+        <p data-book-failed>{book.failed}</p>
       </CenterNote>
     );
   const {entry, file} = book;

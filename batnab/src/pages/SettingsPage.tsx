@@ -4,7 +4,7 @@ import {useGuideRole} from '../components/Guide';
 import {InactiveNote, LockedNote} from '../components/Notices';
 import PageHeader from '../components/PageHeader';
 import Switch, {SavedNote, useSavedNote} from '../components/Switch';
-import {showGuideAgain} from '../lib/guide';
+import {openGuide} from '../lib/guide';
 import {dropEntry} from '../lib/englishBoard';
 import {withdrawGames} from '../lib/games';
 import {grade, useKeys} from '../lib/keys';
@@ -184,7 +184,7 @@ export default function SettingsPage() {
       {guideRole && (
         <Group title="Тусламж">
           <button
-            onClick={() => showGuideAgain(guideRole)}
+            onClick={openGuide}
             className="flex w-full flex-wrap items-center gap-3 px-4 py-4 text-left outline-none transition-colors hover:bg-neutral-800/50 focus-visible:bg-neutral-800/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400"
           >
             <Icon tone="blue">

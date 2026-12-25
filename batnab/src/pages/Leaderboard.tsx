@@ -44,9 +44,9 @@ export default function Leaderboard() {
   };
 
   if (session.ready && !session.user) return <LockedNote />;
-  if (settings && !settings.leaderboard) return <CenterNote title="Leaderboard одоогоор хаалттай байна" />;
+  if (settings && !settings.leaderboard) return <CenterNote title="Leaderboard одоогоор хаалттай байна" href="/" go="Нүүр хуудас" />;
   if (!session.ready || !settings || (signedIn && !board)) return <Loading />;
-  if (!signedIn || !board) return <CenterNote title="Leaderboard нээгдсэнгүй" />;
+  if (!signedIn || !board) return <CenterNote title="Leaderboard нээгдсэнгүй" href="/" go="Нүүр хуудас" />;
 
   const sum = tab === 'overall';
   const list = sum ? overall(board) : ranking(board[test] ?? []);

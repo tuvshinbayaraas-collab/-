@@ -20,17 +20,27 @@ export default function SectionBar({path}: {path: string}) {
   const id = ALL.find((s) => s.places.length > 1 && s.places.some((p) => p.href === path))?.id;
   const section = sections.find((s) => s.id === id && s.places.length > 1) ?? ALL.find((s) => s.id === id);
   const shown = !!section && looksStudent(session);
+  const count = section?.places.length;
   // The marked one brought into sight on a narrow screen (only as far as needed: the first ones stay where they are).
+  // Again when the settings have brought more places, and when the font has come: both push it along.
   useLayoutEffect(() => {
-    const nav = box.current;
-    const on = nav?.querySelector<HTMLElement>('[aria-current="page"]');
-    if (!nav || !on) return;
-    const n = nav.getBoundingClientRect();
-    const a = on.getBoundingClientRect();
-    if (a.right > n.right - 24) nav.scrollLeft += a.right - n.right + 40;
-    else if (a.left < n.left) nav.scrollLeft -= n.left - a.left + 16;
-    setCut(nav.scrollLeft > 4);
-  }, [path, shown]);
+    let live = true;
+    const keep = () => {
+      const nav = box.current;
+      const on = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+      if (!live || !nav || !on) return;
+      const n = nav.getBoundingClientRect();
+      const a = on.getBoundingClientRect();
+      if (a.right > n.right - 32) nav.scrollLeft += a.right - n.right + 40;
+      else if (a.left < n.left) nav.scrollLeft -= n.left - a.left + 16;
+      setCut(nav.scrollLeft > 4);
+    };
+    keep();
+    if (document.fonts?.status === 'loading') document.fonts.ready.then(keep);
+    return () => {
+      live = false;
+    };
+  }, [path, shown, count]);
   if (!shown) return null;
   return (
     <div className="mx-auto -mt-1 mb-3 flex max-w-6xl items-center gap-2" data-section-bar={section.id}>
@@ -55,7 +65,7 @@ export default function SectionBar({path}: {path: string}) {
             {p.short ?? p.label}
           </Link>
         ))}
-        <span className="w-6 shrink-0" aria-hidden />
+        <span className="w-9 shrink-0" aria-hidden />
       </nav>
     </div>
   );

@@ -47,7 +47,7 @@ export default function PrintTopic({id}: {id: string}) {
   if (!session.ready || !topics) return <Loading />;
   if (!session.admin) return <LockedNote title="Зөвхөн багш хэвлэнэ" />;
   const t = topics.find((x) => x.id === id);
-  if (!t) return <CenterNote title="Ийм сэдэв олдсонгүй" />;
+  if (!t) return <CenterNote title="Сэдэв олдсонгүй" href="/admin?tab=topics" go="Сэдэв" />;
   const toggle = (on: boolean, set: (v: boolean) => void, label: string) => (
     <label className="flex items-center gap-2">
       <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} className="h-4 w-4 accent-blue-500" /> {label}

@@ -740,8 +740,9 @@ async function flows(b, o) {
   await owner('PUT', other, {s: 'p', t: 'CHK2', q: 'd1', box: 3, next: now2 + 30 * DAY, at: now2 - 6 * DAY, done: now2});
   await sleep(1500);
   const all = p.getByRole('button', {name: 'Бүх сэдэв'});
-  const allBox = await all.boundingBox({timeout: 3000}).catch(() => null);
-  check('flow: the notebook: a picked topic with nothing left still shows «Бүх сэдэв» (44px)', !!allBox && allBox.height >= 44, JSON.stringify(allBox));
+  const back = await all.waitFor({timeout: 3000}).then(() => true, () => false);
+  const smallThere = await smallTaps(p, 'main details');
+  check('flow: the notebook: a picked topic with nothing left still shows «Бүх сэдэв», in reach of a finger', back && !smallThere.length, smallThere.join(', '));
   await all.click({timeout: 3000}).catch(() => {});
   await sleep(800);
   check('flow: the notebook: «Бүх сэдэв» clears the topic and lists the other topic\'s problem', /Гуравдугаар/.test(await textOf(p.locator('main'))));
@@ -2240,6 +2241,8 @@ async function sledFlow(b, o) {
     const isDone = await p.locator('[data-quest="sled"]').getAttribute('data-done');
     check('flow: sled: its quest on Winter Pass, ten points for 3, 10 and 24 hills', got.join() === '0,10,20,30' && /24\/24 уул/.test(quest) && isDone === 'true' && (await wide(p)) === 0, `${none}; ${got.join()}; ${quest}`);
     const over = await enter('chk1', quick, 'light', from(-22));
+    // (The other page, still open on the season, would put its points back.)
+    await p.goto(`${B}/settings`);
     await owner('DELETE', `stats/${A}/ayan`);
     await over.goto(`${B}/ayan`);
     const after = await until(() => over.locator('[data-level]').first().getAttribute('data-level', {timeout: 3000}).catch(() => ''), (v) => v !== '', 15000);
@@ -5448,6 +5451,31 @@ async function ayanFlow(b, o) {
     const back = await until(() => owner('GET', `users/${A}`), (v) => v?.frame === 'aqua' && !v?.theme);
     check('flow: ayan: the next gift is shown first with how far it is; one to come has no button', next[0] === '10' && /«Crystal» frame Level 10 хүртэл 8 оноо/.test(next[1]) && /Level 12 хүртэл 32 оноо/.test(far[0]) && !far[1], `${next.join('; ')}; ${far.join('; ')}`);
     check('flow: ayan: a whole part is worn at once, and taken off at once', /8 бэлгийг нь бүгдийг нээсэн/.test(set) && ['frame', 'banner', 'theme', 'effect', 'accent', 'mood'].map((k) => whole?.[k]).join() === 'snow,taiga,ice,flakes,frost,snow' && back?.frame === 'aqua' && !back.banner && !back.photo && !back.mood, `${set}; ${JSON.stringify(whole)}; ${JSON.stringify(back)}`);
+    // An uploaded picture: a whole part leaves it; a picture's gift alone puts it aside, and «Зураг солих» gives it back.
+    {
+      const own = 'data:image/gif;base64,R0lGODlhAQABAIAAAP///wAAACH5BAEAAAAALAAAAAABAAEAAAICRAEAOw==';
+      const noted = () => stage.getByText('Одоогийн зураг чинь «Зураг солих» дотор үлдэнэ.').count();
+      await owner('PUT', `users/${A}/photo`, own);
+      await until(noted, (v) => v === 0);
+      await stage.getByRole('button', {name: 'Зүүх'}).click();
+      const kept1 = await until(() => owner('GET', `users/${A}`), (v) => v?.frame === 'snow');
+      await stage.getByRole('button', {name: 'Буцаах'}).click();
+      const back1 = await until(() => owner('GET', `users/${A}`), (v) => v?.frame === 'aqua' && !v?.theme);
+      check('flow: ayan: a whole part keeps an uploaded picture and wears the rest', kept1?.photo === own && kept1.frame === 'snow' && kept1.banner === 'taiga' && back1?.photo === own, `${kept1?.photo?.slice(0, 20)}; ${kept1?.frame}; ${back1?.photo?.slice(0, 20)}`);
+      await p.locator('[data-step="4"]').evaluate((e) => e.click());
+      const says = await until(noted, (v) => v === 1);
+      await stage.getByRole('button', {name: 'Зүүх'}).click();
+      const deer = await until(() => owner('GET', `users/${A}/photo`), (v) => v === 'avatar:reindeer');
+      const pq = await p.context().newPage();
+      await pq.goto(`${B}/profile?edit=1`);
+      await pq.getByRole('button', {name: 'Зураг солих'}).first().click();
+      await pq.locator('[data-photo-aside]').click();
+      await pq.getByRole('button', {name: 'Хадгалах', exact: true}).click();
+      const again = await until(() => owner('GET', `users/${A}/photo`), (v) => v === own);
+      check('flow: ayan: a picture\'s gift puts an uploaded one aside, says where, and «Зураг солих» gives it back', says === 1 && deer === 'avatar:reindeer' && again === own, `${says}; ${deer}; ${String(again).slice(0, 20)}`);
+      await pq.close();
+      await owner('DELETE', `users/${A}/photo`);
+    }
     // (Where a level stands across the road's window: 0 its left edge, 1 its right.)
     const across = (n) => p.locator(`[data-step="${n}"]`).evaluate((e) => (e.getBoundingClientRect().left + e.offsetWidth / 2) / innerWidth);
     const before = await across(20);
@@ -6259,8 +6287,8 @@ async function questionsFlow(b, o) {
 
     const none = await open('chk2');
     await none.goto(`${B}/questions`);
-    const empty = await until(() => textOf(none.locator('main')), (v) => /товчоор асууна/.test(v), 15000);
-    check('flow: questions: no questions: one line says so and how to ask', /Асуулт алга\. Бодлогын доорх «Багшаас асуух» товчоор асууна\./.test(empty) && !none.errs.length, empty.slice(0, 200));
+    const empty = await until(() => textOf(none.locator('main')), (v) => /энд гарна/.test(v), 15000);
+    check('flow: questions: no questions: one line says so and how to ask', /Бодлогын доорх «Багшаас асуух» дарж асуусан асуулт чинь энд гарна\. ?Сэдвүүд/.test(empty) && !none.errs.length, empty.slice(0, 200));
     await none.context().close();
 
     // The teacher with no student profile (the seeded one has one, and so is a student too).

@@ -46,6 +46,7 @@ import {useClasses} from '../lib/classes';
 import {useKeys} from '../lib/keys';
 import {medalPeriod, publicName, refreshMine} from '../lib/leaderboard';
 import {useMedals} from '../lib/medals';
+import {putAside} from '../lib/ownPhoto';
 import {ABOUT_MAX, saveAbout, syncMine} from '../lib/people';
 import {keepPrev} from '../lib/profilePrev';
 import {useMyResults} from '../lib/results';
@@ -651,7 +652,8 @@ function ChoiceSheet({field: key, title, sub, options, profile, onClose, onSaved
  */
 function Identity({profile, onSaved}: {profile: ProfileData; onSaved: Saved}) {
   const [picking, setPicking] = useState(false);
-  const earned = useEarned(useSession().user?.uid);
+  const uid = useSession().user?.uid;
+  const earned = useEarned(uid);
   const myClass = useClasses()?.find((c) => c.id === profile.class)?.name;
   const [status, setStatus] = useState<Status>(null);
   const gate = useGate();
@@ -662,6 +664,7 @@ function Identity({profile, onSaved}: {profile: ProfileData; onSaved: Saved}) {
     // (The sheet says it first, and stays open; this is the guard.)
     if (gate.wait) throw new Error(WAIT);
     const was = profile.photo ?? null;
+    putAside(uid, was, photo);
     const write = apply(photo);
     const sent = await Promise.race([write.then(() => true), new Promise<false>((r) => setTimeout(() => r(false), 6000))]);
     // Sent: «Буцаах» puts the picture before back (it is gone otherwise).
