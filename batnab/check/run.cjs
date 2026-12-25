@@ -5590,9 +5590,10 @@ async function introFlow(b, o) {
 // teacher. C++ under «Бусад», on a phone and a computer. And a topic: straight to the problem to do, then on to the next.
 // What «Winter Pass» keeps to itself until it opens, and its opening (components/Opening, src/opening). Before the day: only the
 // time left and closed boxes, and nothing of it named anywhere a student comes; at that very moment the page opens by itself.
-// The film: once for each student, on the home page or the season's own, to be passed over or run to its end, then its menu;
-// the last picture alone with less motion asked for, the menu alone where it can't be drawn. While it is on, a few levels' gifts
-// are a surprise until opened, and the crown's treasures come out only after the last gift. The teacher can look at it beforehand.
+// The video: once for each student, on the home page or the season's own, to be passed over or run to its end, then its menu;
+// the shorter film goes on in its place where the video doesn't come or stops; the last picture alone with less motion asked
+// for, a plain menu where no picture can be drawn. While the season is on, a few levels' gifts are a surprise until opened, and
+// the crown's treasures come out only after the last gift. The teacher can look at it beforehand.
 // (`batnab.opening.try`: against the emulators it comes up by itself only with this, so the other flows are left alone.)
 async function openingFlow(b, o) {
   const A = o.A.localId;
@@ -5611,8 +5612,21 @@ async function openingFlow(b, o) {
   };
   const SECRETS = /Чарга|Найзтайгаа|хотхон|Тооны карт|Титэм|титмийн|Pine|Snow Hare|Frost|Reindeer|Snowflakes|Taiga|Crystal|Ice Crown|Leopard|Blizzard/;
   const film = /components\/Opening\.tsx|\/src\/opening\//;
-  // (The file itself: its address is a module of the dev server's.)
+  // (The files themselves: their addresses are modules of the dev server's.)
   const music = (r) => /\.mp3$/.test(r.url());
+  const clip = /\/opening\.mp4(\?t=\d+)?$/;
+  /** Where the video is, whether it is seen and heard, and the student's picture in its light. */
+  const shown = (p) =>
+    p.evaluate(() => {
+      const [v, f] = [document.querySelector('.op-video'), document.querySelector('.op-face')];
+      const r = f?.getBoundingClientRect();
+      return {T: v ? v.currentTime : -1, up: !!document.querySelector('.op-show[data-up]'), heard: !!v && !v.muted && !v.paused, face: Number(f?.style.opacity), x: r ? (r.left + r.right) / 2 / innerWidth : -1, y: r ? (r.top + r.bottom) / 2 / innerHeight : -1};
+    });
+  const move = async (p, T) => {
+    await p.evaluate((x) => (document.querySelector('.op-video').currentTime = x), T);
+    return until(() => shown(p), (v) => v.T > T + 0.1, 10000);
+  };
+  const plays = (p) => p.evaluate(() => document.createElement('video').canPlayType('video/mp4; codecs="avc1.640028, mp4a.40.2"') !== '');
   const stage = (p) => p.locator('[data-opening]').getAttribute('data-opening', {timeout: 1000}).catch(() => '-');
   const reach = (p, s, ms = 30000) => until(() => stage(p), (v) => v === s, ms);
   // (The film draws on the page's own thread here: presses go straight to the button.)
@@ -5739,7 +5753,8 @@ async function openingFlow(b, o) {
       check('flow: opening: passed over: no page errors', !p.errs.length, p.errs.join(' | '));
     };
 
-    // The film itself, from the home page (not from another one): it runs to its menu, and «Эхлэх» leads to the season's page.
+    // The video itself, from the home page (not from another one): the student's own picture is the light in it, it runs to its
+    // menu, and «Эхлэх» leads to the season's page. (Moved on, not sat through. A browser that can't play it: the film, whole.)
     const whole = async () => {
       const p = await enter('chk1', {...phone, viewport: {width: 320, height: 640}}, 'dark', from(0, opens));
       const song = [];
@@ -5751,25 +5766,64 @@ async function openingFlow(b, o) {
       await p.locator('header a[href="/"]').first().click();
       const door = await reach(p, 'gate');
       const taps = await smallTaps(p, '[data-opening]');
+      const can = await plays(p);
+      const says = await textOf(p.locator('.op-gate p'));
       await press(button(p, 'Нээх'));
       const runs = await reach(p, 'film', 8000);
       const t0 = Date.now();
+      let seen = [];
+      if (can) {
+        const first = await until(() => shown(p), (v) => v.up && v.T > 1.7, 15000);
+        seen = [first.T < 6 && first.up && first.heard && first.face === 1 && Math.abs(first.x - 0.5) < 0.2 && Math.abs(first.y - 0.55) < 0.2];
+        // (The gifts and games have no light; by the crown it is there again.)
+        for (const [T, face] of [[12, 0], [31, 1], [36.5, 0]]) seen.push(((v) => v.up && v.face === face)(await move(p, T)));
+      } else note('this browser can’t play the video: the film is looked at in its place');
       const end = await reach(p, 'menu', 90000);
       const took = Date.now() - t0;
       // (Its places have come out by then.)
       await sleep(2500);
+      const after38 = await shown(p);
       taps.push(...(await smallTaps(p, '[data-opening]')));
-      check('flow: opening: only on the home page and the season’s own; the film runs by itself to the menu, with its music', other === '-' && door === 'gate' && runs === 'film' && end === 'menu' && took > 15000 && song.length === 1 && !taps.length, `${other}; ${door}; ${runs}; ${end}; ${took}ms; ${song.length}; ${taps}`);
+      check('flow: opening: only on the home page and the season’s own; the video, the student’s picture in its light, runs by itself to the menu, with its music', other === '-' && door === 'gate' && runs === 'film' && end === 'menu' && !after38.up && song.length === 1 && !taps.length && (can ? says === '40 секунд, дуутай' && seen.join() === 'true,true,true,true' : says === '18 секунд, дуутай' && took > 15000), `${other}; ${door}; ${says}; ${runs}; ${seen}; ${end}; ${took}ms; ${song.length}; ${taps}`);
       const fits = await p.locator('[data-opening] [data-event], [data-opening] .op-begin').evaluateAll((all) => all.every((x) => { const r = x.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }));
       await press(p.locator('.op-begin'));
       const after = [await reach(p, '-', 10000), new URL(p.url()).pathname, await p.locator('[data-road]').count()].join();
       check('flow: opening: the menu fits the narrowest phone; «Эхлэх» leads to the season’s page', fits && after === '-,/ayan,1', `${fits}; ${after}`);
-      check('flow: opening: the film: no page errors', !p.errs.length, p.errs.join(' | '));
+      check('flow: opening: the video: no page errors', !p.errs.length, p.errs.join(' | '));
     };
 
-    // A phone far too slow for it: its last picture and the menu, soon. «Чарга» from there: its page is up when the menu goes.
+    // The internet gone after the video's first seconds: the film, with the same picture there, goes on in its place.
+    const cut = async () => {
+      const p = await enter('chk1', phone, 'dark', from(0, opens));
+      const [whole, first] = [fs.readFileSync(path.join(ROOT, 'src/opening/opening.mp4')), 6e5];
+      await p.route(clip, (r) => {
+        // (Nothing more after the first piece, and no answer.)
+        if (/^bytes=0-/.test(r.request().headers().range ?? 'bytes=0-')) return r.fulfill({status: 206, headers: {'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'content-range': `bytes 0-${first - 1}/${whole.length}`}, body: whole.subarray(0, first)});
+      });
+      await p.addInitScript(() => {
+        const start = AudioBufferSourceNode.prototype.start;
+        AudioBufferSourceNode.prototype.start = function (when, at = 0, ...a) {
+          if (this.buffer?.duration > 10) window.__from = at;
+          return start.call(this, when, at, ...a);
+        };
+      });
+      await p.goto(`${B}/`);
+      const door = await reach(p, 'gate');
+      const can = await plays(p);
+      await press(button(p, 'Нээх'));
+      const far = can ? await until(() => shown(p), (v) => v.up && v.T > 1, 15000) : {up: true};
+      const gone = await until(() => shown(p), (v) => v.T === -1, 15000);
+      const then = [await stage(p), await p.evaluate(() => window.__from)];
+      const end = await reach(p, 'menu', 60000);
+      check('flow: opening: the internet gone after the video’s first seconds: the film goes on from the same place, with its music, to the menu', door === 'gate' && far.up && gone.T === -1 && then[0] === 'film' && (!can || (then[1] > 1.4 && then[1] < 5)) && end === 'menu', `${door}; ${JSON.stringify(far)}; ${gone.T}; ${then}; ${end}`);
+      check('flow: opening: the internet gone: no page errors', !p.errs.length, p.errs.join(' | '));
+    };
+
+    // No video to be had, and a phone far too slow for the film: its last picture and the menu, soon. «Чарга» from there: its
+    // page is up when the menu goes.
     const snail = async () => {
       const p = await enter('chk1', phone, 'dark', from(0, opens));
+      await p.route(clip, (r) => r.abort());
       await p.addInitScript(() => {
         window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 300);
         window.cancelAnimationFrame = (id) => clearTimeout(id);
@@ -5780,7 +5834,7 @@ async function openingFlow(b, o) {
       const t0 = Date.now();
       const end = await reach(p, 'menu', 30000);
       const took = Date.now() - t0;
-      const drawn = await p.locator('[data-opening] canvas').count();
+      const drawn = await p.locator('.op-canvas').count();
       await p.evaluate(() => {
         new MutationObserver(() => {
           const o = document.querySelector('[data-opening]');
@@ -5793,14 +5847,15 @@ async function openingFlow(b, o) {
       check('flow: opening: the slow phone: no page errors', !p.errs.length, p.errs.join(' | '));
     };
 
-    // With less motion asked for: its last picture with the menu at once, no music. Where it can't be drawn: the menu alone.
+    // With less motion asked for: its last picture with the menu at once, no music. Where no picture can be drawn: a plain door,
+    // the video, a plain menu.
     const still = async () => {
       const [calm, plain] = await Promise.all([
         enter('chk1', {...phone, reducedMotion: 'reduce'}, 'dark', from(0, opens)),
         enter('chk1', phone, 'light', from(0, opens)),
       ]);
       const song = [];
-      calm.on('request', (r) => music(r) && song.push(r.url()));
+      calm.on('request', (r) => (music(r) || clip.test(r.url())) && song.push(r.url()));
       await plain.addInitScript(() => {
         const get = HTMLCanvasElement.prototype.getContext;
         HTMLCanvasElement.prototype.getContext = function (kind, ...a) {
@@ -5810,14 +5865,20 @@ async function openingFlow(b, o) {
       const out = [];
       for (const p of [calm, plain]) {
         await p.goto(`${B}/`);
-        out.push([await reach(p, 'menu'), await items(p, '[data-opening]'), await p.locator('[data-opening] canvas').count(), await button(p, 'Дуу').count()].join());
+        if (p === plain && (await plays(p))) {
+          await reach(p, 'gate');
+          await press(button(p, 'Нээх'));
+          await until(() => shown(p), (v) => v.up && v.T > 0.5, 15000);
+          await move(p, 37);
+        }
+        out.push([await reach(p, 'menu'), await items(p, '[data-opening]'), await p.locator('.op-canvas').count(), await button(p, 'Дуу').count()].join());
         await press(p.locator('.op-begin'));
         out.push([await reach(p, '-', 10000), new URL(p.url()).pathname].join());
       }
-      check('flow: opening: with less motion its last picture and the menu at once, without music; where it can’t be drawn, the menu alone', out.join(' ') === `menu,${ALL},1,0 -,/ayan menu,${ALL},0,0 -,/ayan` && !song.length, `${out.join(' ')}; ${song.length}`);
+      check('flow: opening: with less motion its last picture and the menu at once, without music or video; where no picture can be drawn, the video and a plain menu', out.join(' ') === `menu,${ALL},1,0 -,/ayan menu,${ALL},0,0 -,/ayan` && !song.length, `${out.join(' ')}; ${song.length}`);
       check('flow: opening: still: no page errors', !calm.errs.length && !plain.errs.length, [...calm.errs, ...plain.errs].join(' | '));
     };
-    await Promise.all([before().then(snail), moment().then(still), whole()]);
+    await Promise.all([before().then(snail), moment().then(still), whole().then(cut)]);
     const now = [await used('opening'), await used('opening-skip')];
     check('flow: opening: how many saw it and how many passed it over is counted, nameless', now[0] >= counted[0] + 1 && now[1] >= counted[1] + 1, `${counted} → ${now}`);
 

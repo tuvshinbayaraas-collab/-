@@ -17,8 +17,11 @@ export interface Shot {
   fov: number;
   roll: number;
 }
-/** The camera's matrix (view, then perspective), and its own sideways, upward and forward. */
-export function lens({eye, look, fov, roll}: Shot, aspect: number) {
+/**
+ * The camera's matrix (view, then perspective), and its own sideways, upward and forward. `more`: it takes in so many times
+ * the height; `up`: the picture's middle lies so far above where it looks (of half the height).
+ */
+export function lens({eye, look, fov, roll}: Shot, aspect: number, more = 1, up = 0) {
   const f = unit(sub(look, eye));
   const flat = unit(cross(f, [0, 1, 0]));
   const top = cross(flat, f);
@@ -26,17 +29,17 @@ export function lens({eye, look, fov, roll}: Shot, aspect: number) {
   const r: V3 = [flat[0] * c + top[0] * s, flat[1] * c + top[1] * s, flat[2] * c + top[2] * s];
   const u = cross(r, f);
   const [near, far] = [0.4, 1500];
-  const h = 1 / Math.tan((fov * Math.PI) / 360);
+  const h = 1 / Math.tan((fov * Math.PI) / 360) / more;
   const [a, b] = [(far + near) / (near - far), (2 * far * near) / (near - far)];
   const dot = (v: V3) => -(v[0] * eye[0] + v[1] * eye[1] + v[2] * eye[2]);
   const w = h / aspect;
   const [x, y, z] = [dot(r), dot(u), dot(f)];
   // (Column by column.)
   const vp = new Float32Array([
-    r[0] * w, u[0] * h, -f[0] * a, f[0],
-    r[1] * w, u[1] * h, -f[1] * a, f[1],
-    r[2] * w, u[2] * h, -f[2] * a, f[2],
-    x * w, y * h, -z * a + b, z,
+    r[0] * w, u[0] * h - f[0] * up, -f[0] * a, f[0],
+    r[1] * w, u[1] * h - f[1] * up, -f[1] * a, f[1],
+    r[2] * w, u[2] * h - f[2] * up, -f[2] * a, f[2],
+    x * w, y * h - z * up, -z * a + b, z,
   ]);
   return {vp, r, u, f, tan: 1 / h};
 }

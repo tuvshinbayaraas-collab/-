@@ -8,6 +8,7 @@ import {setSoundOn, sfx, soundOn, unlock} from '../lib/sfx';
 import {countUse} from '../lib/usage';
 import music from '../opening/opening.mp3';
 import type {Film} from '../opening/film';
+import {filmAt, lightAt, makeShow, MENU_AT, plays, SAME, type Show} from '../opening/video';
 import Avatar from './Avatar';
 import {CrownArt, EventArt, useEvents} from './EventMenu';
 import './opening.css';
@@ -45,7 +46,7 @@ const tries = (add?: number) => {
   }
 };
 
-/** The film's music: fetched while the student is still at the door. `film`: the moment the film is at; `none`: there will be no film. */
+/** The film's own music: fetched while the student is still at the door. `film`: the moment the film is at; `none`: there will be no film. */
 function useMusic(film: () => number, none: boolean) {
   const m = useRef<{ctx?: AudioContext; gain?: GainNode; data?: AudioBuffer; node?: AudioBufferSourceNode; from: number; on: boolean}>({from: 0, on: false});
   /** Plays from where the film is (when the music is in, and a tap has let it sound). */
@@ -87,24 +88,30 @@ function useMusic(film: () => number, none: boolean) {
   }, [play, none]);
   /** (A phone's sound comes out a little after it is played.) */
   const late = () => Math.min(0.25, m.current.ctx?.outputLatency || 0);
+  /** From a tap: it may sound from now on (browsers let sound begin only so). */
+  const wake = useCallback(() => {
+    const v = m.current;
+    try {
+      if (!v.ctx) {
+        v.ctx = new AudioContext();
+        v.gain = v.ctx.createGain();
+        v.gain.connect(v.ctx.destination);
+      }
+      void v.ctx.resume().catch(() => {});
+    } catch {
+      // No sound here.
+    }
+  }, []);
   return useMemo(
     () => ({
-      /** From a tap (browsers let sound begin only so). */
+      wake,
       start() {
+        wake();
         const v = m.current;
-        try {
-          if (!v.ctx) {
-            v.ctx = new AudioContext();
-            v.gain = v.ctx.createGain();
-            v.gain.connect(v.ctx.destination);
-          }
-          void v.ctx.resume().catch(() => {});
-          v.gain!.gain.value = soundOn() ? LOUD : 0;
-          v.on = true;
-          play();
-        } catch {
-          // No sound here.
-        }
+        if (!v.gain) return;
+        v.gain.gain.value = soundOn() ? LOUD : 0;
+        v.on = true;
+        play();
       },
       loud(on: boolean) {
         const {ctx, gain} = m.current;
@@ -117,17 +124,20 @@ function useMusic(film: () => number, none: boolean) {
       },
       again: play,
     }),
-    [play],
+    [play, wake],
   );
 }
 
+const ease = (x: number) => x * x * (3 - 2 * x);
+
 /**
- * Winter Pass opens (lib/ayan): a film drawn on the phone itself (src/opening), in which the student's own picture is the
- * light that runs the season's road up to the crown; then the season's menu, its places coming out one by one. It waits
- * at the door for a tap (so that it has its music); «Алгасах» goes to the menu. `onSeen`: begun or passed over, not to be
- * shown again by itself (without it, the teacher's try-out: whatever is pressed in the menu only closes it); `onGo`: a page
- * is about to open under it; `onLeave`: it begins to clear away over the page. Without WebGL 2, or with less motion asked for,
- * there is only the last picture and the menu.
+ * Winter Pass opens (lib/ayan): a video (src/opening/video) in which the student's own picture is the light that runs the
+ * season's road up to the crown; then the season's menu, its places coming out one by one. The door before it and the menu
+ * after it are drawn on the phone itself (src/opening/film), as a shorter film is, whole, where the video can't be had. It
+ * waits at the door for a tap (so that it has its sound); «Алгасах» goes to the menu. `onSeen`: begun or passed over, not to
+ * be shown again by itself (without it, the teacher's try-out: whatever is pressed in the menu only closes it); `onGo`: a
+ * page is about to open under it; `onLeave`: it begins to clear away over the page. Without WebGL 2 there is the video alone;
+ * with less motion asked for, only the last picture and the menu.
  */
 export default function Opening({me, onSeen, onGo, onLeave, onClose}: {me: Profile | null; onSeen?: () => void; onGo?: () => void; onLeave?: () => void; onClose: () => void}) {
   const trial = !onSeen;
@@ -144,13 +154,20 @@ export default function Opening({me, onSeen, onGo, onLeave, onClose}: {me: Profi
   const [asked, setAsked] = useState(false);
   const eager = useRef(false);
   /** The story's moment, the clock of what goes on by itself, and how far the menu is out (0–1). */
-  const at = useRef({stage: 'wait', t: 0, clock: 0, menu: 0, words: 0});
+  /** (`as`: how far its picture is the video's, 0–1.) */
+  const at = useRef({stage: 'wait', t: 0, clock: 0, menu: 0, words: 0, as: 0});
   /** Less motion asked for: only the last picture, so no music either. */
   const [still] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+  /** The video, where this phone can have it; `late`: the student waits for it. */
+  const [video, setVideo] = useState(() => !still && plays());
+  const first = useRef(video);
+  const show = useRef<Show | null>(null);
+  const screen = useRef<HTMLDivElement>(null);
+  const [late, setLate] = useState(false);
   const song = useMusic(useCallback(() => at.current.t, []), still);
   /** The film's part of the site couldn't be fetched: it comes again another time. */
   const missed = useRef(false);
-  const to = useCallback((s: 'gate' | 'film' | 'menu') => {
+  const to = useCallback((s: 'wait' | 'gate' | 'film' | 'menu') => {
     at.current.stage = s;
     setStage(s);
   }, []);
@@ -163,47 +180,96 @@ export default function Opening({me, onSeen, onGo, onLeave, onClose}: {me: Profi
     let film: Film | null = null;
     let id = 0;
     let gone = false;
+    /** There will be no film. */
+    let failed = false;
     const lite = weak();
     let step = lite ? 1 : 0;
+    let [wide, high] = [1, 1];
     const fit = () => {
-      const [w, h] = [el.clientWidth || 1, el.clientHeight || 1];
-      const k = Math.min(devicePixelRatio || 1, Math.sqrt(MOST / (w * h))) * STEPS[step];
-      film?.size(Math.round(w * k), Math.round(h * k));
+      [wide, high] = [el.clientWidth || 1, el.clientHeight || 1];
+      const k = Math.min(devicePixelRatio || 1, Math.sqrt(MOST / (wide * high))) * STEPS[step];
+      film?.size(Math.round(wide * k), Math.round(high * k));
       const words = door.current?.querySelector('h1');
-      if (words) at.current.words = 1 - (door.current!.offsetTop + words.offsetTop - 16) / h;
+      if (words) at.current.words = 1 - (door.current!.offsetTop + words.offsetTop - 16) / high;
+    };
+    /** The student's picture where the light is (null: nowhere). */
+    const ride = (l: {x: number; y: number; wide: number; clear: number} | null) => {
+      const f = face.current;
+      if (!f) return;
+      f.style.opacity = l ? String(l.clear) : '0';
+      if (l) f.style.transform = `translate3d(${l.x - FACE / 2}px, ${l.y - FACE / 2}px, 0) scale(${l.wide / FACE})`;
     };
     const paint = () => {
       const v = at.current;
-      const l = film!.draw(v.t, v.clock, v.menu * v.menu * (3 - 2 * v.menu), v.words);
-      const f = face.current;
-      if (!f) return;
-      const px = l.size * el.clientHeight;
-      f.style.opacity = px > 0 ? '1' : '0';
-      if (px > 0) f.style.transform = `translate3d(${l.x * el.clientWidth - FACE / 2}px, ${l.y * el.clientHeight - FACE / 2}px, 0) scale(${px / FACE})`;
+      const l = film!.draw(v.t, v.clock, ease(v.menu), v.words, ease(v.as));
+      ride(l.size > 0 ? {x: l.x * wide, y: l.y * high, wide: l.size * high, clear: 1} : null);
     };
     // How long a picture takes, on average (after a change it is given a moment), and how many in a row took a quarter of a second.
     let [last, slow, rest, stuck] = [0, 0, 0, 0];
+    /** The film keeps the video's picture for so long yet (seconds), while the video fades away over it. */
+    let hold = 0;
     const frame = (now: number) => {
       id = requestAnimationFrame(frame);
-      try {
-        turn(now);
-      } catch (e) {
-        fail();
-        throw e;
-      }
+      const dt = last ? Math.min(0.25, (now - last) / 1000) : 0;
+      last = now;
+      if (show.current?.on) watch(show.current, now, dt);
+      else if (film)
+        try {
+          turn(dt);
+        } catch (e) {
+          fail();
+          throw e;
+        }
     };
-    /** It can't be drawn any more: the menu alone. */
+    /** It can't be drawn (any more): the video by itself, where there is one, else the menu alone. */
     const fail = () => {
-      cancelAnimationFrame(id);
+      failed = true;
       film?.end();
       film = null;
       canvas.remove();
       setPlain(true);
-      if (!gone) to('menu');
+      if (gone || show.current?.on) return;
+      // (Its own file couldn't be had: the video's far larger one won't be waited for.)
+      if (missed.current) {
+        show.current?.end();
+        show.current = null;
+      }
+      to(show.current && at.current.stage !== 'menu' ? 'gate' : 'menu');
     };
-    const turn = (now: number) => {
-      const dt = last ? Math.min(0.25, (now - last) / 1000) : 0;
-      last = now;
+    /** The video has the screen. The film is drawn only where one turns into the other: after the tap, and as the menu comes. */
+    const watch = (s: Show, now: number, dt: number) => {
+      const v = at.current;
+      const T = s.time();
+      if (s.lost(now)) {
+        // On with the film: from the same picture near its start, else from the blow.
+        s.cut();
+        show.current = null;
+        setLate(false);
+        if (T >= SAME) Object.assign(v, {t: HIT, as: 0});
+        else if (T >= 2) Object.assign(v, {t: filmAt(T), clock: T + 0.5});
+        if (film) return song.start();
+        if (failed) return to('menu');
+        // (Not made yet: the door again, till it is.)
+        eager.current = true;
+        setAsked(true);
+        return to('wait');
+      }
+      setLate(s.still(now) > 1200);
+      const near = MENU_AT - T < 0.3;
+      v.clock += dt;
+      v.as = T < 2 ? Math.min(1, v.as + dt / 0.6) : 1;
+      if (T < 2) v.t = filmAt(T) - 0.5 + 0.5 * ease(v.as);
+      else if (near) Object.assign(v, {t: filmAt(T), clock: T + 0.5});
+      if (v.as === 1 && T > 0) s.up(true);
+      if (film && (near || !s.covers(now))) paint();
+      else ride(lightAt(T, wide, high));
+      s.colour(now);
+      if (T < MENU_AT) return;
+      s.leave();
+      [slow, rest, stuck, hold] = [0.016, 0, 0, 0.26];
+      to('menu');
+    };
+    const turn = (dt: number) => {
       const v = at.current;
       stuck = dt < 0.25 ? 0 : stuck + 1;
       if (dt > 0 && dt < 0.25) slow += (dt - slow) * 0.08;
@@ -220,7 +286,7 @@ export default function Opening({me, onSeen, onGo, onLeave, onClose}: {me: Profi
         cancelAnimationFrame(id);
         v.t = Math.max(v.t, HIT);
         song.again();
-        Object.assign(v, {t: END, menu: 1});
+        Object.assign(v, {t: END, menu: 1, as: 0});
         paint();
         return to('menu');
       }
@@ -234,10 +300,24 @@ export default function Opening({me, onSeen, onGo, onLeave, onClose}: {me: Profi
         if (off < -0.5 && v.t < END) song.again();
         else if (v.t < END) v.t = Math.min(END, v.t + (off > 0.4 ? off : off * 0.08));
       }
+      // (After the video: from its picture to this window's own.)
+      if (v.as > 0) {
+        if (hold <= 0) v.as = Math.max(0, v.as - dt / 1.2);
+        if (v.t >= END) v.t += dt;
+      }
       if (v.stage === 'film' && v.t >= MENU) to('menu');
-      if (v.stage === 'menu') v.menu = Math.min(1, v.menu + dt / 1.1);
+      if (v.stage === 'menu' && hold <= 0) v.menu = Math.min(1, v.menu + dt / 1.1);
+      hold -= dt;
       paint();
     };
+    if (first.current)
+      show.current = makeShow(screen.current!, () => {
+        show.current?.end();
+        show.current = null;
+        setVideo(false);
+        if (failed) to('menu');
+      });
+    if (!still) id = requestAnimationFrame(frame);
     (async () => {
       const m = await import('../opening/film').catch((e) => {
         missed.current = true;
@@ -248,41 +328,39 @@ export default function Opening({me, onSeen, onGo, onLeave, onClose}: {me: Profi
       tries(1);
       const made = await m.makeFilm(canvas, {lite});
       if (gone) return made.end();
-      film = made;
-      fit();
       if (still) {
+        film = made;
+        fit();
         Object.assign(at.current, {t: END, clock: 2.6, menu: 1});
         paint();
         to('menu');
       } else {
-        await film.warm();
-        if (gone) return;
+        await made.warm();
+        if (gone) return made.end();
+        film = made;
+        fit();
         // As sharp as this phone can draw in time. (Twice: the first finds it half asleep.)
-        const first = film.cost();
-        const takes = first > SOON && first < 60 ? Math.min(first, film.cost()) : first;
+        const once = film.cost();
+        const takes = once > SOON && once < 60 ? Math.min(once, film.cost()) : once;
         const from = STEPS[step];
         while (step < STEPS.length - 1 && takes * (STEPS[step] / from) ** 2 > SOON) step++;
         fit();
         paint();
-        if (at.current.stage === 'wait') to(eager.current ? 'film' : 'gate');
-        id = requestAnimationFrame(frame);
+        if (at.current.stage === 'wait') {
+          if (eager.current) song.start();
+          to(eager.current ? 'film' : 'gate');
+        }
       }
       canvas.classList.add('op-up');
-    })().catch(() => {
-      if (gone) return;
-      canvas.remove();
-      setPlain(true);
-      to('menu');
-    });
+    })().catch(() => gone || fail());
     const lost = (e: Event) => {
       e.preventDefault();
       fail();
     };
     canvas.addEventListener('webglcontextlost', lost);
     const sized = new ResizeObserver(() => {
-      if (!film) return;
       fit();
-      paint();
+      if (film) paint();
     });
     sized.observe(el);
     return () => {
@@ -292,25 +370,38 @@ export default function Opening({me, onSeen, onGo, onLeave, onClose}: {me: Profi
       canvas.removeEventListener('webglcontextlost', lost);
       film?.end();
       canvas.remove();
+      show.current?.end();
+      show.current = null;
     };
   }, [to, song, still]);
 
   const noted = useRef(onSeen);
   noted.current = onSeen;
+  const counted = useRef(false);
   // Seen once it has begun or been passed over; and it got this far, so the graphics hold.
   useEffect(() => {
     if (stage === 'gate' || stage === 'menu') tries(0);
     if (stage === 'film' || (stage === 'menu' && !missed.current)) noted.current?.();
     if (stage === 'gate' || stage === 'menu') go.current?.focus({preventScroll: true});
-    if (stage === 'film' && noted.current) countUse('opening');
+    if (stage === 'film' && noted.current && !counted.current) {
+      counted.current = true;
+      countUse('opening');
+    }
     // (The season's page, ready behind it by the time it is wanted.)
     if (stage === 'gate' || stage === 'menu') void import('../pages/Ayan').catch(() => {});
   }, [stage]);
 
   const open = () => {
     unlock();
-    song.start();
-    if (stage === 'gate') return to('film');
+    song.wake();
+    if (show.current) {
+      show.current.start(sound);
+      return to('film');
+    }
+    if (stage === 'gate') {
+      song.start();
+      return to('film');
+    }
     eager.current = true;
     setAsked(true);
   };
@@ -318,8 +409,11 @@ export default function Opening({me, onSeen, onGo, onLeave, onClose}: {me: Profi
   const skip = () => {
     if (onSeen) countUse('opening-skip');
     unlock();
+    show.current?.cut();
+    show.current = null;
+    setLate(false);
     if (!plain) {
-      at.current.t = Math.max(at.current.t, HIT);
+      Object.assign(at.current, {t: Math.max(at.current.t, HIT), as: 0});
       song.start();
     }
     to('menu');
@@ -328,6 +422,7 @@ export default function Opening({me, onSeen, onGo, onLeave, onClose}: {me: Profi
   const leave = (href?: string) => {
     if (leaving) return;
     setLeaving(true);
+    show.current?.fade();
     const from = performance.now();
     // (The season's road, or the slope of «Чарга».)
     const there = !href || trial ? null : href.startsWith('/ayan') ? '[data-road]' : '[data-scene]';
@@ -348,18 +443,18 @@ export default function Opening({me, onSeen, onGo, onLeave, onClose}: {me: Profi
   const quiet = () => {
     setSoundOn(!sound);
     song.loud(!sound);
+    show.current?.quiet(sound);
     setSound(!sound);
   };
   return (
     <div ref={box} role="dialog" aria-modal="true" aria-label={`${season.name}-ын нээлт`} tabIndex={-1} className="op pe-night" data-opening={stage} data-plain={plain || undefined}>
       <div ref={place} className="op-place" aria-hidden />
-      {!plain && (
-        <span ref={face} className="op-face" aria-hidden>
-          <Avatar name={me ? shownName(me) : 'Сурагч'} photo={me?.photo} size={FACE} />
-        </span>
-      )}
+      {video && <div ref={screen} className="op-show" aria-hidden />}
+      <span ref={face} className="op-face" aria-hidden>
+        <Avatar name={me ? shownName(me) : 'Сурагч'} photo={me?.photo} size={FACE} />
+      </span>
       <div className="absolute inset-x-3 top-3 z-10 flex justify-between">
-        {!still && !plain && (
+        {!still && (!plain || (video && stage !== 'menu')) && (
           <button type="button" onClick={quiet} aria-pressed={sound} aria-label="Дуу" title={sound ? 'Дууг хаах' : 'Дууг нээх'} className="op-corner">
             {sound ? <Volume2 size={20} /> : <VolumeX size={20} />}
           </button>
@@ -376,15 +471,17 @@ export default function Opening({me, onSeen, onGo, onLeave, onClose}: {me: Profi
       </div>
       {(stage === 'wait' || stage === 'gate') && (
         <div ref={door} className="op-gate">
+          {plain && <CrownArt className="op-crown" />}
           <h1 className="text-balance text-[min(1.875rem,9vw)] font-extrabold leading-tight">{season.name} эхэллээ</h1>
           <button ref={go} type="button" onClick={open} aria-busy={asked || undefined} className="btn btn-main press mt-5 min-h-14 min-w-[min(11rem,80vw)] !rounded-[28px] !text-lg">
             {asked ? 'Ачаалж байна' : 'Нээх'}
           </button>
           <p className="mt-3 text-sm" style={{color: '#c7d7ff'}}>
-            18 секунд, дуутай
+            {video ? 40 : 18} секунд, дуутай
           </p>
         </div>
       )}
+      {late && <p className="op-late">Ачаалж байна</p>}
       {stage === 'menu' && <Menu me={me} plain={plain} trial={trial} go={go} onGo={leave} />}
     </div>
   );
