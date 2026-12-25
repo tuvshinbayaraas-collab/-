@@ -7012,6 +7012,17 @@ async function reminders() {
   const db = getDatabase(app);
   const {homework, sendPushes, SEASON} = await import('../scripts/push.mjs');
   const {remind} = await import('../scripts/remind.mjs');
+  // Which runs wait, and for what (the season's first morning, its ice feast's, each evening).
+  const {hourFor} = await import('../scripts/hours.mjs');
+  const near = (n, time) => {
+    const h = hourFor(Date.parse(`${SEASON.from}T${time}:00+08:00`) + n * DAY);
+    return h ? `${h.evening ? 'evening' : 'morning'} ${Math.floor((h.at - Date.parse(`${SEASON.from}T00:00:00+08:00`)) / DAY) - n} ${new Date(h.at + 8 * 3600e3).toISOString().slice(11, 16)}` : '-';
+  };
+  const ice = SEASON.feasts[1].from;
+  const hours = [near(-1, '04:00'), near(-1, '13:20'), near(-1, '13:49'), near(-1, '20:48'), near(-1, '21:40'), near(0, '03:00'), near(0, '04:30'), near(0, '11:30'), near(0, '13:10'), near(0, '14:00'), near(ice, '05:00'), near(ice + 1, '05:00')];
+  const E = 'evening 0 19:00';
+  const M = 'morning 0 10:00';
+  check('reminder: a run waits for its evening or a first morning when it can, goes on at once a little after it, and ends otherwise', hours.join() === ['-', '-', E, E, '-', '-', M, M, '-', E, M, '-'].join(), hours.join());
   const evening = (d) => Date.parse(`${d}T19:00:00+08:00`);
   const now = evening('2027-01-05');
   const day = (n) => new Date(now + 8 * 3600e3 + n * DAY).toISOString().slice(0, 10);

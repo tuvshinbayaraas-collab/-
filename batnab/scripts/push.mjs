@@ -49,6 +49,12 @@ export const SEASON = {
 };
 export const midnight = (day) => Date.parse(`${day}T00:00:00+08:00`);
 
+/** The season's first morning and its ice feast's, for every student (as the bell: src/lib/ayan.ts startNote, iceNote). */
+export const MORNINGS = [
+  {id: `ay:${id}`, at: midnight(from) + 10 * 3_600_000, text: `${name} эхэллээ. Дасгалаа хийгээд эхний бэлгээ нээгээрэй.`, href: '/ayan'},
+  ...feasts.slice(1, 2).map((ice) => ({id: `ay:${id}:ice`, at: midnight(from) + ice.from * DAY + 10 * 3_600_000, text: `${ice.name} эхэллээ. Өнөөдөр, маргааш оноо, карт хоёр дахин.`, href: '/ayan'})),
+];
+
 const pad = (n) => String(n).padStart(2, '0');
 /** "12.07 (Да) 08:59" in Mongolia's time. */
 export function when(ts) {
@@ -220,12 +226,7 @@ async function notesOf(db, users, now) {
       notes.push({id: `e:${test}:${e.start}`, at: num(e.createdAt) || e.start - DAY, text: `Шалгалт товлогдлоо: ${title} · ${when(e.start)}`, href: `/test/${test}`});
       if (now >= e.start) notes.push({id: `s:${test}:${e.start}`, at: e.start, text: `Шалгалт эхэллээ: ${title}`, href: `/test/${test}`});
     }
-    // The season's first morning, and the ice feast's (as the bell: src/lib/ayan.ts startNote, iceNote).
-    if (now < midnight(SEASON.to) + DAY) {
-      const [ten, ice] = [midnight(SEASON.from) + 10 * 3_600_000, SEASON.feasts[1]];
-      notes.push({id: `ay:${SEASON.id}`, at: ten, text: `${SEASON.name} эхэллээ. Дасгалаа хийгээд эхний бэлгээ нээгээрэй.`, href: '/ayan'});
-      if (ice) notes.push({id: `ay:${SEASON.id}:ice`, at: ten + ice.from * DAY, text: `${ice.name} эхэллээ. Өнөөдөр, маргааш оноо, карт хоёр дахин.`, href: '/ayan'});
-    }
+    if (now < midnight(SEASON.to) + DAY) notes.push(...MORNINGS);
     if (near && cls)
       for (const [who, x] of entries(await pals(cls))) if (x?.to === uid && (await val(db, `people/${who}/cls`)) === cls) notes.push({id: `pl:${who}`, at: num(x.at), text: `${await nameOf(who)} чамайг ${SEASON.name}-ийн найзаараа сонголоо.`, href: '/ayan#pal'});
     // The teacher's checks: one line a topic (how many since the last time).
