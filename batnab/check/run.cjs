@@ -2167,6 +2167,8 @@ async function sledFlow(b, o) {
     check('flow: sled: the next hill opens; no tap under 44px, no page errors', !small.length && !(await smallTaps(p, 'main')).length && !p.errs.length, `${small.join()}; ${p.errs.join(' | ')}`);
 
     // A hill whose road comes with «Явах»: missed four times over.
+    // (Left open, it would write the season's points back below: with CHECK_SEASON it is on it too.)
+    await p.context().close();
     p = await enter('chk1', quick, 'dark', from(-1));
     await p.goto(`${B}/games/sled`);
     await p.locator('[data-hill]').waitFor({timeout: 15000});
@@ -2243,12 +2245,16 @@ async function sledFlow(b, o) {
     const isDone = await p.locator('[data-quest="sled"]').getAttribute('data-done');
     check('flow: sled: its quest on Winter Pass, ten points for 3, 10 and 24 hills', got.join() === '0,10,20,30' && /24\/24 уул/.test(quest) && isDone === 'true' && (await wide(p)) === 0, `${none}; ${got.join()}; ${quest}`);
     const over = await enter('chk1', quick, 'light', from(-22));
-    // (The other page, still open on the season, would put its points back.)
+    // (The other page is past the season meanwhile: still on it, it would put its points back.)
+    const on = await p.evaluate(() => localStorage.getItem('batnab.ayan.from'));
+    const at = (f) => p.evaluate((x) => sessionStorage.setItem('check.from', x), f);
+    await at(day(-22));
     await p.goto(`${B}/settings`);
     await owner('DELETE', `stats/${A}/ayan`);
     await over.goto(`${B}/ayan`);
     const after = await until(() => over.locator('[data-level]').first().getAttribute('data-level', {timeout: 3000}).catch(() => ''), (v) => v !== '', 15000);
     check('flow: sled: hills done once the season is over bring it no points', after === '0', after);
+    await at(on);
     await sweep(over, '/games/sled', 'student light /games/sled', {taps: true});
     await owner('PUT', 'settings/games', false);
     await over.goto(`${B}/games/sled`);
