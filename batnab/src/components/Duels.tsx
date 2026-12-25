@@ -157,10 +157,15 @@ function Row({d, me, st, rival, note, hot, tone, face = true}: {d: Duel; me: str
   const game = gameOf(d.g)!;
   const theirs = !!d.p[rivalOf(d, me)];
   return (
-    <li>
+    <li className="@container">
       <Link href={`/games/duel/${d.id}`} className="flex min-h-11 flex-wrap items-center gap-x-2.5 gap-y-0.5 py-1.5 hover:bg-neutral-800/60" data-duel-row={d.id} title={game.title}>
-        {face && <Face uid={rivalOf(d, me)} name={rival} size={32} />}
-        <span className="min-w-0 flex-1 basis-16 break-words">
+        {face && (
+          // (Large text on a small phone: the row's whole width is the name's.)
+          <span className="shrink-0 @max-[10rem]:hidden">
+            <Face uid={rivalOf(d, me)} name={rival} size={32} />
+          </span>
+        )}
+        <span className="min-w-0 flex-1 basis-16 break-words @max-[10rem]:basis-full">
           {rival ?? <Pulse className="h-4 w-20" />}
           <GameIcon game={game.id} size={16} className="ml-1.5 inline-block align-[-0.2em] text-neutral-400" />
           <span className="sr-only"> · {game.title}</span>
@@ -234,7 +239,7 @@ export function ChallengeSheet({me, roster, onClose, game: first, to, only}: {me
         </p>
       )}
       {!only && list.length > 8 && (
-        <label className="mt-2 flex items-center gap-2 rounded-xl bg-neutral-800/70 px-3">
+        <label className="mt-2 flex items-center gap-2 rounded-xl bg-neutral-800/70 px-3 ring-1 ring-transparent focus-within:ring-blue-500">
           <Search size={15} className="shrink-0 text-neutral-500" aria-hidden />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Нэрээр хайх" aria-label="Нэрээр хайх" className="h-11 min-w-0 flex-1 bg-transparent text-sm outline-none" />
         </label>

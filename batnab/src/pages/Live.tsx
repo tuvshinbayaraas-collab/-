@@ -492,11 +492,11 @@ function Choices({q, keyed, counts, big, picked, onPick, disabled}: {q: LiveQues
             onClick={() => onPick?.(l)}
             aria-pressed={picked === l}
             aria-label={`${LETTER_LABELS[l]}${text ? `: ${text}` : ''}`}
-            className={`relative flex items-center gap-3 overflow-hidden rounded-2xl px-4 text-left font-bold text-white transition-opacity ${LIVE_COLORS[l]} ${big ? 'min-h-20 text-2xl' : 'min-h-16 text-xl'} ${dim ? 'opacity-35' : ''} ${picked === l ? 'ring-4 ring-neutral-50' : ''} ${l === 'E' ? 'col-span-2' : ''}`}
+            className={`relative flex items-center gap-3 overflow-hidden rounded-2xl px-4 text-left font-bold text-white transition-opacity ${LIVE_COLORS[l]} ${big ? 'min-h-24 py-3 text-3xl' : 'min-h-16 py-2 text-xl'} ${dim ? 'opacity-35' : ''} ${picked === l ? 'ring-4 ring-neutral-50' : ''} ${l === 'E' ? 'col-span-2' : ''}`}
           >
             <span className="shrink-0">{LETTER_LABELS[l]}</span>
             {text && (
-              <span className="min-w-0 text-base font-semibold [overflow-wrap:anywhere]">
+              <span className={`min-w-0 font-semibold [overflow-wrap:anywhere] ${big ? 'text-2xl leading-snug' : 'text-lg leading-snug'}`}>
                 <MathText text={text} />
               </span>
             )}

@@ -137,7 +137,7 @@ export default function Make24({play}: {play: Play}) {
             onClick={() => (state ? undefined : sel === null ? setFirst(true) : setOp(op === o ? null : o))}
             aria-pressed={op === o}
             aria-label={{'+': 'Нэмэх', '−': 'Хасах', '×': 'Үржих', '÷': 'Хуваах'}[o]}
-            className={`press h-14 rounded-xl text-3xl font-bold ${op === o ? 'bg-amber-400 text-black' : sel === null ? 'bg-neutral-900 text-neutral-400' : 'bg-neutral-800 hover:bg-neutral-700'}`}
+            className={`press h-14 rounded-xl text-3xl font-bold ${op === o ? 'bg-[#fbbf24] text-black' : sel === null ? 'bg-neutral-900 text-neutral-400' : 'bg-neutral-800 hover:bg-neutral-700'}`}
           >
             {o}
           </button>

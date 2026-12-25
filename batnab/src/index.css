@@ -658,6 +658,11 @@
       animation: fade-in 0.2s var(--ease-out);
     }
   }
+  /* A list with round corners hides what goes over its edge: the keyboard's mark is drawn inside its rows, so all of it shows. */
+  :is(ul, ol, section, div).overflow-hidden > :is(a, button):focus-visible,
+  :is(ul, ol, section, div).overflow-hidden > :is(li, div) > :is(a, button):focus-visible {
+    outline-offset: -3px;
+  }
   /* No single word left alone on a line: a heading's lines about as long as each other, a text's last line not too short. */
   h1,
   h2,
