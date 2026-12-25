@@ -12,10 +12,9 @@ import PalCard from '../components/Pal';
 import SledPicture from '../components/SledPicture';
 import Stars from '../components/Stars';
 import WearButton from '../components/WearButton';
-import WinterRoad, {type Mate, type RoadHandle} from '../components/WinterRoad';
+import WinterRoad, {useMatePics, type Mate, type RoadHandle} from '../components/WinterRoad';
 import {CARDS, CHAPTERS, daysTo, endsAt, factsOf, feastAhead, feastNow, firstQuests, hasSet, iceStage, isDone, levelOf, LEVELS, nextStep, openGifts, PART, phase, POINTS, reachedOf, season, setOf, starsOf, startsAt, STONES, towardNext, useAyan, useMates, type Ayan, type Fact, type Gives, type LongQuest, type Phase, type Quest} from '../lib/ayan';
 import {useRoster} from '../lib/lead';
-import {usePics} from '../lib/leaderboard';
 import {isUploaded} from '../lib/ownPhoto';
 import {Link} from '../lib/router';
 import {isStudent, shownName, useSession, type Profile} from '../lib/session';
@@ -245,15 +244,17 @@ const FEW = 6;
 /** Who of the class is at the picked level, each to their profile. */
 function Here({mates}: {mates: Mate[]}) {
   const [all, setAll] = useState(false);
+  const shown = all ? mates : mates.slice(0, FEW);
+  const photo = useMatePics(shown);
   const chip = 'press flex min-h-11 items-center gap-2 rounded-full bg-neutral-800 py-1.5 text-sm font-medium [overflow-wrap:anywhere]';
   return (
     <div className="mt-3 px-1" data-here={mates.length}>
       <h3 className="type-sub">Энд яваа</h3>
       <ul className="mt-2 flex flex-wrap gap-2">
-        {(all ? mates : mates.slice(0, FEW)).map((m) => (
+        {shown.map((m) => (
           <li key={m.uid}>
             <Link href={`/u/${m.uid}`} className={`${chip} pl-1.5 pr-4`}>
-              <Avatar name={m.name} photo={m.photo} size={32} /> {m.name}
+              <Avatar name={m.name} photo={photo(m)} size={32} /> {m.name}
             </Link>
           </li>
         ))}
@@ -268,19 +269,17 @@ function Here({mates}: {mates: Mate[]}) {
     </div>
   );
 }
-/** The class by the level they are at (0: the first), the student's friend and those with a picture first. */
+/** The class by the level they are at (0: the first), the student's friend first (then those whose picture is known). */
 export const byLevel = (all: (Mate & {level: number})[]) => {
   const at: Record<number, Mate[]> = {};
   for (const {level, ...m} of [...all].sort((x, y) => Number(!!y.pal) - Number(!!x.pal) || Number(!!y.photo) - Number(!!x.photo) || x.name.localeCompare(y.name))) if (level) (at[level - 1] ??= []).push(m);
   return at;
 };
-/** A student's classmates on the road: their names as the class knows them, their pictures as each shows them. */
+/** A student's classmates on the road, their names as the class knows them. (Their pictures: useMatePics.) */
 function useClassmates(uid: string, cls: string | undefined, pal: string | undefined) {
   const mates = useMates(uid, cls);
   const roster = useRoster(cls, !!mates);
-  const uids = useMemo(() => Object.keys(mates ?? {}).sort(), [mates]);
-  const pics = usePics(uids);
-  return useMemo(() => (mates && roster ? byLevel(uids.flatMap((u) => (roster[u] ? [{uid: u, name: roster[u], photo: pics[u]?.photo, pal: u === pal, level: mates[u]}] : []))) : undefined), [mates, roster, uids, pics, pal]);
+  return useMemo(() => (mates && roster ? byLevel(Object.keys(mates).flatMap((u) => (roster[u] ? [{uid: u, name: roster[u], pal: u === pal, level: mates[u]}] : []))) : undefined), [mates, roster, pal]);
 }
 
 /** Over the scene's lower edge: the gifts waiting, or today's quests (pressed, the page goes down to them). */

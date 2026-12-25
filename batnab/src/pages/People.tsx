@@ -1,5 +1,5 @@
 import {ChevronRight, Search, X} from 'lucide-react';
-import {useEffect, useRef, useState} from 'react';
+import {useRef, useState} from 'react';
 import Avatar from '../components/Avatar';
 import Loading from '../components/Loading';
 import {LooksName} from '../components/Looks';
@@ -10,6 +10,7 @@ import {useRoster} from '../lib/lead';
 import {usePics} from '../lib/leaderboard';
 import {useLive} from '../lib/live';
 import {nameHas} from '../lib/nameSearch';
+import {useNear} from '../lib/near';
 import {usePeople, type Person} from '../lib/people';
 import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
@@ -144,15 +145,7 @@ const SHOWN = 3;
  */
 function PersonRow({p, real, me, className}: {p: Person; real?: string; me: boolean; className: string}) {
   const row = useRef<HTMLLIElement>(null);
-  const [seen, setSeen] = useState(false);
-  useEffect(() => {
-    const el = row.current;
-    if (!el || seen) return;
-    const io = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && setSeen(true), {rootMargin: '200px'});
-    io.observe(el);
-    return () => io.disconnect();
-  }, [seen]);
-  const pics = usePics(seen ? [p.uid] : []);
+  const pics = usePics(useNear(row) ? [p.uid] : []);
   const icons = p.badges.flatMap((id) => ICON.get(id) ?? []);
   const main = real ?? p.name.replace(/^@/, '');
   return (
