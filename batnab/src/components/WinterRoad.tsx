@@ -2,6 +2,8 @@ import {Check, ChevronLeft, ChevronRight} from 'lucide-react';
 import {memo, Suspense, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref} from 'react';
 import {isBig, levelOf, PART, season, towardNext, type Feast, type IceStage} from '../lib/ayan';
 import {extra} from '../lib/extra';
+import {usePics} from '../lib/leaderboard';
+import {useNear} from '../lib/near';
 import {shownName, type Profile} from '../lib/session';
 import {FAR, FRONT, front, ground, lantern, MID, mid, NODES, placeOf, roadTo} from '../lib/winterScene';
 import {aurora, far, H, moon, stars, W} from '../lib/winterSky';
@@ -51,21 +53,32 @@ const WHOLE = roadTo(NODES.length);
 export interface Mate {
   uid: string;
   name: string;
+  /** Only where it is known already (the teacher's list); a classmate's is read where their face shows. */
   photo?: string | null;
   /** The friend the student picked (lib/ayan «Найзтайгаа»). */
   pal?: boolean;
 }
+/** The pictures of the classmates whose faces show (a whole class's are the heaviest thing this page could bring). */
+export const useMatePics = (shown: Mate[]) => {
+  const pics = usePics(shown.filter((m) => m.photo === undefined).map((m) => m.uid));
+  return (m: Mate) => m.photo ?? pics[m.uid]?.photo;
+};
 /** Up to two faces stand on a level, and how many more there are. (`side`: moved over for the student's own picture.) */
-const Mates = ({all, side}: {all: Mate[]; side: number}) => (
-  <span className="wr-mates" style={{'--side': `${side}px`} as CSSProperties} aria-hidden>
-    {all.slice(0, 2).map((m) => (
-      <span key={m.uid} className={`wr-mate ${m.pal ? 'wr-pal' : ''}`}>
-        <Avatar name={m.name} photo={m.photo} size={m.pal ? 32 : 26} />
-      </span>
-    ))}
-    {all.length > 2 && <span className="wr-mate wr-more">+{all.length - 2}</span>}
-  </span>
-);
+function Mates({all, side}: {all: Mate[]; side: number}) {
+  const box = useRef<HTMLSpanElement>(null);
+  const two = all.slice(0, 2);
+  const photo = useMatePics(useNear(box) ? two : []);
+  return (
+    <span ref={box} className="wr-mates" style={{'--side': `${side}px`} as CSSProperties} aria-hidden>
+      {two.map((m) => (
+        <span key={m.uid} className={`wr-mate ${m.pal ? 'wr-pal' : ''}`}>
+          <Avatar name={m.name} photo={photo(m)} size={m.pal ? 32 : 26} />
+        </span>
+      ))}
+      {all.length > 2 && <span className="wr-mate wr-more">+{all.length - 2}</span>}
+    </span>
+  );
+}
 
 export type NodeState = 'locked' | 'next' | 'gift' | 'open';
 const SAYS: Record<NodeState, string> = {locked: 'хүрээгүй', next: 'дараагийн бэлэг', gift: 'нээгээгүй бэлэг', open: 'нээсэн'};

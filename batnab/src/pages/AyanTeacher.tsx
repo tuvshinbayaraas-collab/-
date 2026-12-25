@@ -125,7 +125,7 @@ function useGoing(): {n: number; going: Going[]} | null {
       .map(([uid, u]): Going => {
         const days = Object.keys(stats[uid]?.days ?? {}).filter((d) => d >= season.from && d <= season.to).length;
         const points = Math.max(stats[uid]?.ayan?.[season.id] ?? 0, days * POINTS.day);
-        return {uid, name: u.name ?? shownName(u), photo: u.photo, cls: u.class, days, points, level: levelOf(points)};
+        return {uid, name: u.name ?? shownName(u), photo: u.photo ?? null, cls: u.class, days, points, level: levelOf(points)};
       });
     return {n: all.length, going: all.filter((r) => r.points > 0).sort((x, y) => y.points - x.points || x.name.localeCompare(y.name))};
   }, [users, stats, cls]);

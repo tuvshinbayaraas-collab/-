@@ -4,6 +4,7 @@ import {PAL, phase, pickPal, POINTS, season, usePickers, type Ayan, type Phase} 
 import {useRoster} from '../lib/lead';
 import {usePics} from '../lib/leaderboard';
 import {nameHas} from '../lib/nameSearch';
+import {useNear} from '../lib/near';
 import {usePeople} from '../lib/people';
 import {Link} from '../lib/router';
 import {shownName, type Profile} from '../lib/session';
@@ -176,15 +177,7 @@ export function PalView({p, me, pal, asked, days, mine, theirs, note, onPick, on
 /** One classmate to pick (their picture loaded as the row comes into view). */
 function Row({who, on, asked, onPick}: {who: Friend; on: boolean; asked: boolean; onPick: () => void}) {
   const row = useRef<HTMLLIElement>(null);
-  const [seen, setSeen] = useState(false);
-  useEffect(() => {
-    const el = row.current;
-    if (!el || seen) return;
-    const io = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && setSeen(true), {rootMargin: '150px'});
-    io.observe(el);
-    return () => io.disconnect();
-  }, [seen]);
-  const pics = usePics(seen ? [who.uid] : []);
+  const pics = usePics(useNear(row) ? [who.uid] : []);
   return (
     <li ref={row}>
       <button type="button" onClick={onPick} aria-pressed={on} className={`flex min-h-14 w-full items-center gap-3 rounded-2xl px-2 py-2 text-left ${on ? 'bg-blue-500/15 text-blue-200' : 'hover:bg-neutral-800'}`} data-pal-who={who.uid}>

@@ -5710,6 +5710,29 @@ async function ayanFlow(b, o) {
     const here = p.locator('[data-here]');
     const met = [await until(() => textOf(here), (v) => /Найз/.test(v)), await here.getByRole('link').getAttribute('href')];
     check('flow: ayan: a classmate stands on their level, one long away does not; pressed, it says who is there', faces.join() === '5:1' && /^Энд яваа \S* ?Зам Найз$/.test(met[0]) && met[1] === '/u/chkm1', `${faces}; ${met.join('; ')}`);
+    // Of a whole class only the pictures of the faces that show are read, those farther along when the road comes to them.
+    {
+      const far = Object.fromEntries([1, 2, 3, 4].map((i) => [`chkt${i}`, 922]));
+      await owner('PATCH', 'ayanRoad/w26/CA', far);
+      const q = await p.context().newPage();
+      const asked = [];
+      await watchSocket(q, asked);
+      const read = () => [...new Set(asked.filter((x) => x.a === 'q').map((x) => /^\/?pub\/(chk[mt]\d+)$/.exec(x.p)?.[1]).filter(Boolean))].sort().join();
+      await q.goto(`${B}/ayan`);
+      await q.locator('[data-step="22"] .wr-more').waitFor({state: 'attached', timeout: 15000});
+      // (It opens where the student stands, level 9.)
+      await sleep(900);
+      const at = [read()];
+      for (const [part, n] of [[0, 1], [2, 3]]) {
+        await q.locator(`[data-part="${part}"]`).click();
+        await until(read, (v) => v.split(',').filter(Boolean).length >= n, 8000);
+        await sleep(400);
+        at.push(read());
+      }
+      check('flow: ayan: on the road only the pictures of the faces that show are read, as the road comes to them', !/chkt/.test(at[0]) && at[1] === 'chkm1' && at[2] === 'chkm1,chkt1,chkt2', at.join(' → '));
+      await q.close();
+      await owner('PATCH', 'ayanRoad/w26/CA', Object.fromEntries(Object.keys(far).map((u) => [u, null])));
+    }
     const stood = await place(909);
     await owner('PUT', `users/${A}/prefs/profileHidden`, true);
     const off2 = await place(null);
