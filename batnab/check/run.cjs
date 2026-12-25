@@ -3004,7 +3004,8 @@ async function gamesFlow(b, o) {
     // The guards (they pass before the change too): nothing heavy is loaded for the page, and opening it writes nothing of its own.
     const heavy = asked.filter((u) => /MathText|pdf|English|buddyStats/.test(u));
     check('flow: games: the page loads no problem text, PDF reader, English page or buddy numbers', !heavy.length, heavy.join(' '));
-    const writes = sent.filter((x) => x.a !== 'q' && !/^\/?usage\//.test(x.p) && /game|duel|stats\//i.test(`${x.p} ${x.keys}`));
+    // (The season's points are counted and kept from any page.)
+    const writes = sent.filter((x) => x.a !== 'q' && !/^\/?(usage\/|stats\/[^/]+\/ayan\/)/.test(x.p) && /game|duel|stats\//i.test(`${x.p} ${x.keys}`));
     check('flow: games: opening the page only reads: no write to the games, duels or stats', sent.some((x) => x.a === 'q' && /gameScores/.test(x.p)) && !writes.length, JSON.stringify(writes));
     check('flow: games: no page errors (dark)', !dark.errs.length, dark.errs.join(' | '));
     await sweep(dark, '/games', 'student dark /games (duels, boards)', {text200: true, taps: true});
@@ -5759,6 +5760,32 @@ async function openingFlow(b, o) {
       check('flow: opening: the film: no page errors', !p.errs.length, p.errs.join(' | '));
     };
 
+    // A phone far too slow for it: its last picture and the menu, soon. «Чарга» from there: its page is up when the menu goes.
+    const snail = async () => {
+      const p = await enter('chk1', phone, 'dark', from(0, opens));
+      await p.addInitScript(() => {
+        window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 300);
+        window.cancelAnimationFrame = (id) => clearTimeout(id);
+      });
+      await p.goto(`${B}/`);
+      const door = await reach(p, 'gate');
+      await press(button(p, 'Нээх'));
+      const t0 = Date.now();
+      const end = await reach(p, 'menu', 30000);
+      const took = Date.now() - t0;
+      const drawn = await p.locator('[data-opening] canvas').count();
+      await p.evaluate(() => {
+        new MutationObserver(() => {
+          const o = document.querySelector('[data-opening]');
+          if (window.__under === undefined && (!o || 'gone' in o.dataset)) window.__under = !!document.querySelector('[data-scene]');
+        }).observe(document.body, {childList: true, subtree: true, attributes: true, attributeFilter: ['data-gone']});
+      });
+      await press(p.locator('[data-opening] [data-event=sled]'));
+      const after = [await reach(p, '-', 10000), new URL(p.url()).pathname, await p.evaluate(() => window.__under)].join();
+      check('flow: opening: a phone too slow for the film gets its last picture and the menu within seconds; «Чарга» is up when the menu goes', door === 'gate' && end === 'menu' && took < 10000 && drawn === 1 && after === '-,/games/sled,true', `${door}; ${end}; ${took}ms; ${drawn}; ${after}`);
+      check('flow: opening: the slow phone: no page errors', !p.errs.length, p.errs.join(' | '));
+    };
+
     // With less motion asked for: its last picture with the menu at once, no music. Where it can't be drawn: the menu alone.
     const still = async () => {
       const [calm, plain] = await Promise.all([
@@ -5783,7 +5810,7 @@ async function openingFlow(b, o) {
       check('flow: opening: with less motion its last picture and the menu at once, without music; where it can’t be drawn, the menu alone', out.join(' ') === `menu,${ALL},1,0 -,/ayan menu,${ALL},0,0 -,/ayan` && !song.length, `${out.join(' ')}; ${song.length}`);
       check('flow: opening: still: no page errors', !calm.errs.length && !plain.errs.length, [...calm.errs, ...plain.errs].join(' | '));
     };
-    await Promise.all([before(), moment().then(still), whole()]);
+    await Promise.all([before().then(snail), moment().then(still), whole()]);
     const now = [await used('opening'), await used('opening-skip')];
     check('flow: opening: how many saw it and how many passed it over is counted, nameless', now[0] >= counted[0] + 1 && now[1] >= counted[1] + 1, `${counted} → ${now}`);
 

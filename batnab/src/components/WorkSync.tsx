@@ -91,25 +91,28 @@ function SeasonOpens({uid, me, path}: {uid: string; me: Profile; path: string}) 
   const asked = useOpeningAsked();
   const guide = useGuideOpen();
   const [on, setOn] = useState(false);
+  /** To a page of its menu: it stays until that page is up. */
+  const [going, setGoing] = useState(false);
   const here = path === '/' || path === '/ayan';
   // (One new to the site reads its guide first.)
   const due = here && !guide && (asked || openingDue(uid));
   useEffect(() => {
     if (due) setOn(true);
   }, [due]);
-  const up = on && here;
+  const up = on && (here || going);
   useEffect(() => {
     if (!up) return;
     setOpeningUp(true);
     return () => {
       setOpeningUp(false);
       setOn(false);
+      setGoing(false);
     };
   }, [up]);
   if (!up) return null;
   return (
     <Suspense fallback={null}>
-      <Opening me={me} onSeen={() => noteOpening(uid)} onLeave={() => setOpeningUp(false)} onClose={() => setOn(false)} />
+      <Opening me={me} onSeen={() => noteOpening(uid)} onGo={() => setGoing(true)} onLeave={() => setOpeningUp(false)} onClose={() => setOn(false)} />
     </Suspense>
   );
 }

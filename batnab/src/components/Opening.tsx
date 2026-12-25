@@ -22,9 +22,15 @@ const FACE = 96;
 const LOUD = 0.8;
 
 // How sharp it is drawn: a slow phone goes down a step at a time. (The whole picture is never more than this many points.)
-const STEPS = [1, 0.8, 0.62, 0.48];
-const MOST = 950_000;
-const weak = () => ((navigator as {deviceMemory?: number}).deviceMemory ?? 8) <= 3 || (navigator.hardwareConcurrency ?? 8) <= 4;
+const STEPS = [1, 0.77, 0.62, 0.48, 0.37];
+const MOST = 1_600_000;
+/** One picture may take this long (ms), so that sixty a second are shown. */
+const SOON = 11;
+/** A phone of little memory or few cores. (An iPhone tells neither: strong enough.) */
+const weak = () => {
+  const {deviceMemory: memory, hardwareConcurrency: cores = 8} = navigator as Navigator & {deviceMemory?: number};
+  return memory === undefined ? cores <= 2 : memory <= 3 || cores <= 4;
+};
 
 /** Tried here twice without getting anywhere (a phone whose graphics give up): no film, only the menu. */
 const TRIES = 'batnab.opening.tries';
@@ -119,10 +125,11 @@ function useMusic(film: () => number, none: boolean) {
  * Winter Pass opens (lib/ayan): a film drawn on the phone itself (src/opening), in which the student's own picture is the
  * light that runs the season's road up to the crown; then the season's menu, its places coming out one by one. It waits
  * at the door for a tap (so that it has its music); «Алгасах» goes to the menu. `onSeen`: begun or passed over, not to be
- * shown again by itself (without it, the teacher's try-out: whatever is pressed in the menu only closes it); `onLeave`: it
- * begins to clear away over the page. Without WebGL 2, or with less motion asked for, there is only the last picture and the menu.
+ * shown again by itself (without it, the teacher's try-out: whatever is pressed in the menu only closes it); `onGo`: a page
+ * is about to open under it; `onLeave`: it begins to clear away over the page. Without WebGL 2, or with less motion asked for,
+ * there is only the last picture and the menu.
  */
-export default function Opening({me, onSeen, onLeave, onClose}: {me: Profile | null; onSeen?: () => void; onLeave?: () => void; onClose: () => void}) {
+export default function Opening({me, onSeen, onGo, onLeave, onClose}: {me: Profile | null; onSeen?: () => void; onGo?: () => void; onLeave?: () => void; onClose: () => void}) {
   const trial = !onSeen;
   const [stage, setStage] = useState<'wait' | 'gate' | 'film' | 'menu'>('wait');
   const [plain, setPlain] = useState(false);
@@ -156,7 +163,8 @@ export default function Opening({me, onSeen, onLeave, onClose}: {me: Profile | n
     let film: Film | null = null;
     let id = 0;
     let gone = false;
-    let step = 0;
+    const lite = weak();
+    let step = lite ? 1 : 0;
     const fit = () => {
       const [w, h] = [el.clientWidth || 1, el.clientHeight || 1];
       const k = Math.min(devicePixelRatio || 1, Math.sqrt(MOST / (w * h))) * STEPS[step];
@@ -173,22 +181,49 @@ export default function Opening({me, onSeen, onLeave, onClose}: {me: Profile | n
       f.style.opacity = px > 0 ? '1' : '0';
       if (px > 0) f.style.transform = `translate3d(${l.x * el.clientWidth - FACE / 2}px, ${l.y * el.clientHeight - FACE / 2}px, 0) scale(${px / FACE})`;
     };
-    // How long a picture takes, on average; after a change it is given a moment.
-    let [last, slow, rest] = [0, 0, 0];
+    // How long a picture takes, on average (after a change it is given a moment), and how many in a row took a quarter of a second.
+    let [last, slow, rest, stuck] = [0, 0, 0, 0];
     const frame = (now: number) => {
       id = requestAnimationFrame(frame);
+      try {
+        turn(now);
+      } catch (e) {
+        fail();
+        throw e;
+      }
+    };
+    /** It can't be drawn any more: the menu alone. */
+    const fail = () => {
+      cancelAnimationFrame(id);
+      film?.end();
+      film = null;
+      canvas.remove();
+      setPlain(true);
+      if (!gone) to('menu');
+    };
+    const turn = (now: number) => {
       const dt = last ? Math.min(0.25, (now - last) / 1000) : 0;
       last = now;
-      if (dt > 0 && dt < 0.25) {
-        slow += (dt - slow) * 0.08;
-        if (++rest > 24 && slow > 0.027 && step < STEPS.length - 1) {
+      const v = at.current;
+      stuck = dt < 0.25 ? 0 : stuck + 1;
+      if (dt > 0 && dt < 0.25) slow += (dt - slow) * 0.08;
+      if (dt > 0 && (stuck > 2 || (++rest > 24 && slow > 0.024)) && step < STEPS.length - 1) {
+        // (Or is it not the drawing that is slow? A phone saving its battery shows thirty a second: it stays as sharp.)
+        const heavy = stuck > 2 || film!.cost() > SOON;
+        if (heavy) {
           step++;
-          rest = 0;
-          slow = 0.016;
           fit();
         }
+        [rest, stuck, slow] = [heavy ? 0 : -150, 0, 0.016];
+      } else if (stuck > 7 && v.stage !== 'gate') {
+        // (Too much for this phone at its smallest too: its last picture, standing still.)
+        cancelAnimationFrame(id);
+        v.t = Math.max(v.t, HIT);
+        song.again();
+        Object.assign(v, {t: END, menu: 1});
+        paint();
+        return to('menu');
       }
-      const v = at.current;
       v.clock += dt;
       if (v.stage === 'film' || (v.stage === 'menu' && v.t < END)) {
         v.t = Math.min(END, v.t + dt);
@@ -211,7 +246,7 @@ export default function Opening({me, onSeen, onLeave, onClose}: {me: Profile | n
       if (gone) return;
       if (tries() > 1) throw new Error('tried');
       tries(1);
-      const made = await m.makeFilm(canvas, {lite: weak()});
+      const made = await m.makeFilm(canvas, {lite});
       if (gone) return made.end();
       film = made;
       fit();
@@ -220,6 +255,14 @@ export default function Opening({me, onSeen, onLeave, onClose}: {me: Profile | n
         paint();
         to('menu');
       } else {
+        await film.warm();
+        if (gone) return;
+        // As sharp as this phone can draw in time. (Twice: the first finds it half asleep.)
+        const first = film.cost();
+        const takes = first > SOON && first < 60 ? Math.min(first, film.cost()) : first;
+        const from = STEPS[step];
+        while (step < STEPS.length - 1 && takes * (STEPS[step] / from) ** 2 > SOON) step++;
+        fit();
         paint();
         if (at.current.stage === 'wait') to(eager.current ? 'film' : 'gate');
         id = requestAnimationFrame(frame);
@@ -233,10 +276,7 @@ export default function Opening({me, onSeen, onLeave, onClose}: {me: Profile | n
     });
     const lost = (e: Event) => {
       e.preventDefault();
-      cancelAnimationFrame(id);
-      canvas.remove();
-      setPlain(true);
-      if (!gone) to('menu');
+      fail();
     };
     canvas.addEventListener('webglcontextlost', lost);
     const sized = new ResizeObserver(() => {
@@ -289,14 +329,19 @@ export default function Opening({me, onSeen, onLeave, onClose}: {me: Profile | n
     if (leaving) return;
     setLeaving(true);
     const from = performance.now();
+    // (The season's road, or the slope of «Чарга».)
+    const there = !href || trial ? null : href.startsWith('/ayan') ? '[data-road]' : '[data-scene]';
     const clear = () => {
-      if (href?.startsWith('/ayan') && !document.querySelector('[data-road]') && performance.now() - from < 2500) return void setTimeout(clear, 50);
+      if (there && !document.querySelector(there) && performance.now() - from < 2500) return void setTimeout(clear, 50);
       onLeave?.();
       if (!box.current) return;
       box.current.dataset.gone = '';
       setTimeout(onClose, still ? 0 : 420);
     };
-    if (href && !trial) navigate(href);
+    if (href && !trial) {
+      onGo?.();
+      navigate(href);
+    }
     clear();
   };
   useModal(box, () => (stage === 'menu' ? leave() : skip()));

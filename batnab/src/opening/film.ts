@@ -118,6 +118,9 @@ function shot(t: number, tall: number, clock = t, menu = 0, words = 0): Shot {
   const r = (mix(27, 17, push) + 8 * back + after * 0.35 + 5 * menu * tall) * (1 + 0.32 * tall);
   return {eye: add(PEAK, [Math.sin(a) * r, 3.1 + 1.2 * back, -Math.cos(a) * r]), look: add(PEAK, [0, 5.4 - 1.6 * back * tall - mix(1.6, 2.6, tall) * menu, 0]), fov: 46 + 12 * tall - 2 * push, roll: 0.03 * (1 - push)};
 }
+/** A moment of each of its parts, and two that take the longest to draw (the forest from above; the crown with the name). */
+const WARM = [1, 3.4, 5.8, 7.6, 9.6, 11.6, 13, 14.2, 14.9, 16.2];
+const HEAVY = [5.8, 15.6];
 /** Where the picture jumps: no streaks of snow across a cut. */
 const CUTS = [ABOVE, ICE, UP, CROWN];
 
@@ -133,6 +136,10 @@ export interface Film {
    */
   draw(t: number, clock?: number, menu?: number, words?: number): {x: number; y: number; size: number};
   size(w: number, h: number): void;
+  /** Every part of it drawn once, very small: a phone finishes a program at its first use, which would be felt in the middle of the film. */
+  warm(): Promise<void>;
+  /** How long one of its heavier pictures takes at the present size (ms). (Another has to be drawn over it at once.) */
+  cost(): number;
   end(): void;
 }
 /** A moment for the page: what was tapped meanwhile is answered. */
@@ -583,9 +590,9 @@ export async function makeFilm(canvas: HTMLCanvasElement, {lite = false, numbers
     const whole = name[0].wide + 46 + name[name.length - 1].wide;
     // (The passing light and the glints go on by the clock.)
     if (hit < 0.9) shown = clock + 0.9 - hit;
-    const since = clock - shown + 0.9;
-    // (For the menu the name goes up, a little smaller.)
-    const [up, less] = [mix(0, two ? 0.07 : 0.1, menu) * h, mix(1, two ? 0.86 : 0.8, menu)];
+    const since = Math.max(0, clock - shown + 0.9);
+    // (For the menu the name goes up, a little smaller: between the two round buttons on a narrow phone.)
+    const [up, less] = [mix(0, two ? 0.07 : 0.1, menu) * h, mix(1, two ? 0.79 : 0.8, menu)];
     const at = (x: number, y: number, near = 0) => add(add(add(eye, L.f, D - near), L.r, x), L.u, y);
     name.forEach((l, i) => {
       const s = clamp((hit - 0.14 - i * 0.045) / 0.62);
@@ -595,7 +602,7 @@ export async function makeFilm(canvas: HTMLCanvasElement, {lite = false, numbers
       const over = 1 + 0.16 * Math.sin(s * Math.PI) * (1 - s);
       const scale = (two ? Math.min((1.66 * w) / name[0].wide, (0.2 * h) / 100) : Math.min((1.5 * w) / whole, (0.29 * h) / 100)) * less;
       const x = two ? (l.x + l.mid[0] - l.wide / 2) * scale * (l.word ? 1.12 : 1) : (l.x + l.mid[0] - whole / 2 + (l.word ? name[0].wide + 46 : 0)) * scale;
-      const line = (two ? (l.word ? mix(0.47, 0.51, menu) : 0.7) * h : 0.57 * h) + up;
+      const line = (two ? (l.word ? mix(0.47, 0.525, menu) : 0.7) * h : 0.57 * h) + up;
       const y = line + l.mid[1] * scale * (two && l.word ? 1.12 : 1);
       const float = Math.sin(clock * 1.5 + i * 0.6) * 0.012 * h * smooth(0.8, 1.6, hit);
       const from = [0, 0.12 * h];
@@ -613,7 +620,7 @@ export async function makeFilm(canvas: HTMLCanvasElement, {lite = false, numbers
       if (hit < 1.1 || c > 0.5) continue;
       const scale = (two ? Math.min((1.66 * w) / name[0].wide, (0.2 * h) / 100) * (l.word ? 1.12 : 1) : Math.min((1.5 * w) / whole, (0.29 * h) / 100)) * less;
       const x = two ? (l.x - l.wide / 2) * scale : (l.x - whole / 2 + (l.word ? name[0].wide + 46 : 0)) * scale;
-      shine(at(x + 8 * scale, (two ? (l.word ? mix(0.47, 0.51, menu) : 0.7) : 0.57) * h + up + (l.mid[1] * 2 - 6) * scale, 3), 0.085 * h * Math.sin((c / 0.5) * Math.PI), [1, 1, 1], 0.95, 3);
+      shine(at(x + 8 * scale, (two ? (l.word ? mix(0.47, 0.525, menu) : 0.7) : 0.57) * h + up + (l.mid[1] * 2 - 6) * scale, 3), 0.085 * h * Math.sin((c / 0.5) * Math.PI), [1, 1, 1], 0.95, 3);
     }
     gl!.depthMask(false);
     gl!.disable(gl!.DEPTH_TEST);
@@ -632,6 +639,27 @@ export async function makeFilm(canvas: HTMLCanvasElement, {lite = false, numbers
       [W, H] = [w, h];
       if (canvas.width !== w) canvas.width = w;
       if (canvas.height !== h) canvas.height = h;
+    },
+    async warm() {
+      for (const t of WARM) {
+        const all = [W, H];
+        [W, H] = [36, 64];
+        draw(t);
+        [W, H] = all;
+        await rest();
+      }
+      [before, shown] = [null, 0];
+    },
+    cost() {
+      const was = before;
+      const one = new Uint8Array(4);
+      const done = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, one);
+      done();
+      const t0 = performance.now();
+      for (const t of HEAVY) draw(t);
+      done();
+      before = was;
+      return (performance.now() - t0) / HEAVY.length;
     },
     end() {
       gl.getExtension('WEBGL_lose_context')?.loseContext();
