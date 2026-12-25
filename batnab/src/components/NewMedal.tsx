@@ -58,7 +58,7 @@ export default function NewMedal({uid}: {uid: string}) {
   return (
     <Sheet title={one ? 'Шинэ медаль' : `${fresh.length} шинэ медаль`} sub="Баяр хүргэе!" onClose={close}>
       {/* (The glow behind a medal is wider than its column with large text: cut at the window's edge, no sideways scroll.) */}
-      <ul className={`-mx-5 grid gap-4 overflow-x-clip px-5 ${one ? '' : 'grid-cols-2 sm:grid-cols-3'}`} data-new-medals>
+      <ul className={`-mx-sheet grid gap-4 overflow-x-clip px-sheet ${one ? '' : 'grid-cols-2 sm:grid-cols-3'}`} data-new-medals>
         {fresh.slice(0, 6).map((m, i) => (
           <li key={m.key} className="flex flex-col items-center text-center">
             <span className="relative flex items-center justify-center">
@@ -83,11 +83,11 @@ export default function NewMedal({uid}: {uid: string}) {
             close();
             navigate('/profile');
           }}
-          className="press flex-1 rounded-xl bg-amber-400 py-2.5 font-semibold text-neutral-950 hover:bg-amber-300"
+          className="btn btn-main press flex-1"
         >
           Профайлд харах
         </button>
-        <button type="button" onClick={close} className="rounded-xl border border-neutral-700 px-4 py-2.5 text-neutral-200 hover:border-neutral-500">
+        <button type="button" onClick={close} className="btn btn-quiet press">
           Хаах
         </button>
       </div>

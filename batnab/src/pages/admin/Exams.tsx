@@ -15,7 +15,7 @@ import {useTest} from './useTest';
 
 // "Hard" uses the warning status colour, always with an icon and a label (see Overview).
 
-const STATE_LABEL: Record<ExamState, string> = {upcoming: 'Товлогдсон', active: 'Явагдаж байна', ended: 'Дууссан'};
+const STATE_LABEL: Record<ExamState, string> = {upcoming: 'Товлогдсон', active: 'Явж байна', ended: 'Дууссан'};
 const STATE_STYLE: Record<ExamState, string> = {
   upcoming: 'bg-neutral-800 text-neutral-200',
   active: 'bg-green-500/15 text-green-300',
@@ -147,7 +147,7 @@ function ScheduleForm({data, now}: {data: AdminData; now: number}) {
         </p>
       )}
       {error && <p className="mt-2 text-sm text-red-400">{error}</p>}
-      <button disabled={busy || !valid} className="mt-4 rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50">
+      <button disabled={busy || !valid} className="btn btn-main press mt-4">
         {busy ? 'Товлож байна…' : 'Товлох'}
       </button>
     </form>
@@ -221,7 +221,7 @@ function ExamDetail({data, test, exam, now}: {data: AdminData; test: string; exa
             <button
               onClick={() => download(`batnab-shalgalt-${test}.csv`, resultsCsv(examData))}
               disabled={!started.length}
-              className="flex items-center gap-2 rounded-full bg-neutral-800 px-3.5 py-1.5 text-sm font-medium hover:bg-neutral-700 disabled:opacity-50"
+              className="btn btn-sm btn-quiet press"
             >
               <Download size={15} /> CSV
             </button>
@@ -287,7 +287,7 @@ function ExamDetail({data, test, exam, now}: {data: AdminData; test: string; exa
                         onClick={() => setOpen(open === uid ? null : uid)}
                         aria-expanded={open === uid}
                         title={`Нийт ${formatDuration(w.ms / 1000)} гадуур байсан`}
-                        className="flex shrink-0 items-center gap-1 rounded-full px-2 py-1 text-xs text-neutral-200 hover:bg-neutral-800"
+                        className="btn btn-sm btn-text press shrink-0"
                       >
                         <AlertTriangle size={13} className="shrink-0 text-amber-400" /> {w.leaves} удаа гарсан
                         <span className="hidden text-neutral-400 sm:inline">· {formatDuration(w.ms / 1000)}</span>
@@ -349,14 +349,14 @@ function ExamDetail({data, test, exam, now}: {data: AdminData; test: string; exa
         <section className="rounded-2xl bg-neutral-900 p-4 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="font-semibold">Бодлого бүрээр</h3>
-            <div className="flex rounded-full bg-neutral-800 p-0.5 text-xs">
+            <div className="seg seg-sm" role="group" aria-label="Эрэмбэ">
               {(
                 [
                   ['num', 'Дугаараар'],
                   ['hard', 'Хүндээс нь'],
                 ] as const
               ).map(([id, label]) => (
-                <button key={id} onClick={() => setSort(id)} className={`rounded-full px-3 py-1 font-medium ${sort === id ? 'bg-neutral-100 text-neutral-900' : 'text-neutral-300'}`}>
+                <button key={id} type="button" onClick={() => setSort(id)} aria-pressed={sort === id}>
                   {label}
                 </button>
               ))}

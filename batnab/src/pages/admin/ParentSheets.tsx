@@ -305,7 +305,7 @@ function SendButton({text}: {text: string}) {
   };
   return (
     <>
-      <button onClick={send} data-send className="flex min-h-11 items-center gap-2 rounded-full bg-neutral-900 px-4 text-sm text-neutral-200 hover:bg-neutral-800">
+      <button onClick={send} data-send className="btn btn-quiet press">
         <Send size={16} /> Мессежээр явуулах
       </button>
       <span role="status" className="text-sm text-green-300">

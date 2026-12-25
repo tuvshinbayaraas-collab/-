@@ -14,6 +14,7 @@
 import {ArrowRight, Check, ChevronRight, Flame, Footprints, Lightbulb, RotateCcw, Trophy, X} from 'lucide-react';
 import {Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type ReactNode, type Ref} from 'react';
 import Buddy, {Bubble, PokeBuddy} from '../components/Buddy';
+import Empty from '../components/Empty';
 import LessonGraph, {spoken} from '../components/LessonGraph';
 import Loading from '../components/Loading';
 import MathText from '../components/MathText';
@@ -21,6 +22,7 @@ import {useKatex} from '../components/katexLoad';
 import {celebrate} from '../components/Perfect';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import {Rich} from '../components/TopicParts';
+import PageHeader from '../components/PageHeader';
 import {formula, isRight, offParts, PARTS, saveDone, sameShape, stepReady, useLessonList, useLessonSteps, useMyLessons, usePublishedLessons, type Done, type LessonInfo, type Shape, type Step} from '../lib/lessons';
 import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
@@ -53,20 +55,12 @@ function List({uid, admin}: {uid: string | null; admin: boolean}) {
   const buddyOn = useBuddyOn();
   return (
     <div className="mx-auto max-w-3xl space-y-5 py-4 sm:py-6" data-lessons>
-      <header className="flex items-center gap-3">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-teal-500/15 text-teal-300">
-          <Footprints size={24} />
-        </span>
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold">Алхамт хичээл</h1>
-          <p className="text-sm text-neutral-400">{admin ? 'Сурагчид зөвхөн нийтэлсэн хичээлийг харна.' : 'Асуулт бүрийн тайлбар нь шууд гарна.'}</p>
-        </div>
-      </header>
+      <PageHeader title="Алхамт хичээл" sub={admin ? 'Сурагчид зөвхөн нийтэлсэн хичээлийг харна.' : undefined} />
       {uid && mine && buddyOn && <BuddyCard uid={uid} mine={mine} />}
       {!lessons || (uid && !mine) ? (
         <Loading small />
       ) : lessons.length === 0 ? (
-        <p className="rounded-2xl bg-neutral-900 p-6 text-center text-sm text-neutral-400">{admin ? 'Хичээл алга. Багшийн самбарын «Хичээл» хэсэгт нэмнэ.' : 'Одоохондоо хичээл алга.'}</p>
+        admin ? <Empty href="/admin?tab=lessons" go="Хичээл нэмэх">Хичээл алга.</Empty> : <Empty>Багш хичээл нэмэхээр энд гарна.</Empty>
       ) : (
         <ul className="space-y-2">
           {lessons.map((l) => {
@@ -75,19 +69,19 @@ function List({uid, admin}: {uid: string | null; admin: boolean}) {
             const here = up?.id === l.id;
             return (
               <li key={l.id}>
-                <Link href={`/lessons/${l.id}`} className={`flex items-center gap-3 rounded-2xl bg-neutral-900 p-4 hover:bg-neutral-800 ${here ? 'ring-2 ring-teal-400/60' : ''}`} data-lesson-card={l.id}>
-                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${d?.done ? 'bg-green-500/15 text-green-300' : 'bg-teal-500/15 text-teal-300'}`}>{d?.done ? <Check size={20} /> : <Footprints size={20} />}</span>
-                  <span className="min-w-0 flex-1 space-y-0.5">
+                <Link href={`/lessons/${l.id}`} className={`flex flex-wrap items-center gap-3 rounded-2xl bg-neutral-900 p-4 hover:bg-neutral-800 ${here ? 'ring-2 ring-blue-400/60' : ''}`} data-lesson-card={l.id}>
+                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${d?.done ? 'bg-green-500/15 text-green-300' : 'bg-blue-500/15 text-blue-300'}`}>{d?.done ? <Check size={20} /> : <Footprints size={20} />}</span>
+                  <span className="row-words space-y-0.5">
                     <span className="block font-semibold [overflow-wrap:anywhere]">{l.title}</span>
                     {l.note && <span className="block text-sm text-neutral-400 [overflow-wrap:anywhere]">{l.note}</span>}
                     <span className="flex flex-wrap items-center gap-x-2 text-xs text-neutral-400">
                       <span>{l.n} алхам</span>
-                      {d?.done ? <span className="text-green-300">Дууссан</span> : going ? <span className="text-teal-300">{d!.step}/{l.n} алхам хийсэн</span> : here ? <span className="font-medium text-teal-300">Эндээс эхэл</span> : null}
+                      {d?.done ? <span className="text-green-300">Дууссан</span> : going ? <span className="text-blue-300">{d!.step}/{l.n} алхам хийсэн</span> : here ? <span className="font-medium text-blue-300">Эндээс эхэл</span> : null}
                       {admin && !l.published && <span className="rounded-full bg-neutral-800 px-2 py-0.5 text-neutral-300">Нийтлээгүй</span>}
                     </span>
                     {going && (
                       <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-neutral-800" aria-hidden="true">
-                        <span className="bar block h-full rounded-full bg-teal-400" style={{transform: `translateX(${Math.round((d!.step / l.n) * 100) - 100}%)`}} />
+                        <span className="bar block h-full rounded-full bg-blue-400" style={{transform: `translateX(${Math.round((d!.step / l.n) * 100) - 100}%)`}} />
                       </span>
                     )}
                   </span>
@@ -130,11 +124,7 @@ function Player({id, uid, admin}: {id: string; uid: string | null; admin: boolea
   const at = list.findIndex((l) => l.id === id);
   if (at < 0 || steps.length === 0)
     return (
-      <CenterNote title="Хичээл олдсонгүй">
-        <Link href="/lessons" className="text-blue-400 hover:underline">
-          Хичээлүүд рүү буцах
-        </Link>
-      </CenterNote>
+      <CenterNote title="Хичээл олдсонгүй" href="/lessons" go="Алхамт хичээл" />
     );
   return <Run key={id} info={list[at]} steps={steps} mine={mine} mem={mem} uid={uid} admin={admin} next={list[at + 1]} />;
 }
@@ -174,11 +164,11 @@ function BuddyCard({uid, mine}: {uid: string; mine: Record<string, Done>}) {
         </div>
       </div>
       <details className="mt-2" data-buddy-wears>
-        <summary className="hit flex min-h-11 cursor-pointer items-center gap-2 rounded-lg text-sm font-medium text-teal-300">
+        <summary className="hit flex min-h-11 cursor-pointer items-center gap-2 rounded-lg text-sm font-medium text-blue-300">
           Чимэглэл · {earned}/{WEARS.length}
         </summary>
         <div role="group" aria-label="Бодоод зүүлгэх чимэглэл" className="grid grid-cols-2 gap-2 pt-2 sm:grid-cols-3">
-          <button type="button" aria-pressed={!mem.wear} onClick={() => put(null)} className={`${tile} ${!mem.wear ? 'border-teal-400 bg-teal-500/10' : 'border-neutral-800 hover:border-neutral-600'}`} data-wear="none">
+          <button type="button" aria-pressed={!mem.wear} onClick={() => put(null)} className={`${tile} ${!mem.wear ? 'border-blue-400 bg-blue-500/10' : 'border-neutral-800 hover:border-neutral-600'}`} data-wear="none">
             <Buddy mood="idle" size={44} still />
             Юу ч үгүй
           </button>
@@ -191,7 +181,7 @@ function BuddyCard({uid, mine}: {uid: string; mine: Record<string, Done>}) {
                 type="button"
                 aria-pressed={has ? on : undefined}
                 onClick={() => (has ? put(w.id) : setWhy(w.id))}
-                className={`${tile} ${on ? 'border-teal-400 bg-teal-500/10' : has ? 'border-neutral-800 hover:border-neutral-600' : 'border-dashed border-neutral-800 text-neutral-400'}`}
+                className={`${tile} ${on ? 'border-blue-400 bg-blue-500/10' : has ? 'border-neutral-800 hover:border-neutral-600' : 'border-dashed border-neutral-800 text-neutral-400'}`}
                 data-wear={w.id}
                 data-locked={has ? undefined : ''}
               >
@@ -326,7 +316,7 @@ function Run({info, steps, mine, mem, uid, admin, next}: {info: LessonInfo; step
             <X size={22} />
           </Link>
           <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-neutral-800" role="progressbar" aria-label="Явц" aria-valuemin={0} aria-valuemax={order.length} aria-valuenow={done}>
-            <div className="bar h-full rounded-full bg-teal-400" style={{transform: `translateX(${Math.round((done / order.length) * 100) - 100}%)`}} />
+            <div className="bar h-full rounded-full bg-blue-400" style={{transform: `translateX(${Math.round((done / order.length) * 100) - 100}%)`}} />
           </div>
           <span className="shrink-0 text-sm tabular-nums text-neutral-400">
             {Math.min(done + (end ? 0 : 1), order.length)}/{order.length}
@@ -379,9 +369,8 @@ function Run({info, steps, mine, mem, uid, admin, next}: {info: LessonInfo; step
 function End({info, steps, pass, total, next, said, wear, fact, won, onWear, onPoke, onGo, onRedo, onRestart}: {info: LessonInfo; steps: Step[]; pass: Pass; total: number; next?: LessonInfo; said: Talk | null; wear: Wear | null; fact: string | null; won: Wear[]; onWear?: (w: Wear) => void; onPoke: () => void; onGo: () => void; onRedo: () => void; onRestart: () => void}) {
   const {first, miss, review, order} = pass;
   const all = total > 0 && first === total;
-  const main = 'press inline-flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 font-semibold';
-  const lead = `${main} bg-teal-500 text-black hover:bg-teal-400`;
-  const other = `${main} bg-neutral-800 hover:bg-neutral-700`;
+  const lead = 'btn btn-main press min-h-12 w-full text-base';
+  const other = 'btn btn-quiet press min-h-12 w-full text-base';
   return (
     <section className="flex flex-1 flex-col items-center justify-center gap-4 py-6 text-center animate-[rise-in_.3s_var(--ease-out)]" data-lesson-end>
       {said ? (
@@ -419,8 +408,8 @@ function End({info, steps, pass, total, next, said, wear, fact, won, onWear, onP
         </>
       )}
       {said && won.length > 0 && (
-        <section className="w-full max-w-sm space-y-2 rounded-2xl border border-teal-400/30 bg-neutral-900 p-3 text-left animate-[rise-in_.3s_var(--ease-out)]" data-buddy-won>
-          <h3 className="font-semibold text-teal-300">Бодоод шинэ чимэглэл</h3>
+        <section className="w-full max-w-sm space-y-2 rounded-2xl border border-blue-400/30 bg-neutral-900 p-3 text-left animate-[rise-in_.3s_var(--ease-out)]" data-buddy-won>
+          <h3 className="font-semibold text-blue-300">Бодоод шинэ чимэглэл</h3>
           {won.map((w) => {
             const d = WEARS.find((x) => x.id === w)!;
             return (
@@ -436,7 +425,7 @@ function End({info, steps, pass, total, next, said, wear, fact, won, onWear, onP
                   (wear === w ? (
                     <span className="text-sm text-green-300">Зүүсэн</span>
                   ) : (
-                    <button type="button" onClick={() => onWear(w)} className="hit press shrink-0 rounded-lg bg-teal-500 px-3 py-2 text-sm font-semibold text-black hover:bg-teal-400" data-wear-on={w}>
+                    <button type="button" onClick={() => onWear(w)} className="btn btn-main press shrink-0" data-wear-on={w}>
                       Зүүлгэх
                     </button>
                   ))}
@@ -510,7 +499,7 @@ function Hint({rule}: {rule: Step}) {
  * room while it has nothing to show). */
 function Foot({bare, children, at}: {bare?: boolean; children: ReactNode; at: Ref<HTMLDivElement>}) {
   // On a phone the foot reaches the screen's bottom edge (over main's padding); on a computer it is a card.
-  return <div ref={at} className={bare ? 'mt-auto' : 'sticky bottom-0 z-10 -mx-4 -mb-6 mt-auto border-t border-neutral-800 bg-page px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:bottom-4 sm:mx-0 sm:mb-0 sm:rounded-2xl sm:border sm:px-5 sm:pb-3'} data-foot>{children}</div>;
+  return <div ref={at} className={bare ? 'mt-auto' : 'sticky bottom-0 z-10 -mx-gut -mb-6 mt-auto border-t border-neutral-800 bg-page px-gut pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:bottom-4 sm:mx-0 sm:mb-0 sm:rounded-2xl sm:border sm:px-5 sm:pb-3'} data-foot>{children}</div>;
 }
 
 /** Бодоо's words; when it did something instead («…»), that is what is read out. */
@@ -609,7 +598,7 @@ function StepView({s, last, streak, buddy, brain, wear, greet, hint, onTalk, onD
     ) : null;
 
   const nextButton = (onClick: () => void) => (
-    <button ref={next} type="button" onClick={onClick} className="press w-full rounded-xl bg-teal-500 px-4 py-3 text-lg font-semibold text-black hover:bg-teal-400" data-next>
+    <button ref={next} type="button" onClick={onClick} className="btn btn-main press px-4 py-3 w-full text-lg" data-next>
       {last ? 'Дуусгах' : 'Үргэлжлүүлэх'}
     </button>
   );
@@ -617,8 +606,8 @@ function StepView({s, last, streak, buddy, brain, wear, greet, hint, onTalk, onD
   if (s.kind === 'read')
     return (
       <div className="flex flex-1 flex-col" data-step="read">
-        <section className="space-y-3 rounded-2xl border border-teal-500/25 bg-teal-500/5 p-4 animate-[q-in_.18s_var(--ease-out)] sm:space-y-4 sm:p-5">
-          <p className="inline-flex items-center gap-1.5 text-sm font-medium text-teal-300">
+        <section className="space-y-3 rounded-2xl border border-blue-500/25 bg-blue-500/5 p-4 animate-[q-in_.18s_var(--ease-out)] sm:space-y-4 sm:p-5">
+          <p className="inline-flex items-center gap-1.5 text-sm font-medium text-blue-300">
             <Lightbulb size={16} /> Гол санаа
           </p>
           {s.text && <Rich text={s.text} className="text-lg" />}
@@ -748,7 +737,7 @@ function StepView({s, last, streak, buddy, brain, wear, greet, hint, onTalk, onD
     nextButton(() => onDone(state === 'right' && tries === 1))
   ) : s.kind === 'choice' ? null : (
     <>
-      <button type="submit" aria-disabled={empty || undefined} className={`press w-full rounded-xl px-4 py-3 text-lg font-semibold ${empty ? 'bg-neutral-800 text-neutral-400' : 'bg-teal-500 text-black hover:bg-teal-400'}`} data-check>
+      <button type="submit" aria-disabled={empty || undefined} className={`btn press w-full py-3 text-lg ${empty ? 'btn-quiet text-neutral-400' : 'btn-main'}`} data-check>
         Шалгах
       </button>
       {need && empty && (
@@ -780,7 +769,7 @@ function StepView({s, last, streak, buddy, brain, wear, greet, hint, onTalk, onD
                     aria-disabled={(!good && (settled || bad)) || undefined}
                     aria-label={`${spoken(c.t)}${good ? ', зөв' : bad ? ', буруу' : ''}`}
                     className={`press flex min-h-14 w-full items-center gap-3 rounded-xl border-2 px-4 py-3 text-left text-lg ${
-                      good ? 'border-green-400 bg-green-500/15' : now ? 'border-red-400 bg-red-500/10' : bad ? 'border-red-400/40 text-neutral-400' : settled ? 'border-neutral-800 text-neutral-500' : 'border-neutral-700 hover:border-teal-400 hover:bg-teal-500/5'
+                      good ? 'border-green-400 bg-green-500/15' : now ? 'border-red-400 bg-red-500/10' : bad ? 'border-red-400/40 text-neutral-400' : settled ? 'border-neutral-800 text-neutral-500' : 'border-neutral-700 hover:border-blue-400 hover:bg-blue-500/5'
                     }`}
                     data-choice={k}
                   >
@@ -810,7 +799,7 @@ function StepView({s, last, streak, buddy, brain, wear, greet, hint, onTalk, onD
               enterKeyHint="done"
               aria-label="Хариулт"
               placeholder="Хариулт"
-              className={`w-full rounded-xl border-2 bg-neutral-950 px-4 py-3 text-xl outline-none focus:border-teal-400 ${state === 'right' ? 'border-green-400' : state === 'wrong' ? 'border-red-400' : 'border-neutral-700'}`}
+              className={`w-full rounded-xl border-2 bg-neutral-950 px-4 py-3 text-xl outline-none focus:border-blue-400 ${state === 'right' ? 'border-green-400' : state === 'wrong' ? 'border-red-400' : 'border-neutral-700'}`}
               data-answer
             />
             <p className="text-xs text-neutral-400">Бутархайг 3/4, аравтыг 2,5 гэж бичнэ.</p>
@@ -855,7 +844,7 @@ function StepView({s, last, streak, buddy, brain, wear, greet, hint, onTalk, onD
                         setShape({...shape, [p]: v});
                         changed();
                       }}
-                      className="h-11 w-full accent-teal-400"
+                      className="h-11 w-full accent-blue-400"
                       data-slider={p}
                     />
                   </label>

@@ -37,7 +37,7 @@ export default function ClassPollsAdmin({data, picked}: {data: AdminData; picked
     <div className="space-y-3">
       <h3 className="pt-2 font-semibold">
         <button type="button" onClick={fold} aria-expanded={!folded} className="flex w-full items-center gap-2 rounded-lg text-left hover:opacity-80">
-          <Users size={18} className="shrink-0 text-sky-300" /> Сурагчдын гаргасан асуулга{shown.length ? ` (${shown.length})` : ''}
+          <Users size={18} className="shrink-0 text-blue-300" /> Сурагчдын гаргасан асуулга{shown.length ? ` (${shown.length})` : ''}
           <ChevronDown size={18} aria-hidden className={`ml-auto shrink-0 text-neutral-500 transition-transform ${folded ? '' : 'rotate-180'}`} />
         </button>
       </h3>
@@ -45,7 +45,7 @@ export default function ClassPollsAdmin({data, picked}: {data: AdminData; picked
         <>
       <div className="overflow-hidden rounded-2xl bg-neutral-900">
         <Switch on={on} busy={busy || !settings} onChange={flip} className="items-start p-4">
-          <span className="min-w-0 flex-1">
+          <span className="row-words">
             <span className="block font-semibold">Сурагчид ангидаа санал асуулга гаргаж болно</span>
             <span className="mt-1 block text-sm text-neutral-400">
               Ангийн дарга нэг дор 3 хүртэл асуулга гаргана. Хэн юу сонгосныг зөвхөн та харна. Унтраавал нуугдана, устахгүй.
@@ -90,7 +90,7 @@ function Row({poll, votes, data}: {poll: ClassPoll; votes: ClassVotes | undefine
         q={poll.q}
         meta={
           <>
-            <span className="text-sky-300">{name(poll.by)}</span> гаргасан · {cls} · {dayLabel(poll.at)} {clock(poll.at)}
+            <span className="text-blue-300">{name(poll.by)}</span> гаргасан · {cls} · {dayLabel(poll.at)} {clock(poll.at)}
             {poll.multi && ' · олон сонголт'}
             {poll.closed > 0 && ' · хаагдсан'}
           </>
@@ -112,7 +112,7 @@ function Row({poll, votes, data}: {poll: ClassPoll; votes: ClassVotes | undefine
                 </span>
               </div>
               <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-neutral-800">
-                <div className="bar h-full rounded-full bg-sky-400" style={{transform: `translateX(${pct - 100}%)`}} />
+                <div className="bar h-full rounded-full bg-blue-400" style={{transform: `translateX(${pct - 100}%)`}} />
               </div>
             </li>
           );

@@ -1,5 +1,6 @@
 import {get, ref, serverTimestamp, set, update} from 'firebase/database';
-import {useEffect, useMemo, useState} from 'react';
+import {Suspense, useEffect, useMemo, useState} from 'react';
+import {extra} from '../lib/extra';
 import {useAssignments} from '../lib/classroom';
 import {keepPlace, keepPoints, levelOf, phase, placeNow, startsAt, useAyan, useMyPlace} from '../lib/ayan';
 import {useDbConnected} from '../lib/connection';
@@ -21,6 +22,8 @@ import {useEarned} from './Badges';
 import {assignmentFor, assignmentState, useTaskHistory} from '../lib/tasks';
 
 const DAY = 86_400_000;
+// (What was just done, said at the top of the screen: only while the season is on.)
+const AyanMoment = extra(() => import('./AyanMoment'));
 
 /**
  * Kept from whatever page a student is on (nothing on screen): how far they are with each of their class's assignments
@@ -45,6 +48,9 @@ export default function WorkSync() {
     return () => clearTimeout(t);
   }, []);
   const busy = /^\/(test|live|print)(\/|$)/.test(path);
+  // While the season is on, there is snow on the site's mark (components/Logo).
+  const winter = phase() === 'on';
+  useEffect(() => void document.documentElement.toggleAttribute('data-winter', winter), [winter]);
   const teacher = session.live && session.admin;
   useEffect(() => (teacher ? keepTopicSigs() : undefined), [teacher]);
   useEffect(() => {
@@ -122,7 +128,8 @@ function Earned({uid, profile}: {uid: string; profile: Profile}) {
 
 /**
  * The season's points (lib/ayan), kept whenever there are more of them: what they open stays open. And the student's
- * place on their class's road, once a day and at each new level (`away`: taken off it).
+ * place on their class's road, once a day and at each new level (`away`: taken off it). What was just done is said at the
+ * top of the screen (components/AyanMoment).
  */
 function Points({uid, cls, away}: {uid: string; cls?: string; away: boolean}) {
   const a = useAyan(uid, cls);
@@ -137,7 +144,12 @@ function Points({uid, cls, away}: {uid: string; cls?: string; away: boolean}) {
   useEffect(() => {
     if (more) keepPoints(uid, more).catch(() => {});
   }, [uid, more]);
-  return null;
+  if (phase() !== 'on') return null;
+  return (
+    <Suspense fallback={null}>
+      <AyanMoment uid={uid} a={a} />
+    </Suspense>
+  );
 }
 
 /**

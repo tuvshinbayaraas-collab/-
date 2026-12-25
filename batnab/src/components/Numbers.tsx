@@ -94,7 +94,7 @@ function Viewer({n, open, onGo, onClose}: {n: number; open: number; onGo: (n: nu
         </div>
         {arrow(1, 'Дараагийн карт')}
       </div>
-      <p className="mx-auto mt-4 min-h-[4.5rem] max-w-prose text-center text-[0.9375rem] leading-relaxed [text-wrap:pretty]" aria-live="polite">
+      <p className="mx-auto mt-4 min-h-[4.5rem] max-w-prose text-center text-[0.9375rem] leading-relaxed" aria-live="polite">
         {NUMBERS[n - 1].fact}
       </p>
     </Sheet>
@@ -106,7 +106,7 @@ export function NewNumbers({of}: {of: number[]}) {
   return of.map((n) => (
     <div key={n} className="mt-4 flex items-center gap-4 text-left" data-number-new={n}>
       <NumberCard n={n} className="number-in w-20 shrink-0" />
-      <p className="min-w-0 flex-1 text-sm leading-relaxed text-neutral-300 [text-wrap:pretty]">
+      <p className="min-w-0 flex-1 text-sm leading-relaxed text-neutral-300">
         <span className="block font-semibold text-neutral-50">Тооны карт {n}</span>
         {NUMBERS[n - 1].fact}
       </p>

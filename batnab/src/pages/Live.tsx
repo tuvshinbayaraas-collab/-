@@ -1,5 +1,7 @@
-import {Check, Crown, Play, Timer, Trophy, Users, X, Zap} from 'lucide-react';
+import {Check, ChevronDown, Crown, Play, Timer, Trophy, Users, X, Zap} from 'lucide-react';
 import {useEffect, useRef, useState, type FormEvent} from 'react';
+import Face, {MEDAL} from '../components/Face';
+import PageHeader from '../components/PageHeader';
 import ReadyButton from '../components/ReadyButton';
 import {loadKatex} from '../components/katexLoad';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
@@ -8,7 +10,7 @@ import {Rich} from '../components/TopicParts';
 import ZoomView from '../components/ZoomView';
 import {useClasses} from '../lib/classes';
 import {publicName} from '../lib/leaderboard';
-import {forClass, useLive} from '../lib/live';
+import {forClass} from '../lib/live';
 import {
   answerLive,
   closeLive,
@@ -39,7 +41,7 @@ import {
 import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
 import {useNow} from '../lib/time';
-import {LETTER_CODES, LETTER_LABELS, lettersOf, normalize, problemNo, useTopics, type Letter} from '../lib/topics';
+import {LETTER_LABELS, lettersOf, normalize, problemNo, useTopics, type Letter} from '../lib/topics';
 import Loading from '../components/Loading';
 import {useAllUsers} from '../lib/students';
 
@@ -130,15 +132,7 @@ function Setup() {
   };
   return (
     <div className="mx-auto max-w-2xl space-y-5 py-4" data-teacher>
-      <header className="flex items-center gap-3">
-        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-pink-500/15 text-pink-300">
-          <Zap size={24} />
-        </span>
-        <div>
-          <h1 className="text-2xl font-bold">Live тэмцээн</h1>
-          <p className="text-sm text-neutral-400">Бодлого самбар дээр нэг нэгээр гарч, сурагчид утсаараа хариулна. Хурдан, зөв бол илүү оноотой.</p>
-        </div>
-      </header>
+      <PageHeader title="Live тэмцээн" sub="Бодлого самбар дээр нэг нэгээр гарч, сурагчид утсаараа хариулна. Хурдан, зөв бол илүү оноотой." />
       {!usable.length ? (
         <p className="rounded-2xl bg-neutral-900 p-5 text-sm text-neutral-400">
           Түлхүүртэй бодлоготой сэдэв алга.{' '}
@@ -171,7 +165,7 @@ function Setup() {
               <p className="text-sm font-medium">
                 Бодлого: {pids.length}/{problems.length}
               </p>
-              <div className="mt-2 flex flex-wrap gap-1.5">
+              <div className="mt-2 flex flex-wrap gap-2">
                 {problems.map((p) => {
                   const on = !off.has(p.id);
                   const no = problemNo(t.problems, t.problems.indexOf(p));
@@ -187,7 +181,7 @@ function Setup() {
                           return n;
                         })
                       }
-                      className={`h-9 min-w-9 rounded-full px-2 text-sm font-semibold ${on ? 'bg-blue-500 text-black' : 'bg-neutral-800 text-neutral-500 line-through'}`}
+                      className={`chip min-w-9 px-2 tabular-nums ${on ? '' : 'line-through'}`}
                     >
                       {no}
                     </button>
@@ -210,8 +204,8 @@ function Setup() {
           {!!classes?.length && (
             <div>
               <p className="text-sm font-medium">Анги</p>
-              <div className="mt-1 flex flex-wrap gap-1.5">
-                <button type="button" onClick={() => setChosen(new Set())} aria-pressed={!chosen.size} className={`rounded-full px-3 py-1.5 text-sm ${!chosen.size ? 'bg-neutral-100 text-neutral-900' : 'bg-neutral-800 text-neutral-300'}`}>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" onClick={() => setChosen(new Set())} aria-pressed={!chosen.size} className="chip">
                   Бүх анги
                 </button>
                 {classes.map((c) => (
@@ -226,7 +220,7 @@ function Setup() {
                         return n;
                       })
                     }
-                    className={`rounded-full px-3 py-1.5 text-sm ${chosen.has(c.id) ? 'bg-neutral-100 text-neutral-900' : 'bg-neutral-800 text-neutral-300'}`}
+                    className="chip"
                   >
                     {c.name}
                   </button>
@@ -236,7 +230,7 @@ function Setup() {
           )}
           <div>
             <p className="text-sm font-medium">Баг</p>
-            <div className="mt-1 flex flex-wrap gap-1.5">
+            <div className="mt-2 flex flex-wrap gap-2">
               {(
                 [
                   ['none', 'Ганцаараа'],
@@ -244,7 +238,7 @@ function Setup() {
                   ...(byClass ? [['class', 'Ангиар'] as const] : []),
                 ] as const
               ).map(([v, label]) => (
-                <button key={v} type="button" aria-pressed={teamMode === v} onClick={() => setTeamBy(v)} className={`rounded-full px-3 py-1.5 text-sm ${teamMode === v ? 'bg-neutral-100 text-neutral-900' : 'bg-neutral-800 text-neutral-300'}`}>
+                <button key={v} type="button" aria-pressed={teamMode === v} onClick={() => setTeamBy(v)} className="chip">
                   {label}
                 </button>
               ))}
@@ -261,7 +255,7 @@ function Setup() {
             {teamMode !== 'none' && <p className="mt-1 text-xs text-neutral-500">{teamMode === 'class' ? 'Анги бүр нэг баг.' : 'Нэгдэх дарааллаар тэнцүү хуваана.'} Багийн оноо нь гишүүдийнх нь дундаж.</p>}
           </div>
           {error && <p className="text-sm text-red-400">{error}</p>}
-          <ReadyButton onClick={() => void start()} busy={busy} missing={t ? !pids.length && 'Ядаж нэг бодлого сонгоорой.' : 'Сэдвээ сонгоорой.'} className="flex items-center gap-2 rounded-full bg-pink-500 px-6 py-2.5 font-semibold text-black hover:bg-pink-400 disabled:opacity-50">
+          <ReadyButton onClick={() => void start()} busy={busy} missing={t ? !pids.length && 'Ядаж нэг бодлого сонгоорой.' : 'Сэдвээ сонгоорой.'} className="btn btn-main press">
             <Zap size={18} /> Тэмцээн нээх
           </ReadyButton>
           <p className="text-xs text-neutral-500">Нээхэд сурагчдын нүүр хуудсанд гарна. Бүгд нэгдэхээр «Эхлэх» дарна.</p>
@@ -333,7 +327,7 @@ function Board({quiz}: {quiz: LiveQuiz}) {
   return (
     <div className="mx-auto max-w-5xl space-y-5 py-2">
       <header className="flex flex-wrap items-center gap-3">
-        <Zap size={22} className="text-pink-300" />
+        <Zap size={22} className="text-blue-300" />
         <h1 className="mr-auto text-xl font-bold">{quiz.title}</h1>
         {quiz.state !== 'lobby' && quiz.state !== 'done' && (
           <span className="rounded-full bg-neutral-800 px-3 py-1 text-sm font-semibold tabular-nums">
@@ -343,7 +337,7 @@ function Board({quiz}: {quiz: LiveQuiz}) {
         <span className="flex items-center gap-1.5 rounded-full bg-neutral-800 px-3 py-1 text-sm">
           <Users size={15} /> {players.length}
         </span>
-        <button onClick={close} disabled={busy} className="rounded-full bg-neutral-800 px-3 py-1 text-sm text-neutral-300 hover:bg-neutral-700">
+        <button onClick={close} disabled={busy} className="btn btn-sm btn-quiet press">
           Хаах
         </button>
       </header>
@@ -352,15 +346,15 @@ function Board({quiz}: {quiz: LiveQuiz}) {
       {quiz.state === 'lobby' && (
         <section className="rounded-3xl bg-neutral-900 p-6 text-center sm:p-10">
           <p className="text-lg text-neutral-300">Сурагчид сайтад нэвтрээд нүүр хуудасны</p>
-          <p className="mt-1 text-3xl font-extrabold text-pink-300 sm:text-4xl">«Live тэмцээн»</p>
+          <p className="mt-1 text-3xl font-extrabold text-blue-300 sm:text-4xl">«Live тэмцээн»</p>
           <p className="mt-1 text-lg text-neutral-300">дээр дарж нэгдээрэй.</p>
           <p className="mt-6 text-5xl font-extrabold tabular-nums">{players.length}</p>
           <p className="text-neutral-400">нэгдсэн</p>
           <ul className="mt-5 flex flex-wrap justify-center gap-2">
             {!quiz.teams &&
               players.map((p) => (
-                <li key={p.uid} className="animate-[pop-in_.35s_var(--ease-out)] rounded-full bg-neutral-800 px-3 py-1.5 font-medium">
-                  {p.name}
+                <li key={p.uid} className="flex animate-[pop-in_.35s_var(--ease-out)] items-center gap-2 rounded-full bg-neutral-800 py-1.5 pl-1.5 pr-4 text-left font-medium">
+                  <Face uid={p.uid} name={p.name} size={44} /> {p.name}
                 </li>
               ))}
           </ul>
@@ -375,8 +369,8 @@ function Board({quiz}: {quiz: LiveQuiz}) {
                     </p>
                     <ul className="mt-2 flex flex-wrap gap-1.5">
                       {members.map((p) => (
-                        <li key={p.uid} className="animate-[pop-in_.35s_var(--ease-out)] rounded-full bg-neutral-800 px-2.5 py-1 text-sm">
-                          {p.name}
+                        <li key={p.uid} className="flex animate-[pop-in_.35s_var(--ease-out)] items-center gap-1.5 rounded-full bg-neutral-800 py-1 pl-1 pr-3 text-sm">
+                          <Face uid={p.uid} name={p.name} size={32} /> {p.name}
                         </li>
                       ))}
                     </ul>
@@ -385,7 +379,7 @@ function Board({quiz}: {quiz: LiveQuiz}) {
               })}
             </div>
           )}
-          <button onClick={next} disabled={busy || !t} className="mt-8 inline-flex items-center gap-2 rounded-full bg-pink-500 px-8 py-3 text-lg font-bold text-black hover:bg-pink-400 disabled:opacity-50">
+          <button onClick={next} disabled={busy || !t} className="btn btn-main press px-8 py-3 mt-8 text-lg">
             <Play size={20} /> Эхлэх
           </button>
         </section>
@@ -416,14 +410,14 @@ function Board({quiz}: {quiz: LiveQuiz}) {
             )
           )}
           {quiz.state === 'q' ? (
-            <button onClick={() => run(() => revealQuestion(quiz))} disabled={busy} className="rounded-full bg-neutral-800 px-5 py-2 text-sm font-medium hover:bg-neutral-700">
+            <button onClick={() => run(() => revealQuestion(quiz))} disabled={busy} className="btn btn-quiet press">
               Хариуг одоо харуулах
             </button>
           ) : (
             <div className="flex flex-wrap items-start gap-5">
               {teamRanks.length > 0 && <TeamBars teams={teamRanks} />}
               <Top ranked={ranked.slice(0, 5)} />
-              <button onClick={last ? () => run(finishLive) : next} disabled={busy} className="ml-auto inline-flex items-center gap-2 rounded-full bg-pink-500 px-6 py-2.5 font-bold text-black hover:bg-pink-400 disabled:opacity-50">
+              <button onClick={last ? () => run(finishLive) : next} disabled={busy} className="btn btn-main press ml-auto">
                 {last ? (
                   <>
                     <Trophy size={18} /> Үр дүн
@@ -451,17 +445,21 @@ function Board({quiz}: {quiz: LiveQuiz}) {
             </div>
           )}
           <Podium ranked={ranked} />
-          <ol className="mx-auto max-w-md divide-y divide-neutral-800 rounded-2xl bg-neutral-800/40">
-            {ranked.map((r, i) => (
-              <li key={r.uid} className="flex items-center gap-3 px-4 py-2">
-                <span className="w-6 text-right font-semibold tabular-nums text-neutral-400">{r.place}.</span>
-                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{r.name}</span>
-                <span className="font-semibold tabular-nums">{r.score}</span>
-              </li>
-            ))}
-          </ol>
+          {/* (After the podium's three: up to the tenth, which the class sees on the wall; the others a tap away, for the teacher.) */}
+          <div className="mx-auto max-w-md empty:hidden">
+            {ranked.length > 3 && <Rest list={ranked.slice(3, 10)} />}
+            {ranked.length > 10 && (
+              <details className="group mt-2">
+                <summary className="flex min-h-11 cursor-pointer list-none items-center justify-center gap-1 text-sm text-neutral-400 [&::-webkit-details-marker]:hidden">
+                  Бусад {ranked.length - 10} сурагч
+                  <ChevronDown size={16} className="transition-transform group-open:rotate-180" />
+                </summary>
+                <Rest list={ranked.slice(10)} />
+              </details>
+            )}
+          </div>
           <div className="flex flex-wrap justify-center gap-2">
-            <button onClick={() => run(closeLive)} disabled={busy} className="rounded-full bg-pink-500 px-6 py-2.5 font-bold text-black hover:bg-pink-400">
+            <button onClick={() => run(closeLive)} disabled={busy} className="btn btn-main press">
               Тэмцээнийг хаах
             </button>
           </div>
@@ -494,11 +492,11 @@ function Choices({q, keyed, counts, big, picked, onPick, disabled}: {q: LiveQues
             onClick={() => onPick?.(l)}
             aria-pressed={picked === l}
             aria-label={`${LETTER_LABELS[l]}${text ? `: ${text}` : ''}`}
-            className={`relative flex items-center gap-3 overflow-hidden rounded-2xl px-4 text-left font-bold text-white transition-opacity ${LIVE_COLORS[l]} ${big ? 'min-h-20 text-2xl' : 'min-h-16 text-xl'} ${dim ? 'opacity-35' : ''} ${picked === l ? 'ring-4 ring-neutral-50' : ''} ${l === 'E' ? 'col-span-2' : ''}`}
+            className={`relative flex items-center gap-3 overflow-hidden rounded-2xl px-4 text-left font-bold text-white transition-opacity ${LIVE_COLORS[l]} ${big ? 'min-h-24 py-3 text-3xl' : 'min-h-16 py-2 text-xl'} ${dim ? 'opacity-35' : ''} ${picked === l ? 'ring-4 ring-neutral-50' : ''} ${l === 'E' ? 'col-span-2' : ''}`}
           >
             <span className="shrink-0">{LETTER_LABELS[l]}</span>
             {text && (
-              <span className="min-w-0 text-base font-semibold [overflow-wrap:anywhere]">
+              <span className={`min-w-0 font-semibold [overflow-wrap:anywhere] ${big ? 'text-2xl leading-snug' : 'text-lg leading-snug'}`}>
                 <MathText text={text} />
               </span>
             )}
@@ -541,8 +539,9 @@ function Top({ranked}: {ranked: ReturnType<typeof ranking>}) {
   return (
     <ol className="min-w-64 flex-1 space-y-1.5">
       {ranked.map((r) => (
-        <li key={r.uid} className="flex items-center gap-3 rounded-xl bg-neutral-800/60 px-3 py-2">
+        <li key={r.uid} className="flex items-center gap-3 rounded-xl bg-neutral-800/60 px-3 py-1.5">
           <span className="w-6 text-right font-bold tabular-nums">{r.place}</span>
+          <Face uid={r.uid} name={r.name} size={32} />
           <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{r.name}</span>
           {r.last > 0 && <span className="text-sm font-semibold text-green-300">+{r.last}</span>}
           <span className="w-16 text-right font-bold tabular-nums">{r.score}</span>
@@ -552,25 +551,42 @@ function Top({ranked}: {ranked: ReturnType<typeof ranking>}) {
   );
 }
 
+/** The end's places under the podium. */
+function Rest({list}: {list: ReturnType<typeof ranking>}) {
+  return (
+    <ol className="divide-y divide-neutral-800 rounded-2xl bg-neutral-800/40" data-live-rest>
+      {list.map((r) => (
+        <li key={r.uid} className="flex items-center gap-3 px-4 py-2">
+          <span className="min-w-6 shrink-0 text-right font-semibold tabular-nums text-neutral-400">{r.place}</span>
+          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{r.name}</span>
+          <span className="font-semibold tabular-nums">{r.score}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function Podium({ranked}: {ranked: ReturnType<typeof ranking>}) {
   const [first, second, third] = ranked;
   // The same score shares a place (the step shows it), the first one in order stands highest.
-  const step = (r: (typeof ranked)[number] | undefined, h: string, tone: string) =>
+  const step = (r: (typeof ranked)[number] | undefined, h: string, background: string, size: number) =>
     r ? (
       <div className="flex w-28 flex-col items-center sm:w-36">
-        {r.place === 1 && <Crown size={32} className="mb-1 text-amber-300" />}
-        <p className="max-w-full text-center font-bold [overflow-wrap:anywhere]">{r.name}</p>
+        <Face uid={r.uid} name={r.name} size={size} won={r.place === 1} />
+        <p className="mt-3 max-w-full text-center font-bold [overflow-wrap:anywhere]">{r.name}</p>
         <p className="text-sm tabular-nums text-neutral-400">{r.score}</p>
-        <div className={`mt-2 flex w-full items-start justify-center rounded-t-xl pt-2 text-3xl font-extrabold text-black ${tone} ${h}`}>{r.place}</div>
+        <div className={`mt-2 flex w-full items-start justify-center rounded-t-xl pt-2 text-3xl font-extrabold text-black ${h}`} style={{background}}>
+          {r.place}
+        </div>
       </div>
     ) : (
       <div className="w-28 sm:w-36" />
     );
   return (
     <div className="flex items-end justify-center gap-2 sm:gap-4">
-      {step(second, 'h-24', 'bg-slate-300')}
-      {step(first, 'h-36', 'bg-amber-400')}
-      {step(third, 'h-16', 'bg-orange-400')}
+      {step(second, 'h-24', MEDAL[1], 64)}
+      {step(first, 'h-36', MEDAL[0], 88)}
+      {step(third, 'h-16', MEDAL[2], 64)}
     </div>
   );
 }
@@ -600,7 +616,7 @@ function Player({uid, name, classId}: {uid: string; name: string; classId?: stri
   // Not for this class, or left open and forgotten (and not joined): nothing to join.
   if (!quiz || !forClass(quiz.classes, classId) || (!me && !liveOn(quiz, now)))
     return (
-      <CenterNote icon={<Zap size={36} />} title="Одоогоор live тэмцээн алга">
+      <CenterNote icon={<Zap size={36} />} title="Одоогоор live тэмцээн алга" href="/daily" go="Өдрийн дасгал">
         <p>Багш нээхээр энд гарна.</p>
       </CenterNote>
     );
@@ -649,7 +665,7 @@ function Player({uid, name, classId}: {uid: string; name: string; classId?: stri
   if (!me && quiz.state !== 'done')
     return (
       <div className="mx-auto max-w-md py-12 text-center">
-        <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-pink-500/15 text-pink-300">
+        <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-3xl bg-blue-500/15 text-blue-300">
           <Zap size={32} />
         </span>
         <h1 className="mt-4 text-2xl font-bold">Live тэмцээн</h1>
@@ -657,7 +673,7 @@ function Player({uid, name, classId}: {uid: string; name: string; classId?: stri
         <p className="mt-4 text-sm text-neutral-400">
           Бусад чамайг <b className="text-neutral-200">{name}</b> гэж харна. {players.length} хүн нэгдсэн.
         </p>
-        <button onClick={join} disabled={joining} className="mt-6 inline-flex items-center gap-2 rounded-full bg-pink-500 px-8 py-3 text-lg font-bold text-black hover:bg-pink-400 disabled:opacity-50">
+        <button onClick={join} disabled={joining} className="btn btn-main press px-8 py-3 mt-6 text-lg">
           <Zap size={20} /> Нэгдэх
         </button>
         {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
@@ -669,8 +685,8 @@ function Player({uid, name, classId}: {uid: string; name: string; classId?: stri
   return (
     <div className="mx-auto max-w-xl space-y-4 py-2">
       <header className="flex items-center gap-2">
-        <Zap size={20} className="text-pink-300" />
-        <h1 className="mr-auto min-w-0 truncate font-bold">{quiz.title}</h1>
+        <Zap size={20} className="shrink-0 text-blue-300" />
+        <h1 className="mr-auto min-w-0 font-bold leading-snug [overflow-wrap:anywhere]">{quiz.title}</h1>
         {quiz.state !== 'lobby' && quiz.state !== 'done' && (
           <span className="shrink-0 rounded-full bg-neutral-800 px-2.5 py-0.5 text-sm tabular-nums">
             {quiz.cur + 1}/{quiz.pids.length}
@@ -685,12 +701,13 @@ function Player({uid, name, classId}: {uid: string; name: string; classId?: stri
       </header>
 
       {quiz.state === 'lobby' && (
-        <div className="rounded-3xl bg-neutral-900 p-8 text-center">
-          <p className="text-2xl font-bold">Нэгдлээ!</p>
+        <div className="flex flex-col items-center rounded-3xl bg-neutral-900 p-8 text-center">
+          <Face uid={uid} name={name} size={88} />
+          <p className="mt-4 text-2xl font-bold">Нэгдлээ!</p>
           {quiz.teams &&
             (team ? (
               <p className="mt-3 flex items-center justify-center gap-2 text-lg">
-                <span className={`h-4 w-4 rounded-full ${TEAM_COLORS[team.color]}`} /> Та <b>{team.name}</b> багт
+                <span className={`h-4 w-4 rounded-full ${TEAM_COLORS[team.color]}`} /> Чи <b>{team.name}</b> багт
               </p>
             ) : (
               <p className="mt-3 text-neutral-400">Баг хуваарилж байна…</p>
@@ -725,7 +742,7 @@ function Player({uid, name, classId}: {uid: string; name: string; classId?: stri
               className="flex gap-2"
             >
               <input value={typed} onChange={(e) => (setTyped(e.target.value), setError(''))} maxLength={40} autoFocus placeholder="Хариулт" aria-label="Хариулт" className="min-w-0 flex-1 rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-3 text-lg outline-none focus:border-blue-500" />
-              <button className={`rounded-xl px-5 font-bold ${typed.trim() ? 'bg-pink-500 text-black' : 'bg-neutral-800 text-neutral-200'}`}>
+              <button className={`btn press ${typed.trim() ? 'btn-main' : 'btn-quiet text-neutral-400'}`}>
                 Илгээх
               </button>
             </form>
@@ -763,7 +780,7 @@ function Player({uid, name, classId}: {uid: string; name: string; classId?: stri
           <p className="text-2xl font-bold">Тэмцээн дууслаа!</p>
           {place > 0 && (
             <p className="text-lg">
-              Та <b>{place}-р</b> байр, <b>{mine?.score ?? 0}</b> оноо
+              Чи <b>{place}-р</b> байр, <b>{mine?.score ?? 0}</b> оноо
             </p>
           )}
           {teamLine}

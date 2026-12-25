@@ -77,7 +77,7 @@ export default function LearnImport({info, keyString}: {info: TestInfo; keyStrin
             <span className="flex items-center gap-1 text-green-300">
               <Check size={16} /> {have.n} бодлогын бодолт оруулсан{have.at ? ` · ${day(have.at)}` : ''}
             </span>
-            <Link href={`/learn/${info.id}`} className="hit rounded-full px-3 py-1 font-medium text-blue-400 hover:bg-blue-500/10">
+            <Link href={`/learn/${info.id}`} className="btn btn-sm btn-text press text-blue-300">
               Харах
             </Link>
             <button onClick={remove} disabled={busy} className="flex items-center gap-1 rounded-full px-3 py-1 font-medium text-red-300 hover:bg-red-500/10 disabled:opacity-50">
@@ -88,7 +88,7 @@ export default function LearnImport({info, keyString}: {info: TestInfo; keyStrin
           <span className="text-neutral-400">Бодолт оруулаагүй байна.</span>
         )}
       </div>
-      <label className="mt-3 inline-flex cursor-pointer items-center gap-2 rounded-full bg-neutral-800 px-4 py-2 text-sm font-medium hover:bg-neutral-700 focus-within:ring-2 focus-within:ring-blue-400">
+      <label className="btn btn-quiet press mt-3 cursor-pointer focus-within:ring-2 focus-within:ring-blue-400">
         <FileUp size={16} /> {have ? 'Шинэ файлаар солих' : 'Бодолтын файл сонгох'}
         <input
           type="file"
@@ -118,10 +118,10 @@ export default function LearnImport({info, keyString}: {info: TestInfo; keyStrin
             <p className="mt-1 text-neutral-400">Түлхүүр бүрэн оруулаагүй тул {numbers.length - keyed.length} бодлогын хариуг тулгаж шалгасангүй.</p>
           )}
           <div className="mt-3 flex gap-2">
-            <button onClick={save} disabled={busy} className="rounded-full bg-blue-500 px-5 py-1.5 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-60">
+            <button onClick={save} disabled={busy} className="btn btn-sm btn-main press">
               {busy ? 'Хадгалж байна…' : 'Хадгалах'}
             </button>
-            <button onClick={() => setLoaded(null)} className="rounded-full px-4 py-1.5 text-sm text-neutral-300 hover:bg-neutral-800">
+            <button onClick={() => setLoaded(null)} className="btn btn-sm btn-text press">
               Болих
             </button>
           </div>

@@ -6,12 +6,14 @@
 //                                student's own page (components/WorkSync), so nothing is lost whatever is taken down since.
 //   stats/{uid}/ayan/{season}g = the gifts opened, a bit for each level. A look is theirs once its gift is opened; when the
 //                                season is over, those of every level reached.
+//   stats/{uid}/ayan/{season}c = the stars of their class's ice town that are theirs, 0–3 (components/IceTown keeps it: the
+//                                class's days are read on the season's page alone).
 //   ayanRoad/{season}/{class}/{uid} = where they are, for their class's road: the season's day they were last on the site
 //                                (0: the first) × 100 + their level. Their own page keeps it (components/WorkSync), and takes
 //                                it off while they hide their profile or stay off the boards; the class reads it.
 //   ayanPal/{season}/{class}/{uid} = {to, at}: the classmate a student picked for «Найзтайгаа» (the days both practised), and
 //                                when. Theirs to set, change and take back; read by the two of them alone.
-// Points: the day's practice (twice as many over New Year), two small quests a day, homework, and six long quests for the
+// Points: the day's practice (twice as many on the feasts' days), two small quests a day, homework, and eight long quests for the
 // whole season with three stars each, which can be done any day, so one who begins late still has time. All of it is worked
 // out from the days themselves: a quest done on a day counts for good, whether they looked here that day or not.
 import {onValue, ref, runTransaction, serverTimestamp, set} from 'firebase/database';
@@ -21,7 +23,7 @@ import {db, emulators} from './firebase';
 import {useLive, useSignIns} from './live';
 import {useMistakes} from './mistakes';
 import {useSettings} from './settings';
-import {dayKey, useStats, type Stats} from './stats';
+import {dayKey, HILLS, hillsDone, useStats, type Stats} from './stats';
 import {useTasks, type Task} from './tasks';
 import {serverNow} from './time';
 import {useProgress, type Progress} from './topics';
@@ -62,14 +64,14 @@ const SEASON: Season = {
   id: 'w26', name: 'Winter Pass', from: '2026-12-28', to: '2027-01-17',
   steps: [
     {at: 10, key: 'w26n1', name: '«Pine» frame', gives: {frame: 'pine'}},
-    {at: 22, key: 'w26n2', name: '❄️ тэмдэг', gives: {mood: 'snow'}},
+    {at: 22, key: 'w26n2', name: '«Snow Hare» зураг, ❄️ тэмдэг', gives: {avatar: 'hare', mood: 'snow'}},
     {at: 34, key: 'w26n3', name: '«Frost» нэрийн өнгө', gives: {accent: 'frost'}},
     {at: 46, key: 'w26n4', name: '«Reindeer» зураг', gives: {avatar: 'reindeer'}},
     {at: 58, key: 'w26n5', name: '«Snowflakes» effect', gives: {effect: 'flakes'}},
     {at: 70, key: 'w26n6', name: '«Taiga» banner', gives: {banner: 'taiga'}},
     {at: 82, key: 'w26n7', name: '«Ice» картын өнгө', gives: {theme: 'ice'}},
     {at: 94, key: 'w26n8', name: '«Snow» frame, «Winter Night» banner', gives: {frame: 'snow', banner: 'winter'}},
-    {at: 106, key: 'w26n9', name: '⛸️ тэмдэг', gives: {mood: 'skate'}},
+    {at: 106, key: 'w26n9', name: '«Arctic Fox» зураг, ⛸️ тэмдэг', gives: {avatar: 'snowfox', mood: 'skate'}},
     {at: 118, key: 'w26n10', name: '«Crystal» frame', gives: {frame: 'crystal'}},
     {at: 130, key: 'w26n11', name: '«Aurora» нэрийн өнгө', gives: {accent: 'aurora'}},
     {at: 142, key: 'w26n12', name: '«Ice Horse» зураг', gives: {avatar: 'icehorse'}},
@@ -77,7 +79,7 @@ const SEASON: Season = {
     {at: 166, key: 'w26n14', name: '«Frozen Lake» banner', gives: {banner: 'lake'}},
     {at: 178, key: 'w26n15', name: '«Northern Lights» картын өнгө', gives: {theme: 'aurora'}},
     {at: 190, key: 'w26n16', name: '«Northern Lights» frame, «Ice Breaker» цол', gives: {frame: 'aurora', title: 'w26n16'}},
-    {at: 202, key: 'w26n17', name: '🏔️ тэмдэг', gives: {mood: 'peak'}},
+    {at: 202, key: 'w26n17', name: '«Golden Eagle» зураг, 🏔️ тэмдэг', gives: {avatar: 'goldeneagle', mood: 'peak'}},
     {at: 214, key: 'w26n18', name: '«Snow Leopard» frame', gives: {frame: 'leopard'}},
     {at: 226, key: 'w26n19', name: '«Sunrise» нэрийн өнгө', gives: {accent: 'sunrise'}},
     {at: 238, key: 'w26n20', name: '«Snow Leopard» зураг', gives: {avatar: 'snowleopard'}},
@@ -87,10 +89,24 @@ const SEASON: Season = {
     {at: 286, key: 'w26n24', name: '«Ice Crown» frame, «Winter Hero» цол', gives: {frame: 'frost', title: 'w26n24'}},
   ],
 };
+/**
+ * After the last level the points go into its crown: a treasure set in it for every 60 more (each frame has those before
+ * it too, lib/frames). (In the order of the steps, after them: the gifts' bits and scripts/remind.mjs go on through them.)
+ */
+export const STONES: Step[] = [
+  {at: 346, key: 'w26n25', name: 'Титмийн оюу', gives: {frame: 'frost1'}},
+  {at: 406, key: 'w26n26', name: 'Титмийн шүр', gives: {frame: 'frost2'}},
+  {at: 466, key: 'w26n27', name: 'Титмийн номин', gives: {frame: 'frost3'}},
+  {at: 526, key: 'w26n28', name: 'Титмийн сувд', gives: {frame: 'frost4'}},
+  {at: 586, key: 'w26n29', name: 'Титмийн алт', gives: {frame: 'frost5'}},
+];
+/** Every gift there is, the levels' and then the crown's. */
+export const GIFTS = [...SEASON.steps, ...STONES];
+export const LEVELS = SEASON.steps.length;
 /** The road's three parts, eight levels each; the last of each is the big gift. */
 export const CHAPTERS = ['Тайга', 'Хөвсгөл', 'Алтай'];
 export const PART = 8;
-export const isBig = (i: number) => (i + 1) % PART === 0;
+export const isBig = (i: number) => (i + 1) % PART === 0 || i >= LEVELS;
 /** Everything of a part of the road, to wear together. */
 export const setOf = (c: number): Gives => ({...Object.assign({}, ...SEASON.steps.slice(c * PART, (c + 1) * PART).map((s) => s.gives)), ...(c === 0 ? {banner: 'taiga'} : {})});
 /** Whether the gifts of a part are all opened (`open`: a bit each). */
@@ -121,22 +137,23 @@ export type Phase = ReturnType<typeof phase>;
 /** Whole days until it begins, or until it ends (today counted). */
 export const daysTo = (at: number, now = serverNow()) => Math.ceil((at - now) / DAY);
 
-/** How many levels `points` reach. */
-export const levelOf = (points: number) => season.steps.filter((s) => points >= s.at).length;
-/** The gifts opened, a bit each: for the levels reached, all of them once the season is over. */
+/** How many of the gifts `points` reach, and how many levels. */
+export const reachedOf = (points: number) => GIFTS.filter((s) => points >= s.at).length;
+export const levelOf = (points: number) => Math.min(LEVELS, reachedOf(points));
+/** The gifts opened, a bit each: of those reached, all of them once the season is over. */
 const openBits = (ayan: Record<string, number>, now = serverNow()) => {
-  const reached = 2 ** levelOf(ayan[SEASON.id] ?? 0) - 1;
+  const reached = 2 ** reachedOf(ayan[SEASON.id] ?? 0) - 1;
   return now >= endsAt ? reached : (ayan[`${SEASON.id}g`] ?? 0);
 };
-/** The levels' keys whose gifts are opened (lib/stats, components/Badges). */
+/** The keys of the gifts opened (lib/stats, components/Badges). */
 export const openedKeys = (ayan: Record<string, number>) => {
   const bits = openBits(ayan);
-  return SEASON.steps.filter((_, i) => bits & (1 << i)).map((s) => s.key);
+  return GIFTS.filter((_, i) => bits & (1 << i)).map((s) => s.key);
 };
-/** The keys of the levels reached whose gifts are still to be opened. */
+/** The keys of those reached but still to be opened. */
 export const waitingKeys = (ayan: Record<string, number>) => {
-  const [bits, level] = [openBits(ayan), levelOf(ayan[SEASON.id] ?? 0)];
-  return SEASON.steps.filter((_, i) => i < level && !(bits & (1 << i))).map((s) => s.key);
+  const [bits, reached] = [openBits(ayan), reachedOf(ayan[SEASON.id] ?? 0)];
+  return GIFTS.filter((_, i) => i < reached && !(bits & (1 << i))).map((s) => s.key);
 };
 /** Whether a special look is on offer: always, or (a season's) while it can be earned or once it is theirs. */
 export const offered = (x: {earn?: {badge?: string; season?: true}}, open: Set<string>) => {
@@ -166,9 +183,23 @@ export interface LongQuest {
 }
 export const starsOf = (q: LongQuest) => q.steps.filter((n) => q.now >= n).length;
 
-/** Over New Year (31 December to 2 January) a day's practice counts twice. */
-const DOUBLE = [3, 4, 5];
-export const dayPoints = (i: number) => POINTS.day * (DOUBLE.includes(i) ? 2 : 1);
+/** A feast on the way, from its first day of the season to its last: on its days a day's practice counts twice. */
+export interface Feast {
+  id: 'year' | 'ice';
+  name: string;
+  /** «Over it», in a sentence. */
+  over: string;
+  from: number;
+  to: number;
+}
+// (New Year, 31 December to 2 January, and halfway the ice feast, 9 and 10 January. scripts/push.mjs reads these lines.)
+export const FEASTS: Feast[] = [
+  {id: 'year', name: 'Шинэ жил', over: 'Шинэ жилээр', from: 3, to: 5},
+  {id: 'ice', name: 'Мөсний баяр', over: 'Мөсний баяраар', from: 12, to: 13},
+];
+/** The feast a day of the season is in. */
+const feastOn = (i: number) => FEASTS.find((f) => i >= f.from && i <= f.to);
+export const dayPoints = (i: number) => POINTS.day * (feastOn(i) ? 2 : 1);
 
 /** What the quests are counted from, by the season's days (0: the first). */
 interface Days {
@@ -201,13 +232,14 @@ function questsOn(i: number, d: Days, games: boolean): Quest[] {
 const sum = (x: Record<number, number>) => Object.values(x).reduce((a, b) => a + b, 0);
 /** «Найзтайгаа»: its three stars, in days practised by both. */
 export const PAL = [3, 7, 12] as const;
-/** `together`: those days so far (undefined: not offered). */
-const longQuests = (d: Days, learned: number, games: boolean, together?: number): LongQuest[] => [
+/** `hills`: those of «Чарга» done (pages/Sled); `together`: the days so far with a friend (undefined: not offered). */
+const longQuests = (d: Days, learned: number, games: boolean, hills: number, town: number, together?: number): LongQuest[] => [
   {id: 'days', title: 'Өдрийн дасгал хийсэн өдөр', now: d.practised.size, steps: [5, 10, 15], href: '/daily'},
   {id: 'topic', title: 'Сэдвээс бодсон бодлого', now: sum(d.solved), steps: [20, 50, 100], href: '/topics'},
-  {id: 'fixed', title: 'Бүрэн сурсан алдаа', now: learned, steps: [1, 3, 6], href: '/mistakes'},
+  {id: 'fixed', title: 'Алдааны дэвтрээс сурсан бодлого', now: learned, steps: [1, 3, 6], href: '/mistakes'},
   {id: 'words', title: 'Давтсан англи үг', now: sum(d.words), steps: [100, 250, 500], href: '/english'},
-  ...(games ? [{id: 'game', title: 'Өнөөдрийн сорилд тоглосон өдөр', now: d.played.size, steps: [3, 7, 12], href: '/games/daily'} as const] : []),
+  ...(games ? [{id: 'game', title: 'Өнөөдрийн сорилд тоглосон өдөр', now: d.played.size, steps: [3, 7, 12], href: '/games/daily'} as const, {id: 'sled', title: '«Чарга»-д давсан уул', now: hills, steps: [3, 10, HILLS], href: '/games/sled'} as const] : []),
+  {id: 'town', title: 'Ангийн мөсөн хотхоны од', now: town, steps: [1, 2, 3], href: '/ayan#town'},
   ...(together === undefined ? [] : [{id: 'pal', title: 'Найзтайгаа дасгал хийсэн өдөр', now: together, steps: PAL, href: '/ayan#pal'} as const]),
 ];
 
@@ -219,7 +251,7 @@ const cardsOf = (practised: Iterable<number>) => Math.min(CARDS, [...practised].
 const NOTHING: Days = {practised: new Set(), solved: {}, topics: {}, words: {}, played: new Set()};
 /** The first day's and the long ones, nothing done yet: to show before it begins, and to the teacher. */
 export const firstQuests = (games: boolean) => questsOn(0, NOTHING, games);
-export const freshLong = (games: boolean, pal: boolean) => longQuests(NOTHING, 0, games, pal ? 0 : undefined);
+export const freshLong = (games: boolean, pal: boolean) => longQuests(NOTHING, 0, games, 0, 0, pal ? 0 : undefined);
 
 const FIRST = dayNo(startsAt);
 /** The season's day a moment is on (0: the first), or -1. */
@@ -228,10 +260,21 @@ const indexAt = (at: number) => (at >= startsAt && at < endsAt ? dayNo(at) - FIR
 export const todayIndex = (now = serverNow()) => indexAt(now);
 /** The date of the season's day `i`. */
 const dateAt = (i: number) => dayKey(startsAt + i * DAY);
-/** The first and the last of the days that count twice, and whether they are still to come (or on). */
-export const twice = {from: dateAt(DOUBLE[0]), to: dateAt(DOUBLE[DOUBLE.length - 1])};
-export const twiceAhead = (now = serverNow()) => now < startsAt + (DOUBLE[DOUBLE.length - 1] + 1) * DAY;
-export const twiceNow = (now = serverNow()) => DOUBLE.includes(todayIndex(now));
+/** The feast that is on. */
+export const feastNow = (now = serverNow()) => feastOn(todayIndex(now));
+/** The one that is on or the next to come, with its dates. */
+export const feastAhead = (now = serverNow()) => {
+  const f = FEASTS.find((x) => now < startsAt + (x.to + 1) * DAY);
+  return f && {...f, first: dateAt(f.from), last: dateAt(f.to)};
+};
+/** What the road shows of the ice feast: after New Year it is being built, then it is on, and its sculptures stay. */
+export const iceStage = (now = serverNow()) => {
+  const i = todayIndex(now);
+  return i <= FEASTS[0].to ? undefined : i < FEASTS[1].from ? 'soon' : i <= FEASTS[1].to ? 'on' : 'after';
+};
+export type IceStage = NonNullable<ReturnType<typeof iceStage>>;
+/** The ice feast's first morning, in the bell and on the phones, as `startNote`. */
+export const iceNote = {at: startsAt + FEASTS[1].from * DAY + 10 * 3_600_000, text: `${FEASTS[1].name} эхэллээ. Өнөөдөр, маргааш оноо, карт хоёр дахин.`};
 
 const inSeason = (day: string) => day >= season.from && day <= season.to;
 function solvedByDay(progress: Progress | null) {
@@ -317,7 +360,7 @@ export interface Ayan {
   full: boolean;
   /** Levels reached. */
   level: number;
-  /** The gifts opened, a bit each; and the levels (0: the first) reached whose gifts are not. */
+  /** The gifts opened, a bit each; and those (GIFTS, 0: the first) reached but not opened. */
   open: number;
   gifts: number[];
   /** The number cards opened, and those that today's practice opened. */
@@ -375,12 +418,14 @@ function count(stats: Stats, x: {tasks: Task[] | null; byDay: ReturnType<typeof 
   };
   const today = todayIndex(now);
   const together = [...(x.pal?.did ?? [])].filter((i) => d.practised.has(i)).length;
-  const long = longQuests(d, x.learned ?? 0, x.games, x.pal ? together : undefined);
+  const long = longQuests(d, x.learned ?? 0, x.games, hillsDone(stats.sled), stats.ayan[`${season.id}c`] ?? 0, x.pal ? together : undefined);
   const tasks = (x.tasks ?? []).filter(isOurs);
   let points = 0;
   if (now >= startsAt) {
     for (let i = 0; i < DAYS; i++) for (const q of questsOn(i, d, x.games)) if (isDone(q)) points += q.points;
-    points += tasks.filter(taskCounts).length * POINTS.task + long.reduce((n, q) => n + starsOf(q), 0) * POINTS.star;
+    // (The hills have no days: once it is over they count no more, what they had earned is in `saved`.)
+    const stars = long.filter((q) => q.id !== 'sled' || now < endsAt).reduce((n, q) => n + starsOf(q), 0);
+    points += tasks.filter(taskCounts).length * POINTS.task + stars * POINTS.star;
   }
   const saved = stats.ayan[season.id] ?? 0;
   points = Math.min(1000, Math.max(points, saved));
@@ -393,7 +438,7 @@ function count(stats: Stats, x: {tasks: Task[] | null; byDay: ReturnType<typeof 
     full: x.all && !!x.tasks && (now < startsAt || (x.learned !== null && !!x.words && !!x.played)),
     level,
     open,
-    gifts: Array.from({length: level}, (_, i) => i).filter((i) => !(open & (1 << i))),
+    gifts: Array.from({length: reachedOf(points)}, (_, i) => i).filter((i) => !(open & (1 << i))),
     cards,
     newCards: Array.from({length: CARDS}, (_, i) => i + 1).filter((n) => n <= cards && n > cardsOf([...d.practised].filter((i) => i !== today))),
     today: today < 0 ? [] : questsOn(today, d, x.games),
@@ -403,12 +448,13 @@ function count(stats: Stats, x: {tasks: Task[] | null; byDay: ReturnType<typeof 
   };
 }
 
-export const nextStep = (points: number): Step | undefined => season.steps[levelOf(points)];
-/** How far from the last level to the next (1 once at the top). */
+/** The next gift: a level's, then the crown's. */
+export const nextStep = (points: number): Step | undefined => GIFTS[reachedOf(points)];
+/** How far from the last gift to the next (1 once all are had). */
 export function towardNext(points: number) {
-  const k = levelOf(points);
-  const from = k ? season.steps[k - 1].at : 0;
-  return k >= season.steps.length ? 1 : (points - from) / (season.steps[k].at - from);
+  const k = reachedOf(points);
+  const from = k ? GIFTS[k - 1].at : 0;
+  return k >= GIFTS.length ? 1 : (points - from) / (GIFTS[k].at - from);
 }
 // ---- what was done in it ----
 /** One of them: how many of what. */
@@ -418,9 +464,9 @@ export interface Fact {
 }
 /** What was done in the season, only what there is of: the days, the problems, the words and the cards first. */
 export const factsOf = (long: {id: string; now: number}[], cards: number): Fact[] => {
-  const of = {days: 'өдөр', topic: 'бодлого', words: 'англи үг', fixed: 'сурсан алдаа', game: 'сорил', pal: 'өдөр найзтайгаа'} as Record<string, string>;
+  const of = {days: 'өдөр', topic: 'бодлого', words: 'англи үг', fixed: 'дэвтрээс сурсан', game: 'сорил', sled: 'чаргаар буусан уул', pal: 'өдөр найзтайгаа'} as Record<string, string>;
   const all = long.filter((q) => q.now > 0 && of[q.id]).map((q) => ({id: q.id, n: q.now, of: of[q.id]}));
-  const small = (q: {id: string}) => ['fixed', 'game', 'pal'].includes(q.id);
+  const small = (q: {id: string}) => ['fixed', 'game', 'sled', 'pal'].includes(q.id);
   return [...all.filter((q) => !small(q)), ...(cards > 1 ? [{n: cards, of: 'Тооны карт'}] : []), ...all.filter(small)].map(({n, of}) => ({n, of}));
 };
 
@@ -444,6 +490,8 @@ export function useMates(uid: string | undefined, cls: string | undefined): Reco
 }
 
 export const keepPoints = (uid: string, points: number) => set(ref(db, `stats/${uid}/ayan/${season.id}`), points);
+/** The stars of the class's ice town. */
+export const keepTown = (uid: string, stars: number) => set(ref(db, `stats/${uid}/ayan/${season.id}c`), stars);
 /** Notes the gifts opened: added to those there, so two phones at once lose nothing. */
-export const openGifts = (uid: string, levels: number[]) =>
-  runTransaction(ref(db, `stats/${uid}/ayan/${season.id}g`), (v: unknown) => levels.reduce((bits, i) => bits | (1 << i), Number(v) || 0));
+export const openGifts = (uid: string, gifts: number[]) =>
+  runTransaction(ref(db, `stats/${uid}/ayan/${season.id}g`), (v: unknown) => gifts.reduce((bits, i) => bits | (1 << i), Number(v) || 0));

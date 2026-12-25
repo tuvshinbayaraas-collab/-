@@ -20,8 +20,11 @@ export const AVATARS: Record<string, {emoji: string; bg: string; name: string; a
   robot: {emoji: '🤖', bg: '#cbd5e1', name: 'Робот'},
   rocket: {emoji: '🚀', bg: '#bae6fd', name: 'Пуужин'},
   ball: {emoji: '⚽', bg: '#99f6e4', name: 'Бөмбөг'},
+  hare: {emoji: '🐇', bg: 'linear-gradient(#2f6fd6, #a9d3ff)', name: 'Snow Hare', art: true, earn: {badge: 'w26n2', season: true, hint: 'Winter Pass, level 2'}},
   reindeer: {emoji: '🦌', bg: 'linear-gradient(#1b2a6b, #6f7fd0)', name: 'Reindeer', art: true, earn: {badge: 'w26n4', season: true, hint: 'Winter Pass, level 4'}},
+  snowfox: {emoji: '🦊', bg: 'linear-gradient(#0a0b2a, #3b2a86)', name: 'Arctic Fox', art: true, earn: {badge: 'w26n9', season: true, hint: 'Winter Pass, level 9'}},
   icehorse: {emoji: '🐎', bg: 'linear-gradient(#071033, #1d6f8f)', name: 'Ice Horse', art: true, earn: {badge: 'w26n12', season: true, hint: 'Winter Pass, level 12'}},
+  goldeneagle: {emoji: '🦅', bg: 'linear-gradient(#1e4fb8, #7ec8ff)', name: 'Golden Eagle', art: true, earn: {badge: 'w26n17', season: true, hint: 'Winter Pass, level 17'}},
   snowleopard: {emoji: '🐆', bg: 'linear-gradient(#4a4aa0, #ffb087)', name: 'Snow Leopard', art: true, earn: {badge: 'w26n20', season: true, hint: 'Winter Pass, level 20'}},
 };
 

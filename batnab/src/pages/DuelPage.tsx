@@ -1,7 +1,9 @@
-import {ArrowLeft, RotateCcw, Swords, Trophy} from 'lucide-react';
+import {ArrowLeft, RotateCcw} from 'lucide-react';
 import {Suspense, useEffect, useState} from 'react';
 import {ChallengeSheet, nameIn} from '../components/Duels';
+import Face from '../components/Face';
 import GameIcon from '../components/GameIcon';
+import GamesClosed from '../components/GamesClosed';
 import Loading from '../components/Loading';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import {GAME, LOAD} from '../games/load';
@@ -15,7 +17,6 @@ import {useSession} from '../lib/session';
 import {useSettings} from '../lib/settings';
 import {useNow} from '../lib/time';
 import {until} from '../lib/week';
-import {GamesClosed} from './Games';
 
 type Name = (uid: string) => string;
 
@@ -54,11 +55,7 @@ export default function DuelPage({id}: {id: string}) {
   if (!settings.games && !admin) return <GamesClosed />;
   if (!d || !game || !uid)
     return (
-      <CenterNote title="Duel олдсонгүй">
-        <Link href="/games" className="text-blue-400 hover:underline">
-          Тоглоомууд
-        </Link>
-      </CenterNote>
+      <CenterNote title="Duel олдсонгүй" href="/games" go="Тоглоом" />
     );
   const player = student && (d.a === uid || d.b === uid);
   const st = duelState(d, player ? uid : d.a, now);
@@ -102,7 +99,7 @@ function Intro({d, me, name, now}: {d: Duel; me: string; name: Name; now: number
   const canRefuse = !d.p[d.b];
   return (
     <div className="mx-auto mt-4 flex max-w-sm flex-wrap items-center gap-x-2 gap-y-1 rounded-xl bg-neutral-800/60 px-3 py-2 text-left text-sm" data-duel-intro>
-      <Swords size={15} className="shrink-0 text-neutral-400" aria-hidden />
+      <Face uid={rival} name={name(rival)} size={40} />
       <span className="min-w-0 flex-1">
         <b className="text-neutral-50">{name(rival)}</b>
         <span className="text-neutral-400">
@@ -121,7 +118,7 @@ function Intro({d, me, name, now}: {d: Duel; me: string; name: Name; now: number
               .catch((e) => alert((e as Error).message))
               .finally(() => setBusy(false));
           }}
-          className="rounded-full px-2.5 py-0.5 text-sm text-neutral-400 hover:bg-neutral-700/60 hover:text-neutral-200 disabled:opacity-50"
+          className="btn btn-sm btn-text press"
           data-duel-refuse
         >
           {me === d.b ? 'Татгалзах' : 'Цуцлах'}
@@ -139,7 +136,7 @@ function RivalLive({d, rival, name, mine, now}: {d: Duel; rival: string; name: s
   const ahead = !!go && go.s > mine;
   return (
     <div className="mt-2 flex items-center gap-2 rounded-xl bg-neutral-900 px-3 py-2 text-sm" data-rival>
-      <Swords size={15} className="shrink-0 text-neutral-400" aria-hidden />
+      <Face uid={rival} name={name} size={28} />
       <span className="min-w-0 flex-1 break-words">
         {name}
         <span className="ml-1.5 text-xs text-neutral-500">{status}</span>
@@ -160,8 +157,9 @@ function Standing({d, me, name, now}: {d: Duel; me: string | null; name: Name; n
   const side = (uid: string, label: string) => {
     const go = d.p[uid];
     return (
-      <div className="min-w-0 flex-1">
-        <p className="break-words text-sm text-neutral-300">{label}</p>
+      <div className="flex min-w-0 flex-1 flex-col items-center">
+        <Face uid={uid} name={name(uid)} size={60} won={won(uid)} />
+        <p className="mt-2.5 max-w-full text-sm leading-snug text-neutral-300 [overflow-wrap:anywhere]">{label}</p>
         <p className={`whitespace-nowrap text-[length:min(1.5rem,11vw)] font-extrabold leading-[calc(2/1.5)] tabular-nums ${won(uid) ? 'text-green-300' : ''}`} data-duel-score={uid}>
           {go ? go.s : '–'}
         </p>
@@ -199,7 +197,6 @@ function Standing({d, me, name, now}: {d: Duel; me: string | null; name: Name; n
     <div className="mt-3" data-duel-standing={st.outcome ?? 'open'}>
       {head && (
         <p className={`flex items-center justify-center gap-1.5 text-lg font-bold ${st.outcome === 'win' && me ? 'text-green-300' : st.outcome === 'lose' && me ? 'text-red-300' : 'text-neutral-100'}`} data-duel-head>
-          {st.outcome === 'win' && me && <Trophy size={18} aria-hidden />}
           {head}
         </p>
       )}
@@ -210,9 +207,9 @@ function Standing({d, me, name, now}: {d: Duel; me: string | null; name: Name; n
         </p>
       )}
       {(st.outcome !== 'off' || Object.keys(d.p).length > 0) && (
-        <div className="mx-auto mt-3 flex max-w-xs items-center gap-[min(0.75rem,3vw)] border-y border-neutral-800 py-2 text-center">
-          {side(first, me ? 'Та' : name(first))}
-          <span className="text-neutral-500" aria-hidden>
+        <div className="mx-auto mt-3 flex max-w-xs items-start gap-[min(0.75rem,3vw)] border-y border-neutral-800 pb-2 pt-5 text-center">
+          {side(first, me ? 'Чи' : name(first))}
+          <span className="mt-[18px] leading-6 text-neutral-500" aria-hidden>
             :
           </span>
           {side(other, rivalName)}
@@ -232,7 +229,7 @@ function DuelView({d, me, name, now}: {d: Duel; me: string | null; name: Name; n
   return (
     <div className="mx-auto max-w-xl py-4 sm:py-6" data-duel={d.id}>
       <Link href="/games" className="hit inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
-        <ArrowLeft size={16} /> Тоглоомууд
+        <ArrowLeft size={16} /> Тоглоом
       </Link>
       <section className="card mt-3 text-center">
         <p className="type-sub">Duel</p>

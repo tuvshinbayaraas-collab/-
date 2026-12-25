@@ -9,6 +9,7 @@ import BottomBar from './components/BottomBar';
 import {LogoMark} from './components/Logo';
 import {CenterNote} from './components/Notices';
 import Home from './pages/Home';
+import {extra} from './lib/extra';
 import {Link, useLocation} from './lib/router';
 import {useUsage} from './lib/usage';
 import {useDbLost} from './lib/connection';
@@ -18,7 +19,6 @@ import {usePrefs} from './lib/prefs';
 import {useSession} from './lib/session';
 import {loadTest} from './tests';
 import Loading from './components/Loading';
-import WorkSync from './components/WorkSync';
 import PhoneFullscreen from './components/PhoneFullscreen';
 import PushAsk from './components/PushAsk';
 
@@ -67,9 +67,12 @@ const Live = lazy(() => import('./pages/Live'));
 const PrintTopic = lazy(() => import('./pages/PrintTopic'));
 const Games = lazy(() => import('./pages/Games'));
 const GamePage = lazy(() => import('./pages/GamePage'));
+const Sled = lazy(() => import('./pages/Sled'));
 const DuelPage = lazy(() => import('./pages/DuelPage'));
-const NewMedal = lazy(() => import('./components/NewMedal'));
-const AgentKick = lazy(() => import('./components/AgentKick'));
+const NewMedal = extra(() => import('./components/NewMedal'));
+const AgentKick = extra(() => import('./components/AgentKick'));
+// (Nothing on screen: it comes once the page is up.)
+const WorkSync = extra(() => import('./components/WorkSync'));
 const Learn = lazy(() => import('./pages/Learn'));
 const Lessons = lazy(() => import('./pages/Lessons'));
 
@@ -140,6 +143,7 @@ export default function App() {
   else if (parts[0] === 'learn' && parts.length === 2) page = <Learn test={parts[1]} />;
   else if (parts[0] === 'lessons' && parts.length === 2) page = <Lessons id={parts[1]} />;
   else if (parts[0] === 'games' && parts[1] === 'duel' && parts.length === 3) page = <DuelPage id={parts[2]} />;
+  else if (path === '/games/sled') page = <Sled />;
   else if (parts[0] === 'games' && parts.length === 2) page = <GamePage id={parts[1]} />;
   else if (parts[0] === 'print' && parts[1] === 'topic' && parts.length === 3) page = <PrintTopic id={parts[2]} />;
   else if (parts[0] === 'topics' && parts.length === 2) page = <TopicView key={parts[1]} id={parts[1]} />;
@@ -147,11 +151,7 @@ export default function App() {
     page = <Admin student={parts[1] === 'student' ? parts[2] : undefined} topic={parts[1] === 'topic' ? parts[2] : undefined} report={parts[1] === 'report'} />;
   else
     page = (
-      <CenterNote title="Хуудас олдсонгүй">
-        <Link href="/" className="text-blue-400 hover:underline">
-          Нүүр хуудас руу буцах
-        </Link>
-      </CenterNote>
+      <CenterNote title="Хуудас олдсонгүй" href="/" go="Нүүр хуудас" />
     );
 
   return (
@@ -162,14 +162,14 @@ export default function App() {
       <UpdateBar path={path} />
       <PushAsk path={path} />
       {/* At least a screen tall: the footer starts below it, so a page filling in never pushes it about. */}
-      <main className="min-h-screen flex-1 px-4 pb-6 pt-4 supports-[min-height:100dvh]:min-h-dvh sm:px-6 sm:pb-10">
+      <main className="min-h-screen flex-1 px-gut pb-6 pt-4 supports-[min-height:100dvh]:min-h-dvh sm:px-6 sm:pb-10">
         <SectionBar path={path} />
         <ErrorBoundary resetKey={path}>
           <Suspense fallback={<Loading />}>{page}</Suspense>
         </ErrorBoundary>
       </main>
       {path !== '/credits' && (
-        <footer className="border-t border-neutral-800/80 px-4 sm:px-6">
+        <footer className="border-t border-neutral-800/80 px-gut sm:px-6">
           {/* Low on a phone: two small lines. */}
           <div className="mx-auto flex max-w-6xl flex-col items-center gap-0.5 py-3 text-[11px] text-neutral-500 sm:flex-row sm:justify-between sm:py-4 sm:text-xs">
             <p className="flex items-center gap-1.5 sm:gap-2">
@@ -184,7 +184,9 @@ export default function App() {
         </footer>
       )}
       <BottomBar />
-      <WorkSync />
+      <Suspense fallback={null}>
+        <WorkSync />
+      </Suspense>
       <GuideHost />
       <InstallHelpHost />
       <MedalMoment path={path} />
@@ -272,7 +274,7 @@ function UpdateBar({path}: {path: string}) {
   return (
     <div role="status" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-blue-500/15 px-4 py-2 text-center text-sm text-blue-100">
       <span>{busy ? 'Сайт шинэчлэгдсэн. Дуусгаад шинэчлээрэй.' : 'Сайт шинэчлэгдсэн.'}</span>
-      <button type="button" onClick={() => location.reload()} className="rounded-full bg-blue-500 px-3 py-1 text-xs font-semibold text-black hover:bg-blue-400">
+      <button type="button" onClick={() => location.reload()} className="btn btn-main press">
         Шинэчлэх
       </button>
     </div>

@@ -1,12 +1,19 @@
 import {Check, ChevronLeft, ChevronRight} from 'lucide-react';
-import {memo, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref} from 'react';
-import {isBig, levelOf, PART, season, towardNext} from '../lib/ayan';
+import {memo, Suspense, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref} from 'react';
+import {isBig, levelOf, PART, season, towardNext, type Feast, type IceStage} from '../lib/ayan';
+import {extra} from '../lib/extra';
+import {usePics} from '../lib/leaderboard';
+import {useNear} from '../lib/near';
 import {shownName, type Profile} from '../lib/session';
-import {aurora, FAR, far, FRONT, front, ground, H, lantern, MID, mid, moon, NODES, placeOf, roadTo, stars, W} from '../lib/winterScene';
+import {FAR, FRONT, front, ground, lantern, MID, mid, NODES, placeOf, roadTo} from '../lib/winterScene';
+import {aurora, far, H, moon, stars, W} from '../lib/winterSky';
 import Avatar from './Avatar';
 import {GiftBox, RewardMini} from './Gift';
 import {ProfileEffect} from './ProfileCard';
 import './winter.css';
+
+const IceFeast = extra(() => import('./IceFeast'));
+const Beams = extra(() => import('./IceFeast').then((m) => ({default: m.Beams})));
 
 // The browser moves the layers by itself (winter.css), or this does.
 const AUTO = typeof CSS !== 'undefined' && !!CSS.supports?.('timeline-scope', '--a') && CSS.supports('animation-timeline', '--a');
@@ -46,21 +53,32 @@ const WHOLE = roadTo(NODES.length);
 export interface Mate {
   uid: string;
   name: string;
+  /** Only where it is known already (the teacher's list); a classmate's is read where their face shows. */
   photo?: string | null;
   /** The friend the student picked (lib/ayan «Найзтайгаа»). */
   pal?: boolean;
 }
+/** The pictures of the classmates whose faces show (a whole class's are the heaviest thing this page could bring). */
+export const useMatePics = (shown: Mate[]) => {
+  const pics = usePics(shown.filter((m) => m.photo === undefined).map((m) => m.uid));
+  return (m: Mate) => m.photo ?? pics[m.uid]?.photo;
+};
 /** Up to two faces stand on a level, and how many more there are. (`side`: moved over for the student's own picture.) */
-const Mates = ({all, side}: {all: Mate[]; side: number}) => (
-  <span className="wr-mates" style={{'--side': `${side}px`} as CSSProperties} aria-hidden>
-    {all.slice(0, 2).map((m) => (
-      <span key={m.uid} className={`wr-mate ${m.pal ? 'wr-pal' : ''}`}>
-        <Avatar name={m.name} photo={m.photo} size={m.pal ? 32 : 26} />
-      </span>
-    ))}
-    {all.length > 2 && <span className="wr-mate wr-more">+{all.length - 2}</span>}
-  </span>
-);
+function Mates({all, side}: {all: Mate[]; side: number}) {
+  const box = useRef<HTMLSpanElement>(null);
+  const two = all.slice(0, 2);
+  const photo = useMatePics(useNear(box) ? two : []);
+  return (
+    <span ref={box} className="wr-mates" style={{'--side': `${side}px`} as CSSProperties} aria-hidden>
+      {two.map((m) => (
+        <span key={m.uid} className={`wr-mate ${m.pal ? 'wr-pal' : ''}`}>
+          <Avatar name={m.name} photo={photo(m)} size={m.pal ? 32 : 26} />
+        </span>
+      ))}
+      {all.length > 2 && <span className="wr-mate wr-more">+{all.length - 2}</span>}
+    </span>
+  );
+}
 
 export type NodeState = 'locked' | 'next' | 'gift' | 'open';
 const SAYS: Record<NodeState, string> = {locked: 'хүрээгүй', next: 'дараагийн бэлэг', gift: 'нээгээгүй бэлэг', open: 'нээсэн'};
@@ -152,8 +170,10 @@ export default function WinterRoad({
   onToured,
   hold,
   from,
+  quick,
   mates,
-  party,
+  feast,
+  ice,
   children,
   ref,
 }: {
@@ -169,10 +189,14 @@ export default function WinterRoad({
   hold?: boolean;
   /** The points at the last visit. */
   from?: number;
+  /** The points are only tried (the teacher's slider): no walk to look at, straight there. */
+  quick?: boolean;
   /** The class on the road, by the level they are at (0: the first). */
   mates?: Record<number, Mate[]>;
-  /** Fireworks in the sky (over New Year). */
-  party?: boolean;
+  /** The feast that is on: fireworks in the sky over New Year, beams of light over the ice feast. */
+  feast?: Feast['id'];
+  /** What there is of the ice feast by the road. */
+  ice?: IceStage;
   children?: ReactNode;
   ref?: Ref<RoadHandle>;
 }) {
@@ -249,13 +273,20 @@ export default function WinterRoad({
     return () => clearTimeout(t);
   }, [hold, away, rideTo]);
 
-  // New points: the student walks on, the road going with them.
+  // New points: the student walks on, the road going with them. (As the teacher tries the levels: there at once, back too.)
   useEffect(() => {
-    if (tour || still || points <= shown.current) return setAt(points);
-    if (hold || away) return;
-    let raf = 0;
+    if (points === shown.current) return;
     const [a, el] = [shown.current, scroller.current!];
-    const ms = Math.min(3200, 900 + (points - a) * 28);
+    if (still || (!quick && (!toured.current || points < a))) {
+      setAt(points);
+      if (still) el.scrollLeft = leftOf(placeOf(levelOf(points), towardNext(points)));
+      return;
+    }
+    if (hold || away) return;
+    stop();
+    noTour();
+    let raf = 0;
+    const ms = quick ? 480 : Math.min(3200, 900 + (points - a) * 28);
     const wait = setTimeout(() => {
       const t0 = performance.now();
       const step = (t: number) => {
@@ -266,12 +297,12 @@ export default function WinterRoad({
         if (p < 1) raf = requestAnimationFrame(step);
       };
       raf = requestAnimationFrame(step);
-    }, 500);
+    }, quick ? 0 : 500);
     return () => {
       clearTimeout(wait);
       cancelAnimationFrame(raf);
     };
-  }, [points, tour, still, hold, away]);
+  }, [points, quick, still, hold, away, stop, noTour]);
 
   // ---- the layers, and which part of the road is in sight ----
   const layers = useRef<(HTMLDivElement | null)[]>([]);
@@ -384,9 +415,15 @@ export default function WinterRoad({
       </div>
       {/* (The sky a little darker behind the title.) */}
       <div className="wr-sky bg-gradient-to-b from-[#050a1f]/60 to-transparent to-35%" />
-      {party && (
-        <div className="wr-party">
-          <ProfileEffect id="fireworks" count={12} />
+      {feast && (
+        <div className="wr-party" data-feast={feast}>
+          {feast === 'year' ? (
+            <ProfileEffect id="fireworks" count={12} />
+          ) : (
+            <Suspense fallback={null}>
+              <Beams />
+            </Suspense>
+          )}
         </div>
       )}
       {!still && layer(0, 'far', far, <Aurora />)}
@@ -399,6 +436,11 @@ export default function WinterRoad({
             <Drawing of={ground} len={W} />
           </div>
           <i className="wr-shade" aria-hidden />
+          {ice && (
+            <Suspense fallback={null}>
+              <IceFeast stage={ice} />
+            </Suspense>
+          )}
           <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} className="pointer-events-none absolute left-0 top-0" aria-hidden>
             <g fill="none" strokeLinecap="round">
               <path d={WHOLE} stroke="#5d79c4" strokeWidth="15" opacity=".3" />

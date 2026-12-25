@@ -30,7 +30,7 @@ export default function AskedProblem({ctx, href, children}: {ctx: About; href?: 
   return (
     <div
       onClick={href ? () => navigate(href) : undefined}
-      className={`mt-2 rounded-xl border border-neutral-800 bg-neutral-950/40 p-3 ${href ? 'cursor-pointer transition-colors hover:border-sky-500/50 hover:bg-neutral-950/70' : ''}`}
+      className={`mt-2 rounded-xl border border-neutral-800 bg-neutral-950/40 p-3 ${href ? 'cursor-pointer transition-colors hover:border-blue-500/50 hover:bg-neutral-950/70' : ''}`}
     >
       {ctx.s === 't' ? <TestQuestion ctx={ctx} /> : <TopicProblem ctx={ctx} />}
       {children}
@@ -38,7 +38,7 @@ export default function AskedProblem({ctx, href, children}: {ctx: About; href?: 
         <Link
           href={href}
           onClick={(e) => e.stopPropagation()}
-          className="hit mt-2 inline-flex items-center gap-0.5 text-xs font-semibold text-sky-300 hover:underline"
+          className="hit mt-2 inline-flex items-center gap-0.5 text-xs font-semibold text-blue-300 hover:underline"
         >
           Бодлого руу очих <ChevronRight size={14} />
         </Link>

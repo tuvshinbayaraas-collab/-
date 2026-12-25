@@ -76,7 +76,7 @@ export default function InstallHelp({onClose}: {onClose: () => void}) {
           </p>
         )}
         {ios?.browser === 'safari' && (
-          <div className="mt-4 grid grid-cols-2 rounded-full bg-neutral-800/60 p-1 text-sm font-medium" role="tablist" aria-label="Хэрхэн суулгах">
+          <div className="seg mt-4" role="tablist" aria-label="Хэрхэн суулгах">
             {(
               [
                 ['download', 'Татах'],
@@ -89,7 +89,6 @@ export default function InstallHelp({onClose}: {onClose: () => void}) {
                 role="tab"
                 aria-selected={way === id}
                 onClick={() => setWay(id)}
-                className={`rounded-full py-2 ${way === id ? 'bg-blue-500 text-black' : 'text-neutral-300 hover:text-neutral-100'}`}
               >
                 {label}
               </button>
@@ -101,7 +100,7 @@ export default function InstallHelp({onClose}: {onClose: () => void}) {
         </ol>
 
         <p className="mt-5 rounded-lg bg-amber-500/10 px-3 py-2 text-xs text-amber-200">Апп болгосон ч тест, шалгалт өгөхөд интернэт хэрэгтэй.</p>
-        <button onClick={onClose} className="mt-4 w-full rounded-full bg-neutral-800 py-2 text-sm font-medium hover:bg-neutral-700">
+        <button onClick={onClose} className="btn btn-quiet press mt-4 w-full">
           Ойлголоо
         </button>
       </div>
@@ -268,7 +267,7 @@ function IosSteps({browser, ipad, safari26}: {browser: Browser; ipad: boolean; s
           {/* iOS 17 and later open this address in Safari, wherever it is tapped; elsewhere nothing happens and the steps below stay. */}
           <a
             href={`x-safari-${location.origin}/?app`}
-            className="mt-2 flex w-fit items-center gap-2 rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black hover:bg-blue-400"
+            className="btn btn-main press flex w-fit mt-2"
           >
             <Compass size={16} /> Safari-д нээх
           </a>
@@ -284,7 +283,7 @@ function IosSteps({browser, ipad, safari26}: {browser: Browser; ipad: boolean; s
                 .then(() => setCopied(true))
                 .catch(() => {});
             }}
-            className="mt-2 flex items-center gap-2 rounded-full bg-neutral-800 px-3 py-1.5 text-xs font-medium hover:bg-neutral-700"
+            className="btn btn-sm btn-quiet press flex w-fit mt-2"
           >
             <Copy size={14} /> {copied ? 'Хуулсан. Safari-д буулгаад нээнэ' : 'Хаягийг хуулаад Safari-д нээх'}
           </button>
@@ -304,7 +303,7 @@ function DownloadSteps() {
   return (
     <>
       <Step n={1}>
-        <a href="/batnab.mobileconfig" className="flex w-fit items-center gap-2 rounded-full bg-blue-500 px-5 py-2.5 text-sm font-semibold text-black hover:bg-blue-400" data-webclip>
+        <a href="/batnab.mobileconfig" className="btn btn-main press w-fit" data-webclip>
           <Download size={16} /> Batnab татах
         </a>
         <span className="mt-2 block">
@@ -336,7 +335,7 @@ function AndroidSteps() {
     <>
       {canPrompt && (
         <li>
-          <button onClick={() => install()} className="flex w-full items-center justify-center gap-2 rounded-full bg-blue-500 py-2.5 text-sm font-semibold text-black hover:bg-blue-400">
+          <button onClick={() => install()} className="btn btn-main press w-full">
             <Download size={16} /> Одоо суулгах
           </button>
           <p className="mt-2 text-center text-xs text-neutral-500">эсвэл гараар:</p>

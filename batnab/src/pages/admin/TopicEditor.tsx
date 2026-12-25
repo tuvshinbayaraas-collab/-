@@ -54,7 +54,7 @@ import {waitingIn} from './waiting';
 import Loading from '../../components/Loading';
 import {dayLabel} from '../../lib/time';
 
-const small = 'flex items-center gap-1.5 rounded-full bg-neutral-800 px-3.5 py-1.5 text-sm font-medium hover:bg-neutral-700 disabled:opacity-50';
+const small = 'btn btn-sm btn-quiet press';
 const addButton = 'flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-neutral-700 py-4 text-sm font-semibold text-neutral-300 hover:border-blue-500 hover:text-blue-300';
 const icon = 'rounded-lg p-1.5 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-100 disabled:opacity-25';
 
@@ -277,7 +277,7 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
             Энд хийсэн өөрчлөлт хадгалагдаагүй. Алийг нь үлдээхээ сонгоно уу.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" onClick={adopt} className="rounded-full bg-neutral-800 px-4 py-1.5 font-medium hover:bg-neutral-700">
+            <button type="button" onClick={adopt} className="btn btn-sm btn-quiet press">
               Тэнд хадгалсныг үлдээх (энд хийснээ орхих)
             </button>
             <button
@@ -287,7 +287,7 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
                 setConflict(false);
                 failed.current = '';
               }}
-              className="rounded-full bg-amber-500 px-4 py-1.5 font-semibold text-black hover:bg-amber-400"
+              className="btn btn-sm btn-main press"
             >
               Энд хийснээ хадгалах (тэнд хийснийг солих)
             </button>
@@ -296,7 +296,7 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex flex-wrap rounded-3xl bg-neutral-900 p-1" role="tablist">
+        <div className="seg" role="tablist">
           {(
             [
               ['edit', 'Засах', Pencil],
@@ -304,7 +304,7 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
               ['results', 'Үр дүн', BarChart3],
             ] as const
           ).map(([m, label, I]) => (
-            <button key={m} role="tab" aria-selected={mode === m} onClick={() => setMode(m)} className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium sm:px-4 ${mode === m ? 'bg-neutral-700 text-neutral-50' : 'text-neutral-400'}`}>
+            <button key={m} role="tab" aria-selected={mode === m} onClick={() => setMode(m)}>
               <I size={15} /> {label}
               {m === 'check' && waiting > 0 && <span className="rounded-full bg-violet-500 px-1.5 text-[11px] font-bold leading-4 text-black">{waiting}</span>}
             </button>
@@ -324,7 +324,7 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
           </button>
         )}
         {draft.problems.some((p) => answers[p.id]) && (
-          <button onClick={() => leave(`/live?topic=${draft.id}`)} className={`${small} text-pink-200`} title="Энэ сэдвийн бодлогоор ангид шууд тэмцээн">
+          <button onClick={() => leave(`/live?topic=${draft.id}`)} className={small} title="Энэ сэдвийн бодлогоор ангид шууд тэмцээн">
             <Zap size={15} /> Тэмцээн
           </button>
         )}
@@ -542,7 +542,7 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
           <span className={`min-w-0 flex-1 text-sm ${error ? 'text-red-400' : 'text-amber-300'}`}>
             {error ? `Хадгалж чадсангүй: ${error}` : busy ? 'Хадгалж байна…' : draft.title.trim() ? 'Удахгүй өөрөө хадгална…' : 'Сэдвийн нэрийг бичнэ үү'}
           </span>
-          <button onClick={() => save(true)} disabled={busy || !dirty || !draft.title.trim()} className="flex items-center gap-1.5 rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50">
+          <button onClick={() => save(true)} disabled={busy || !dirty || !draft.title.trim()} className="btn btn-main press">
             <Check size={16} /> {busy ? 'Хадгалж байна…' : 'Хадгалах'}
           </button>
         </div>
@@ -579,13 +579,12 @@ function ClassPicker({value, onChange}: {value?: Record<string, true>; onChange:
   const classes = useClasses() ?? [];
   if (!classes.length) return null;
   const ids = Object.keys(value ?? {});
-  const chip = (on: boolean) => `flex items-center gap-1.5 rounded-full px-3 py-1 text-sm ${on ? 'bg-blue-500 text-black' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`;
   return (
     <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
       <span className="flex items-center gap-1.5 text-neutral-400">
         <School size={15} /> Анги:
       </span>
-      <button type="button" onClick={() => onChange(undefined)} className={chip(!ids.length)}>
+      <button type="button" onClick={() => onChange(undefined)} aria-pressed={!ids.length} className="chip">
         Бүх анги
       </button>
       {/* Classes deleted since: still set, so nobody else sees it ("Бүх анги" or a class takes them off). */}
@@ -602,7 +601,8 @@ function ClassPicker({value, onChange}: {value?: Record<string, true>; onChange:
               const next = (on ? ids.filter((x) => x !== c.id) : [...ids, c.id]).filter((x) => classes.some((k) => k.id === x));
               onChange(next.length ? Object.fromEntries(next.map((x) => [x, true as const])) : undefined);
             }}
-            className={chip(on)}
+            aria-pressed={on}
+            className="chip"
           >
             {on && <Check size={13} />} {c.name}
           </button>
@@ -1046,6 +1046,7 @@ function ProblemEditor(props: {
                           onChange((x) => ({...x, choices: {...x.choices, [l]: v} as Partial<Record<Letter, string>>}));
                         }}
                         placeholder={`${LETTER_LABELS[l]} сонголт`}
+                        aria-label={`${LETTER_LABELS[l]} сонголт`}
                         className={`${field} py-2 text-sm`}
                       />
                     </div>
@@ -1166,7 +1167,7 @@ function Results({topic, answers, data, focus, onOpen, onMissed, go}: {topic: To
                 </Link>
                 {r.waiting > 0 && <span className="rounded-full bg-violet-500/15 px-2 py-0.5 text-xs text-violet-200">{r.waiting} шалгах</span>}
                 {againOf(r.s.uid).map((x) => (
-                  <span key={x.n} className="hidden rounded-full bg-sky-500/15 px-2 py-0.5 text-xs tabular-nums text-sky-200 sm:inline" title={`Дахин эхнээс нь бодсон: ${x.n} дахь удаа`}>
+                  <span key={x.n} className="hidden rounded-full bg-blue-500/15 px-2 py-0.5 text-xs tabular-nums text-blue-200 sm:inline" title={`Дахин эхнээс нь бодсон: ${x.n} дахь удаа`}>
                     {x.n} дахь удаа: {x.done < n ? `${x.done}/${n} бодож байна` : `${x.right}/${n}`}
                   </span>
                 ))}
@@ -1233,7 +1234,7 @@ function Trash({tid, problems, onBack}: {tid: string; problems: Problem[]; onBac
                     setBusy('');
                   }
                 }}
-                className="w-full rounded-full bg-neutral-800 px-3 py-1.5 font-medium text-neutral-100 hover:bg-neutral-700 disabled:opacity-50"
+                className="btn btn-quiet press w-full"
               >
                 Буцааж тавих
               </button>

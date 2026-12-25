@@ -1,5 +1,6 @@
 import {ChevronDown, ChevronLeft, ChevronRight, Flame, Target, TrendingUp} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
+import Empty from '../components/Empty';
 import {loadKatex} from '../components/katexLoad';
 import {InactiveNote, LockedNote} from '../components/Notices';
 import SolveCard from '../components/SolveCard';
@@ -131,14 +132,11 @@ export default function Bank() {
           <p className="rounded-2xl bg-neutral-900 p-6 text-center text-sm text-neutral-400">Өнөөдрийн {DAILY} бодлого сурагч бүрд өөр гарна.</p>
         )
       ) : at && !folder ? (
-        <div className="rounded-2xl bg-neutral-900 p-6 text-center text-sm text-neutral-400">
-          <p>Энэ хавтас олдсонгүй.</p>
-          <button type="button" onClick={() => go('')} className="mt-2 inline-flex min-h-11 items-center rounded-full px-4 text-blue-400 underline">
-            Сан руу буцах
-          </button>
-        </div>
+        <Empty href="/bank" go="Бодлогын сан">
+          Энэ хавтас олдсонгүй.
+        </Empty>
       ) : !folders.length ? (
-        <p className="rounded-2xl bg-neutral-900 p-6 text-center text-neutral-400">Одоогоор бодлого алга.</p>
+        <Empty>{session.admin ? 'Бодлого алга.' : 'Багш бодлого нэмэхээр энд гарна.'}</Empty>
       ) : (
         <>
           {!at && student && <DailyCard uid={session.user.uid} problems={problems} answers={answers} />}
@@ -188,13 +186,13 @@ function DailyCard({uid, problems, answers}: {uid: string; problems: Record<stri
   return (
     <Link
       href="/bank?daily=1"
-      className={`flex min-h-14 items-center gap-3 rounded-2xl p-3 ${all ? 'bg-green-500/10 hover:bg-green-500/15' : 'bg-blue-500/10 hover:bg-blue-500/15'}`}
+      className={`flex min-h-14 flex-wrap items-center gap-3 rounded-2xl p-3 ${all ? 'bg-green-500/10 hover:bg-green-500/15' : 'bg-blue-500/10 hover:bg-blue-500/15'}`}
       data-daily-card={today ? `${done}/${today.length}` : ''}
     >
       <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${all ? 'bg-green-500/20 text-green-300' : 'bg-blue-500/20 text-blue-300'}`}>
         <Target size={20} aria-hidden />
       </span>
-      <span className="min-w-0 flex-1">
+      <span className="min-w-0 flex-1 basis-32">
         <span className="block font-semibold">Өнөөдрийн {DAILY} бодлого</span>
         {today && (!today.length || all) && (
           <span className="block text-sm text-neutral-400">{!today.length ? (none ? 'Одоогоор бодлого алга.' : 'Бүгдийг нь бодсон байна.') : 'Бодож дууслаа. Маргааш шинэ бодлого гарна.'}</span>
@@ -230,7 +228,7 @@ function Daily({uid, folders, problems, answers}: {uid: string; folders: BankFol
   useCountDay(uid, today, all);
   return (
     <section className="space-y-3" aria-label={`Өнөөдрийн ${DAILY} бодлого`} data-daily>
-      <Link href="/bank" className="hit inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-sm text-blue-400 hover:bg-neutral-800">
+      <Link href="/bank" className="btn btn-sm btn-text press text-blue-300">
         <ChevronLeft size={15} aria-hidden /> Бодлогын сан
       </Link>
       <div className={`rounded-2xl p-4 ${all ? 'bg-green-500/10' : 'bg-neutral-900'}`}>
@@ -433,7 +431,7 @@ function FolderProblems({folder, uid, answers, empty}: {folder: BankFolder; uid:
   const [shown, setShown] = useState(PART);
   // A student's problems wait for their answers too, or an answered problem would show as open for a moment.
   if (!list || (uid && !answers)) return <Waiting boxes={2} tall />;
-  if (!list.length) return empty ? <p className="rounded-2xl bg-neutral-900 p-6 text-center text-sm text-neutral-400">Энэ хавтсанд бодлого алга.</p> : null;
+  if (!list.length) return empty ? <Empty>Энэ хавтсанд бодлого алга.</Empty> : null;
   const mine = answers ?? {};
   const done = list.filter((p) => mine[p.id]).length;
   const nos = problemNos(list);
@@ -448,7 +446,7 @@ function FolderProblems({folder, uid, answers, empty}: {folder: BankFolder; uid:
         ))}
       </ol>
       {list.length > shown && (
-        <button type="button" onClick={() => setShown((n) => n + PART)} className="min-h-11 w-full rounded-2xl bg-neutral-900 py-3 text-sm font-medium text-blue-300 hover:bg-neutral-800" data-more>
+        <button type="button" onClick={() => setShown((n) => n + PART)} className="btn btn-quiet press w-full" data-more>
           Цааш үзэх ({list.length - shown} бодлого үлдсэн)
         </button>
       )}

@@ -95,10 +95,10 @@ export default function Overview({data, test}: {data: AdminData; test?: string})
         <p className="font-semibold">Одоогоор сурагч бүртгэгдээгүй байна.</p>
         <p className="mt-1 text-sm text-neutral-400">Эхлээд сурагчдаа бүртгээд, түлхүүрээ оруулна уу.</p>
         <div className="mt-4 flex flex-wrap justify-center gap-3">
-          <Link href="/admin?tab=students" className="hit rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400">
+          <Link href="/admin?tab=students" className="btn btn-main press">
             Сурагч нэмэх
           </Link>
-          <Link href="/admin?tab=keys" className="hit rounded-full border border-neutral-700 px-5 py-2 text-sm font-medium hover:bg-neutral-800">
+          <Link href="/admin?tab=keys" className="btn btn-quiet press">
             Түлхүүр оруулах
           </Link>
         </div>
@@ -115,7 +115,7 @@ export default function Overview({data, test}: {data: AdminData; test?: string})
           <Link key={t} href={`/admin?tab=exams&test=${t}`} className="flex items-center gap-3 rounded-xl bg-green-500/10 px-4 py-3 text-sm text-green-200 hover:bg-green-500/15">
             <CalendarClock size={18} className="shrink-0" />
             <span className="flex-1">
-              Шалгалт явагдаж байна: <span className="font-semibold">{testInfo(t)!.title}</span> ({clock(e.start)}–{clock(e.end)}) • {answers.filter((a) => a.done).length}/{active.length}{' '}
+              Шалгалт явж байна: <span className="font-semibold">{testInfo(t)!.title}</span> ({clock(e.start)}–{clock(e.end)}) • {answers.filter((a) => a.done).length}/{active.length}{' '}
               дуусгасан, {answers.filter((a) => a.leaves > 0).length} нь хуудаснаас гарсан
             </span>
             <ChevronRight size={16} />
@@ -191,7 +191,7 @@ export default function Overview({data, test}: {data: AdminData; test?: string})
           <div className="flex flex-wrap items-center gap-x-1 text-sm">
             <span className="mr-1 text-neutral-400">{taken.length ? 'Өгөөгүй:' : 'Энэ долоо хоногт тест өгсөн сурагч алга.'}</span>
             {rest.map((r) => (
-              <Link key={r.info.id} href={`/admin?tab=overview&test=${r.info.id}`} aria-label={r.info.title} className="flex min-h-11 min-w-11 items-center justify-center rounded-full px-2 font-medium text-neutral-300 hover:bg-neutral-900">
+              <Link key={r.info.id} href={`/admin?tab=overview&test=${r.info.id}`} aria-label={r.info.title} className="btn btn-text press min-w-11">
                 {short(r.info)}
               </Link>
             ))}
@@ -229,8 +229,8 @@ function Recent({data}: {data: AdminData}) {
               const g = gradeOf(r, data.keys);
               return (
                 <li key={`${r.uid}/${r.test}/${r.id}`} className="border-b border-neutral-800">
-                  <Link href={`/review/${r.test}/${r.id}?u=${r.uid}`} className="flex items-center gap-3 py-2.5 hover:opacity-80">
-                    <span className="min-w-0 flex-1">
+                  <Link href={`/review/${r.test}/${r.id}?u=${r.uid}`} className="flex flex-wrap items-center gap-3 py-2.5 hover:opacity-80">
+                    <span className="row-words">
                       <StudentName student={byUid.get(r.uid)!} sub={`${testInfo(r.test)!.title} • ${timeAgo(r.at)}`} />
                     </span>
                     {!!r.leaves && (
@@ -245,7 +245,7 @@ function Recent({data}: {data: AdminData}) {
             })}
           </ul>
           {data.results.length > RECENT && (
-            <button onClick={() => setMore((m) => !m)} className="mt-2 w-full rounded-full bg-neutral-900 py-2 text-sm font-medium text-neutral-300 hover:bg-neutral-800">
+            <button onClick={() => setMore((m) => !m)} className="btn btn-quiet press mt-2 w-full">
               {more ? 'Хураах' : `Илүү ихийг харах (${Math.min(30, data.results.length)})`}
             </button>
           )}
@@ -275,14 +275,14 @@ function ClassTable({data}: {data: AdminData}) {
           <h2 className="font-semibold">Ангийн дүн</h2>
           <p className="text-sm text-neutral-400">Эхний оролдлогын хувь. Нүдийг дарвал хариулт нь гарна.</p>
         </div>
-        <div className="flex rounded-full bg-neutral-800 p-0.5 text-xs">
+        <div className="seg seg-sm" role="group" aria-label="Эрэмбэ">
           {(
             [
               ['name', 'Нэрээр'],
               ['avg', 'Дүнгээр'],
             ] as const
           ).map(([id, label]) => (
-            <button key={id} onClick={() => setSort(id)} className={`rounded-full px-3 py-1 font-medium ${sort === id ? 'bg-neutral-100 text-neutral-900' : 'text-neutral-300'}`}>
+            <button key={id} type="button" onClick={() => setSort(id)} aria-pressed={sort === id}>
               {label}
             </button>
           ))}
@@ -375,35 +375,34 @@ function TestDetail({report}: {report: TestReport}) {
 
   return (
     <div className="space-y-5">
-      <div className="sticky top-14 z-20 -mx-4 space-y-2 border-b border-neutral-800 bg-page px-4 pb-2.5 pt-1.5 sm:-mx-6 sm:px-6">
+      <div className="sticky top-14 z-20 -mx-gut space-y-2 border-b border-neutral-800 bg-page px-gut pb-2.5 pt-1.5 sm:-mx-6 sm:px-6">
         <div className="flex items-center gap-1.5">
           <Link href="/admin?tab=overview" aria-label="Бүх тест" title="Бүх тест" className="hit shrink-0 rounded-full p-1.5 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
             <ArrowLeft size={18} />
           </Link>
-          <div ref={inView} className="flex gap-1 overflow-x-auto [scrollbar-width:none]">
+          <div ref={inView} className="flex gap-2 overflow-x-auto py-1 [scrollbar-width:none]">
             {TESTS.map((t) => (
               <Link
                 key={t.id}
                 href={href(t.id)}
                 aria-current={t.id === info.id ? 'page' : undefined}
-                className={`flex shrink-0 items-center rounded-full px-3 py-1 text-sm font-medium ${t.id === info.id ? 'bg-neutral-100 text-neutral-900' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
+                className="chip"
               >
                 {t.title}
               </Link>
             ))}
           </div>
         </div>
-        <div className="grid grid-cols-4 rounded-full bg-neutral-900 p-1 text-xs font-medium sm:text-sm" role="tablist">
+        <div className="seg" role="tablist">
           {VIEWS.map(([v, label]) => (
             <Link
               key={v}
               href={href(info.id, v)}
               role="tab"
               aria-selected={view === v}
-              className={`flex flex-wrap items-center justify-center rounded-full py-1.5 text-center ${view === v ? 'bg-neutral-700 text-neutral-50' : 'text-neutral-400 hover:text-neutral-200'}`}
             >
               {label}
-              {v === 'students' && <span className="ml-1 text-xs text-neutral-400">{rows.length}</span>}
+              {v === 'students' && <span className="text-xs tabular-nums opacity-80">{rows.length}</span>}
             </Link>
           ))}
         </div>
@@ -461,9 +460,9 @@ function Summary({report, rate, href}: {report: TestReport; rate: (q: QuestionSt
           <Stat label="Дундаж хугацаа" value={report.avgSeconds === null ? '—' : formatDuration(report.avgSeconds)} />
         </div>
         {missing.length > 0 && (
-          <Link href={href(info.id, 'students', '&show=missing')} className="flex items-center gap-3 rounded-xl bg-neutral-900 px-4 py-3 text-sm hover:bg-neutral-800/70">
+          <Link href={href(info.id, 'students', '&show=missing')} className="flex flex-wrap items-center gap-3 rounded-xl bg-neutral-900 px-4 py-3 text-sm hover:bg-neutral-800/70">
             <UserX size={18} className="shrink-0 text-neutral-400" />
-            <span className="min-w-0 flex-1">
+            <span className="row-words">
               <span className="font-medium">Өгөөгүй {missing.length} сурагч: </span>
               <span className="text-neutral-400">{missing.map((s) => s.profile.name).join(', ')}</span>
             </span>
@@ -638,21 +637,20 @@ function Students({report, initial}: {report: TestReport; initial: 'taken' | 'mi
     order === 'name' ? a.student.profile.name.localeCompare(b.student.profile.name) : order === 'time' ? a.attempts[0].seconds - b.attempts[0].seconds : score(b) - score(a),
   );
   const list = all ? sorted : sorted.slice(0, SHOWN);
-  const chip = (on: boolean) => `shrink-0 rounded-full px-3 py-1 text-sm font-medium ${on ? 'bg-neutral-100 text-neutral-900' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`;
 
   return (
     <section className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <button onClick={() => setShow('taken')} aria-pressed={show === 'taken'} className={chip(show === 'taken')}>
+        <button onClick={() => setShow('taken')} aria-pressed={show === 'taken'} className="chip">
           Өгсөн {rows.length}
         </button>
-        <button onClick={() => setShow('missing')} aria-pressed={show === 'missing'} className={chip(show === 'missing')} disabled={!missing.length}>
+        <button onClick={() => setShow('missing')} aria-pressed={show === 'missing'} className="chip" disabled={!missing.length}>
           Өгөөгүй {missing.length}
         </button>
         {show === 'taken' && rows.length > 1 && (
-          <div className="ml-auto flex rounded-full bg-neutral-900 p-0.5 text-xs">
+          <div className="seg seg-sm ml-auto" role="group" aria-label="Эрэмбэ">
             {ORDERS.map(([o, label]) => (
-              <button key={o} onClick={() => setOrder(o)} aria-pressed={order === o} className={`rounded-full px-2.5 py-1 font-medium ${order === o ? 'bg-neutral-700 text-neutral-50' : 'text-neutral-400'}`}>
+              <button key={o} onClick={() => setOrder(o)} aria-pressed={order === o}>
                 {label}
               </button>
             ))}
@@ -697,7 +695,7 @@ function Students({report, initial}: {report: TestReport; initial: 'taken' | 'mi
             ))}
           </ul>
           {sorted.length > SHOWN && (
-            <button onClick={() => setAll((a) => !a)} className="w-full rounded-full bg-neutral-900 py-2 text-sm font-medium text-neutral-300 hover:bg-neutral-800">
+            <button onClick={() => setAll((a) => !a)} className="btn btn-quiet press w-full">
               {all ? 'Хураах' : `Бүгдийг харах (${sorted.length})`}
             </button>
           )}

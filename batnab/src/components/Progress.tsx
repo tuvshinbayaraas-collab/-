@@ -64,8 +64,8 @@ export function ProgressChart({points}: {points: WeekPoint[]}) {
         <p className="text-sm text-neutral-400">Долоо хоног бүрийн шилдэг оноонуудын дундаж</p>
         {change !== null && <p className={`ml-auto text-sm font-semibold ${change >= 0 ? 'text-green-400' : 'text-red-400'}`}>{change >= 0 ? `▲ ${change}%` : `▼ ${-change}%`} өмнөх долоо хоногоос</p>}
       </div>
-      {!points.length ? (
-        <p className="mt-3 text-sm text-neutral-400">Тест өгвөл долоо хоног бүрийн дүн энд гарна.</p>
+      {!graded.length ? (
+        <p className="mt-3 text-sm text-neutral-400">{points.length ? 'Багш түлхүүрээ оруулахаар дүн энд гарна.' : 'Тест өгвөл долоо хоног бүрийн дүн энд гарна.'}</p>
       ) : (
         <>
           <div className="relative mt-4 h-40 pl-9">

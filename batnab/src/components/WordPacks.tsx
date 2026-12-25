@@ -1,5 +1,6 @@
 import {Check, ChevronDown, ChevronRight, ChevronUp, PackagePlus, Search} from 'lucide-react';
 import {useEffect, useState, type ReactNode} from 'react';
+import ReadyButton from './ReadyButton';
 import Sheet from './Sheet';
 import {useClasses} from '../lib/classes';
 import {giveWords, type WordSet} from '../lib/english';
@@ -28,15 +29,15 @@ interface User {
 export default function WordPacks({uid, admin, have}: {uid: string; admin: boolean; have: WordSet[]}) {
   const [open, setOpen] = useState(false);
   return (
-    <section className="flex items-center gap-3 rounded-2xl bg-neutral-900 p-4" aria-label="Бэлэн үгс" data-packs>
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-300">
+    <section className="flex flex-wrap items-center gap-3 rounded-2xl bg-neutral-900 p-4" aria-label="Бэлэн үгс" data-packs>
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-blue-500/15 text-blue-300">
         <PackagePlus size={20} />
       </span>
-      <span className="min-w-0 flex-1">
+      <span className="row-words">
         <span className="block font-semibold">Бэлэн үгс · 11-р анги</span>
         <span className="block text-sm text-neutral-400">{admin ? '1000 үг, 20 сэдэв. Ангид эсвэл нэг сурагчид өгнө.' : '1000 үг, 20 сэдэв. Сонгоод тэмдэглэлдээ нэмнэ.'}</span>
       </span>
-      <button type="button" onClick={() => setOpen(true)} className="shrink-0 rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-black hover:bg-emerald-400" data-packs-open>
+      <button type="button" onClick={() => setOpen(true)} className={`btn press shrink-0 ${have.some((s) => s.n > 0) ? 'btn-quiet' : 'btn-main'}`} data-packs-open>
         Үзэх
       </button>
       {open && <PacksSheet uid={uid} admin={admin} have={have} onClose={() => setOpen(false)} />}
@@ -53,13 +54,15 @@ const foldKey = (uid: string) => `batnab.packs.offer.${uid}`;
 /**
  * For a student, on «Өнөөдөр» until all 20 packs are in their notes (or the class's lists): asked whether to use the
  * 1000 words. «Бүгдийг нэмэх» adds the ones not there yet, «Сэдэв сонгох» opens the packs sheet, «Хураах» folds it to
- * one line for whoever doesn't want them (kept on this device; a tap opens it again). Given `quiet` (the notes tab:
- * the plain packs card), that shows instead once folded or all are added.
+ * one line for whoever doesn't want them (kept on this device; a tap opens it again), as it is from the start for one
+ * with words of their own. Given `quiet` (the notes tab: the plain packs card), that shows instead once folded or all
+ * are added.
  */
 export function PacksOffer({uid, have, quiet}: {uid: string; have: WordSet[]; quiet?: ReactNode}) {
   const [folded, setFolded] = useState(() => {
     try {
-      return localStorage.getItem(foldKey(uid)) === '1';
+      const kept = localStorage.getItem(foldKey(uid));
+      return kept ? kept === '1' : have.some((s) => s.n > 0);
     } catch {
       return false;
     }
@@ -73,8 +76,7 @@ export function PacksOffer({uid, have, quiet}: {uid: string; have: WordSet[]; qu
   const fold = (on: boolean) => {
     setFolded(on);
     try {
-      if (on) localStorage.setItem(foldKey(uid), '1');
-      else localStorage.removeItem(foldKey(uid));
+      localStorage.setItem(foldKey(uid), on ? '1' : '0');
     } catch {
       // Not kept: folded until the page is opened again.
     }
@@ -101,39 +103,36 @@ export function PacksOffer({uid, have, quiet}: {uid: string; have: WordSet[]; qu
         type="button"
         onClick={() => fold(false)}
         aria-expanded={false}
-        className="flex w-full items-center gap-2 rounded-2xl bg-neutral-900 px-4 py-2.5 text-left text-sm text-neutral-300 hover:bg-neutral-800"
+        className="flex flex-wrap w-full items-center gap-2 rounded-2xl bg-neutral-900 px-4 py-2.5 text-left text-sm text-neutral-300 hover:bg-neutral-800"
         data-packs-offer="folded"
       >
-        <PackagePlus size={16} className="shrink-0 text-emerald-300" />
-        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">1000 үгийн сан · 11-р анги</span>
+        <PackagePlus size={16} className="shrink-0 text-blue-300" />
+        <span className="row-words [overflow-wrap:anywhere]">1000 үгийн сан · 11-р анги</span>
         <ChevronDown size={16} className="shrink-0 text-neutral-500" />
       </button>
     );
   return (
-    <section className="space-y-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4" aria-label="1000 үгийн сан" data-packs-offer="open">
-      <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-300">
+    <section className="space-y-3 rounded-2xl border border-blue-500/30 bg-blue-500/10 p-4" aria-label="1000 үгийн сан" data-packs-offer="open">
+      <div className="flex flex-wrap items-start gap-3">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-blue-500/15 text-blue-300">
           <PackagePlus size={20} />
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="row-words">
           <h2 className="font-semibold">1000 үгийн санг ашиглах уу?</h2>
           <p className="text-sm text-neutral-300" data-packs-offer-text>
             {there ? `11-р ангийн 20 сэдвээс ${Math.min(there, PACK_COUNT)}-г нэмсэн. Үлдсэнийг нь нэмэх үү?` : '1000 үг, 20 сэдэв. Өдөр бүр хэдэн шинэ үг гарна.'}
           </p>
         </div>
-        <button type="button" onClick={() => fold(true)} aria-label="Хураах" aria-expanded className="hit -mr-1 -mt-1 shrink-0 rounded-full p-2 text-neutral-400 hover:bg-neutral-800">
+        <button type="button" onClick={() => fold(true)} aria-label="Хураах" aria-expanded className="hit -mr-1 -mt-1 shrink-0 rounded-full p-2 text-neutral-400 hover:bg-neutral-800" data-packs-offer-fold>
           <ChevronUp size={18} />
         </button>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={addAll} disabled={!!busy} className="min-h-11 rounded-full bg-emerald-500 px-4 py-2 text-sm font-semibold text-black hover:bg-emerald-400 disabled:opacity-60" data-packs-offer-add>
+        <button type="button" onClick={addAll} disabled={!!busy} className="btn btn-main press" data-packs-offer-add>
           {busy || (there ? 'Үлдсэнийг нэмэх' : 'Бүгдийг нэмэх')}
         </button>
-        <button type="button" onClick={() => setSheet(true)} disabled={!!busy} className="min-h-11 rounded-full bg-neutral-800 px-4 py-2 text-sm font-semibold hover:bg-neutral-700 disabled:opacity-60" data-packs-offer-pick>
+        <button type="button" onClick={() => setSheet(true)} disabled={!!busy} className="btn btn-quiet press" data-packs-offer-pick>
           Сэдэв сонгох
-        </button>
-        <button type="button" onClick={() => fold(true)} className="min-h-11 rounded-full px-3 py-2 text-sm text-neutral-300 hover:bg-neutral-800" data-packs-offer-fold>
-          Хураах
         </button>
       </div>
       {err && <p className="text-sm text-red-400">{err}</p>}
@@ -199,7 +198,7 @@ function PacksSheet({uid, admin, have, onClose}: {uid: string; admin: boolean; h
     <Sheet title="Бэлэн үгс · 11-р анги" sub="Сэдэв бүр 50 үг, жишээ өгүүлбэртэй." onClose={onClose} wide>
       <div className="space-y-3 pb-2" data-packs-sheet>
         {admin && (
-          <div className="flex gap-1 rounded-full bg-neutral-950 p-1" role="group" aria-label="Хэнд">
+          <div className="seg" role="group" aria-label="Хэнд">
             {(
               [
                 ['class', 'Ангийн үгс болгох'],
@@ -211,7 +210,6 @@ function PacksSheet({uid, admin, have, onClose}: {uid: string; admin: boolean; h
                 type="button"
                 onClick={() => (setTo({kind: k}), setPicked(null), setDone(''))}
                 aria-pressed={to.kind === k}
-                className={`flex-1 rounded-full px-3 py-1.5 text-sm ${to.kind === k ? 'bg-neutral-700 text-neutral-50' : 'text-neutral-400 hover:text-neutral-200'}`}
                 data-packs-to={k}
               >
                 {label}
@@ -233,7 +231,7 @@ function PacksSheet({uid, admin, have, onClose}: {uid: string; admin: boolean; h
               <button
                 type="button"
                 onClick={() => setPicked(list.length ? new Set() : new Set(lib.PACKS.filter((p) => !there(p)).map((p) => p.id)))}
-                className="rounded-full px-3 py-1 text-sky-300 hover:bg-sky-500/10"
+                className="rounded-full px-3 py-1 text-blue-300 hover:bg-blue-500/10"
                 data-packs-all
               >
                 {list.length ? 'Бүгдийг болих' : 'Бүгдийг сонгох'}
@@ -254,28 +252,27 @@ function PacksSheet({uid, admin, have, onClose}: {uid: string; admin: boolean; h
                         aria-label={p.title}
                         disabled={added}
                         onClick={() => toggle(p.id)}
-                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border ${on ? 'border-emerald-400 bg-emerald-500 text-black' : 'border-neutral-600'} disabled:opacity-40`}
+                        className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md border ${on ? 'border-blue-400 bg-blue-500 text-black' : 'border-neutral-600'} disabled:opacity-40`}
                         data-pack-check
                       >
                         {on && <Check size={14} />}
                       </button>
                       <button type="button" onClick={() => setPeek(peek === p.id ? '' : p.id)} aria-expanded={peek === p.id} className="flex min-w-0 flex-1 items-center gap-2 text-left">
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate font-medium">{p.title}</span>
-                          <span lang="en" className="block truncate text-xs text-neutral-500">
+                          <span className="block font-medium leading-snug [overflow-wrap:anywhere]">{p.title}</span>
+                          <span lang="en" className="mt-0.5 block text-xs text-neutral-500">
                             {words
-                              .slice(0, 6)
+                              .slice(0, 4)
                               .map((w) => w.en)
                               .join(', ')}
-                            …
                           </span>
                         </span>
-                        {added && <span className="shrink-0 rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs text-emerald-300">Нэмсэн</span>}
+                        {added && <span className="shrink-0 rounded-full bg-green-500/15 px-2 py-0.5 text-xs text-green-300">Нэмсэн</span>}
                         <ChevronRight size={16} className={`shrink-0 text-neutral-500 transition-transform ${peek === p.id ? 'rotate-90' : ''}`} />
                       </button>
                     </div>
                     {peek === p.id && (
-                      <ul tabIndex={0} aria-label={`${p.title}: үгс`} className="max-h-60 space-y-1 overflow-y-auto overscroll-contain px-4 pb-3 text-sm outline-none focus-visible:ring-1 focus-visible:ring-sky-500" data-pack-words>
+                      <ul tabIndex={0} aria-label={`${p.title}: үгс`} className="max-h-60 space-y-1 overflow-y-auto overscroll-contain px-4 pb-3 text-sm outline-none focus-visible:ring-1 focus-visible:ring-blue-500" data-pack-words>
                         {words.map((w) => (
                           <li key={w.en}>
                             <span lang="en" className="font-medium">
@@ -291,18 +288,18 @@ function PacksSheet({uid, admin, have, onClose}: {uid: string; admin: boolean; h
               })}
             </ul>
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
+              <ReadyButton
                 onClick={go}
-                disabled={!list.length || !!busy || (to.kind === 'students' && !students.size)}
-                className="rounded-full bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-black hover:bg-emerald-400 disabled:opacity-40"
+                busy={!!busy}
+                missing={!list.length ? 'Сэдвээ сонгоорой.' : to.kind === 'students' && !students.size && 'Сурагчаа сонгоорой.'}
+                className="btn btn-main press"
                 data-packs-add
               >
                 {busy ||
                   (to.kind === 'me' ? `Тэмдэглэлд нэмэх (${list.length})` : to.kind === 'class' ? `Ангийн үгс болгох (${list.length})` : `${students.size} сурагчид өгөх (${list.length} сэдэв)`)}
-              </button>
+              </ReadyButton>
               {done && (
-                <span className="text-sm text-emerald-300" role="status" data-packs-done>
+                <span className="text-sm text-green-300" role="status" data-packs-done>
                   {done}
                 </span>
               )}
@@ -337,7 +334,7 @@ function Students({picked, onPick}: {picked: Set<string>; onPick: (s: Set<string
   return (
     <div className="space-y-2 rounded-2xl bg-neutral-950 p-3" data-packs-students>
       <div className="flex flex-wrap gap-2">
-        <select value={cls} onChange={(e) => setCls(e.target.value)} aria-label="Анги" className="rounded-xl bg-neutral-900 px-3 py-2 text-sm outline-none ring-1 ring-neutral-800 focus:ring-sky-500" data-packs-class>
+        <select value={cls} onChange={(e) => setCls(e.target.value)} aria-label="Анги" className="rounded-xl bg-neutral-900 px-3 py-2 text-sm outline-none ring-1 ring-neutral-800 focus:ring-blue-500" data-packs-class>
           <option value="">Бүх анги</option>
           {(classes ?? []).map((c) => (
             <option key={c.id} value={c.id}>
@@ -345,7 +342,7 @@ function Students({picked, onPick}: {picked: Set<string>; onPick: (s: Set<string
             </option>
           ))}
         </select>
-        <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl bg-neutral-900 px-3 ring-1 ring-neutral-800 focus-within:ring-sky-500">
+        <label className="flex min-w-0 flex-1 items-center gap-2 rounded-xl bg-neutral-900 px-3 ring-1 ring-neutral-800 focus-within:ring-blue-500">
           <Search size={14} className="shrink-0 text-neutral-500" />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Нэр эсвэл нэвтрэх нэр" aria-label="Сурагч хайх" className="min-w-0 flex-1 bg-transparent py-2 text-sm outline-none" data-packs-search />
         </label>
@@ -353,7 +350,7 @@ function Students({picked, onPick}: {picked: Set<string>; onPick: (s: Set<string
       <div className="flex items-center justify-between text-xs text-neutral-400">
         <span>{picked.size} сурагч сонгосон</span>
         {rows.length > 0 && (
-          <button type="button" onClick={() => flip(rows.map((r) => r.id), !all)} className="rounded-full px-2 py-1 text-sky-300 hover:bg-sky-500/10">
+          <button type="button" onClick={() => flip(rows.map((r) => r.id), !all)} className="rounded-full px-2 py-1 text-blue-300 hover:bg-blue-500/10">
             {all ? 'Энэ жагсаалтыг болих' : `Энэ жагсаалтыг сонгох (${rows.length})`}
           </button>
         )}
@@ -362,7 +359,7 @@ function Students({picked, onPick}: {picked: Set<string>; onPick: (s: Set<string
         {rows.map((r) => (
           <li key={r.id}>
             <label className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 hover:bg-neutral-900">
-              <input type="checkbox" checked={picked.has(r.id)} onChange={(e) => flip([r.id], e.target.checked)} className="h-4 w-4 accent-emerald-500" data-packs-student={r.login} />
+              <input type="checkbox" checked={picked.has(r.id)} onChange={(e) => flip([r.id], e.target.checked)} className="h-4 w-4 accent-blue-500" data-packs-student={r.login} />
               <span className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">{r.name}</span>
               <span className="shrink-0 text-xs text-neutral-500">@{r.login}</span>
             </label>

@@ -11,7 +11,7 @@ export default function Switch({on, busy, onChange, children, className = ''}: {
       aria-busy={busy || undefined}
       disabled={busy}
       onClick={() => onChange(!on)}
-      className={`flex w-full items-center gap-3 text-left outline-none transition-colors hover:bg-neutral-800/50 focus-visible:bg-neutral-800/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400 disabled:cursor-wait ${className}`}
+      className={`flex w-full flex-wrap items-center gap-3 text-left outline-none transition-colors hover:bg-neutral-800/50 focus-visible:bg-neutral-800/50 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-400 disabled:cursor-wait ${className}`}
     >
       {children}
       <Knob on={on} busy={busy} />

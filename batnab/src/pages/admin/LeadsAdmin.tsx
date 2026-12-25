@@ -65,7 +65,7 @@ function Powers() {
       onChange={(on) => (setBusy(name), saveSetting(name, on as Settings[typeof name]).catch((e) => alert(`Хадгалж чадсангүй: ${(e as Error).message}`)).finally(() => setBusy('')))}
       className="items-start border-t border-neutral-800 px-4 py-3"
     >
-      <span className="min-w-0 flex-1">
+      <span className="row-words">
         <span className="flex items-center gap-1.5 text-sm font-semibold">
           {icon} {title}
         </span>
@@ -77,8 +77,8 @@ function Powers() {
     <>
       {row('leadRemind', <Bell size={14} className="text-teal-300" />, 'Даалгаврын сануулга', 'Даалгавраа хэн хийснийг харж, 3 цагт нэг удаа сануулна.')}
       {row('leadNotes', <Megaphone size={14} className="text-teal-300" />, 'Ангийн зарлал', 'Ангийн нүүр хуудсанд 3 хүртэл зарлал тавина, 7 хоног харагдана.')}
-      {row('leadReports', <Bug size={14} className="text-teal-300" />, 'Бодлогын алдаа мэдээлэх', 'Тест, сэдвийн бодлогын алдааг танд мэдээлнэ.')}
-      {row('leadHelp', <HandHelping size={14} className="text-teal-300" />, 'Ангийнхандаа туслах', 'Ангийнхны зөвшөөрсөн асуултад тайлбар бичнэ.')}
+      {row('leadReports', <Bug size={14} className="text-teal-300" />, 'Бодлогын алдаа', 'Тест, сэдвийн бодлогын алдааг танд мэдээлнэ.')}
+      {row('leadHelp', <HandHelping size={14} className="text-teal-300" />, 'Ангидаа туслах', 'Ангийнхны зөвшөөрсөн асуултад тайлбар бичнэ.')}
     </>
   );
 }
@@ -106,7 +106,7 @@ function ReportsList({data, picked}: {data: AdminData; picked: string}) {
           </p>
           <p className="mt-1 whitespace-pre-wrap text-neutral-100 break-words">{r.text}</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Link href={r.kind === 'topic' ? (/^\d+$/.test(r.q) ? `/admin/topic/${r.ref}` : `/topics/${r.ref}?p=${encodeURIComponent(r.q)}`) : `/test/${r.ref}`} className={`${btn} text-sky-300 hover:bg-neutral-800`}>
+            <Link href={r.kind === 'topic' ? (/^\d+$/.test(r.q) ? `/admin/topic/${r.ref}` : `/topics/${r.ref}?p=${encodeURIComponent(r.q)}`) : `/test/${r.ref}`} className={`${btn} text-blue-300 hover:bg-neutral-800`}>
               <ExternalLink size={14} /> Нээх
             </Link>
             <button type="button" onClick={() => markReport(r, !r.done).catch((e) => alert(e.message))} className={`${btn} text-neutral-300 hover:bg-neutral-800`}>
@@ -120,7 +120,7 @@ function ReportsList({data, picked}: {data: AdminData; picked: string}) {
       ))}
       {mine.some((r) => r.done) && (
         <li>
-          <button type="button" onClick={() => setShowDone(!showDone)} className="rounded-full px-3 py-1 text-xs text-neutral-400 hover:bg-neutral-800">
+          <button type="button" onClick={() => setShowDone(!showDone)} className="btn btn-sm btn-text press">
             {showDone ? 'Зассаныг нуух' : `Зассаныг харах (${mine.filter((r) => r.done).length})`}
           </button>
         </li>
@@ -140,8 +140,8 @@ function NotesList({data, picked}: {data: AdminData; picked: string}) {
   return (
     <Block icon={<Megaphone size={16} className="text-teal-300" />} title={`Ангийн даргын зарлал (${list.length})`}>
       {list.map(({cls, n}) => (
-        <li key={`${cls}/${n.nid}`} className="flex items-start gap-2 rounded-2xl bg-neutral-900 p-4 text-sm">
-          <span className="min-w-0 flex-1">
+        <li key={`${cls}/${n.nid}`} className="flex flex-wrap items-start gap-2 rounded-2xl bg-neutral-900 p-4 text-sm">
+          <span className="row-words">
             <span className="block text-xs text-neutral-500">
               {n.name} · {classes.find((c) => c.id === cls)?.name ?? ''} · {dayLabel(n.at)} {clock(n.at)}
             </span>
@@ -230,10 +230,10 @@ function Leads({data, picked}: {data: AdminData; picked: string}) {
       <p className="text-xs text-neutral-400">Энэ хэсгийг зөвхөн ангийн дарга нар харна.</p>
       <div className="flex flex-wrap gap-1.5">
         {leads.map((s) => (
-          <span key={s.uid} className="flex items-center gap-1 rounded-full bg-sky-500/15 py-1 pl-3 pr-1 text-sm text-sky-100">
+          <span key={s.uid} className="flex items-center gap-1 rounded-full bg-blue-500/15 py-1 pl-3 pr-1 text-sm text-blue-100">
             {s.profile.name}
-            {!picked && <span className="text-xs text-sky-300/80">· {cls(s.profile.class)}</span>}
-            <button type="button" disabled={busy === s.uid} onClick={() => change(s.uid, false)} aria-label={`${s.profile.name}-ийг ангийн даргаас хасах`} className="rounded-full p-1 text-sky-300 hover:bg-sky-500/20 hover:text-white disabled:opacity-50">
+            {!picked && <span className="text-xs text-blue-300/80">· {cls(s.profile.class)}</span>}
+            <button type="button" disabled={busy === s.uid} onClick={() => change(s.uid, false)} aria-label={`${s.profile.name}-ийг ангийн даргаас хасах`} className="rounded-full p-1 text-blue-300 hover:bg-blue-500/20 hover:text-white disabled:opacity-50">
               <X size={13} />
             </button>
           </span>
@@ -246,7 +246,7 @@ function Leads({data, picked}: {data: AdminData; picked: string}) {
           disabled={!!busy}
           onChange={(e) => e.target.value && change(e.target.value, true)}
           aria-label="Ангийн дарга нэмэх"
-          className="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm outline-none focus:border-sky-400 sm:w-auto"
+          className="w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm outline-none focus:border-blue-400 sm:w-auto"
         >
           <option value="">+ Ангийн дарга нэмэх…</option>
           {others.map((s) => (

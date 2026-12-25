@@ -1,13 +1,12 @@
 import {Suspense, useEffect} from 'react';
+import GamesClosed from '../components/GamesClosed';
 import Loading from '../components/Loading';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import {GAME, LOAD} from '../games/load';
 import GameShell from '../games/Shell';
 import {dailyGame, gameOf, ubDay} from '../lib/games';
-import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
-import {useSettings} from '../lib/settings';
-import {GamesClosed} from './Games';
+import {useGamesOpen} from '../lib/settings';
 
 /**
  * /games/{id}: one of the games (src/games), in its shell (the clock, the score, the week's board); /games/daily: the
@@ -15,7 +14,7 @@ import {GamesClosed} from './Games';
  */
 export default function GamePage({id}: {id: string}) {
   const session = useSession();
-  const settings = useSettings();
+  const open = useGamesOpen();
   const day = id === 'daily' ? ubDay() : undefined;
   const game = day !== undefined ? dailyGame(day) : gameOf(id);
   // The game's code comes down while its rules are read, so the clock doesn't run while it loads.
@@ -27,14 +26,10 @@ export default function GamePage({id}: {id: string}) {
   if (session.ready && !allowed) return <InactiveNote blocked={!!session.profile?.disabled} />;
   if (!game)
     return (
-      <CenterNote title="Ийм тоглоом алга">
-        <Link href="/games" className="text-blue-400 hover:underline">
-          Тоглоомууд
-        </Link>
-      </CenterNote>
+      <CenterNote title="Ийм тоглоом алга" href="/games" go="Тоглоом" />
     );
-  if (!allowed || !settings) return <Loading />;
-  if (!settings.games && !session.admin) return <GamesClosed />;
+  if (!allowed || open === null) return <Loading />;
+  if (!open && !session.admin) return <GamesClosed />;
   const Game = GAME[game.id];
   return (
     <GameShell key={`${game.id}:${day ?? ''}`} game={game} day={day}>

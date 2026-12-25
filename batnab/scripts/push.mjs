@@ -31,9 +31,10 @@ const TESTS = Object.fromEntries(
 );
 
 // The season (src/lib/ayan.ts: id: 'w26', name: '…', from: '…', to: '…'; its steps {at: 10, key: '…', name: '…'}; a day's
-// points, twice as many on some, POINTS and DOUBLE).
+// points, POINTS, and the feasts' days, on which it is twice as many).
 const AYAN = readFileSync(new URL('../src/lib/ayan.ts', import.meta.url), 'utf8');
 const [, id, name, from, to] = AYAN.match(/id: '(\w+)', name: '([^']+)', from: '([\d-]+)', to: '([\d-]+)'/);
+const feasts = [...AYAN.matchAll(/\{id: '\w+', name: '([^']+)', over: '[^']+', from: (\d+), to: (\d+)\}/g)].map((m) => ({name: m[1], from: Number(m[2]), to: Number(m[3])}));
 export const SEASON = {
   id,
   name,
@@ -41,7 +42,9 @@ export const SEASON = {
   to,
   steps: [...AYAN.matchAll(/at: (\d+), key: '\w+', name: '([^']+)'/g)].map((m) => ({at: Number(m[1]), name: m[2]})),
   day: Number(AYAN.match(/POINTS = \{day: (\d+)/)[1]),
-  double: AYAN.match(/DOUBLE = \[([\d, ]+)\]/)[1].split(',').map(Number),
+  feasts,
+  /** Whether a day's practice counts twice on the season's day `i`. */
+  double: (i) => feasts.some((f) => i >= f.from && i <= f.to),
 };
 export const midnight = (day) => Date.parse(`${day}T00:00:00+08:00`);
 
@@ -216,9 +219,12 @@ async function notesOf(db, users, now) {
       notes.push({id: `e:${test}:${e.start}`, at: num(e.createdAt) || e.start - DAY, text: `Шалгалт товлогдлоо: ${title} · ${when(e.start)}`, href: `/test/${test}`});
       if (now >= e.start) notes.push({id: `s:${test}:${e.start}`, at: e.start, text: `Шалгалт эхэллээ: ${title}`, href: `/test/${test}`});
     }
-    // The season's first morning (as the bell: src/lib/ayan.ts startNote).
-    if (now < midnight(SEASON.to) + DAY)
-      notes.push({id: `ay:${SEASON.id}`, at: midnight(SEASON.from) + 10 * 3_600_000, text: `${SEASON.name} эхэллээ. Дасгалаа хийгээд эхний бэлгээ нээгээрэй.`, href: '/ayan'});
+    // The season's first morning, and the ice feast's (as the bell: src/lib/ayan.ts startNote, iceNote).
+    if (now < midnight(SEASON.to) + DAY) {
+      const [ten, ice] = [midnight(SEASON.from) + 10 * 3_600_000, SEASON.feasts[1]];
+      notes.push({id: `ay:${SEASON.id}`, at: ten, text: `${SEASON.name} эхэллээ. Дасгалаа хийгээд эхний бэлгээ нээгээрэй.`, href: '/ayan'});
+      if (ice) notes.push({id: `ay:${SEASON.id}:ice`, at: ten + ice.from * DAY, text: `${ice.name} эхэллээ. Өнөөдөр, маргааш оноо, карт хоёр дахин.`, href: '/ayan'});
+    }
     if (near && cls)
       for (const [who, x] of entries(await pals(cls))) if (x?.to === uid && (await val(db, `people/${who}/cls`)) === cls) notes.push({id: `pl:${who}`, at: num(x.at), text: `${await nameOf(who)} чамайг ${SEASON.name}-ийн найзаараа сонголоо.`, href: '/ayan#pal'});
     // The teacher's checks: one line a topic (how many since the last time).

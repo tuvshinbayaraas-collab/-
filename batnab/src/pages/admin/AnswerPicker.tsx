@@ -45,7 +45,7 @@ export default function AnswerPicker<K extends BankKind>({
       ) : (
         <input value={answer} maxLength={40} onChange={(e) => onAnswer(normalize(e.target.value))} placeholder="Зөв хариулт: 12, -3.5, 2/3" aria-label="Зөв хариулт" className={`${field} w-48 py-2 text-sm`} />
       )}
-      <div className="flex rounded-full bg-neutral-800 p-0.5 text-xs" role="radiogroup" aria-label="Хариултын төрөл">
+      <div className="seg seg-sm" role="radiogroup" aria-label="Хариултын төрөл">
         {(
           [
             ['choice', 'А–Д сонголт'],
@@ -53,7 +53,7 @@ export default function AnswerPicker<K extends BankKind>({
             ...(boxes ? ([['boxes', 'a, b, c нүд']] as const) : []),
           ] as const
         ).map(([k, label]) => (
-          <button key={k} type="button" role="radio" aria-checked={p.kind === k} onClick={() => onKind(k as K)} className={`rounded-full px-2.5 py-1 font-medium ${p.kind === k ? 'bg-neutral-600 text-neutral-50' : 'text-neutral-400'}`}>
+          <button key={k} type="button" role="radio" aria-checked={p.kind === k} onClick={() => onKind(k as K)}>
             {label}
           </button>
         ))}

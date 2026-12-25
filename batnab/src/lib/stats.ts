@@ -1,6 +1,6 @@
 // A student's daily practice streak and counters: stats/{uid} = {streak, best, last (the last day practised,
 // Ulaanbaatar date), rest? (the missed day the streak was last kept over), learned (problems learned in the mistakes
-// notebook), days: {date: problems done}, ayan?: {season: points} (lib/ayan)}.
+// notebook), days: {date: problems done}, ayan?: {season: points} (lib/ayan), sled?: the hills of «Чарга» (pages/Sled)}.
 // One day a week may be missed: the streak goes on over it (it doesn't count as a day), and the next such day is a
 // week later. Two in a row, or a second one within the week, and it starts again at 1.
 import {ref, update} from 'firebase/database';
@@ -18,6 +18,8 @@ export interface Stats {
   learned: number;
   days: Record<string, number>;
   ayan: Record<string, number>;
+  /** «Чарга» (pages/Sled): the stars of each hill, one after another, 0–3. */
+  sled: string;
 }
 
 const DAY = 86_400_000;
@@ -28,8 +30,13 @@ export const useStats = (uid: string | undefined) =>
   useLive(uid ? `stats/${uid}` : null, (v): Stats => {
     const s = (v ?? {}) as Partial<Stats>;
     const text = (x: unknown) => (typeof x === 'string' ? x : undefined);
-    return {streak: Number(s.streak) || 0, best: Number(s.best) || 0, last: text(s.last), rest: text(s.rest), learned: Number(s.learned) || 0, days: s.days ?? {}, ayan: s.ayan ?? {}};
+    return {streak: Number(s.streak) || 0, best: Number(s.best) || 0, last: text(s.last), rest: text(s.rest), learned: Number(s.learned) || 0, days: s.days ?? {}, ayan: s.ayan ?? {}, sled: text(s.sled) ?? ''};
   });
+
+/** «Чарга»: how many hills there are; their stars, as one text (stats/{uid}/sled); and how many are done of it. */
+export const HILLS = 24;
+export const saveSled = (uid: string, stars: string) => update(ref(db, `stats/${uid}`), {sled: stars});
+export const hillsDone = (stars: string) => stars.replace(/0/g, '').length;
 
 /** The date `n` days ago. */
 const ago = (n: number) => dayKey(serverNow() - n * DAY);
@@ -117,6 +124,8 @@ export interface BadgeFacts {
   /** English season medals, and whether one is a gold. */
   wordMedals: number;
   wordGold: boolean;
+  /** Hills of «Чарга» done. */
+  hills: number;
   /** The seasons' gifts opened, and those still to be (lib/ayan openedKeys, waitingKeys). */
   season: string[];
   waiting: string[];
@@ -134,6 +143,7 @@ export const BADGES: Omit<Badge, 'earned'>[] = [
   {id: 'streak30', icon: '🌟', name: 'Unstoppable', hint: '30 өдөр дараалан өдрийн дасгал хийх'},
   {id: 'fixer', icon: '🛠️', name: 'Fixer', hint: 'Алдааны дэвтрээс 10 бодлого сурах'},
   {id: 'medal', icon: '🏅', name: 'Medalist', hint: 'Тест, тоглоом эсвэл англи хэлнээс медаль авах'},
+  {id: 'sled', icon: '🛷', name: 'Downhill', hint: `«Чарга»-д ${HILLS} уул давах`},
   {id: 'curious', icon: '💬', name: 'Curious', hint: 'Багшаас анхны асуултаа асуух'},
   {id: 'regular', icon: '📅', name: 'Regular', hint: '4 өөр долоо хоногт тест өгөх'},
   {id: 'words50', icon: '🔤', name: 'Word Hunter', hint: '50 англи үг сурч, essay бичих'},
@@ -165,6 +175,7 @@ const steps = (f: BadgeFacts, streak: number): Record<string, [number, number]> 
   words50: [f.words, 50],
   words250: [f.words, 250],
   words1000: [f.words, 1000],
+  sled: [f.hills, HILLS],
 });
 
 /** The one to go for next: the nearest of those begun; none begun, the first of all not earned that anyone can start on. */
@@ -194,6 +205,7 @@ export function badges(f: BadgeFacts): Badge[] {
     words1000: f.words >= 1000 && f.essays.w1000,
     enmedal: f.wordMedals > 0,
     enchamp: f.wordGold,
+    sled: f.hills >= HILLS,
   };
   return [...BADGES.map((b) => ({...b, earned: !!earned[b.id]})), ...SEASON_BADGES.filter((b) => f.season.includes(b.id)).map((b) => ({...b, earned: true}))];
 }

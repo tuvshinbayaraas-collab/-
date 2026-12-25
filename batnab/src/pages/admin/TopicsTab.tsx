@@ -68,8 +68,8 @@ export default function TopicsTab({data}: {data: AdminData}) {
             const ids = Object.keys(t.classes ?? {});
             if (sorting)
               return (
-                <li key={t.id} className="flex min-h-14 items-center gap-1 py-1 pl-4 pr-1">
-                  <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{t.title}</span>
+                <li key={t.id} className="flex flex-wrap min-h-14 items-center gap-1 py-1 pl-4 pr-1">
+                  <span className="row-words font-medium [overflow-wrap:anywhere]">{t.title}</span>
                   <button onClick={() => move(i, -1)} disabled={i === 0} aria-label={`${t.title}: дээш`} className={ARROW}>
                     <ArrowUp size={20} />
                   </button>
@@ -79,9 +79,9 @@ export default function TopicsTab({data}: {data: AdminData}) {
                 </li>
               );
             return (
-              <li key={t.id} className="flex items-center gap-2 pr-2">
-                <Link href={`/admin/topic/${t.id}`} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 hover:bg-neutral-800/50">
-                  <span className="min-w-0 flex-1">
+              <li key={t.id} className="flex flex-wrap items-center gap-2 pr-2">
+                <Link href={`/admin/topic/${t.id}`} className="flex flex-wrap row-words items-center gap-3 px-4 py-3 hover:bg-neutral-800/50">
+                  <span className="row-words">
                     <span className="flex flex-wrap items-center gap-2 font-medium">
                       {t.title}
                       {!t.published && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[11px] font-medium text-amber-300">Ноорог</span>}
@@ -99,7 +99,7 @@ export default function TopicsTab({data}: {data: AdminData}) {
                   <ChevronRight size={16} className="shrink-0 text-neutral-500" />
                 </Link>
                 {(waiting.get(t.id) ?? 0) > 0 && (
-                  <Link href={`/admin/topic/${t.id}?check`} className="flex shrink-0 items-center gap-1 rounded-full bg-violet-500 px-2.5 py-1 text-xs font-semibold text-black hover:bg-violet-400" title="Сурагчдын хариултыг шалгах">
+                  <Link href={`/admin/topic/${t.id}?check`} className="btn btn-sm btn-main press shrink-0" title="Сурагчдын хариултыг шалгах">
                     <ClipboardCheck size={13} /> {waiting.get(t.id)} шалгах
                   </Link>
                 )}

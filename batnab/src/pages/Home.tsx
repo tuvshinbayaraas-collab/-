@@ -173,7 +173,7 @@ export default function Home() {
           <div className="min-w-0">
             {first.length > 0 && (
               <section className="mt-4" data-exam-now>
-                <h2 className="sr-only">Явагдаж буй шалгалт</h2>
+                <h2 className="sr-only">Явж байгаа шалгалт</h2>
                 <div className="grid gap-3 sm:grid-cols-2">{first.map(examCard)}</div>
               </section>
             )}
@@ -272,7 +272,7 @@ function Hero({trial, guest, admin}: {trial?: {id: string}; guest: boolean; admi
         <p className="hidden items-center gap-2 text-sm font-semibold text-blue-200 sm:flex">
           <LogoMark size={22} /> Batnab
         </p>
-        <h1 className="type-title sm:mt-3 sm:text-4xl">Математикийн тест</h1>
+        <h1 className="type-title max-sm:text-[min(1.5rem,11vw)] sm:mt-3 sm:text-4xl">Математикийн тест</h1>
         <p className="type-body mt-2 text-neutral-300 sm:mt-3">Тест бүр 30 бодлого. Оноо, алдсан бодлого шууд гарна.</p>
         <div className="mt-5 flex flex-wrap gap-2.5 sm:mt-6 sm:gap-3">
           {guest && (
@@ -418,7 +418,7 @@ function ExamCard({test, exam, uid, now, main}: {test: string; exam: Exam; uid: 
     state === 'upcoming' ? (
       <p className="text-sm text-neutral-400">Эхлэхэд {span(exam.start - now)}</p>
     ) : state === 'active' ? (
-      <p className="text-sm font-medium text-neutral-100">{mine?.done ? 'Өгсөн. Дүн шалгалтын дараа гарна' : `Явагдаж байна • ${span(exam.end - now)} үлдлээ`}</p>
+      <p className="text-sm font-medium text-neutral-100">{mine?.done ? 'Өгсөн. Дүн шалгалтын дараа гарна' : `Явж байна • ${span(exam.end - now)} үлдлээ`}</p>
     ) : (
       <p className="text-sm text-neutral-400">Дууссан • {!mine ? 'өгөөгүй' : g ? `дүн ${g.score}/${g.total} (${percent(g)}%)` : keys[test] === undefined ? '…' : 'дүн удахгүй гарна'}</p>
     );

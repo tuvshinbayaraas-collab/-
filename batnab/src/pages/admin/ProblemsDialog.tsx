@@ -29,7 +29,7 @@ const USES: [Use, string][] = [
   ['text', 'Бичвэр'],
   ['both', 'Хоёулаа'],
 ];
-const pill = 'flex items-center gap-1.5 rounded-full bg-neutral-800 px-3 py-1.5 text-sm font-medium hover:bg-neutral-700 disabled:opacity-40';
+const pill = 'btn btn-sm btn-quiet press';
 
 let ids = 0;
 const thumb = (page: Page, regions: Region[]) => {
@@ -319,11 +319,11 @@ export default function ProblemsDialog({
           {error}
           {!page && (
             <div className="mt-3 flex flex-wrap gap-2">
-              <button onClick={() => setAttempt((n) => n + 1)} className="rounded-full bg-neutral-800 px-4 py-1.5 font-medium text-neutral-100 hover:bg-neutral-700">
+              <button onClick={() => setAttempt((n) => n + 1)} className="btn btn-sm btn-quiet press">
                 Дахин оролдох
               </button>
               {at + 1 < count && (
-                <button onClick={() => setAt(at + 1)} className="rounded-full bg-neutral-800 px-4 py-1.5 font-medium text-neutral-100 hover:bg-neutral-700">
+                <button onClick={() => setAt(at + 1)} className="btn btn-sm btn-quiet press">
                   Энэ хуудсыг алгасах
                 </button>
               )}
@@ -357,10 +357,10 @@ export default function ProblemsDialog({
                     onClick={() => setSel(sel === it.id ? null : it.id)}
                     aria-label={`${it.num}-р бодлогын хүрээ`}
                     aria-pressed={sel === it.id}
-                    className={`absolute rounded-sm border-2 text-left ${sel === it.id ? 'z-10 border-blue-500 bg-blue-500/15' : it.on ? 'border-emerald-500/80 hover:bg-emerald-500/10' : 'border-dashed border-neutral-400 bg-neutral-900/30'}`}
+                    className={`absolute rounded-sm border-2 text-left ${sel === it.id ? 'z-10 border-blue-500 bg-blue-500/15' : it.on ? 'border-green-500/80 hover:bg-green-500/10' : 'border-dashed border-neutral-400 bg-neutral-900/30'}`}
                     style={{left: `${(r.x0 / W) * 100}%`, top: `${(r.y0 / H) * 100}%`, width: `${((r.x1 - r.x0) / W) * 100}%`, height: `${((r.y1 - r.y0) / H) * 100}%`}}
                   >
-                    {j === 0 && <span className={`absolute left-0 top-0 rounded-br px-1 text-[10px] font-bold leading-4 text-white ${sel === it.id ? 'bg-blue-500' : dupes.has(it.num) ? 'bg-amber-600' : it.on ? 'bg-emerald-600' : 'bg-neutral-500'}`}>{it.num}</span>}
+                    {j === 0 && <span className={`absolute left-0 top-0 rounded-br px-1 text-[10px] font-bold leading-4 text-white ${sel === it.id ? 'bg-blue-500' : dupes.has(it.num) ? 'bg-amber-600' : it.on ? 'bg-green-600' : 'bg-neutral-500'}`}>{it.num}</span>}
                   </button>
                 )),
               )}
@@ -462,9 +462,9 @@ export default function ProblemsDialog({
                   <AnswerPicker p={{id: '', text: '', kind: it.kind, choices: it.use === 'img' ? undefined : choicesOf(it.text)}} answer={it.key} onAnswer={(key) => edit(it.id, (x) => ({...x, key}))} onKind={(kind) => edit(it.id, (x) => (x.kind === kind ? x : {...x, kind, key: ''}))} />
                 </div>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <div className="flex rounded-full bg-neutral-800 p-0.5 text-xs" role="radiogroup" aria-label="Юугаар нэмэх">
+                  <div className="seg seg-sm" role="radiogroup" aria-label="Юугаар нэмэх">
                     {USES.map(([u, label]) => (
-                      <button key={u} type="button" role="radio" aria-checked={it.use === u} onClick={() => edit(it.id, (x) => ({...x, use: u}))} className={`rounded-full px-3 py-1 font-medium ${it.use === u ? 'bg-neutral-600 text-neutral-50' : 'text-neutral-400'}`}>
+                      <button key={u} type="button" role="radio" aria-checked={it.use === u} onClick={() => edit(it.id, (x) => ({...x, use: u}))}>
                         {label}
                       </button>
                     ))}
@@ -489,16 +489,16 @@ export default function ProblemsDialog({
       )}
 
       {/* Down over the panel's bottom padding too, so the list doesn't show beneath it. */}
-      <div className="sticky -bottom-[max(1.25rem,env(safe-area-inset-bottom))] -mx-5 -mb-[max(1.25rem,env(safe-area-inset-bottom))] mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-neutral-800 bg-neutral-900 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3">
+      <div className="sticky -bottom-[max(1.25rem,env(safe-area-inset-bottom))] -mx-sheet -mb-[max(1.25rem,env(safe-area-inset-bottom))] mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-neutral-800 bg-neutral-900 px-sheet pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-3">
         {page && items.length > 0 && (
           <span className="mr-auto text-sm text-neutral-400">
             {chosen.length}/{items.length} сонгосон{answered > 0 && ` · ${answered} хариулттай`}
           </span>
         )}
-        <button onClick={close} disabled={!!adding} className="rounded-full bg-neutral-800 px-4 py-2 text-sm font-medium hover:bg-neutral-700 disabled:opacity-50">
+        <button onClick={close} disabled={!!adding} className="btn btn-quiet press">
           Болих
         </button>
-        <button onClick={add} disabled={!page || !!adding} className="rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50">
+        <button onClick={add} disabled={!page || !!adding} className="btn btn-main press">
           {adding ? `Нэмж байна ${adding.done}/${adding.total}…` : page && !chosen.length ? (at + 1 < count ? 'Алгасаад цааш' : 'Дуусгах') : `${chosen.length} бодлого нэмэх`}
         </button>
       </div>

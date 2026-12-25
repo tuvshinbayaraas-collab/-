@@ -69,7 +69,7 @@ function ProblemList({problems, subs}: {problems: CodeProblem[]; subs: Record<st
     <div className="space-y-4" data-code-tab>
       <section className="rounded-2xl bg-neutral-900 p-4 sm:p-5">
         <h2 className="flex items-center gap-2 font-semibold">
-          <Code2 size={18} className="text-sky-300" /> C++ бодлого
+          <Code2 size={18} className="text-blue-300" /> C++ бодлого
         </h2>
         <p className="mt-1 text-sm text-neutral-400">
           Нөхцөл, тестээ оруулаад нийтэлнэ. Сурагч «C++ › Бодлого» хэсэгт бодно, хэдэн тест давсан нь энд гарна.
@@ -85,7 +85,7 @@ function ProblemList({problems, subs}: {problems: CodeProblem[]; subs: Record<st
         }}
       >
         <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={MAX_TITLE} placeholder="Шинэ бодлогын нэр, жишээ нь «A+B»" aria-label="Шинэ бодлогын нэр" className={`${field} min-w-0 flex-1`} />
-        <ReadyButton submit missing={!title.trim() && 'Бодлогын нэрийг бичээрэй.'} className="flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black hover:bg-blue-400">
+        <ReadyButton submit missing={!title.trim() && 'Бодлогын нэрийг бичээрэй.'} className="btn btn-main press">
           <Plus size={15} /> Нэмэх
         </ReadyButton>
       </form>
@@ -95,9 +95,9 @@ function ProblemList({problems, subs}: {problems: CodeProblem[]; subs: Record<st
       ) : (
         <ol className="space-y-2">
           {problems.map((p, i) => (
-            <li key={p.id} className="flex items-center gap-2 rounded-2xl bg-neutral-900 p-3" data-code-row={p.id}>
-              <button type="button" onClick={() => go(p.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 font-bold text-sky-300">{i + 1}</span>
+            <li key={p.id} className="flex flex-wrap items-center gap-2 rounded-2xl bg-neutral-900 p-3" data-code-row={p.id}>
+              <button type="button" onClick={() => go(p.id)} className="flex row-words items-center gap-3 text-left">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-500/15 font-bold text-blue-300">{i + 1}</span>
                 <span className="min-w-0">
                   <span className="block font-semibold [overflow-wrap:anywhere]">{p.title}</span>
                   <span className="flex flex-wrap items-center gap-x-2 text-xs text-neutral-400">
@@ -152,7 +152,7 @@ function ProblemEditor({p, subs, data}: {p: CodeProblem; subs: Record<string, Re
   };
   return (
     <div className="space-y-4" data-code-editor-view={p.id}>
-      <button type="button" onClick={() => go('')} className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-sm text-blue-400 hover:bg-neutral-800">
+      <button type="button" onClick={() => go('')} className="btn btn-sm btn-text press text-blue-300">
         <ChevronLeft size={15} /> Бүх бодлого
       </button>
       <div className={`flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3 ${p.published ? 'bg-green-500/10' : 'bg-neutral-900'}`} data-code-publish={p.published ? 'on' : 'off'}>
@@ -167,12 +167,12 @@ function ProblemEditor({p, subs, data}: {p: CodeProblem; subs: Record<string, Re
           aria-checked={p.published}
           aria-label="Сурагчдад нийтлэх"
           onClick={() => run(publishCodeProblem(p, !p.published))}
-          className={`rounded-full px-4 py-1.5 text-sm font-semibold ${p.published ? 'bg-neutral-800 text-neutral-200 hover:bg-neutral-700' : 'bg-green-500 text-black hover:bg-green-400'}`}
+          className={`btn btn-sm press ${p.published ? 'btn-quiet' : 'btn-main'}`}
         >
           {p.published ? 'Нийтлэлээс авах' : 'Нийтлэх'}
         </button>
         {p.published && (
-          <button type="button" onClick={() => navigate(`/code?p=${encodeURIComponent(p.id)}`)} className="rounded-full px-3 py-1.5 text-sm font-medium text-blue-300 hover:bg-neutral-800">
+          <button type="button" onClick={() => navigate(`/code?p=${encodeURIComponent(p.id)}`)} className="btn btn-sm btn-text press text-blue-300">
             Сурагчаар харах
           </button>
         )}
@@ -195,7 +195,7 @@ function ProblemEditor({p, subs, data}: {p: CodeProblem; subs: Record<string, Re
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="text-neutral-300">Хугацааны хязгаар:</span>
           {LIMITS.map((ms) => (
-            <button key={ms} type="button" aria-pressed={p.ms === ms} onClick={() => run(saveCodeProblem(p, {ms}))} className={`rounded-full px-3 py-1 ${p.ms === ms ? 'bg-neutral-600 text-neutral-50' : 'bg-neutral-800 text-neutral-400 hover:bg-neutral-700'}`}>
+            <button key={ms} type="button" aria-pressed={p.ms === ms} onClick={() => run(saveCodeProblem(p, {ms}))} className="chip tabular-nums">
               {ms / 1000} сек
             </button>
           ))}
@@ -205,7 +205,7 @@ function ProblemEditor({p, subs, data}: {p: CodeProblem; subs: Record<string, Re
       <Solution p={p} tests={tests} outs={outs} onError={setError} />
       <Submissions p={p} subs={subs} data={data} />
       {error && <p className="text-sm text-red-300">Болсонгүй: {error}</p>}
-      <button type="button" onClick={remove} className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm text-neutral-400 hover:bg-neutral-800 hover:text-red-300">
+      <button type="button" onClick={remove} className="btn btn-sm btn-text press hover:text-red-300">
         <Trash2 size={14} /> Бодлогыг устгах
       </button>
     </div>
@@ -227,7 +227,7 @@ function Tests({p, tests, outs, onError}: {p: CodeProblem; tests: CodeTest[]; ou
         Тест ({tests.length}/{MAX_TESTS}): {samples} жишээ, {tests.length - samples} далд
       </h3>
       <p className="text-xs text-neutral-500">
-        <span className="font-semibold text-sky-300">Жишээ</span> тестийн оролт, гаралт нөхцлийн доор харагдана. <span className="font-semibold text-violet-300">Далд</span> тестийг сурагч харахгүй. Гаралтын илүү зай, хоосон мөрийг тооцохгүй.
+        <span className="font-semibold text-blue-300">Жишээ</span> тестийн оролт, гаралт нөхцлийн доор харагдана. <span className="font-semibold text-violet-300">Далд</span> тестийг сурагч харахгүй. Гаралтын илүү зай, хоосон мөрийг тооцохгүй.
       </p>
       <ol className="space-y-2">
         {tests.map((t, i) => (
@@ -259,10 +259,10 @@ function TestRow({n, t, out, outs, pid, onError}: {n: number; t: CodeTest; out: 
     [false, 'Далд'],
   ];
   return (
-    <li className={`space-y-2 rounded-2xl border-l-4 bg-neutral-900 p-3 ${t.sample ? 'border-sky-500' : 'border-violet-500'}`} data-test={t.id} data-test-kind={t.sample ? 'sample' : 'hidden'}>
+    <li className={`space-y-2 rounded-2xl border-l-4 bg-neutral-900 p-3 ${t.sample ? 'border-blue-500' : 'border-violet-500'}`} data-test={t.id} data-test-kind={t.sample ? 'sample' : 'hidden'}>
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-semibold">Тест {n}</span>
-        <div className="flex rounded-full bg-neutral-800 p-0.5 text-xs" role="radiogroup" aria-label={`Тест ${n}: жишээ эсвэл далд`}>
+        <div className="seg seg-sm" role="radiogroup" aria-label={`Тест ${n}: жишээ эсвэл далд`}>
           {kinds.map(([sample, label]) => (
             <button
               key={label}
@@ -270,7 +270,6 @@ function TestRow({n, t, out, outs, pid, onError}: {n: number; t: CodeTest; out: 
               role="radio"
               aria-checked={t.sample === sample}
               onClick={() => t.sample !== sample && run(saveCodeTest(pid, t, outs, {sample}))}
-              className={`rounded-full px-2.5 py-1 font-medium ${t.sample === sample ? (sample ? 'bg-sky-600 text-white' : 'bg-violet-600 text-white') : 'text-neutral-400'}`}
             >
               {label}
             </button>
@@ -345,7 +344,7 @@ function Solution({p, tests, outs, onError}: {p: CodeProblem; tests: CodeTest[];
         <div className="mt-3 space-y-2">
           <p className="text-xs text-neutral-400">Өөрийн шийдлийг бичээд дарвал тест бүрийн «Зөв гаралт»-ыг бөглөнө. Шийдэл сайтад орохгүй.</p>
           <CodeEditor value={code} onChange={setCode} rows={10} label="Багшийн шийдэл" />
-          <button type="button" onClick={() => void fill()} disabled={busy || !tests.length} className="flex items-center gap-2 rounded-full bg-violet-500 px-4 py-2 text-sm font-semibold text-black hover:bg-violet-400 disabled:opacity-50" data-fill-outputs>
+          <button type="button" onClick={() => void fill()} disabled={busy || !tests.length} className="btn btn-main press" data-fill-outputs>
             {busy ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />} {tests.length} тестийн гаралтыг бөглөх
           </button>
           {note && (
@@ -378,7 +377,7 @@ function Submissions({p, subs, data}: {p: CodeProblem; subs: Record<string, Reco
                 <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{r.name}</span>
                 <span className={r.s.solved ? 'text-green-300' : 'text-amber-200'}>{r.s.solved ? 'Шийдсэн ✓' : `${r.s.best}/${r.s.total} тест`}</span>
                 <span className="text-xs text-neutral-500">{new Date(r.s.at).toLocaleString('mn-MN', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit'})}</span>
-                <button type="button" onClick={() => setShown(shown === r.uid ? null : r.uid)} aria-expanded={shown === r.uid} className="rounded-full px-2.5 py-1 text-xs font-medium text-blue-300 hover:bg-neutral-800">
+                <button type="button" onClick={() => setShown(shown === r.uid ? null : r.uid)} aria-expanded={shown === r.uid} className="btn btn-sm btn-text press text-blue-300">
                   {shown === r.uid ? 'Хаах' : 'Код харах'}
                 </button>
               </div>

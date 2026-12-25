@@ -27,7 +27,7 @@ export default function SettingsTab({data}: {data: AdminData}) {
   };
   const row = (name: 'retakes' | 'leaderboard' | 'photos' | 'shuffleChoices' | 'games' | 'classGoal', title: string, text: string) => (
     <Switch on={settings[name]} onChange={(on) => change(name, on)} className="items-start p-5">
-      <span className="min-w-0 flex-1">
+      <span className="row-words">
         <span className="block font-semibold">{title}</span>
         <span className="mt-1 block text-sm text-neutral-400">{text}</span>
       </span>
@@ -79,7 +79,7 @@ export default function SettingsTab({data}: {data: AdminData}) {
         {row(
           'classGoal',
           'Ангийн зорилго',
-          'Дасгалаа хийсэн сурагч бүр ангидаа 1 өдөр нэмнэ. Анги нь хамтдаа хүрэл, мөнгө, алтанд хүрнэ.',
+          'Дасгалаа хийсэн сурагч бүр ангидаа 1 өдөр нэмнэ. Өдөр нь олон болох тусам хүрэл, мөнгө, алт болно.',
         )}
         {row(
           'shuffleChoices',
@@ -88,7 +88,7 @@ export default function SettingsTab({data}: {data: AdminData}) {
         )}
         {pushLine && (
           <Switch on={!pushHidden} onChange={(on) => hidePushBar(!on)} className="items-start p-5">
-            <span className="min-w-0 flex-1">
+            <span className="row-words">
               <span className="block font-semibold">Дээд талд мэдэгдлийн сануулга</span>
               <span className="mt-1 block text-sm text-neutral-400">Сайтын дээд талын мөр. Зөвхөн энэ төхөөрөмж дээр.</span>
             </span>
@@ -111,7 +111,7 @@ export default function SettingsTab({data}: {data: AdminData}) {
         <ReadyButton
           onClick={() => download(`batnab-dun-${today}.csv`, resultsCsv(data))}
           missing={!data.results.length && 'Энэ долоо хоногт дүн алга.'}
-          className="mb-2 mt-3 flex items-center gap-2 rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400"
+          className="btn btn-main press flex w-fit mb-2 mt-3"
         >
           <Download size={16} /> CSV татах ({data.results.length})
         </ReadyButton>

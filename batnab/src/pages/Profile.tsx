@@ -32,18 +32,21 @@ import {PIN_GRID, PinArt, pinName, pinSays, ProfileTags} from '../components/Sho
 import Track from '../components/Track';
 import {saveBanner, saveFrame, saveLooks, saveNickname, savePhoto, saveShown, saveStyle} from '../lib/accounts';
 import {ACCENTS, accentOf, MOODS, titleOf} from '../lib/looks';
-import {DEFAULT_PATTERN, DEFAULT_RING, keepPair, ownId, parseOwn} from '../lib/own';
+import {DEFAULT_RING, ownId, parseOwn} from '../lib/own';
+import {DEFAULT_PATTERN} from '../lib/ownBanner';
+import {keepPair} from '../lib/ownPairs';
 import {EFFECTS, effectOf, isOpenTo, THEMES, themeOf, type Effect, type Theme} from '../lib/themes';
 import {offered} from '../lib/ayan';
 import {lookOf, sameLook, SETS} from '../lib/looksets';
 import {ALL_BADGES, liveStreak, useStats} from '../lib/stats';
 import {bannerOf} from '../lib/bannerArt';
 import {BANNERS, type Banner} from '../lib/banners';
-import {FRAMES, frameOf, isOpen, type Frame} from '../lib/frames';
+import {FRAMES, frameOf, isOpen, mine, type Frame} from '../lib/frames';
 import {useClasses} from '../lib/classes';
 import {useKeys} from '../lib/keys';
 import {medalPeriod, publicName, refreshMine} from '../lib/leaderboard';
 import {useMedals} from '../lib/medals';
+import {putAside} from '../lib/ownPhoto';
 import {ABOUT_MAX, saveAbout, syncMine} from '../lib/people';
 import {keepPrev} from '../lib/profilePrev';
 import {useMyResults} from '../lib/results';
@@ -109,7 +112,7 @@ export default function Profile() {
             }
             setUndoing(false);
           }}
-          className="hit flex items-center gap-1.5 rounded-full bg-neutral-800 px-3.5 py-1.5 font-semibold hover:bg-neutral-700"
+          className="btn btn-sm btn-quiet press"
         >
           <RotateCcw size={15} /> {undoing ? 'Буцааж байна…' : 'Буцаах'}
         </button>
@@ -584,7 +587,7 @@ function PinsSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Prof
         <p className="mt-2 text-sm text-neutral-300">Анхны тестээ өгвөл эхний амжилт нээгдэнэ.</p>
       )}
       {/* At the foot of the sheet however long the list is, with why a tap did nothing. */}
-      <div className="sticky -bottom-5 -mx-5 -mb-5 bg-neutral-900 px-5 pb-5 pt-1">
+      <div className="sticky -bottom-5 -mx-sheet -mb-5 bg-neutral-900 px-sheet pb-5 pt-1">
         {said && (
           <p role="status" className="mt-1 text-sm text-amber-300">
             {said}
@@ -631,7 +634,7 @@ function ChoiceSheet({field: key, title, sub, options, profile, onClose, onSaved
             type="button"
             onClick={() => setPick(id)}
             aria-pressed={pick === id}
-            className={`min-h-11 rounded-full border px-4 py-2 text-sm font-medium ${pick === id ? 'border-blue-400 bg-blue-500/15 text-neutral-50' : 'border-neutral-700 text-neutral-300 hover:border-neutral-500'}`}
+            className="chip"
           >
             {name}
           </button>
@@ -649,7 +652,8 @@ function ChoiceSheet({field: key, title, sub, options, profile, onClose, onSaved
  */
 function Identity({profile, onSaved}: {profile: ProfileData; onSaved: Saved}) {
   const [picking, setPicking] = useState(false);
-  const earned = useEarned(useSession().user?.uid);
+  const uid = useSession().user?.uid;
+  const earned = useEarned(uid);
   const myClass = useClasses()?.find((c) => c.id === profile.class)?.name;
   const [status, setStatus] = useState<Status>(null);
   const gate = useGate();
@@ -660,6 +664,7 @@ function Identity({profile, onSaved}: {profile: ProfileData; onSaved: Saved}) {
     // (The sheet says it first, and stays open; this is the guard.)
     if (gate.wait) throw new Error(WAIT);
     const was = profile.photo ?? null;
+    putAside(uid, was, photo);
     const write = apply(photo);
     const sent = await Promise.race([write.then(() => true), new Promise<false>((r) => setTimeout(() => r(false), 6000))]);
     // Sent: «Буцаах» puts the picture before back (it is gone otherwise).
@@ -863,7 +868,7 @@ function FrameSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
       ) : (
         <div className="mt-3 grid grid-cols-3 gap-2">
           {/* «Байхгүй» on both tabs: a frame is taken off from wherever one looks. */}
-          {[option(null), ...FRAMES.filter((f) => (tab === 'plain' ? !f.earn : !!f.earn && (offered(f, got) || f.id === now))).map(option)]}
+          {[option(null), ...FRAMES.filter((f) => (tab === 'plain' ? !f.earn : !!f.earn && (offered(f, got) || f.id === now))).map((f) => option(mine(f, got)))]}
         </div>
       )}
       {why?.earn && !open(why) && <Why earned={earned} what={`«${why.name}» frame`} earn={why.earn} />}
@@ -1247,7 +1252,6 @@ function LooksSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
       setBusy(false);
     }
   };
-  const chip = (on: boolean) => `hit rounded-full border px-3 py-1.5 text-sm ${on ? 'border-blue-400 bg-blue-500/15 text-neutral-50' : 'border-neutral-700 text-neutral-300 hover:border-neutral-500'}`;
   const head = 'mt-4 text-xs font-semibold text-neutral-400';
   return (
     <Sheet title="Нэрийн өнгө, тэмдэг, цол" onClose={onClose} stay>
@@ -1291,7 +1295,7 @@ function LooksSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
         </div>
       )}
       <div className={`${mine ? 'hidden' : 'flex'} mt-3 flex-wrap gap-x-2 gap-y-2.5`} role="group" aria-label="Нэрийн өнгө">
-        <button type="button" onClick={() => (setAccent(null), setWhy(null))} aria-pressed={!accent} className={chip(!accent)}>
+        <button type="button" onClick={() => (setAccent(null), setWhy(null))} aria-pressed={!accent} className="chip">
           Энгийн
         </button>
         {/* (A season's while it can be earned, with a lock until then.) */}
@@ -1316,7 +1320,7 @@ function LooksSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
       {why && ACCENTS.some((a) => a.earn === why.earn) && <Why earned={earned} {...why} />}
       <p className={head}>Тэмдэг</p>
       <div className="mt-2 flex flex-wrap gap-x-2 gap-y-2.5" role="group" aria-label="Тэмдэг">
-        <button type="button" onClick={() => (setMood(null), setWhy(null))} aria-pressed={!mood} className={chip(!mood)}>
+        <button type="button" onClick={() => (setMood(null), setWhy(null))} aria-pressed={!mood} className="chip">
           Тэмдэггүй
         </button>
         {MOODS.filter((m) => !m.earn || offered(m, got) || m.id === was.mood).map((m) => {
@@ -1339,13 +1343,13 @@ function LooksSheet({uid, profile, onClose, onSaved}: {uid: string; profile: Pro
       {why && MOODS.some((m) => m.earn === why.earn) && <Why earned={earned} {...why} />}
       <p className={head}>Цол</p>
       <div className="mt-2 flex flex-wrap gap-x-2 gap-y-2.5" role="group" aria-label="Цол" aria-busy={!earned}>
-        <button type="button" onClick={() => setTitle(null)} aria-pressed={!title} className={chip(!title)}>
+        <button type="button" onClick={() => setTitle(null)} aria-pressed={!title} className="chip">
           Цолгүй
         </button>
         {/* The titles are the badges earned: a pulse for them until they have come, never «no title yet». */}
         {earned ? (
           titles.map((b) => (
-            <button key={b.id} type="button" onClick={() => setTitle(b.id)} aria-pressed={title === b.id} className={chip(title === b.id)}>
+            <button key={b.id} type="button" onClick={() => setTitle(b.id)} aria-pressed={title === b.id} className="chip">
               {b.icon} {b.name}
             </button>
           ))

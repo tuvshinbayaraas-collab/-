@@ -190,9 +190,9 @@ export function MistakeItem({
     },
   };
   const label = mistakeLabel(m, topics);
-  // How far on the way to «Сурсан» (learned: every step).
+  // How far on the way to «Сурсан» (learned: every step), once the first step is made.
   const step = m.done ? STEPS : m.box;
-  const boxes = (
+  const boxes = step > 0 && (
     <span className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
       <span className="flex gap-0.5" aria-hidden>
         {Array.from({length: STEPS}, (_, i) => (
@@ -283,7 +283,7 @@ function TopicProblem({
   if (!t || !p) return null;
   return (
     <div className="space-y-1">
-      <div className="flex items-center justify-end px-1">{boxes}</div>
+      {boxes && <div className="flex items-center justify-end px-1">{boxes}</div>}
       <Suspense fallback={BodyWait}>
         <ol>
           <ProblemView tid={t.id} p={p} num={0} heading={heading} review={onAnswered} counts={!practice} ask={heading} stepped={!practice} tools={tools} early={early} />
@@ -427,7 +427,7 @@ function TestQuestion({
                     learn?.[tid] ? (
                       <Link
                         href={`/learn/${tid}?n=${qi + 1}`}
-                        className="inline-flex items-center gap-1.5 rounded-full bg-blue-500/15 px-3.5 py-1.5 text-sm font-medium text-blue-300 hover:bg-blue-500/25"
+                        className="btn btn-sm btn-quiet press"
                       >
                         <BookOpenCheck size={15} /> Бүтэн бодолт «Сурах»-д
                       </Link>
@@ -464,7 +464,7 @@ function NotebookTools({m}: {m: Mistake}) {
     );
   return (
     <>
-      <button type="button" onClick={() => setPicking(!picking)} aria-expanded={picking} title={m.why ? 'Шалтгаанаа өөрчлөх' : undefined} className={`help-btn hit ${m.why ? 'text-rose-200' : ''}`}>
+      <button type="button" onClick={() => setPicking(!picking)} aria-expanded={picking} title={m.why ? 'Шалтгаанаа өөрчлөх' : undefined} className={`help-btn hit ${m.why ? 'text-neutral-100' : ''}`}>
         {m.why ? `Шалтгаан: ${WHYS.find((w) => w[0] === m.why)?.[1]}` : 'Яагаад алдсан бэ?'}
       </button>
       {!editing && !m.note && (
@@ -475,7 +475,7 @@ function NotebookTools({m}: {m: Mistake}) {
       {(picking || editing || m.note || error) && (
         <div className="order-last basis-full space-y-4 px-2">
           {picking && (
-            <div className="flex flex-wrap gap-x-1.5 gap-y-4" role="group" aria-label="Яагаад алдсан бэ?">
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Яагаад алдсан бэ?">
               {WHYS.map(([id, name]) => (
                 <button
                   key={id}
@@ -485,7 +485,7 @@ function NotebookTools({m}: {m: Mistake}) {
                     setPicking(false);
                     void setWhy(m, id).catch((e) => setError((e as Error).message));
                   }}
-                  className={`hit rounded-full px-2.5 py-1.5 font-medium ${m.why === id ? 'bg-rose-500/20 text-rose-200 ring-1 ring-rose-400/60' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
+                  className="chip"
                 >
                   {name}
                 </button>
@@ -504,7 +504,7 @@ function NotebookTools({m}: {m: Mistake}) {
                 className="w-full resize-y rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm outline-none focus:border-blue-500"
               />
               <div className="flex items-center gap-2 text-sm">
-                <button type="button" onClick={save} className="hit rounded-full bg-blue-500 px-4 py-1.5 font-semibold text-black hover:bg-blue-400">
+                <button type="button" onClick={save} className="btn btn-main press">
                   Хадгалах
                 </button>
                 <button

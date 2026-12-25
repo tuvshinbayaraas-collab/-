@@ -34,9 +34,9 @@ export default function Sheet({title, sub, onClose, children, wide, ask, stay}: 
       <div
         ref={panel}
         onClick={(e) => e.stopPropagation()}
-        className={`sheet-in relative max-h-[90dvh] w-full ${wide ? 'max-w-4xl' : 'max-w-md'} overflow-y-auto rounded-t-3xl bg-neutral-900 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-left sm:rounded-3xl`}
+        className={`sheet-in relative max-h-[90dvh] w-full ${wide ? 'max-w-4xl' : 'max-w-md'} overflow-y-auto rounded-t-3xl bg-neutral-900 px-sheet pb-[max(1.25rem,env(safe-area-inset-bottom))] text-left sm:rounded-3xl`}
       >
-        <div {...grab} className="-mx-5 touch-none px-5 pt-3 sm:touch-auto sm:pt-5" data-sheet-grab>
+        <div {...grab} className="-mx-sheet touch-none px-sheet pt-3 sm:touch-auto sm:pt-5" data-sheet-grab>
           <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-neutral-700 sm:hidden" />
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">

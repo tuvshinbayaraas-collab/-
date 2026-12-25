@@ -11,6 +11,7 @@ import {loadTest} from '../../tests';
 import type {Test} from '../../tests/types';
 import MathText from '../../components/MathText';
 import QuestionCard from '../../components/QuestionCard';
+import ReadyButton from '../../components/ReadyButton';
 import {Rich, TopicPicture} from '../../components/TopicParts';
 import type {AdminData} from './data';
 import Loading from '../../components/Loading';
@@ -50,7 +51,7 @@ export default function QuestionsTab({data}: {data: AdminData}) {
       type="button"
       onClick={() => setShow(s)}
       aria-pressed={show === s}
-      className={`rounded-full px-3 py-1 text-sm ${show === s ? 'bg-neutral-100 text-neutral-900' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
+      className="chip"
     >
       {label} <span className="tabular-nums opacity-70">{n}</span>
     </button>
@@ -59,8 +60,8 @@ export default function QuestionsTab({data}: {data: AdminData}) {
     <div className="space-y-3">
       <div>
         <h2 className="flex items-center gap-2 font-semibold">
-          <MessageCircleQuestion size={18} className="text-sky-300" /> Сурагчдын асуулт
-          {open > 0 && <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-xs text-sky-300">{open} хариулаагүй</span>}
+          <MessageCircleQuestion size={18} className="text-blue-300" /> Сурагчдын асуулт
+          {open > 0 && <span className="rounded-full bg-blue-500/15 px-2 py-0.5 text-xs text-blue-300">{open} хариулаагүй</span>}
         </h2>
         <p className="text-sm text-neutral-400">Сурагчид бодлогын доорх «Багшаас асуух» товчоор асууна.</p>
       </div>
@@ -74,7 +75,7 @@ export default function QuestionsTab({data}: {data: AdminData}) {
               type="button"
               onClick={clear}
               disabled={clearing}
-              className="ml-auto flex items-center gap-1.5 rounded-full px-3 py-1 text-sm text-neutral-400 hover:bg-neutral-800 hover:text-red-400 disabled:opacity-50"
+              className="btn btn-sm btn-text press ml-auto hover:text-red-300"
               title="Хариуг нь сурагч уншсан асуултуудыг устгана"
             >
               <Eraser size={15} /> {clearing ? 'Устгаж байна…' : `Уншсан ${read.length}-ыг цэвэрлэх`}
@@ -158,13 +159,13 @@ function Group({qs, names, data}: {qs: Question[]; names: Map<string, string>; d
   };
   const drop = () => confirm(`Сонгосон ${chosen.length} сурагчийн асуултыг хариутай нь устгах уу? Тэдэнд ч харагдахгүй болно.`) && void run(() => deleteQuestions(chosen));
   return (
-    <li className={`rounded-2xl bg-neutral-900 p-4 ${open.length ? 'ring-1 ring-sky-400/40' : ''}`}>
+    <li className={`rounded-2xl bg-neutral-900 p-4 ${open.length ? 'ring-1 ring-blue-400/40' : ''}`}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-        <Users size={16} className="shrink-0 text-sky-300" />
+        <Users size={16} className="shrink-0 text-blue-300" />
         <Link href={where} className="hit min-w-0 font-semibold text-blue-300 [overflow-wrap:anywhere] hover:underline">
           {first.ctx.label}
         </Link>
-        <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-xs text-sky-200">
+        <span className="rounded-full bg-blue-500/15 px-2 py-0.5 text-xs text-blue-200">
           {qs.length} сурагч асуусан{open.length ? ` · ${open.length} хариулаагүй` : ''}
         </span>
       </div>
@@ -187,11 +188,11 @@ function Group({qs, names, data}: {qs: Question[]; names: Map<string, string>; d
                       {names.get(q.uid)}
                     </Link>
                     {a && <span className="text-xs text-neutral-500">хариулт: {a}</span>}
-                    <span className={`rounded-full px-1.5 py-0.5 text-[11px] ${q.reply ? 'bg-green-500/15 text-green-300' : 'bg-sky-500/15 text-sky-200'}`}>{q.reply ? (q.seen ? 'хариулсан · уншсан' : 'хариулсан') : 'хариулаагүй'}</span>
+                    <span className={`rounded-full px-1.5 py-0.5 text-[11px] ${q.reply ? 'bg-green-500/15 text-green-300' : 'bg-blue-500/15 text-blue-200'}`}>{q.reply ? (q.seen ? 'хариулсан · уншсан' : 'хариулсан') : 'хариулаагүй'}</span>
                     <span className="ml-auto text-xs text-neutral-500">{formatDate(q.at)}</span>
                   </span>
                   <Rich text={q.text} className="mt-1" />
-                  {q.reply && <span className="mt-1 block text-xs text-sky-300/90 [overflow-wrap:anywhere]">Таны хариу: {q.reply.text}</span>}
+                  {q.reply && <span className="mt-1 block text-xs text-blue-300/90 [overflow-wrap:anywhere]">Таны хариу: {q.reply.text}</span>}
                   {q.peer && (
                     <span className="mt-1 block text-xs text-teal-300/90 [overflow-wrap:anywhere]">
                       Ангийн дарга {q.peer.name}: {q.peer.text}
@@ -220,10 +221,10 @@ function Group({qs, names, data}: {qs: Question[]; names: Map<string, string>; d
           className="w-full resize-y rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm outline-none focus:border-blue-500"
         />
         <div className="flex flex-wrap gap-2">
-          <button onClick={answer} disabled={busy || !text.trim() || !chosen.length} className="flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-1.5 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50">
+          <ReadyButton onClick={answer} busy={busy} missing={!chosen.length ? 'Хариулах сурагчаа сонгоорой.' : !text.trim() && 'Эхлээд хариултаа бичээрэй.'} className="btn btn-sm btn-main press">
             <Send size={15} /> {busy ? 'Илгээж байна…' : `${chosen.length} сурагчид хариулах`}
-          </button>
-          <button onClick={drop} disabled={busy || !chosen.length} className="ml-auto flex items-center gap-1 rounded-full px-3 py-1.5 text-sm text-neutral-500 hover:bg-neutral-800 hover:text-red-400 disabled:opacity-50">
+          </ReadyButton>
+          <button onClick={drop} disabled={busy || !chosen.length} className="btn btn-sm btn-text press ml-auto hover:text-red-300">
             <Trash2 size={14} /> Сонгосон {chosen.length}-ийг устгах
           </button>
         </div>
@@ -255,12 +256,12 @@ function Item({q, name, data}: {q: Question; name: string; data: AdminData}) {
   // The problem itself: a topic's on its page, a test's in this student's latest attempt (else the key's page).
   const where = problemHref(q.ctx, data.results.filter((r) => r.uid === q.uid), q.uid) ?? `/admin?tab=keys&test=${q.ctx.t}`;
   const del = (
-    <button onClick={() => remove(q)} className="flex items-center gap-1 rounded-full px-3 py-1.5 text-sm text-neutral-500 hover:bg-neutral-800 hover:text-red-400">
+    <button onClick={() => remove(q)} className="btn btn-sm btn-text press hover:text-red-300">
       <Trash2 size={14} /> Устгах
     </button>
   );
   return (
-    <li className={`rounded-2xl bg-neutral-900 p-4 ${!q.reply ? 'ring-1 ring-sky-400/40' : ''}`}>
+    <li className={`rounded-2xl bg-neutral-900 p-4 ${!q.reply ? 'ring-1 ring-blue-400/40' : ''}`}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
         <Link href={`/admin/student/${q.uid}`} className="hit font-semibold hover:underline">
           {name}
@@ -298,15 +299,11 @@ function Item({q, name, data}: {q: Question; name: string; data: AdminData}) {
             className="w-full resize-y rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm outline-none focus:border-blue-500"
           />
           <div className="flex flex-wrap gap-2">
-            <button
-              onClick={send}
-              disabled={busy || !text.trim()}
-              className="flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-1.5 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50"
-            >
+            <ReadyButton onClick={send} busy={busy} missing={!text.trim() && 'Эхлээд хариултаа бичээрэй.'} className="btn btn-sm btn-main press">
               <Send size={15} /> {busy ? 'Илгээж байна…' : 'Хариулах'}
-            </button>
+            </ReadyButton>
             {q.reply && (
-              <button onClick={() => setEditing(false)} className="rounded-full bg-neutral-800 px-4 py-1.5 text-sm hover:bg-neutral-700">
+              <button onClick={() => setEditing(false)} className="btn btn-sm btn-quiet press">
                 Болих
               </button>
             )}
@@ -314,13 +311,13 @@ function Item({q, name, data}: {q: Question; name: string; data: AdminData}) {
           </div>
         </div>
       ) : (
-        <div className="mt-3 rounded-xl bg-sky-500/10 p-3 text-sm">
-          <p className="text-xs font-semibold text-sky-300">
+        <div className="mt-3 rounded-xl bg-blue-500/10 p-3 text-sm">
+          <p className="text-xs font-semibold text-blue-300">
             Таны хариу · {formatDate(q.reply!.at)} {q.seen ? '· сурагч уншсан' : ''}
           </p>
           <Rich text={q.reply!.text} className="mt-1" />
           <div className="mt-2 flex items-center gap-2">
-            <button onClick={() => setEditing(true)} className="rounded-full px-3 py-1.5 text-sm text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200">
+            <button onClick={() => setEditing(true)} className="btn btn-sm btn-text press">
               Засах
             </button>
             <span className="ml-auto">{del}</span>
@@ -337,7 +334,7 @@ function ProblemPreview({q, data, mine = true, href}: {q: Question; data: AdminD
     <div className="mt-2 rounded-xl border border-neutral-800 bg-neutral-950/40 p-2">
       {q.ctx.s === 't' ? <TestProblem q={q} data={data} mine={mine} /> : <TopicProblem q={q} mine={mine} />}
       {href && (
-        <Link href={href} className="hit mx-2 mb-1 inline-flex items-center gap-0.5 text-xs font-semibold text-sky-300 hover:underline">
+        <Link href={href} className="hit mx-2 mb-1 inline-flex items-center gap-0.5 text-xs font-semibold text-blue-300 hover:underline">
           Бодлого руу очих <ChevronRight size={14} />
         </Link>
       )}

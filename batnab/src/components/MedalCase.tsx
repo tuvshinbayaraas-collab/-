@@ -2,7 +2,8 @@ import {useState} from 'react';
 import {seasonOf} from '../lib/englishBoard';
 import {animalOf, medalName, medalPeriod, PLACES, type Medal} from '../lib/leaderboard';
 import {kindOf, medalFor, type MedalKind} from '../lib/medals';
-import MedalBadge, {Art, METAL, testTitle} from './MedalBadge';
+import {METAL} from '../lib/metal';
+import MedalBadge, {Art, testTitle} from './MedalBadge';
 import Sheet from './Sheet';
 
 const KINDS: [MedalKind | 'all', string][] = [
@@ -51,7 +52,7 @@ export default function MedalCase({medals, detail, first = FIRST}: {medals: Meda
         ))}
       </ul>
       {kinds.length > 2 && (
-        <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Медалийн төрөл">
+        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Медалийн төрөл">
           {kinds.map(([k, label]) => (
             <button
               key={k}
@@ -61,10 +62,10 @@ export default function MedalCase({medals, detail, first = FIRST}: {medals: Meda
                 setKind(k);
                 setAll(false);
               }}
-              className={`hit rounded-full border px-3 py-1 text-sm ${kind === k ? 'border-amber-400 bg-amber-500/15 text-amber-100' : 'border-neutral-700 text-neutral-300 hover:border-neutral-500'}`}
+              className="chip"
               data-medal-kind={k}
             >
-              {label} <span className={kind === k ? 'text-amber-200' : 'text-neutral-400'}>{of(k).length}</span>
+              {label} <span className="tabular-nums opacity-80">{of(k).length}</span>
             </button>
           ))}
         </div>
@@ -79,7 +80,7 @@ export default function MedalCase({medals, detail, first = FIRST}: {medals: Meda
           type="button"
           onClick={() => setAll(!all)}
           aria-expanded={all}
-          className="hit mt-3 w-full rounded-xl border border-neutral-700 py-2 text-sm font-medium text-neutral-300 hover:border-neutral-500"
+          className="btn btn-quiet press mt-3 w-full"
           data-medal-more
         >
           {all ? 'Хураах' : `Бүгдийг харах (${shown.length})`}

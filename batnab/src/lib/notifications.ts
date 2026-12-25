@@ -6,7 +6,7 @@
 // note's time — it comes back only if it changes, as a newer check of the same answer); both follow the account.
 import {ref, serverTimestamp, update} from 'firebase/database';
 import {useEffect, useState} from 'react';
-import {phase, season, startNote, usePickers} from './ayan';
+import {iceNote, phase, season, startNote, usePickers} from './ayan';
 import {assignmentFor, assignmentState, assignmentTitle, useTaskHistory} from './tasks';
 import {testInfo} from '../tests';
 import {useAllQuestions, useAnnouncements, useAssignments, useMyQuestions} from './classroom';
@@ -19,7 +19,7 @@ import {useMedals} from './medals';
 import {liveOn, useLiveQuiz} from './liveQuiz';
 import {NOTE_DAYS, useAllReports, useClassNotes, useHelpQueue, useMyNudges, useReminders, useRoster, waitingHelp} from './lead';
 import {usePolls} from './polls';
-import {forClass, useLive} from './live';
+import {forClass} from './live';
 import {useMyResults} from './results';
 import {auth, db} from './firebase';
 import {navigate} from './router';
@@ -44,6 +44,8 @@ export interface Note {
 const DAY = 86_400_000;
 /** Older than this, a note isn't listed any more. */
 const KEEP = 30 * DAY;
+/** «Чарга» opened. */
+const SLED_AT = Date.parse('2026-12-25T00:00:00+08:00');
 const PLACES = ['', '🥇', '🥈', '🥉'];
 
 const seenKey = (uid: string) => `batnab.notes.seen.${uid}`;
@@ -173,8 +175,11 @@ function useStudentNotes(uid: string | undefined, classId: string | undefined, o
     const what = opened(g.keys);
     if (what.length) notes.push({id: `ul:${g.keys.join('+')}`, kind: 'unlock', at: g.at, text: `Шинэ зүйл нээгдлээ: ${what.join(', ')}`, href: '/profile?edit=1'});
   }
-  // The season begins (lib/ayan): that morning.
-  if (near === 'on') notes.push({id: `ay:${season.id}`, kind: 'season', at: startNote.at, text: startNote.text, href: '/ayan'});
+  // A new game (pages/Sled), for a while after it opened.
+  if (games) notes.push({id: 'new:sled', kind: 'season', at: SLED_AT, text: 'Шинэ тоглоом: «Чарга». Функцийн тоог тааруулж гурван тугаар бууна.', href: '/games/sled'});
+  // The season begins, and halfway the ice feast (lib/ayan): that morning.
+  if (near === 'on')
+    for (const [id, n] of [['', startNote], [':ice', iceNote]] as const) notes.push({id: `ay:${season.id}${id}`, kind: 'season', at: n.at, text: n.text, href: '/ayan'});
   for (const x of pickers ?? []) if (roster?.[x.uid]) notes.push({id: `pl:${x.uid}`, kind: 'season', at: x.at, text: `${roster[x.uid]} чамайг ${season.name}-ийн найзаараа сонголоо.`, href: '/ayan#pal'});
   for (const m of medals ?? [])
     notes.push({

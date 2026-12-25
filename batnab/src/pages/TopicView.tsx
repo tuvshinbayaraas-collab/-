@@ -1,5 +1,5 @@
 import {ArrowDown, ArrowLeft, BookOpen, ChevronDown, ListChecks, NotebookPen, Pencil, RotateCcw} from 'lucide-react';
-import {lazy, Suspense, useEffect, useRef, useState, type MouseEvent} from 'react';
+import {Suspense, useEffect, useRef, useState, type MouseEvent} from 'react';
 import {flushSync} from 'react-dom';
 import {loadKatex} from '../components/katexLoad';
 import {AyanNote} from '../components/Ayan';
@@ -8,6 +8,7 @@ import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import {isPerfect, PerfectTitle, ResultCard} from '../components/Perfect';
 import {ProblemView, Rich, TopicPicture} from '../components/TopicParts';
 import type {TopicTalk} from '../components/FloatBuddy';
+import {extra} from '../lib/extra';
 import {buddyFor, usePrefs} from '../lib/prefs';
 import VideoEmbed from '../components/VideoEmbed';
 import {addMistakes, useMistakes} from '../lib/mistakes';
@@ -17,7 +18,7 @@ import {useAllQuestions, useAssignments} from '../lib/classroom';
 import {askedOf, problemStats, StatBody, StatHead} from './admin/ProblemStats';
 import {useClasses, usePickedClass} from '../lib/classes';
 import {forClass, useLive} from '../lib/live';
-import {useSession, type Profile} from '../lib/session';
+import {useSession} from '../lib/session';
 import {dueLeft} from '../lib/tasks';
 import {topicTimeKey, useTimeOn} from '../lib/timeOn';
 import {forClassOf, problemNo, readKey, useAllMarks, useAllProgress, useDone, useMarks, useProgress, useRounds, useTopics, verdict, type Problem, type Topic} from '../lib/topics';
@@ -28,7 +29,7 @@ import {useAllUsers} from '../lib/students';
 void loadKatex();
 
 // Бодоо comes after the page is on screen (its code and what it reads are not needed to read or solve a problem).
-const TopicBuddy = lazy(() => import('../components/FloatBuddy').then((m) => ({default: m.TopicBuddy})));
+const TopicBuddy = extra(() => import('../components/FloatBuddy').then((m) => ({default: m.TopicBuddy})));
 
 /** How a problem went in one time at the topic. */
 type State = 'right' | 'wrong' | 'wait' | 'free' | 'todo';
@@ -171,11 +172,7 @@ export default function TopicView({id}: {id: string}) {
   const t = t0;
   if (!t || (!session.admin && !forClassOf(t, session.profile?.class)))
     return (
-      <CenterNote title="Сэдэв олдсонгүй">
-        <Link href="/topics" className="text-blue-400 hover:underline">
-          Бүх сэдэв
-        </Link>
-      </CenterNote>
+      <CenterNote title="Сэдэв олдсонгүй" href="/topics" go="Сэдвүүд" />
     );
 
   // The student's answers, once they are in: the map, the counts and the problems wait for them (not counted from none).
@@ -267,7 +264,7 @@ export default function TopicView({id}: {id: string}) {
             </p>
           )}
           {session.admin && (
-            <Link href={`/admin/topic/${t.id}`} className="hit mt-3 inline-flex items-center gap-1.5 rounded-full bg-neutral-800 px-4 py-1.5 text-sm font-medium hover:bg-neutral-700">
+            <Link href={`/admin/topic/${t.id}`} className="btn btn-sm btn-quiet press mt-3">
               <Pencil size={15} /> Засах
             </Link>
           )}
@@ -321,7 +318,7 @@ export default function TopicView({id}: {id: string}) {
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <h2 className="flex items-center gap-2 text-lg font-semibold">
                   <ListChecks size={18} /> {misses ? 'Алдаатай бодлого' : 'Бодлого'}
-                  {current > 1 && <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-xs font-medium text-sky-200">{label(current)}</span>}
+                  {current > 1 && <span className="rounded-full bg-blue-500/15 px-2 py-0.5 text-xs font-medium text-blue-200">{label(current)}</span>}
                 </h2>
                 {/* (How far, and the score: in the map.) Answers the teacher has yet to check, said here. */}
                 {!session.admin && now.wait > 0 && current === 1 && <span className="text-sm text-violet-300">{now.wait} нь багш шалгаж байна</span>}
@@ -347,7 +344,7 @@ export default function TopicView({id}: {id: string}) {
                   {current === 1 ? `Эхний удаад ${now.right}/${total} зөв.` : `Энэ удаа ${now.right}/${total} зөв. Дүнд эхний удаагийнх ${firstTime.right}/${total} орно.`}
                 </p>
                 {current === latest && (
-                  <button type="button" onClick={restart} className="hit mt-3 flex items-center gap-1.5 rounded-full bg-blue-500 px-4 py-2 text-sm font-semibold text-black hover:bg-blue-400">
+                  <button type="button" onClick={restart} className="btn btn-main press flex w-fit mt-3">
                     <RotateCcw size={15} /> Дахин эхнээс нь бодох
                   </button>
                 )}
@@ -514,14 +511,14 @@ function TopicMap(props: {
           {times.length > 1 && (
             <div className="mt-3 border-t border-neutral-800 pt-3">
               <p className="text-xs font-semibold text-neutral-400">Бодсон удаа</p>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
+              <div className="mt-2 flex flex-wrap gap-2">
                 {times.map((x) => (
                   <button
                     key={x.n}
                     type="button"
                     onClick={() => onPick(x.n)}
                     aria-pressed={x.n === current}
-                    className={`flex min-h-11 items-center rounded-full px-3 text-xs tabular-nums ${x.n === current ? 'bg-neutral-100 text-neutral-900' : 'bg-neutral-800 text-neutral-300 hover:bg-neutral-700'}`}
+                    className="chip tabular-nums"
                   >
                     {x.n === 1 ? '1-р' : `${x.n}-р`}: {x.done < total ? `${x.done}/${total} бодож байна` : `${x.right}/${total}`}
                   </button>
@@ -536,7 +533,7 @@ function TopicMap(props: {
             </div>
           )}
           {onRestart && (
-            <button type="button" onClick={onRestart} className="hit mt-3 flex w-full items-center justify-center gap-1.5 rounded-full bg-neutral-800 px-4 py-2 text-sm font-medium hover:bg-neutral-700">
+            <button type="button" onClick={onRestart} className="btn btn-quiet press mt-3 w-full">
               <RotateCcw size={15} /> Дахин эхнээс нь бодох
             </button>
           )}

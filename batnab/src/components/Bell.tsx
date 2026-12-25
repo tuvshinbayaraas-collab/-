@@ -81,7 +81,7 @@ export default function Bell() {
             <div className="flex items-center gap-2 px-4 pb-2 pt-1">
               <p className="flex-1 font-semibold">Мэдэгдэл</p>
               {canClear && !!notes?.length && (
-                <button type="button" onClick={() => (setError(''), clearNotes().catch(failed))} className="rounded-full px-2.5 py-1 text-xs font-semibold text-neutral-300 hover:bg-neutral-700">
+                <button type="button" onClick={() => (setError(''), clearNotes().catch(failed))} className="btn btn-sm btn-text press">
                   Бүгдийг цэвэрлэх
                 </button>
               )}

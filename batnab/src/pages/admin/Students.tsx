@@ -1,5 +1,6 @@
 import {Check, ChevronDown, ChevronRight, Copy, Download, MessageSquareText, RefreshCw, School, Search, Smartphone, UserPlus} from 'lucide-react';
 import {useState, type FormEvent} from 'react';
+import ReadyButton from '../../components/ReadyButton';
 import {createStudent, randomPassword, suggestUsername} from '../../lib/accounts';
 import {useClasses} from '../../lib/classes';
 import {useFolded} from '../../lib/fold';
@@ -68,7 +69,7 @@ export default function Students({data, all, picked}: {data: AdminData; all: Adm
           )}
         </div>
       ) : (
-        <button onClick={() => setAdding(true)} className="flex items-center gap-2 rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400">
+        <button onClick={() => setAdding(true)} className="btn btn-main press">
           <UserPlus size={18} /> Сурагч нэмэх
         </button>
       )}
@@ -95,8 +96,8 @@ export default function Students({data, all, picked}: {data: AdminData; all: Adm
               const avg = mean(mine.flatMap((r) => (gradeOf(r, data.keys) ? [percent(gradeOf(r, data.keys)!)] : [])));
               return (
                 <li key={s.uid}>
-                  <Link href={`/admin/student/${s.uid}`} className="flex items-center gap-3 px-4 py-2.5 hover:bg-neutral-800/50">
-                    <span className="min-w-0 flex-1">
+                  <Link href={`/admin/student/${s.uid}`} className="flex flex-wrap items-center gap-3 px-4 py-2.5 hover:bg-neutral-800/50">
+                    <span className="row-words">
                       <StudentName student={s} sub={`@${s.profile.username} • ${tests ? `${tests} тест өгсөн` : 'тест өгөөгүй'}`} />
                     </span>
                     {!picked && classes.length > 0 && (
@@ -158,7 +159,7 @@ function Abouts({data}: {data: AdminData}) {
                   </Link>
                   <span className="mt-0.5 block break-words text-neutral-300">{s.profile.about}</span>
                 </span>
-                <button type="button" disabled={busy === s.uid} onClick={() => drop(s.uid)} className="shrink-0 rounded-full px-2.5 py-1 text-xs text-neutral-400 hover:bg-neutral-800 hover:text-red-300 disabled:opacity-50">
+                <button type="button" disabled={busy === s.uid} onClick={() => drop(s.uid)} className="btn btn-sm btn-text press shrink-0 hover:text-red-300">
                   Арилгах
                 </button>
               </li>
@@ -237,9 +238,14 @@ function CreateOne({onCreated, classId}: {onCreated: (c: Created) => void; class
         </div>
       </div>
       {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
-      <button disabled={busy || !name.trim() || !username || password.length < 6} className="mt-4 rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50">
+      <ReadyButton
+        submit
+        busy={busy}
+        missing={!name.trim() ? 'Овог нэрийг бичээрэй.' : !username ? 'Нэвтрэх нэрийг бичээрэй.' : password.length < 6 && 'Нууц үг 6-аас доошгүй тэмдэгттэй байна.'}
+        className="btn btn-main press mt-4"
+      >
         {busy ? 'Үүсгэж байна…' : 'Үүсгэх'}
-      </button>
+      </ReadyButton>
     </form>
   );
 }
@@ -282,7 +288,7 @@ function CreateMany({onCreated, classId}: {onCreated: (c: Created) => void; clas
     <div className="rounded-2xl bg-neutral-900 p-4 sm:p-5">
       <h2 className="font-semibold">Олноор нэмэх</h2>
       <p className="mt-1 text-sm text-neutral-400">Мөр бүрт нэг сурагч. Нэвтрэх нэр, нууц үг нь өөрөө гарна.</p>
-      <textarea className={`${field} mt-3 h-28 resize-y`} value={text} onChange={(e) => setText(e.target.value)} placeholder={'Батын Болд\nДоржийн Сараа'} disabled={busy} />
+      <textarea className={`${field} mt-3 h-28 resize-y`} aria-label="Сурагчдын нэр, мөр бүрт нэг" value={text} onChange={(e) => setText(e.target.value)} placeholder={'Батын Болд\nДоржийн Сараа'} disabled={busy} />
       {log.length > 0 && (
         <ul className="mt-2 space-y-0.5 text-sm text-red-400">
           {log.map((l, i) => (
@@ -290,9 +296,9 @@ function CreateMany({onCreated, classId}: {onCreated: (c: Created) => void; clas
           ))}
         </ul>
       )}
-      <button onClick={run} disabled={busy || !names.length} className="mt-3 rounded-full bg-blue-500 px-5 py-2 text-sm font-semibold text-black hover:bg-blue-400 disabled:opacity-50">
+      <ReadyButton onClick={run} busy={busy} missing={!names.length && 'Сурагчдын нэрийг бичээрэй.'} className="btn btn-main press mt-3">
         {busy ? 'Үүсгэж байна…' : names.length ? `${names.length} сурагч үүсгэх` : 'Үүсгэх'}
-      </button>
+      </ReadyButton>
     </div>
   );
 }
@@ -319,10 +325,10 @@ function CreatedList({list}: {list: Created[]}) {
           <p className="text-sm text-amber-300">Нууц үгийг дараа нь харж болохгүй. Одоо хуулж эсвэл татаж авна уу.</p>
         </div>
         <div className="flex gap-2">
-          <button onClick={copy} className="flex items-center gap-2 rounded-full bg-neutral-800 px-4 py-1.5 text-sm font-medium hover:bg-neutral-700">
+          <button onClick={copy} className="btn btn-sm btn-quiet press">
             <Copy size={15} /> {copied ? 'Хуулагдлаа' : 'Хуулах'}
           </button>
-          <button onClick={() => download('batnab-burtgel.csv', csv)} className="flex items-center gap-2 rounded-full bg-neutral-800 px-4 py-1.5 text-sm font-medium hover:bg-neutral-700">
+          <button onClick={() => download('batnab-burtgel.csv', csv)} className="btn btn-sm btn-quiet press">
             <Download size={15} /> Татах
           </button>
         </div>
@@ -376,7 +382,7 @@ function AppLink() {
       </p>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <code className="rounded-lg bg-neutral-950 px-3 py-2 text-sm text-neutral-100">{shown}</code>
-        <button type="button" onClick={copy} className="flex items-center gap-1.5 rounded-full bg-neutral-800 px-3.5 py-2 text-sm font-medium hover:bg-neutral-700">
+        <button type="button" onClick={copy} className="btn btn-quiet press">
           {copied ? <Check size={15} className="text-green-400" /> : <Copy size={15} />} {copied ? 'Хуулагдлаа' : 'Линк хуулах'}
         </button>
       </div>

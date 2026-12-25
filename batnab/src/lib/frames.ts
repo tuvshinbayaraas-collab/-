@@ -13,6 +13,8 @@ export interface Frame {
   glow?: [string, string];
   /** Two thin rings in place of one: the outer, the inner. */
   double?: [string, string];
+  /** «Ice Crown»: how many treasures are set in it (lib/ayan STONES). */
+  stones?: number;
   /** What opens it: a badge's id (lib/stats), a step of a season (lib/ayan; `season`: only then), or being a class leader. */
   earn?: {badge?: string; lead?: true; season?: true; hint: string};
 }
@@ -43,7 +45,17 @@ export const FRAMES: Frame[] = [
   {id: 'lead', name: 'Ангийн дарга', bg: 'linear-gradient(135deg, #5eead4, #0f766e)', earn: {lead: true, hint: 'Ангийн дарга болоход'}},
 ];
 
-export const frameOf = (id: string | null | undefined): Frame | null => (id ? (FRAMES.find((f) => f.id === id) ?? pairFrame(id)) : null);
+/** The crown with its first `n` treasures: frost1 … frost5, of gold with the last. */
+function crown(n: number): Frame {
+  const plain = FRAMES.find((f) => f.id === 'frost')!;
+  return {...plain, id: `frost${n}`, stones: n, ...(n === 5 ? {bg: 'conic-gradient(from 20deg, #fef3c7, #f59e0b, #7dd3fc, #fde68a, #d97706, #e0f2fe, #fbbf24, #fef3c7)'} : {}), earn: {badge: `w26n${24 + n}`, season: true, hint: plain.earn!.hint}};
+}
+export const frameOf = (id: string | null | undefined): Frame | null => (id ? (FRAMES.find((f) => f.id === id) ?? (/^frost[1-5]$/.test(id) ? crown(Number(id[5])) : pairFrame(id))) : null);
+/** A frame as the student has it: the crown with the treasures they have opened (`badges`). */
+export const mine = (f: Frame, badges: Set<string>) => {
+  const n = f.id === 'frost' ? [5, 4, 3, 2, 1].find((k) => badges.has(`w26n${24 + k}`)) : 0;
+  return n ? crown(n) : f;
+};
 
 /** Whether a frame is open to the student: a plain one always, a special one once its badge (ids) or role is theirs. */
 export const isOpen = (f: Pick<Frame, 'earn'>, badges: Set<string>, lead: boolean) => !f.earn || (f.earn.lead ? lead : !!f.earn.badge && badges.has(f.earn.badge));

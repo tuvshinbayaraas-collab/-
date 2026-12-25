@@ -41,9 +41,43 @@ const RAYS = Array.from({length: 42}, (_, i) => ({d: -174 + i * 4.1, h: Math.rou
 const SPOTS = [[-38, 2.4], [-20, 1.7], [-6, 2.6], [10, 1.8], [122, 2.2], [137, 1.6], [152, 2.6], [168, 1.8], [184, 2.5], [200, 1.7], [216, 2.3], [-86, 2], [-100, 1.5], [-72, 1.5]] as const;
 
 
+// The Ice Crown's treasures, as set in a Mongolian headdress: turquoise, coral, lapis lazuli, pearl, and gold. [the shade
+// at its edge, its colour, the light on it].
+const GEMS = [['#0f766e', '#2dd4bf', '#99f6e4'], ['#9f1239', '#f43f5e', '#fda4af'], ['#1e3a8a', '#2563eb', '#93c5fd'], ['#c4b5fd', '#fdf4ff', '#f0abfc'], ['#b45309', '#fbbf24', '#fef3c7']] as const;
+/** The `n`th of them (1: the first) at x, y, `r` big, in its setting of silver, or of gold. */
+function Gem({n, x, y, r, gold}: {n: number; x: number; y: number; r: number; gold?: boolean}) {
+  const [shade, color, light] = GEMS[n - 1];
+  return (
+    <g transform={`translate(${x.toFixed(2)} ${y.toFixed(2)}) scale(${r / 10})`}>
+      <circle r="13.4" fill={gold ? '#92400e' : '#475569'} />
+      <circle r="12.4" fill={gold ? '#fcd34d' : '#e2e8f0'} />
+      <circle r="10" fill={shade} />
+      <circle cx="-.9" cy="-1.1" r="8.5" fill={color} />
+      <path d="M-6.6 1.4A6.8 6.8 0 0 0 3.6 5.4A8.6 8.6 0 0 1-6.6 1.4Z" fill={light} opacity=".55" />
+      {n === 1 && <path d="M-8 3L-3.4 1.4L-1.6 4.4L2.6 3.2L4.4 6.4M2.6 3.2L5.4-1.4" fill="none" stroke="#115e59" strokeWidth="1" strokeLinejoin="round" opacity=".75" />}
+      {n === 3 && <path d="M-3 4.6h.01M1.6 1.2h.01M4 4.4h.01M3.2-3.4h.01" stroke="#fcd34d" strokeWidth="2" strokeLinecap="round" />}
+      {n === 5 && <path d="M0-6.2Q0 0 6.2 0Q0 0 0 6.2Q0 0-6.2 0Q0 0 0-6.2Z" fill="#92400e" />}
+      <ellipse cx="-3.6" cy="-4.6" rx="3" ry="1.9" transform="rotate(-38 -3.6 -4.6)" fill="#ffffff" opacity={n === 5 ? 0.5 : 0.9} />
+    </g>
+  );
+}
+/** One of them by itself, `size` across. */
+export const Treasure = ({n, size, className = ''}: {n: number; size: number; className?: string}) => (
+  <svg viewBox="-14 -14 28 28" width={size} height={size} className={`shrink-0 ${className}`} aria-hidden data-treasure={n}>
+    <Gem n={n} x={0} y={0} r={10} gold={n === 5} />
+  </svg>
+);
+/** Where they are on the crown, [where, how big]: the turquoise in the middle, a coral and a lapis at its sides, then the pearls. */
+const SET = [[2, -114, 5], [3, -66, 5], [4, -134, 4.1], [4, -46, 4.1], [1, -90, 6.1]] as const;
+/** The places of the `n`th, from the picture's middle, as parts of the picture's width: [across, down, how big]. (The gold's: the top.) */
+export const placesOf = (n: number) => (n === 5 ? [[-90, 66, 7] as const] : SET.flatMap(([k, d, r]) => (k === n ? [[d, 50, r] as const] : []))).map(([d, far, r]) => [(at(d, far)[0] - 50) / 100, (at(d, far)[1] - 50) / 100, (r * 2.8) / 100] as const);
+
 /** `live`: it moves a little (big pictures only; never where reduced motion is asked for). */
 export default function FrameOrnament({id, live}: {id: string; live?: boolean}) {
   const uid = useId().replace(/:/g, '');
+  // (frost, or frost1 … frost5: the crown with its treasures.)
+  const stones = id.startsWith('frost') ? Number(id[5] ?? 0) : -1;
+  const gold = stones === 5;
   const g = (name: string) => `${name}-${uid}`;
   const url = (name: string) => `url(#${g(name)})`;
   return (
@@ -226,18 +260,19 @@ export default function FrameOrnament({id, live}: {id: string; live?: boolean}) 
           ))}
         </>
       )}
-      {id === 'frost' && (
+      {stones >= 0 && (
         <>
           {/* A crown of ice: five shards, each with a side in the light and one in the shade. */}
           {([[-128, 11, 6], [-52, 11, 6], [-110, 18, 7], [-70, 18, 7], [-90, 26, 8]] as const).map(([d, h, w]) => (
-            <g key={d} strokeLinejoin="round" stroke="#0284c7" strokeWidth=".8">
-              <path d={`M${pts([d - w, 48], [d - w * 0.7, 48 + h * 0.62], [d, 48 + h], [d, 48])}Z`} fill="#f0f9ff" />
-              <path d={`M${pts([d + w, 48], [d + w * 0.7, 48 + h * 0.62], [d, 48 + h], [d, 48])}Z`} fill="#7dd3fc" />
+            <g key={d} strokeLinejoin="round" stroke={gold ? '#b45309' : '#0284c7'} strokeWidth={gold ? 1.1 : 0.8}>
+              <path d={`M${pts([d - w, 48], [d - w * 0.7, 48 + h * 0.62], [d, 48 + h], [d, 48])}Z`} fill={gold ? '#fffbeb' : '#f0f9ff'} />
+              <path d={`M${pts([d + w, 48], [d + w * 0.7, 48 + h * 0.62], [d, 48 + h], [d, 48])}Z`} fill={gold ? '#fcd34d' : '#7dd3fc'} />
             </g>
           ))}
-          <path d={arc(-140, -40, 49)} fill="none" stroke="#e0f2fe" strokeWidth="4" strokeLinecap="round" />
-          <path d={arc(-140, -40, 49)} fill="none" stroke="#38bdf8" strokeWidth="1" strokeLinecap="round" opacity=".7" />
-          <path d={star(50, -15, 6)} fill="#ffffff" className="fx fx-twinkle" />
+          <path d={arc(-140, -40, 49)} fill="none" stroke={gold ? '#b45309' : '#e0f2fe'} strokeWidth={gold ? 6 : 4} strokeLinecap="round" />
+          <path d={arc(-140, -40, 49)} fill="none" stroke={gold ? '#fcd34d' : '#38bdf8'} strokeWidth={gold ? 4 : 1} strokeLinecap="round" opacity={gold ? 1 : 0.7} />
+          {SET.map(([n, d, r]) => n <= stones && <Gem key={d} n={n} x={at(d, 50)[0]} y={at(d, 50)[1]} r={r} gold={gold} />)}
+          <path d={star(50, -15, gold ? 8 : 6)} fill={gold ? '#fde68a' : '#ffffff'} stroke={gold ? '#d97706' : undefined} strokeWidth=".7" className="fx fx-twinkle" />
           <path d={star(88, 86, 9)} fill="#ffffff" stroke="#38bdf8" strokeWidth=".7" className="fx fx-twinkle fx-late" />
           <path d={star(10, 80, 6.5)} fill="#ffffff" stroke="#38bdf8" strokeWidth=".7" className="fx fx-twinkle" />
           <circle cx={at(66, 58)[0]} cy={at(66, 58)[1]} r="1.8" fill="#bae6fd" />

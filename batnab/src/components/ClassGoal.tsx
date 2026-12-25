@@ -10,7 +10,7 @@ import {useSettings} from '../lib/settings';
 import {doneToday, useStats} from '../lib/stats';
 import {useNow} from '../lib/time';
 import {untilReset} from '../lib/week';
-import {METAL} from './MedalBadge';
+import {METAL} from '../lib/metal';
 import {celebrate} from './Perfect';
 import Sheet from './Sheet';
 import Track from './Track';

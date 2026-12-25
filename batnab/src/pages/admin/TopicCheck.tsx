@@ -202,6 +202,7 @@ function Person({tid, p, e, onMark}: {tid: string; p: Problem; e: Entry; onMark:
           onBlur={saveNote}
           onKeyDown={(x) => x.key === 'Enter' && saveNote()}
           placeholder="Сурагчид харагдах тайлбар"
+          aria-label="Сурагчид харагдах тайлбар"
           className="mt-1.5 w-full rounded-lg border border-neutral-700 bg-neutral-950 px-2.5 py-1.5 text-sm outline-none focus:border-blue-500"
         />
       )}

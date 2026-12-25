@@ -1,12 +1,14 @@
 import {ArrowLeftRight, Check, Dices, Plus, X} from 'lucide-react';
 import {useEffect, useState, type CSSProperties, type ReactNode} from 'react';
-import {colorName, contrast, fromHsl, goWith, hueAt, parseHex, stepOf, toHsl, type Hsl} from '../lib/color';
+import {colorName, contrast, fromHsl, goWith, hueAt, parseHex, stepOf, toHsl, type Hsl} from '../lib/colorPick';
 import {frameOf} from '../lib/frames';
 import {bannerOf} from '../lib/bannerArt';
 import {publicName} from '../lib/leaderboard';
 import {lookOf, sameLook, type Look} from '../lib/looksets';
 import {accentOf} from '../lib/looks';
-import {DEFAULT_PATTERN, DEFAULT_RING, keepPair, ownId, PAIRS, pairsFrom, parseOwn, PATTERNS, randomPair, recentPairs, RINGS} from '../lib/own';
+import {DEFAULT_RING, ownId, parseOwn, RINGS} from '../lib/own';
+import {DEFAULT_PATTERN, PATTERNS} from '../lib/ownBanner';
+import {keepPair, PAIRS, pairsFrom, randomPair, recentPairs} from '../lib/ownPairs';
 import {authError, shownName, type Profile} from '../lib/session';
 import {useSettings} from '../lib/settings';
 import {themeOf} from '../lib/themes';
@@ -52,7 +54,7 @@ const SPECTRUM = Array.from({length: 25}, (_, i) => `#${fromHsl(hueAt(Math.min(3
 function Slide({label, value, min, max, big, says, track, color, onChange}: {label: string; value: number; min: number; max: number; big: number; says: string; track: string; color: string; onChange: (v: number) => void}) {
   return (
     <label className="flex min-h-11 flex-wrap items-center gap-x-3">
-      <span className="w-12 shrink-0 text-sm text-neutral-300">{label}</span>
+      <span className="w-14 shrink-0 text-sm text-neutral-300">{label}</span>
       <input
         type="range"
         min={min}
@@ -210,9 +212,9 @@ export function ColorPanel({a, b, uid, photo, onChange}: {a: string; b: string; 
 
       <div>
         <Slide label="Өнгө" value={stepOf(h)} min={0} max={359} big={24} says={colorName(now)} track={SPECTRUM} color={fromHsl(h, 100, 50)} onChange={(v) => slide([hueAt(v), s < 8 ? 80 : s, l < 12 || l > 92 ? 55 : l])} />
-        <Slide label="Хүч" value={s} min={0} max={100} big={10} says={`${Math.round(s)}%`} track={`#${fromHsl(h, 0, l)}, #${fromHsl(h, 50, l)}, #${fromHsl(h, 100, l)}`} color={now} onChange={(v) => slide([h, v, l])} />
+        <Slide label="Тод" value={s} min={0} max={100} big={10} says={`${Math.round(s)}%`} track={`#${fromHsl(h, 0, l)}, #${fromHsl(h, 50, l)}, #${fromHsl(h, 100, l)}`} color={now} onChange={(v) => slide([h, v, l])} />
         <Slide
-          label="Гэрэл"
+          label="Цайвар"
           value={l}
           min={6}
           max={96}
@@ -224,8 +226,8 @@ export function ColorPanel({a, b, uid, photo, onChange}: {a: string; b: string; 
         />
       </div>
 
-      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1" role="group" aria-label="Зохицох өнгө">
-        <span className={label}>Зохицох</span>
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1" role="group" aria-label="Тохирох өнгө">
+        <span className={label}>Тохирох</span>
         {goWith(single || at ? a : b).map((x) => (
           <button
             key={x}

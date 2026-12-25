@@ -4,6 +4,7 @@ import MathText from '../components/MathText';
 import {loadKatex} from '../components/katexLoad';
 import RollUp, {Rolling} from '../components/RollUp';
 import GamePicture from '../components/GamePicture';
+import TopThree from '../components/TopThree';
 import {useClasses} from '../lib/classes';
 import {
   bestHere,
@@ -338,7 +339,7 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
     <div className="mx-auto max-w-xl py-4 sm:py-6" data-game={game.id}>
       <div className="flex items-center gap-2">
         <Link href="/games" className="hit inline-flex items-center gap-1 text-sm text-neutral-400 hover:text-neutral-200">
-          <ArrowLeft size={16} /> Тоглоомууд
+          <ArrowLeft size={16} /> Тоглоом
         </Link>
         <button
           type="button"
@@ -445,7 +446,7 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
               )}
               {(personal || result?.record) && (
                 <p className="mx-auto mt-3 flex w-fit animate-[pop-in_.5s_var(--ease-out)_.35s_both] items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1 text-sm font-semibold text-amber-200" data-record>
-                  <Crown size={15} /> {personal ? 'Хувийн шинэ рекорд!' : '14 хоногийн шинэ рекорд!'}
+                  <Crown size={15} /> {personal ? 'Рекордоо эвдлээ!' : '14 хоногийн шинэ рекорд!'}
                 </p>
               )}
               {daily && student && !free && (
@@ -525,7 +526,7 @@ export default function GameShell({game, day, duel, children}: {game: GameInfo; 
               type="button"
               onClick={() => void start()}
               disabled={loading}
-              className="press mx-auto mt-4 flex max-w-full items-center justify-center gap-2 rounded-full bg-blue-500 px-7 py-3 text-base font-semibold text-black hover:bg-blue-400 disabled:opacity-50"
+              className="btn btn-main press flex w-fit mx-auto mt-4 max-w-full"
               autoFocus
             >
               {loading ? <Loader2 size={18} className="animate-spin motion-reduce:animate-none" /> : phase === 'done' && !practised ? <RotateCcw size={18} /> : <PlayIcon size={18} />}{' '}
@@ -673,8 +674,8 @@ function Review({items, onAgain}: {items: Miss[]; onAgain?: () => void}) {
 type View = 'class' | 'all' | 'classes';
 
 /**
- * The best in the game: the student's class, everyone, or the classes by their ten best; the student's own place under
- * the list when not near the top. Everyone's scores are read only once they are asked for. The teacher can take one off.
+ * The best in the game: the student's class, everyone, or the classes by their ten best; the first three with their
+ * pictures, the student's own place under the list when not near the top. Everyone's scores are read only once they are asked for. The teacher can take one off.
  */
 function Board({game, day, me, myClass, title, remove}: {game: GameId; day?: number; me?: string; myClass?: string; title: string; remove?: (e: Score) => Promise<unknown>}) {
   const classes = useClasses();
@@ -688,38 +689,40 @@ function Board({game, day, me, myClass, title, remove}: {game: GameId; day?: num
   // What a medal takes just now: more than the third of everyone has.
   const top = useGameBoard(game, !!me && !daily, {top: 3});
   const third = top && top.length === 3 && !top.some((e) => e.uid === me) ? top[2].s : 0;
-  const note = daily ? 'Маргааш шинэ сорил гарна' : `${third ? `Медальт байранд ${third + 1} оноо хэрэгтэй.` : 'Эхний гурав медаль авна.'} ${untilMedals()} үлдлээ`;
+  const note = daily ? 'Маргааш шинэ сорил гарна' : `${third ? `Медаль авахад ${third + 1} оноо хэрэгтэй.` : 'Эхний гурав медаль авна.'} ${untilMedals()} үлдлээ`;
   const list = board ?? [];
   const shown = list.slice(0, 10);
   const mine = list.findIndex((e) => e.uid === me);
   const className = (id?: string) => classes?.find((c) => c.id === id)?.name ?? '';
   const tabs: [View, string][] = [...(myClass ? ([['class', 'Миний анги']] as [View, string][]) : []), ['all', 'Бүгд'], ['classes', 'Ангиуд']];
+  const drop = (e: Score, className: string) =>
+    remove && (
+      <button
+        type="button"
+        disabled={busy === e.uid}
+        onClick={() => {
+          if (!confirm(`${e.name}-ийн оноог жагсаалтаас устгах уу?`)) return;
+          setBusy(e.uid);
+          remove(e)
+            .catch((err) => alert((err as Error).message))
+            .finally(() => setBusy(null));
+        }}
+        aria-label={`${e.name}-ийн оноог устгах`}
+        className={`hit rounded-lg p-1.5 text-neutral-500 hover:bg-neutral-800 hover:text-red-400 ${className}`}
+      >
+        <Trash2 size={15} />
+      </button>
+    );
   const row = (e: Score, i: number) => (
     <li key={e.uid} className={`flex items-center gap-3 px-4 py-2.5 ${e.uid === me ? 'bg-blue-500/10' : ''}`}>
       <span className={`w-6 text-center font-bold tabular-nums ${i === 0 ? 'text-amber-300' : i < 3 ? 'text-neutral-200' : 'text-neutral-500'}`}>{i + 1}</span>
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         {e.name}
-        {e.uid === me && <span className="ml-1.5 rounded-full bg-blue-500/20 px-1.5 py-px text-[10px] font-semibold text-blue-200">Та</span>}
+        {e.uid === me && <span className="ml-1.5 rounded-full bg-blue-500/20 px-1.5 py-px text-[10px] font-semibold text-blue-200">Чи</span>}
         {view === 'all' && e.cls && <span className="ml-1.5 text-xs text-neutral-500">{className(e.cls)}</span>}
       </span>
       <span className="font-semibold tabular-nums">{e.s}</span>
-      {remove && (
-        <button
-          type="button"
-          disabled={busy === e.uid}
-          onClick={() => {
-            if (!confirm(`${e.name}-ийн оноог жагсаалтаас устгах уу?`)) return;
-            setBusy(e.uid);
-            remove(e)
-              .catch((err) => alert((err as Error).message))
-              .finally(() => setBusy(null));
-          }}
-          aria-label={`${e.name}-ийн оноог устгах`}
-          className="-mr-1 rounded-lg p-1.5 text-neutral-500 hover:bg-neutral-800 hover:text-red-400"
-        >
-          <Trash2 size={15} />
-        </button>
-      )}
+      {drop(e, '-mr-1')}
     </li>
   );
   const totals = view === 'classes' ? classTotals(board ?? []) : [];
@@ -730,7 +733,7 @@ function Board({game, day, me, myClass, title, remove}: {game: GameId; day?: num
       </h2>
       <div className="flex flex-wrap items-center justify-between gap-2 px-4 pt-1">
         <p className="text-xs text-neutral-500">{note}</p>
-        <div className={`grid rounded-full bg-neutral-800/70 p-0.5 text-xs font-medium ${tabs.length === 3 ? 'grid-cols-3' : 'grid-cols-2'}`} role="tablist" aria-label="Хэнийг харах">
+        <div className="seg seg-sm" role="tablist" aria-label="Хэнийг харах">
           {tabs.map(([v, label]) => (
             <button
               key={v}
@@ -738,7 +741,6 @@ function Board({game, day, me, myClass, title, remove}: {game: GameId; day?: num
               role="tab"
               aria-selected={view === v}
               onClick={() => setView(v)}
-              className={`min-h-11 rounded-full px-3 py-1 ${view === v ? 'bg-neutral-100 text-neutral-900' : 'text-neutral-400'}`}
             >
               {label}
             </button>
@@ -768,10 +770,15 @@ function Board({game, day, me, myClass, title, remove}: {game: GameId; day?: num
           <p className="px-4 py-4 text-sm text-neutral-400">Одоогоор тоглосон анги алга.</p>
         )
       ) : shown.length ? (
-        <ol className="mt-2 divide-y divide-neutral-800">
-          {shown.map(row)}
-          {mine >= 10 && row(list[mine], mine)}
-        </ol>
+        <>
+          <TopThree top={shown.map((e) => ({uid: e.uid, name: e.name, s: e.s, sub: view === 'all' && className(e.cls)}))} me={me} aside={remove && ((i) => drop(shown[i], ''))} />
+          {shown.length > 3 && (
+            <ol className="mt-1 divide-y divide-neutral-800 border-t border-neutral-800" start={4}>
+              {shown.slice(3).map((e, i) => row(e, i + 3))}
+              {mine >= 10 && row(list[mine], mine)}
+            </ol>
+          )}
+        </>
       ) : (
         <p className="px-4 py-4 text-sm text-neutral-400">{view === 'class' ? 'Ангиас чинь тоглосон хүн алга.' : 'Одоогоор хэн ч тоглоогүй.'}</p>
       )}

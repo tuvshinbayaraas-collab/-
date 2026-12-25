@@ -55,31 +55,30 @@ export default function Report({data, all, picked}: {data: AdminData; all: Admin
   const tasks = !!task || query.get('view') === 'tasks';
   const parents = !task && query.get('view') === 'parents';
   const screen = !task && query.get('view') === 'screen';
-  const tab = (on: boolean) => `flex min-h-11 items-center rounded-full px-4 text-sm font-medium ${on ? 'bg-blue-500 text-black' : 'bg-neutral-900 text-neutral-300 hover:bg-neutral-800'}`;
   return (
     <div className="space-y-5 print:space-y-3 print:text-black">
       <div className="flex flex-wrap items-center gap-2 print:hidden">
         <nav aria-label="Тайлан" className="flex flex-wrap gap-2">
-          <Link href="/admin/report" aria-current={tasks || parents || screen ? undefined : 'page'} className={tab(!tasks && !parents && !screen)}>
+          <Link href="/admin/report" aria-current={tasks || parents || screen ? undefined : 'page'} className="chip">
             Ерөнхий
           </Link>
-          <Link href="/admin/report?view=tasks" aria-current={tasks ? (task ? 'true' : 'page') : undefined} className={tab(tasks)}>
+          <Link href="/admin/report?view=tasks" aria-current={tasks ? (task ? 'true' : 'page') : undefined} className="chip">
             Даалгавар
           </Link>
-          <Link href="/admin/report?view=parents" aria-current={parents ? 'page' : undefined} className={tab(parents)}>
+          <Link href="/admin/report?view=parents" aria-current={parents ? 'page' : undefined} className="chip">
             Эцэг эхэд
           </Link>
-          <Link href="/admin/report?view=screen" aria-current={screen ? 'page' : undefined} className={tab(screen)}>
+          <Link href="/admin/report?view=screen" aria-current={screen ? 'page' : undefined} className="chip">
             Том дэлгэцэд
           </Link>
         </nav>
         <div className="ml-auto flex flex-wrap gap-2">
           {!parents && !screen && (
-            <button type="button" onClick={hide} className={`${tab(hidden)} gap-2`} data-nameless>
+            <button type="button" onClick={hide} className="btn btn-quiet press" data-nameless>
               {hidden ? <Eye size={16} /> : <EyeOff size={16} />} {hidden ? 'Нэр харуулах' : 'Нэр нуух'}
             </button>
           )}
-          <button type="button" onClick={() => print()} className="flex min-h-11 items-center gap-2 rounded-full bg-neutral-900 px-4 text-sm font-medium text-neutral-200 hover:bg-neutral-800">
+          <button type="button" onClick={() => print()} className="btn btn-quiet press">
             <Printer size={16} /> Хэвлэх / PDF
           </button>
         </div>

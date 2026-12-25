@@ -54,7 +54,7 @@ export default function WordReview({uid}: {uid: string}) {
         </div>
       </div>
       {reading ? (
-        <p className="rounded-xl bg-sky-500/10 px-3 py-2 text-sm text-sky-100" role="status" data-review-status="sent">
+        <p className="rounded-xl bg-blue-500/10 px-3 py-2 text-sm text-blue-100" role="status" data-review-status="sent">
           Claude уншиж байна. Хариу нэг өдрийн дотор ирнэ.
         </p>
       ) : (
@@ -63,7 +63,7 @@ export default function WordReview({uid}: {uid: string}) {
             type="button"
             onClick={ask}
             disabled={busy || wait > 0}
-            className="flex items-center gap-2 rounded-full bg-violet-500 px-4 py-2 text-sm font-semibold text-black hover:bg-violet-400 disabled:opacity-40"
+            className="btn btn-main press"
             data-review-ask
           >
             <Sparkles size={16} /> Үгсийн сангаа шалгуулах
@@ -144,7 +144,7 @@ function Result({uid, review}: {uid: string; review: Review}) {
             ))}
           </ul>
           {added === 'done' || added === 'there' ? (
-            <p className="flex items-center gap-1.5 text-sm text-emerald-300" data-review-added>
+            <p className="flex items-center gap-1.5 text-sm text-green-300" data-review-added>
               <Check size={16} /> {added === 'done' ? 'Тэмдэглэлд нэмлээ' : 'Аль хэдийн нэмсэн'}
             </p>
           ) : (
@@ -152,7 +152,7 @@ function Result({uid, review}: {uid: string; review: Review}) {
               type="button"
               onClick={add}
               disabled={added === 'busy'}
-              className="flex items-center gap-2 rounded-full bg-neutral-800 px-4 py-2 text-sm font-semibold hover:bg-neutral-700 disabled:opacity-40"
+              className="btn btn-quiet press"
               data-review-add
             >
               <BookPlus size={16} /> Тэмдэглэлд нэмэх ({review.next.length})

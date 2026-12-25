@@ -59,7 +59,7 @@ export default function MyResults() {
 
   return (
     <div data-results className="mx-auto max-w-3xl py-4 sm:py-6">
-      <PageHeader title="Миний дүнгүүд" />
+      <PageHeader title="Миний дүн" />
       <p className="type-sub flex items-center gap-1.5">
         <RefreshCw size={14} className="shrink-0" /> Энэ долоо хоногийн дүн. Шинэчлэгдэхэд {untilReset()} үлдлээ.
       </p>
