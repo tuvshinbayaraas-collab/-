@@ -1,4 +1,4 @@
-import {BookOpen, Check, ChevronRight, ClipboardList, Flame, Gamepad2, Image, Languages, NotebookPen, Share2, Snowflake, Star, Users, type LucideIcon} from 'lucide-react';
+import {BookOpen, Check, ChevronRight, ClipboardList, Flame, Gamepad2, Image, Languages, NotebookPen, Share2, Snowflake, Users, type LucideIcon} from 'lucide-react';
 import {lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode} from 'react';
 import Avatar from '../components/Avatar';
 import {dotted} from '../components/Ayan';
@@ -7,8 +7,10 @@ import {Treasure} from '../components/FrameOrnament';
 import GiftOpen from '../components/GiftOpen';
 import Loading from '../components/Loading';
 import {InactiveNote, LockedNote} from '../components/Notices';
+import IceTown, {ClassTown, TownView} from '../components/IceTown';
 import PalCard from '../components/Pal';
 import SledPicture from '../components/SledPicture';
+import Stars from '../components/Stars';
 import WearButton from '../components/WearButton';
 import WinterRoad, {type Mate, type RoadHandle} from '../components/WinterRoad';
 import {CARDS, CHAPTERS, DAYS, daysTo, endsAt, factsOf, feastAhead, feastNow, FEASTS, firstQuests, freshLong, GIFTS, hasSet, iceStage, isDone, levelOf, LEVELS, nextStep, openGifts, PART, phase, POINTS, reachedOf, season, setOf, starsOf, startsAt, STONES, towardNext, useAyan, useMates, type Ayan, type Fact, type Feast, type Gives, type LongQuest, type Phase, type Quest} from '../lib/ayan';
@@ -380,13 +382,6 @@ function Today({p, quests, a, now}: {p: Phase; quests: Quest[]; a: Ayan | null; 
   );
 }
 
-const Stars = ({n}: {n: number}) => (
-  <span className="flex" aria-label={`3 одноос ${n}`} role="img">
-    {[0, 1, 2].map((i) => (
-      <Star key={i} size={20} className={i < n ? '' : 'text-neutral-600'} style={i < n ? {color: '#f59e0b', fill: '#f59e0b'} : undefined} />
-    ))}
-  </span>
-);
 /** The season's long ones, three stars each. */
 function Long({p, quests}: {p: Phase; quests: LongQuest[]}) {
   return (
@@ -568,9 +563,10 @@ function Season({uid, me, live, a, p, now}: {uid: string; me: Profile; live: boo
           {(p === 'soon' || p === 'on') && sled && <Sledding q={sled} me={me} />}
           {p !== 'soon' && p !== 'on' && a.level > 0 && facts.length > 0 && <Recap facts={facts} onPicture={show} />}
           {p !== 'soon' && pal}
+          {p && me.class && <IceTown uid={uid} cls={me.class} me={me} p={p} a={a} />}
           {(p === 'soon' || p === 'on') && (
             <div className="order-1">
-              <Long p={p} quests={a.long.filter((q) => q.id !== 'pal' && q !== sled)} />
+              <Long p={p} quests={a.long.filter((q) => q.id !== 'pal' && q.id !== 'town' && q !== sled)} />
             </div>
           )}
         </div>
@@ -649,9 +645,10 @@ function Theirs({profile}: {profile: Profile | null}) {
         </div>
         <div className="space-y-6 lg:col-start-1 lg:row-span-2 lg:row-start-1">
           <Students now={now} all={all} />
+          {settings?.classGoal && <Towns p={p} level={level} />}
           <Today p="soon" quests={firstQuests(games)} a={null} now={now} />
           {sled && <Sledding q={sled} me={profile} />}
-          <Long p="soon" quests={long.filter((q) => q !== sled)} />
+          <Long p="soon" quests={long.filter((q) => q.id !== 'town' && q !== sled)} />
         </div>
         <div className="lg:col-start-2">
           <Cards open={CARDS} p={p ?? 'soon'} now={now} />
@@ -659,6 +656,26 @@ function Theirs({profile}: {profile: Profile | null}) {
       </div>
       {opening && <GiftOpen levels={opening} me={me} live={false} onClose={() => (setOpened((v) => opening.reduce((b, i) => b | (1 << i), v)), setOpening(null))} />}
     </>
+  );
+}
+/** Every class's ice town (the picked class's, large); before the season, how one grows with the try-out's level. */
+function Towns({p, level}: {p: Phase; level: number}) {
+  const classes = useClasses();
+  const picked = usePickedClass();
+  const one = classes?.find((c) => c.id === picked) ?? (classes?.length === 1 ? classes[0] : undefined);
+  if ((p !== 'on' && p !== 'over') || !classes?.length) return <TownView p={level ? 'on' : 'soon'} count={Math.round((100 * level) / LEVELS)} size={25} today={[]} mine={false} />;
+  if (one) return <ClassTown key={one.id} cls={one.id} name={one.name} p={p} />;
+  return (
+    <section>
+      <h2 className="type-section">Ангиудын мөсөн хотхон</h2>
+      <ul className="mt-2 grid grid-cols-[repeat(auto-fill,minmax(min(100%,11rem),1fr))] gap-3">
+        {classes.map((c) => (
+          <li key={c.id}>
+            <ClassTown cls={c.id} name={c.name} p={p} onPick={() => pickClass(c.id)} />
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 interface Going extends Mate {

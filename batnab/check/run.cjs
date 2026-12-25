@@ -449,6 +449,8 @@ async function rules(o) {
   check('rules: season: a student keeps their own points, only more of them, up to 1000', got.join() === '200,200,401,401,401,401,401,401', got.join());
   const gifts = [await points(5, 'w26g'), await points(7, 'w26g'), await points(3, 'w26g'), await points(2 ** 29 - 1, 'w26g'), await points(2 ** 29, 'w26g'), await points(1.5, 'w26g'), await points(1, 'w26x'), await points(1, 'w26g', o.C.localId)];
   check('rules: season: the gifts opened: their own, only more of them, 29 at most', gifts.join() === '200,200,401,200,401,401,401,401', gifts.join());
+  const towns = [await points(1, 'w26c'), await points(3, 'w26c'), await points(2, 'w26c'), await points(4, 'w26c'), await points(1.5, 'w26c'), await points(1, 'w26c', o.C.localId)];
+  check("rules: season: the ice town's stars: their own, only more of them, three at most", towns.join() === '200,200,401,401,401,401', towns.join());
   // Where one is, for the class's road: by the points the database has, one's own, in one's own class; read by the class.
   const road = (v, who = o.A.localId, cls = 'CA', of = 'w26') => put(`ayanRoad/${of}/${cls}/${who}`, v);
   const placed = [await road(307), await road(308), await road(3), await road(300), await road(325), await road(2105), await road(305.5), await road('305'), await road(305, o.C.localId), await road(305, o.A.localId, 'CB'), await road(305, o.A.localId, 'CA', 'x26')];
@@ -5380,6 +5382,7 @@ async function ayanFlow(b, o) {
     errs.push(...p.errs);
     await p.context().close();
   };
+  const POINTS_STAR = 10;
   const place = (v) => until(() => owner('GET', `ayanRoad/w26/CA/${A}`), (x) => x === v, 12000);
   const kept = (n, of = 'w26') => until(() => owner('GET', `stats/${A}/ayan/${of}`), (v) => v === n, 12000);
   try {
@@ -5391,7 +5394,9 @@ async function ayanFlow(b, o) {
     await owner('PUT', `gameTries/${A}`, {[nth(-30)]: {s: 5}, [nth(-1)]: {s: 12}});
     await owner('PATCH', `users/${A}`, {frame: 'aqua'});
     // On the class's road: one on level 5 today, one not seen for eight days, one no longer in the class.
-    await owner('PUT', 'classRoster/CA', {[A]: 'Нэг Сурагч', chkm1: 'Зам Найз', chkm2: 'Хол Найз'});
+    // (Twenty in the class, so that the stars of its ice town don't come into the other sums.)
+    const crew = ['chkm1', 'chkm2', ...Array.from({length: 17}, (_, i) => `chkt${i + 1}`)];
+    await owner('PUT', 'classRoster/CA', {[A]: 'Нэг Сурагч', chkm1: 'Зам Найз', chkm2: 'Хол Найз', ...Object.fromEntries(crew.slice(2).map((u, i) => [u, `Хот ${i + 1}`]))});
     await owner('PUT', 'ayanRoad', {w26: {CA: {chkm1: 905, chkm2: 102, chkm3: 904}}});
     await owner('PUT', 'pub/chkm1', {photo: 'avatar:owl'});
     // Yesterday was missed, the week's day off: the streak stands, and goes on with today's practice.
@@ -5680,6 +5685,31 @@ async function ayanFlow(b, o) {
     check('flow: ayan: done after the friend: the third day together, a star for it', /Зам Найз бас хийсэн\. Хамтын 3 дахь өдөр боллоо\./.test(third) && more2 === had + 30, `${third}; ${had} → ${more2}`);
     await closed(p);
     await owner('PUT', 'ayanPal', null);
+    // The class's ice town: a piece for each day a classmate practised, building after building; its stars are for those with a piece in it.
+    {
+      const ice = (n, who) => Object.fromEntries(who.map((u, i) => [`classDays/CA/${nth(n)}/${u}`, Date.now() - i]));
+      await owner('DELETE', 'classDays/CA');
+      await owner('PATCH', '', {...ice(-2, crew), ...ice(-1, crew.slice(0, 1)), [`stats/${A}`]: {streak: 0, best: 9, last: day(-3), days: days(-3), ayan: {}}});
+      p = await login(b, 'chk1', phone, 'dark', from(-9));
+      await p.goto(`${B}/ayan`);
+      const site = p.locator('[data-town]');
+      const up = await until(() => site.getAttribute('data-town', {timeout: 2000}).catch(() => ''), (v) => v === '4', 15000);
+      const plan = await textOf(site);
+      await until(() => owner('GET', `stats/${A}/ayan/w26`), (v) => v >= 10, 12000);
+      await sleep(900);
+      const [base, none] = [await owner('GET', `stats/${A}/ayan/w26`), await owner('GET', `stats/${A}/ayan/w26c`)];
+      check("flow: ayan: the class's ice town: twenty pieces from a class of twenty put up four buildings; none of its stars yet for one with no piece in it", up === '4' && (await site.getAttribute('data-town-ice')) === '20' && /Одоо гацуур барьж байна Дасгалаа хийвэл чи нэг мөс нэмнэ\. Дуустал 10 мөс дутуу\./.test(plan) && none === null, `${up}; ${plan}; ${none}`);
+      await owner('PATCH', '', ice(0, [A]));
+      const laid = await until(() => textOf(site), (v) => /мөсөө нэмсэн/.test(v), 12000);
+      const [one, more1] = [await kept(1, 'w26c'), await kept(base + POINTS_STAR)];
+      check('flow: ayan: the ice town: the practice adds a piece, who did today stand before it, and the first star is theirs', /Дуустал 9 мөс дутуу/.test(laid) && /Өнөөдөр мөс нэмсэн: Нэгээ/.test(laid) && one === 1 && more1 === base + POINTS_STAR, `${laid}; ${one}; ${base} → ${more1}`);
+      await owner('PATCH', '', Object.assign({}, ...[-6, -5, -4].map((n) => ice(n, [A, ...crew]))));
+      const whole = await until(() => textOf(site), (v) => /дууслаа/.test(v), 12000);
+      const [three, more3] = [await kept(3, 'w26c'), await kept(base + 3 * POINTS_STAR)];
+      check('flow: ayan: the ice town: all nine up, the other two stars', /Хотхон баригдаж дууслаа Анги нийт 81 мөс нэмсэн\./.test(whole) && (await site.getAttribute('data-town')) === '9' && three === 3 && more3 === base + 3 * POINTS_STAR, `${whole}; ${three}; ${base} → ${more3}`);
+      await closed(p);
+      await owner('DELETE', 'classDays/CA');
+    }
     // At the top the points go into the crown: one treasure opened, the second waiting. The crown worn gets it at once.
     const every = 2 ** 24 - 1;
     await owner('PUT', `stats/${A}/ayan`, {w26: 420, w26g: every | (1 << 24)});
@@ -5756,6 +5786,11 @@ async function ayanFlow(b, o) {
     };
     const feasts = [await seenAs('Мөсний баяр'), await seenAs('Шинэ жил'), await seenAs('Энгийн өдөр')].join('; ');
     check('flow: ayan: the teacher sees the road as on the feasts\' days', feasts === 'ice,on; year,none; none,soon', feasts);
+    // Every class's ice town, small; the one pressed, large.
+    const towns = await t.locator('[data-class-town]').count();
+    await t.locator('[data-class-town]').first().click();
+    const single = await until(() => t.locator('[data-town]').count(), (v) => v === 1, 8000);
+    check("flow: ayan: the teacher sees every class's ice town, and one of them large", towns === Object.keys(await owner('GET', 'classes')).length && single === 1 && !(await t.locator('[data-class-town]').count()), `${towns}; ${single}`);
     await closed(t);
     check('flow: ayan: no errors on the page', !errs.length, errs.join(' | '));
   } finally {

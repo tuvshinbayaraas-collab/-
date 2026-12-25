@@ -31,9 +31,9 @@ const lamp = (x: number, y: number, r: number, i: number, foot: number) =>
 const block = (x: number, y: number, w: number) =>
   `<path d="M${n(x - w / 2)} ${y}h${n(w)}l5 11h${n(-w - 10)}Z" fill="#8edcf1"/><path d="M${n(x + w * 0.16)} ${y}h${n(w * 0.34)}l5 11h${n(-w * 0.34 - 3)}Z" fill="#4fb3d9"/><path d="M${n(x - w / 2)} ${y}h${n(w)}l1.5 3.4h${n(-w - 3)}Z" fill="#effdff"/>`;
 
-/** One of the road's animals, carved. (`down`: how much lower it is put to stand on its block.) */
-const carved = (id: keyof typeof ANIMALS, x: number, y: number, s: number, i: number, down = 0) =>
-  `${lamp(x, y - s * 0.42, s * 0.86, i, y)}${block(x, y, s * 0.92)}<g transform="translate(${n(x + s / 2)} ${n(y - s * 0.93 + down)}) scale(${n((-s / 32) * 100) / 100} ${n((s / 32) * 100) / 100})">${ANIMALS[id].replace(/#[0-9a-f]{6}/gi, iceOf)}</g>`;
+/** One of the road's animals, carved. (`i`: its lamp, -1 for none; `down`: how much lower it is put to stand on its block.) */
+export const carved = (id: keyof typeof ANIMALS, x: number, y: number, s: number, i: number, down = 0) =>
+  `${i < 0 ? '' : lamp(x, y - s * 0.42, s * 0.86, i, y)}${block(x, y, s * 0.92)}<g transform="translate(${n(x + s / 2)} ${n(y - s * 0.93 + down)}) scale(${n((-s / 32) * 100) / 100} ${n((s / 32) * 100) / 100})">${ANIMALS[id].replace(/#[0-9a-f]{6}/gi, iceOf)}</g>`;
 
 /** What is cut as a sign: its box's width (the height is 44) and the middle line of its strokes. */
 const SIGNS = {

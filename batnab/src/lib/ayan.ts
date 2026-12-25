@@ -6,12 +6,14 @@
 //                                student's own page (components/WorkSync), so nothing is lost whatever is taken down since.
 //   stats/{uid}/ayan/{season}g = the gifts opened, a bit for each level. A look is theirs once its gift is opened; when the
 //                                season is over, those of every level reached.
+//   stats/{uid}/ayan/{season}c = the stars of their class's ice town that are theirs, 0–3 (components/IceTown keeps it: the
+//                                class's days are read on the season's page alone).
 //   ayanRoad/{season}/{class}/{uid} = where they are, for their class's road: the season's day they were last on the site
 //                                (0: the first) × 100 + their level. Their own page keeps it (components/WorkSync), and takes
 //                                it off while they hide their profile or stay off the boards; the class reads it.
 //   ayanPal/{season}/{class}/{uid} = {to, at}: the classmate a student picked for «Найзтайгаа» (the days both practised), and
 //                                when. Theirs to set, change and take back; read by the two of them alone.
-// Points: the day's practice (twice as many on the feasts' days), two small quests a day, homework, and seven long quests for the
+// Points: the day's practice (twice as many on the feasts' days), two small quests a day, homework, and eight long quests for the
 // whole season with three stars each, which can be done any day, so one who begins late still has time. All of it is worked
 // out from the days themselves: a quest done on a day counts for good, whether they looked here that day or not.
 import {onValue, ref, runTransaction, serverTimestamp, set} from 'firebase/database';
@@ -231,12 +233,13 @@ const sum = (x: Record<number, number>) => Object.values(x).reduce((a, b) => a +
 /** «Найзтайгаа»: its three stars, in days practised by both. */
 export const PAL = [3, 7, 12] as const;
 /** `hills`: those of «Чарга» done (pages/Sled); `together`: the days so far with a friend (undefined: not offered). */
-const longQuests = (d: Days, learned: number, games: boolean, hills: number, together?: number): LongQuest[] => [
+const longQuests = (d: Days, learned: number, games: boolean, hills: number, town: number, together?: number): LongQuest[] => [
   {id: 'days', title: 'Өдрийн дасгал хийсэн өдөр', now: d.practised.size, steps: [5, 10, 15], href: '/daily'},
   {id: 'topic', title: 'Сэдвээс бодсон бодлого', now: sum(d.solved), steps: [20, 50, 100], href: '/topics'},
   {id: 'fixed', title: 'Алдааны дэвтрээс сурсан бодлого', now: learned, steps: [1, 3, 6], href: '/mistakes'},
   {id: 'words', title: 'Давтсан англи үг', now: sum(d.words), steps: [100, 250, 500], href: '/english'},
   ...(games ? [{id: 'game', title: 'Өнөөдрийн сорилд тоглосон өдөр', now: d.played.size, steps: [3, 7, 12], href: '/games/daily'} as const, {id: 'sled', title: '«Чарга»-д давсан уул', now: hills, steps: [3, 10, HILLS], href: '/games/sled'} as const] : []),
+  {id: 'town', title: 'Ангийн мөсөн хотхоны од', now: town, steps: [1, 2, 3], href: '/ayan#town'},
   ...(together === undefined ? [] : [{id: 'pal', title: 'Найзтайгаа дасгал хийсэн өдөр', now: together, steps: PAL, href: '/ayan#pal'} as const]),
 ];
 
@@ -248,7 +251,7 @@ const cardsOf = (practised: Iterable<number>) => Math.min(CARDS, [...practised].
 const NOTHING: Days = {practised: new Set(), solved: {}, topics: {}, words: {}, played: new Set()};
 /** The first day's and the long ones, nothing done yet: to show before it begins, and to the teacher. */
 export const firstQuests = (games: boolean) => questsOn(0, NOTHING, games);
-export const freshLong = (games: boolean, pal: boolean) => longQuests(NOTHING, 0, games, 0, pal ? 0 : undefined);
+export const freshLong = (games: boolean, pal: boolean) => longQuests(NOTHING, 0, games, 0, 0, pal ? 0 : undefined);
 
 const FIRST = dayNo(startsAt);
 /** The season's day a moment is on (0: the first), or -1. */
@@ -415,7 +418,7 @@ function count(stats: Stats, x: {tasks: Task[] | null; byDay: ReturnType<typeof 
   };
   const today = todayIndex(now);
   const together = [...(x.pal?.did ?? [])].filter((i) => d.practised.has(i)).length;
-  const long = longQuests(d, x.learned ?? 0, x.games, hillsDone(stats.sled), x.pal ? together : undefined);
+  const long = longQuests(d, x.learned ?? 0, x.games, hillsDone(stats.sled), stats.ayan[`${season.id}c`] ?? 0, x.pal ? together : undefined);
   const tasks = (x.tasks ?? []).filter(isOurs);
   let points = 0;
   if (now >= startsAt) {
@@ -487,6 +490,8 @@ export function useMates(uid: string | undefined, cls: string | undefined): Reco
 }
 
 export const keepPoints = (uid: string, points: number) => set(ref(db, `stats/${uid}/ayan/${season.id}`), points);
+/** The stars of the class's ice town. */
+export const keepTown = (uid: string, stars: number) => set(ref(db, `stats/${uid}/ayan/${season.id}c`), stars);
 /** Notes the gifts opened: added to those there, so two phones at once lose nothing. */
 export const openGifts = (uid: string, gifts: number[]) =>
   runTransaction(ref(db, `stats/${uid}/ayan/${season.id}g`), (v: unknown) => gifts.reduce((bits, i) => bits | (1 << i), Number(v) || 0));
