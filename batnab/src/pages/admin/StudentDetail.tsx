@@ -1,6 +1,7 @@
 import {ArrowLeft, Ban, Check, ImageOff, KeyRound, Pencil, Printer, RotateCcw, Trash2, X} from 'lucide-react';
 import {useState} from 'react';
 import Avatar from '../../components/Avatar';
+import ReadyButton from '../../components/ReadyButton';
 import {formatDuration} from '../../lib/attempt';
 import {deleteResult, deleteStudent, removePhoto, renameStudent, setBlocked} from '../../lib/accounts';
 import {moveToClass, useClasses} from '../../lib/classes';
@@ -78,12 +79,12 @@ export default function StudentDetail({uid, data}: {uid: string; data: AdminData
                 e.preventDefault();
                 act(() => renameStudent(uid, name)).then(() => setEditing(false));
               }}
-              className="flex gap-2"
+              className="flex flex-wrap gap-2"
             >
-              <input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={60} className="min-w-0 flex-1 rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-1.5 outline-none focus:border-blue-500" />
-              <button disabled={busy || !name.trim()} aria-label="Хадгалах" className="btn btn-main press">
+              <input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={60} aria-label="Овог нэр" className="min-w-0 flex-1 rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-1.5 outline-none focus:border-blue-500" />
+              <ReadyButton submit busy={busy} missing={!name.trim() && 'Нэрийг бичээрэй.'} label="Хадгалах" className="btn btn-main press">
                 <Check size={16} />
-              </button>
+              </ReadyButton>
               <button type="button" onClick={() => setEditing(false)} aria-label="Болих" className="btn btn-quiet press">
                 <X size={16} />
               </button>

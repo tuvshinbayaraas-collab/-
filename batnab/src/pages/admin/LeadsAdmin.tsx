@@ -77,8 +77,8 @@ function Powers() {
     <>
       {row('leadRemind', <Bell size={14} className="text-teal-300" />, 'Даалгаврын сануулга', 'Даалгавраа хэн хийснийг харж, 3 цагт нэг удаа сануулна.')}
       {row('leadNotes', <Megaphone size={14} className="text-teal-300" />, 'Ангийн зарлал', 'Ангийн нүүр хуудсанд 3 хүртэл зарлал тавина, 7 хоног харагдана.')}
-      {row('leadReports', <Bug size={14} className="text-teal-300" />, 'Бодлогын алдаа мэдээлэх', 'Тест, сэдвийн бодлогын алдааг танд мэдээлнэ.')}
-      {row('leadHelp', <HandHelping size={14} className="text-teal-300" />, 'Ангийнхандаа туслах', 'Ангийнхны зөвшөөрсөн асуултад тайлбар бичнэ.')}
+      {row('leadReports', <Bug size={14} className="text-teal-300" />, 'Бодлогын алдаа', 'Тест, сэдвийн бодлогын алдааг танд мэдээлнэ.')}
+      {row('leadHelp', <HandHelping size={14} className="text-teal-300" />, 'Ангидаа туслах', 'Ангийнхны зөвшөөрсөн асуултад тайлбар бичнэ.')}
     </>
   );
 }

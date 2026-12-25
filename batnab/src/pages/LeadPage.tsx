@@ -1,9 +1,11 @@
-import {BadgeCheck, Bell, BellRing, Bug, Check, ChevronDown, ChevronRight, HandHelping, LayoutDashboard, Megaphone, Send, Trash2, X} from 'lucide-react';
+import {Bell, BellRing, Bug, Check, ChevronDown, ChevronRight, HandHelping, LayoutDashboard, Lock, Megaphone, Send, Trash2, X, type LucideIcon} from 'lucide-react';
 import {useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
 import AskedProblem, {problemHref} from '../components/AskedProblem';
 import Loading from '../components/Loading';
-import {LockedNote} from '../components/Notices';
-import {ReasonPicker, reportText} from '../components/ReportMistake';
+import {CenterNote, LockedNote} from '../components/Notices';
+import PageHeader from '../components/PageHeader';
+import ReadyButton from '../components/ReadyButton';
+import {missingReason, ReasonPicker, reportText} from '../components/ReportMistake';
 import {assignmentFor, assignmentTitle} from '../lib/tasks';
 import {useAssignments, type Assignment} from '../lib/classroom';
 import {useClasses} from '../lib/classes';
@@ -40,6 +42,7 @@ import {TESTS} from '../tests';
 const DAY = 86_400_000;
 const field = 'w-full rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm outline-none focus:border-blue-400';
 const primary = 'btn btn-main press';
+const iconBtn = 'hit shrink-0 rounded-lg p-1.5 text-neutral-500 hover:bg-neutral-800 hover:text-red-400';
 const quiet = 'btn btn-sm btn-text press';
 const sorry = (e: unknown) =>
   /permission/i.test((e as Error).message) ? 'Болсонгүй. Багш энэ эрхийг хаасан байна.' : (e as Error).message;
@@ -84,7 +87,12 @@ export default function LeadPage() {
   }, [asked, cls]);
   if (!session.ready) return <Loading />;
   if (!session.user) return <LockedNote />;
-  if (!p || !cls) return <p className="py-24 text-center text-neutral-400">Энэ хэсэг ангийн даргынх.</p>;
+  if (!p || !cls)
+    return (
+      <CenterNote icon={<Lock size={36} />} title="Ангийн даргын хэсэг" href="/" go="Нүүр хуудас">
+        Багш ангийн даргаар сонгосон сурагчид нээгдэнэ.
+      </CenterNote>
+    );
   if (!settings) return <Loading />;
   const uid = session.user.uid;
   const name = p.name;
@@ -94,12 +102,7 @@ export default function LeadPage() {
   const toHelp = waitingHelp(queue, uid, serverNow()).length;
   return (
     <div className="mx-auto max-w-5xl py-4">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h1 className="flex items-center gap-2 text-xl font-bold sm:text-2xl">
-          <BadgeCheck size={24} className="shrink-0 text-teal-300" /> Ангийн даргын самбар
-        </h1>
-        {info?.name && <span className="rounded-full bg-blue-500/15 px-3 py-1 text-sm font-medium text-blue-200">{info.name} анги</span>}
-      </div>
+      <PageHeader title="Ангийн даргын самбар" side={info?.name && <span className="type-sub">{info.name}</span>} />
       <nav ref={nav} className="relative -mx-gut mt-3 flex overflow-x-auto border-b border-neutral-800 px-gut [scrollbar-width:none] sm:mx-0 sm:gap-1 sm:px-0">
         {tabs.map((t) => {
           const active = tab === t.id;
@@ -122,7 +125,7 @@ export default function LeadPage() {
       </nav>
       <div className="mt-5">
         {tabs.length === 1 ? (
-          <p className="rounded-2xl bg-neutral-900 p-6 text-center text-neutral-400">Багш ангийн даргын эрхийг түр хаасан байна.</p>
+          <Empty>Багш ангийн даргын эрхийг түр хаасан байна.</Empty>
         ) : tab === 'tasks' ? (
           <Tasks cls={cls} uid={uid} name={name} size={info?.n} />
         ) : tab === 'notes' ? (
@@ -139,23 +142,18 @@ export default function LeadPage() {
   );
 }
 
-/** What a part of the dashboard is for, above it. */
-function Section({icon, title, sub, children}: {icon: ReactNode; title: string; sub: string; children: ReactNode}) {
+/** A part of the dashboard: its name, and in a line what it does. */
+function Section({title, sub, children}: {title: string; sub: string; children: ReactNode}) {
   return (
-    <section className="space-y-3">
-      <div className="flex items-start gap-3 rounded-2xl border border-blue-500/20 bg-blue-500/5 p-4">
-        <span className="mt-0.5 shrink-0 text-blue-300">{icon}</span>
-        <div className="min-w-0">
-          <h2 className="font-semibold">{title}</h2>
-          <p className="mt-0.5 text-sm text-neutral-400">{sub}</p>
-        </div>
-      </div>
-      {children}
+    <section>
+      <h2 className="type-section">{title}</h2>
+      <p className="type-sub mt-0.5">{sub}</p>
+      <div className="mt-3 space-y-3">{children}</div>
     </section>
   );
 }
 
-const Empty = ({children}: {children: ReactNode}) => <p className="rounded-2xl bg-neutral-900 px-4 py-6 text-center text-sm text-neutral-400">{children}</p>;
+const Empty = ({children}: {children: ReactNode}) => <p className="rounded-2xl bg-neutral-900 px-4 py-6 text-center text-balance text-neutral-300">{children}</p>;
 
 // ---- the overview
 
@@ -178,62 +176,35 @@ function Overview({cls, uid, size, on, toHelp}: {cls: string; uid: string; size?
   const waiting = (reports ?? []).filter((r) => !r.done).length;
   return (
     <div className="space-y-6">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {on.tasks && (
-          <Tile
-            href="/lead?tab=tasks"
-            icon={<Bell size={16} />}
-            label="Даалгавар"
-            value={tasks ? open.length : '…'}
-            unit="идэвхтэй"
-            sub="Хэн эхлээгүйг харж сануулна"
-          />
-        )}
-        {on.help && (
-          <Tile
-            href="/lead?tab=help"
-            icon={<HandHelping size={16} />}
-            label="Туслах"
-            value={toHelp}
-            unit="асуулт"
-            sub={toHelp ? 'тайлбар хүлээж байна' : 'Хүлээж буй асуулт алга'}
-            lit={toHelp > 0}
-          />
-        )}
-        {on.notes && (
-          <Tile
-            href="/lead?tab=notes"
-            icon={<Megaphone size={16} />}
-            label="Зарлал"
-            value={notes ? `${mine}/${NOTES_EACH}` : '…'}
-            unit="таных"
-            sub={notes ? (notes.length ? `Ангид ${notes.length} зарлал байна` : 'Одоогоор зарлал алга') : ''}
-          />
-        )}
-        {on.reports && (
-          <Tile
-            href="/lead?tab=reports"
-            icon={<Bug size={16} />}
-            label="Алдаа"
-            value={reports ? waiting : '…'}
-            unit="хүлээгдэж буй"
-            sub={reports ? `${reports.length - waiting} нь багш зассан` : ''}
-          />
-        )}
-      </div>
+      {/* What each part is for, the ones with something waiting first. */}
+      <ul className="divide-y divide-neutral-800 overflow-hidden rounded-2xl bg-neutral-900" data-lead-parts>
+        {[
+          on.help && {id: 'help', icon: HandHelping, title: 'Ангидаа туслах', text: toHelp ? `${toHelp} асуулт тайлбар хүлээж байна` : 'Ангийнхны асуултад тайлбар бичнэ', waiting: toHelp},
+          on.tasks && {id: 'tasks', icon: Bell, title: 'Даалгаврын сануулга', text: 'Хэн эхлээгүйг харж, сануулга явуулна', waiting: 0},
+          on.notes && {id: 'notes', icon: Megaphone, title: 'Ангийн зарлал', text: mine ? `${mine} зарлал чинь нүүр хуудсанд гарч байна` : 'Ангийнхны нүүр хуудсанд 7 хоног гарна', waiting: 0},
+          on.reports && {id: 'reports', icon: Bug, title: 'Бодлогын алдаа', text: waiting ? `${waiting} мэдээлэл хүлээгдэж байна` : 'Алдаатай бодлогыг багшид мэдэгдэнэ', waiting: 0},
+        ]
+          .filter((x) => !!x)
+          .sort((a, b) => b.waiting - a.waiting)
+          .map((x) => (
+            <Part key={x.id} href={`/lead?tab=${x.id}`} icon={x.icon} title={x.title} text={x.text} waiting={x.waiting} />
+          ))}
+      </ul>
 
       {on.tasks && (
         <section>
-          <div className="mb-2 flex items-center gap-2">
-            <h2 className="flex-1 font-semibold">Ойрын даалгавар</h2>
-            <Link href="/lead?tab=tasks" className="flex items-center gap-0.5 text-sm text-blue-300 hover:underline">
-              Бүгд <ChevronRight size={15} />
-            </Link>
+          <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3">
+            <h2 className="type-section">Ойрын даалгавар</h2>
+            {open.length > 3 && (
+              <Link href="/lead?tab=tasks" className="hit rounded text-sm font-medium text-blue-300 hover:underline">
+                Бүгд
+              </Link>
+            )}
           </div>
           {!tasks ? (
             <Loading small />
           ) : !open.length ? (
-            <Empty>Одоогоор даалгавар алга.</Empty>
+            <Empty>Багш даалгавар өгөхөд хэн эхэлснийг эндээс харна.</Empty>
           ) : (
             <ul className="space-y-2">
               {open.slice(0, 3).map((a) => (
@@ -243,83 +214,27 @@ function Overview({cls, uid, size, on, toHelp}: {cls: string; uid: string; size?
           )}
         </section>
       )}
-
-      <section className="rounded-2xl bg-neutral-900 p-4 sm:p-5">
-        <h2 className="font-semibold">Ангийн дарга юу хийдэг вэ?</h2>
-        <ul className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
-          {on.tasks && (
-            <Power
-              icon={<Bell size={16} />}
-              title="Даалгаврын сануулга"
-              text="Хэн эхэлж, дуусгасныг харж, сануулга явуулна (3 цагт нэг удаа)."
-            />
-          )}
-          {on.notes && (
-            <Power icon={<Megaphone size={16} />} title="Ангийн зарлал" text="Ангийнхны нүүр хуудсанд 7 хоног зарлал тавина. Нэг дор 3 хүртэл." />
-          )}
-          {on.help && (
-            <Power
-              icon={<HandHelping size={16} />}
-              title="Ангийнхандаа туслах"
-              text="Ангийнхны асуултад тайлбар бичнэ. Асуусан хүнд нь шууд очно."
-            />
-          )}
-          {on.reports && (
-            <Power
-              icon={<Bug size={16} />}
-              title="Бодлогын алдаа мэдээлэх"
-              text="Бодлогын алдааг «Алдаа» хэсгээс багшид мэдэгдэнэ."
-            />
-          )}
-        </ul>
-      </section>
     </div>
   );
 }
 
-function Tile({
-  href,
-  icon,
-  label,
-  value,
-  unit,
-  sub,
-  lit,
-}: {
-  href: string;
-  icon: ReactNode;
-  label: string;
-  value: ReactNode;
-  unit: string;
-  sub: string;
-  lit?: boolean;
-}) {
+/** One part, to go to: what it is for, and how much waits there. */
+function Part({href, icon: Icon, title, text, waiting}: {href: string; icon: LucideIcon; title: string; text: string; waiting: number}) {
   return (
-    <Link
-      href={href}
-      className={`group rounded-2xl p-4 transition-colors ${lit ? 'bg-blue-500/15 ring-1 ring-blue-400/50 hover:bg-blue-500/20' : 'bg-neutral-900 hover:bg-neutral-800/80'}`}
-    >
-      <p className="flex items-center gap-1.5 text-sm text-neutral-400">
-        <span className="text-blue-300">{icon}</span>
-        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{label}</span>
-        <ChevronRight size={15} className="shrink-0 text-neutral-600 group-hover:text-neutral-400" />
-      </p>
-      <p className="mt-1 text-2xl font-semibold tabular-nums">
-        {value} <span className="text-sm font-normal text-neutral-400">{unit}</span>
-      </p>
-      {sub && <p className="mt-0.5 text-xs text-neutral-500">{sub}</p>}
-    </Link>
-  );
-}
-
-function Power({icon, title, text}: {icon: ReactNode; title: string; text: string}) {
-  return (
-    <li className="flex items-start gap-2.5 rounded-xl bg-neutral-800/50 p-3">
-      <span className="mt-0.5 shrink-0 text-blue-300">{icon}</span>
-      <span className="min-w-0">
-        <span className="block font-medium">{title}</span>
-        <span className="mt-0.5 block text-neutral-400">{text}</span>
-      </span>
+    <li>
+      <Link href={href} className="flex min-h-16 flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 hover:bg-neutral-800">
+        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${waiting ? 'bg-blue-500/15 text-blue-300' : 'bg-neutral-800 text-neutral-300'}`}>
+          <Icon size={20} />
+        </span>
+        <span className="min-w-0 flex-1 basis-40">
+          <span className="block font-medium leading-snug [overflow-wrap:anywhere]">{title}</span>
+          <span className="type-sub block [overflow-wrap:anywhere]">{text}</span>
+        </span>
+        <span className="ml-auto flex shrink-0 items-center gap-2" aria-hidden>
+          {waiting > 0 && <span className="min-w-6 rounded-full bg-blue-400 px-1.5 text-center text-sm font-bold leading-6 text-black">{waiting}</span>}
+          <ChevronRight size={18} className="text-neutral-500" />
+        </span>
+      </Link>
     </li>
   );
 }
@@ -432,13 +347,9 @@ function Tasks({cls, uid, name, size}: {cls: string; uid: string; name: string; 
     />
   );
   return (
-    <Section
-      icon={<Bell size={20} />}
-      title="Даалгавар"
-      sub="Хэн эхэлж, дуусгасныг харж, сануулга явуулна (3 цагт нэг удаа)."
-    >
+    <Section title="Даалгаврын сануулга" sub="Нэг хүнд 3 цагт нэг удаа сануулна.">
       {!tasks.list.length ? (
-        <Empty>Одоогоор даалгавар алга.</Empty>
+        <Empty>Багш даалгавар өгөхөд хэн эхэлснийг эндээс харна.</Empty>
       ) : (
         <>
           {open.length > 0 && <ul className="space-y-2">{open.map(row)}</ul>}
@@ -515,8 +426,8 @@ function TaskRow(props: {
                       <button
                         type="button"
                         disabled={!!busy}
-                        onClick={() => run(u, () => nudge(cls, u, a.id, name), `${who}-д сануулга илгээлээ.`)}
-                        aria-label={`${who}-д сануулах`}
+                        onClick={() => run(u, () => nudge(cls, u, a.id, name), `${who}: сануулга илгээлээ.`)}
+                        aria-label={`Сануулах: ${who}`}
                         className="btn btn-sm btn-quiet press ml-auto shrink-0"
                       >
                         <BellRing size={13} /> {busy === u ? '…' : 'Сануулах'}
@@ -546,7 +457,9 @@ function TaskRow(props: {
               <Bell size={14} /> {busy === 'all' ? 'Илгээж байна…' : 'Дуусгаагүй бүгдэд сануулах'}
             </button>
           )}
-          {msg && <span className="text-xs text-neutral-400">{msg}</span>}
+          <span role="status" className="type-sub [overflow-wrap:anywhere]">
+            {msg}
+          </span>
         </div>
       )}
     </li>
@@ -575,11 +488,7 @@ function Notes({cls, uid, name}: {cls: string; uid: string; name: string}) {
     }
   };
   return (
-    <Section
-      icon={<Megaphone size={20} />}
-      title="Ангийн зарлал"
-      sub="Чиний нэрээр ангийнхны нүүр хуудсанд 7 хоног гарна."
-    >
+    <Section title="Ангийн зарлал" sub="Чиний нэрээр ангийнхны нүүр хуудсанд 7 хоног гарна.">
       {mine.length < NOTES_EACH ? (
         <form onSubmit={post} className="space-y-2 rounded-2xl bg-neutral-900 p-4">
           <textarea
@@ -587,14 +496,18 @@ function Notes({cls, uid, name}: {cls: string; uid: string; name: string}) {
             maxLength={300}
             rows={2}
             onChange={(e) => setText(e.target.value)}
-            placeholder="Жишээ нь: Маргааш 2-р цагт тест бий, бэлдээрэй!"
+            placeholder="Жишээ нь: Маргааш 2-р цагт тесттэй"
             aria-label="Зарлал"
             className={`${field} resize-y`}
           />
-          {error && <p className="text-sm text-red-400">{error}</p>}
-          <button disabled={busy || !text.trim()} className={primary}>
+          {error && (
+            <p role="alert" className="text-sm text-red-300">
+              {error}
+            </p>
+          )}
+          <ReadyButton submit busy={busy} missing={!text.trim() && 'Эхлээд зарлалаа бичээрэй.'} className={primary}>
             <Megaphone size={14} /> {busy ? 'Тавьж байна…' : 'Зарлал тавих'}
-          </button>
+          </ReadyButton>
         </form>
       ) : (
         <p className="rounded-2xl bg-neutral-900 px-4 py-3 text-sm text-neutral-400">
@@ -616,9 +529,9 @@ function Notes({cls, uid, name}: {cls: string; uid: string; name: string}) {
                   type="button"
                   onClick={() => confirm('Энэ зарлалаа устгах уу?') && deleteClassNote(cls, n.nid).catch((e) => alert(sorry(e)))}
                   aria-label="Зарлалаа устгах"
-                  className="shrink-0 rounded-lg p-1.5 text-neutral-500 hover:bg-neutral-800 hover:text-red-400"
+                  className={iconBtn}
                 >
-                  <Trash2 size={15} />
+                  <Trash2 size={16} />
                 </button>
               )}
             </li>
@@ -643,12 +556,8 @@ function Help({cls, uid, name}: {cls: string; uid: string; name: string}) {
   const done = list.filter((h) => h.ans);
   const row = (h: HelpItem) => <HelpRow key={h.qid} cls={cls} uid={uid} name={name} item={h} href={h.ctx ? problemHref(h.ctx, results) : null} />;
   return (
-    <Section
-      icon={<HandHelping size={20} />}
-      title="Ангийнхандаа туслах"
-      sub="Тайлбар чинь асуусан хүнд шууд очно."
-    >
-      {!open.length ? <Empty>Хүлээж буй асуулт алга.</Empty> : <ul className="space-y-2">{open.map(row)}</ul>}
+    <Section title="Ангидаа туслах" sub="Тайлбар чинь асуусан хүнд шууд очно.">
+      {!open.length ? <Empty>Ангийнхны чинь асуулт энд гарна.</Empty> : <ul className="space-y-2">{open.map(row)}</ul>}
       {done.length > 0 && (
         <div>
           <button
@@ -696,17 +605,18 @@ function HelpRow({cls, uid, name, item, href}: {cls: string; uid: string; name: 
         ) : (
           <span className="text-sm font-semibold text-neutral-100">{item.name || 'Ангийн сурагч'}</span>
         )}
-        <span>асуусан · {formatDate(item.at)}</span>
-        <span className="font-medium text-neutral-300">{item.label}</span>
+        <span>
+          {dayLabel(item.at)} {clock(item.at)}
+        </span>
+        <span className="w-full text-neutral-400">{item.label}</span>
       </p>
       {/* The problem itself (a test's: in the leader's own attempt of it, if any). */}
       {item.ctx?.q !== undefined && <AskedProblem ctx={item.ctx} href={href} />}
-      <p className="mt-3 text-xs font-semibold text-neutral-400">Асуулт</p>
-      <p className="mt-1 whitespace-pre-wrap text-sm text-neutral-100 break-words">{item.text}</p>
+      <p className="mt-2 whitespace-pre-wrap text-[0.9375rem] text-neutral-100 break-words">{item.text}</p>
       {answer && !editing ? (
         <div className="mt-3 rounded-xl bg-blue-500/10 p-3 text-sm">
           <p className="text-xs font-semibold text-blue-300">
-            {mine ? 'Миний тайлбар' : `Ангийн дарга ${answer.name}-ийн тайлбар`} · {formatDate(answer.at)} · {item.name || 'асуусан хүн'}-д очсон
+            {mine ? 'Чиний тайлбар' : `${answer.name} тайлбарласан`}, {dayLabel(answer.at)} {clock(answer.at)}
           </p>
           <p className="mt-1 whitespace-pre-wrap text-neutral-100 break-words">{answer.text}</p>
           {mine && (
@@ -739,9 +649,9 @@ function HelpRow({cls, uid, name, item, href}: {cls: string; uid: string; name: 
             className={`${field} resize-y`}
           />
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" disabled={busy || !text?.trim()} onClick={() => run(() => answerHelp(cls, item, name, text!))} className={primary}>
-              <Send size={14} /> {busy ? 'Илгээж байна…' : `${item.name || 'Асуусан хүн'}-д илгээх`}
-            </button>
+            <ReadyButton busy={busy} missing={!text?.trim() && 'Эхлээд тайлбараа бичээрэй.'} onClick={() => void run(() => answerHelp(cls, item, name, text!))} className={primary}>
+              <Send size={14} /> {busy ? 'Илгээж байна…' : 'Тайлбар илгээх'}
+            </ReadyButton>
             {editing && answer && (
               <button type="button" onClick={() => setText(null)} className="btn btn-sm btn-text press">
                 Болих
@@ -750,7 +660,11 @@ function HelpRow({cls, uid, name, item, href}: {cls: string; uid: string; name: 
           </div>
         </div>
       )}
-      {error && <p className="mt-2 text-sm text-red-400">{error}</p>}
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-red-300">
+          {error}
+        </p>
+      )}
     </li>
   );
 }
@@ -787,7 +701,7 @@ function Reports({uid, cls}: {uid: string; cls: string}) {
       setN(0);
       setReason('');
       setWords('');
-      setMsg('Багшид илгээлээ. Баярлалаа!');
+      setMsg('Багшид илгээлээ.');
     } catch (err) {
       setMsg(sorry(err));
     } finally {
@@ -795,11 +709,7 @@ function Reports({uid, cls}: {uid: string; cls: string}) {
     }
   };
   return (
-    <Section
-      icon={<Bug size={20} />}
-      title="Бодлогын алдаа мэдээлэх"
-      sub="Тест, сэдвээ сонгоод бодлогын дугаарыг дарна."
-    >
+    <Section title="Бодлогын алдаа" sub="Тест, сэдвээ сонгоод бодлогын дугаарыг дарна.">
       <form onSubmit={submit} className="space-y-3 rounded-2xl bg-neutral-900 p-4">
         <p className="text-sm font-semibold">1. Аль тест, сэдэв вэ?</p>
         <select value={source} onChange={(e) => (setSource(e.target.value), setN(0), setMsg(''))} aria-label="Аль тест, сэдэв" className={field}>
@@ -847,10 +757,17 @@ function Reports({uid, cls}: {uid: string; cls: string}) {
           </>
         )}
         <div className="flex flex-wrap items-center gap-2">
-          <button disabled={busy || !ctx || !text} className={primary}>
+          <ReadyButton
+            submit
+            busy={busy}
+            missing={!source ? 'Эхлээд тест, сэдвээ сонгоорой.' : !ctx ? 'Бодлогын дугаарыг дараарай.' : !text && missingReason(reason)}
+            className={primary}
+          >
             <Send size={14} /> {busy ? 'Илгээж байна…' : 'Багшид илгээх'}
-          </button>
-          {msg && <span className="text-xs text-neutral-400">{msg}</span>}
+          </ReadyButton>
+          <span role="status" className="type-sub [overflow-wrap:anywhere]">
+            {msg}
+          </span>
         </div>
       </form>
       {mine.length > 0 && (
@@ -873,9 +790,9 @@ function Reports({uid, cls}: {uid: string; cls: string}) {
                   type="button"
                   onClick={() => confirm('Энэ мэдээллээ буцааж авах уу?') && withdrawReport(r.rid).catch((e) => alert(sorry(e)))}
                   aria-label="Буцааж авах"
-                  className="shrink-0 rounded-lg p-1.5 text-neutral-500 hover:bg-neutral-800 hover:text-red-400"
+                  className={iconBtn}
                 >
-                  <X size={15} />
+                  <X size={16} />
                 </button>
               )}
             </li>

@@ -11,6 +11,7 @@ import {loadTest} from '../../tests';
 import type {Test} from '../../tests/types';
 import MathText from '../../components/MathText';
 import QuestionCard from '../../components/QuestionCard';
+import ReadyButton from '../../components/ReadyButton';
 import {Rich, TopicPicture} from '../../components/TopicParts';
 import type {AdminData} from './data';
 import Loading from '../../components/Loading';
@@ -220,9 +221,9 @@ function Group({qs, names, data}: {qs: Question[]; names: Map<string, string>; d
           className="w-full resize-y rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm outline-none focus:border-blue-500"
         />
         <div className="flex flex-wrap gap-2">
-          <button onClick={answer} disabled={busy || !text.trim() || !chosen.length} className="btn btn-sm btn-main press">
+          <ReadyButton onClick={answer} busy={busy} missing={!chosen.length ? 'Хариулах сурагчаа сонгоорой.' : !text.trim() && 'Эхлээд хариултаа бичээрэй.'} className="btn btn-sm btn-main press">
             <Send size={15} /> {busy ? 'Илгээж байна…' : `${chosen.length} сурагчид хариулах`}
-          </button>
+          </ReadyButton>
           <button onClick={drop} disabled={busy || !chosen.length} className="btn btn-sm btn-text press ml-auto hover:text-red-300">
             <Trash2 size={14} /> Сонгосон {chosen.length}-ийг устгах
           </button>
@@ -298,13 +299,9 @@ function Item({q, name, data}: {q: Question; name: string; data: AdminData}) {
             className="w-full resize-y rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm outline-none focus:border-blue-500"
           />
           <div className="flex flex-wrap gap-2">
-            <button
-              onClick={send}
-              disabled={busy || !text.trim()}
-              className="btn btn-sm btn-main press"
-            >
+            <ReadyButton onClick={send} busy={busy} missing={!text.trim() && 'Эхлээд хариултаа бичээрэй.'} className="btn btn-sm btn-main press">
               <Send size={15} /> {busy ? 'Илгээж байна…' : 'Хариулах'}
-            </button>
+            </ReadyButton>
             {q.reply && (
               <button onClick={() => setEditing(false)} className="btn btn-sm btn-quiet press">
                 Болих

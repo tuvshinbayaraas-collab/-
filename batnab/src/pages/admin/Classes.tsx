@@ -1,5 +1,6 @@
 import {Pencil, Plus, School, Trash2} from 'lucide-react';
 import {useState, type FormEvent} from 'react';
+import ReadyButton from '../../components/ReadyButton';
 import Sheet from '../../components/Sheet';
 import {createClass, deleteClass, pickClass, renameClass, useClasses, type ClassInfo} from '../../lib/classes';
 import type {AdminData} from './data';
@@ -104,9 +105,9 @@ function CreateClass({loose, first, onClose}: {loose: string[]; first: boolean; 
           <button type="button" onClick={onClose} className={secondary}>
             Болих
           </button>
-          <button disabled={busy || !name.trim()} className={primary}>
+          <ReadyButton submit busy={busy} missing={!name.trim() && 'Ангийн нэрийг бичээрэй.'} className={primary}>
             {busy ? 'Үүсгэж байна…' : 'Үүсгэх'}
-          </button>
+          </ReadyButton>
         </div>
       </form>
     </Sheet>
@@ -150,9 +151,9 @@ export function ClassHeader({info, members}: {info: ClassInfo; members: string[]
               <button type="button" onClick={() => setRenaming(false)} className={secondary}>
                 Болих
               </button>
-              <button disabled={!name.trim() || name.trim() === info.name} className={primary}>
+              <ReadyButton submit missing={!name.trim() ? 'Ангийн нэрийг бичээрэй.' : name.trim() === info.name && 'Нэр өөрчлөгдөөгүй байна.'} className={primary}>
                 Хадгалах
-              </button>
+              </ReadyButton>
             </div>
           </form>
         </Sheet>

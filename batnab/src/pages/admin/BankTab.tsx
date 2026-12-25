@@ -32,6 +32,7 @@ import {agentPage} from '../../lib/pageSplit';
 import {navigate, useLocation} from '../../lib/router';
 import {LETTER_LABELS, problemNos, type Letter} from '../../lib/topics';
 import Loading from '../../components/Loading';
+import ReadyButton from '../../components/ReadyButton';
 import {AgentSplitButton, AgentSplits, PAGE_FILES} from './AgentSplit';
 import AnswerPicker from './AnswerPicker';
 import {BankPath, BankProblemView, FolderButton} from './BankParts';
@@ -270,9 +271,9 @@ function Folders({at, folders, problems}: {at: string; folders: BankFolder[]; pr
             onKeyDown={(e) => e.key === 'Enter' && create()}
             className={field}
           />
-          <button type="button" onClick={create} disabled={!name.trim()} className="btn btn-main press">
+          <ReadyButton onClick={create} missing={!name.trim() && 'Хавтасны нэрийг бичээрэй.'} className="btn btn-main press">
             <Check size={15} /> Үүсгэх
-          </button>
+          </ReadyButton>
           <button type="button" onClick={() => setName(null)} className="btn btn-text press">
             Болих
           </button>

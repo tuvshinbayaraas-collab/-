@@ -5,6 +5,7 @@ import Loading from '../components/Loading';
 import {WordMedalArt} from '../components/MedalBadge';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import PageHeader from '../components/PageHeader';
+import ReadyButton from '../components/ReadyButton';
 import Sheet from '../components/Sheet';
 import Switch from '../components/Switch';
 import WordPacks, {PacksOffer} from '../components/WordPacks';
@@ -1688,9 +1689,9 @@ function BulkAdd({words: inNote, onClose, onAdd}: {words: Word[]; onClose: () =>
           )}
         </div>
       )}
-      <button type="button" disabled={!add.length} onClick={go} className="btn btn-main press mt-4 w-full" data-bulk-add>
+      <ReadyButton missing={!add.length && (text.trim() ? 'Нэмэх шинэ үг алга.' : 'Эхлээд үгсээ бичээрэй.')} onClick={go} className="btn btn-main press mt-4 w-full" data-bulk-add>
         {add.length ? `${add.length} үг нэмэх` : 'Нэмэх'}
-      </button>
+      </ReadyButton>
     </Sheet>
   );
 }
@@ -1750,9 +1751,9 @@ function QuizSetup({sets, picked, onClose}: {sets: WordSet[]; picked: string[]; 
         </fieldset>
         <Chips label="Асуултын тоо" items={COUNTS.map((c) => [c, c ? String(c) : 'Бүгд'] as [number, string])} value={n} onChange={setN} />
         <Chips label="Асуултын төрөл" items={MODES.filter(([m]) => m !== 'listen' || hear)} value={mode} onChange={setMode} />
-        <button type="button" disabled={!words} onClick={start} className="btn btn-main press w-full" data-quiz-start>
+        <ReadyButton missing={!words && 'Ядаж нэг тэмдэглэл сонгоорой.'} onClick={start} className="btn btn-main press w-full" data-quiz-start>
           Эхлэх{words ? ` (${n ? Math.min(n, words) : words} асуулт)` : ''}
-        </button>
+        </ReadyButton>
       </div>
     </Sheet>
   );

@@ -1,5 +1,6 @@
 import {Check, ChevronDown, ChevronRight, ChevronUp, PackagePlus, Search} from 'lucide-react';
 import {useEffect, useState, type ReactNode} from 'react';
+import ReadyButton from './ReadyButton';
 import Sheet from './Sheet';
 import {useClasses} from '../lib/classes';
 import {giveWords, type WordSet} from '../lib/english';
@@ -258,13 +259,12 @@ function PacksSheet({uid, admin, have, onClose}: {uid: string; admin: boolean; h
                       </button>
                       <button type="button" onClick={() => setPeek(peek === p.id ? '' : p.id)} aria-expanded={peek === p.id} className="flex min-w-0 flex-1 items-center gap-2 text-left">
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate font-medium">{p.title}</span>
-                          <span lang="en" className="block truncate text-xs text-neutral-500">
+                          <span className="block font-medium leading-snug [overflow-wrap:anywhere]">{p.title}</span>
+                          <span lang="en" className="mt-0.5 block text-xs text-neutral-500">
                             {words
-                              .slice(0, 6)
+                              .slice(0, 4)
                               .map((w) => w.en)
                               .join(', ')}
-                            …
                           </span>
                         </span>
                         {added && <span className="shrink-0 rounded-full bg-green-500/15 px-2 py-0.5 text-xs text-green-300">Нэмсэн</span>}
@@ -288,16 +288,16 @@ function PacksSheet({uid, admin, have, onClose}: {uid: string; admin: boolean; h
               })}
             </ul>
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
+              <ReadyButton
                 onClick={go}
-                disabled={!list.length || !!busy || (to.kind === 'students' && !students.size)}
+                busy={!!busy}
+                missing={!list.length ? 'Сэдвээ сонгоорой.' : to.kind === 'students' && !students.size && 'Сурагчаа сонгоорой.'}
                 className="btn btn-main press"
                 data-packs-add
               >
                 {busy ||
                   (to.kind === 'me' ? `Тэмдэглэлд нэмэх (${list.length})` : to.kind === 'class' ? `Ангийн үгс болгох (${list.length})` : `${students.size} сурагчид өгөх (${list.length} сэдэв)`)}
-              </button>
+              </ReadyButton>
               {done && (
                 <span className="text-sm text-green-300" role="status" data-packs-done>
                   {done}

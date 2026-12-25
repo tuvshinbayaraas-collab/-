@@ -4802,6 +4802,100 @@ async function narrowFlow(b, o) {
   }
 }
 
+// The class leader's page (/lead): what waits comes first; a classmate's question is explained, a note put up and taken
+// down, one classmate reminded and a mistake reported, a press or two each; a button pressed with something missing says
+// what; nothing wider than the smallest phone with twice the text; anyone else is told whose page it is.
+async function leadFlow(b, o) {
+  const [A, C] = [o.A.localId, o.C.localId];
+  const now = Date.now();
+  const paths = [`users/${A}`, `users/${C}`, `questions/${C}`, `reports/${A}`, 'classRoster/CA', 'classWork/CA', 'classNotes/CA', 'classNudges/CA', 'classReminders/CA', 'helpQueue/CA'];
+  const was = await Promise.all(paths.map((x) => owner('GET', x)));
+  const pages = [];
+  try {
+    await owner('PATCH', `users/${A}`, {lead: true});
+    await owner('PATCH', `users/${C}`, {class: 'CA'});
+    for (const x of paths.slice(3)) await owner('DELETE', x);
+    await owner('PUT', 'classRoster/CA', {[A]: 'Нэг Сурагч', [C]: 'Хоёр Сурагч'});
+    const asked = {text: 'Яагаад 25 гэж?', at: now - 3600e3, ctx: {s: 'p', t: 'CHK', q: 'c2'}};
+    const label = 'Шалгах сэдэв · 2-р бодлого';
+    await owner('PUT', `questions/${C}/chkL`, {...asked, ctx: {...asked.ctx, label}, help: 'CA'});
+    await owner('PUT', 'helpQueue/CA/chkL', {...asked, uid: C, name: 'Хоёр Сурагч', label});
+    const p = await login(b, 'chk1', devices['Pixel 7'], 'dark');
+    pages.push(p);
+    const press = (name) => p.getByRole('button', {name}).first().dispatchEvent('click');
+    const said = (re) => until(() => textOf(p.locator('main')), (v) => re.test(v), 5000);
+
+    await p.goto(`${B}/lead`);
+    const parts = p.locator('[data-lead-parts] li');
+    const first = await until(() => textOf(parts.first()), (v) => /1 асуулт/.test(v), 15000);
+    check('flow: lead: the overview: the part with a question waiting comes first, all four there', /^Ангидаа туслах 1 асуулт тайлбар хүлээж байна/.test(first) && (await parts.count()) === 4, `${first}; ${await parts.count()}`);
+
+    await parts.first().getByRole('link').click();
+    await p.getByRole('textbox', {name: 'Тайлбар'}).waitFor({timeout: 15000});
+    await press('Тайлбар илгээх');
+    const empty = await said(/Эхлээд тайлбараа бичээрэй/);
+    await p.getByRole('textbox', {name: 'Тайлбар'}).fill('Тавыг таваар үржүүлнэ.');
+    await press('Тайлбар илгээх');
+    const told = await until(() => owner('GET', `questions/${C}/chkL/peer/text`), (v) => !!v, 8000);
+    const none = await said(/Ангийнхны чинь асуулт энд гарна/);
+    check('flow: lead: a question: nothing written: it says so; written: it goes to the one who asked, and off the waiting ones', /Эхлээд тайлбараа/.test(empty) && told === 'Тавыг таваар үржүүлнэ.' && /энд гарна/.test(none), `${told}; ${none.slice(0, 160)}`);
+
+    await p.goto(`${B}/lead?tab=notes`);
+    await p.getByRole('textbox', {name: 'Зарлал'}).waitFor({timeout: 15000});
+    await press('Зарлал тавих');
+    const blank = await said(/Эхлээд зарлалаа бичээрэй/);
+    await p.getByRole('textbox', {name: 'Зарлал'}).fill('Маргааш 2-р цагт тесттэй');
+    await press('Зарлал тавих');
+    const up = await until(() => owner('GET', `classNotes/CA/${A}1/text`), (v) => !!v, 8000);
+    await p.getByRole('button', {name: 'Зарлалаа устгах'}).click({timeout: 8000}).catch(() => {});
+    const down = await until(() => owner('GET', 'classNotes/CA'), (v) => v === null, 8000);
+    check('flow: lead: a note: nothing written: it says so; written: up for the class; taken down', /Эхлээд зарлалаа/.test(blank) && up === 'Маргааш 2-р цагт тесттэй' && down === null, `${up}; ${JSON.stringify(down)}`);
+
+    await p.goto(`${B}/lead?tab=tasks`);
+    await p.getByRole('button', {name: 'Сануулах: Хоёр Сурагч'}).first().click({timeout: 15000}).catch(() => {});
+    const nudged = await until(() => owner('GET', `classNudges/CA/${C}/chkA/by`), (v) => !!v, 8000);
+    const after = await said(/-д сануулсан/);
+    check('flow: lead: one classmate reminded of an assignment, not again at once', nudged === A && /-д сануулсан/.test(after) && !(await p.getByRole('button', {name: 'Сануулах: Хоёр Сурагч'}).count()), `${nudged}; ${after.slice(0, 200)}`);
+
+    await p.goto(`${B}/lead?tab=reports`);
+    await p.getByRole('combobox', {name: 'Аль тест, сэдэв'}).waitFor({timeout: 15000});
+    await press('Багшид илгээх');
+    const which = await said(/Эхлээд тест, сэдвээ сонгоорой/);
+    await p.getByRole('combobox', {name: 'Аль тест, сэдэв'}).selectOption('topic:CHK');
+    await p.getByRole('group', {name: 'Бодлогын дугаар'}).getByRole('button', {name: '2', exact: true}).click();
+    await press('Багшид илгээх');
+    const what = await said(/Юу нь буруу байгааг сонгоорой/);
+    await p.getByRole('button', {name: 'Зөв хариулт нь буруу'}).click();
+    await press('Багшид илгээх');
+    const sent = Object.values((await until(() => owner('GET', `reports/${A}`), (v) => !!v, 8000)) ?? {});
+    check('flow: lead: a mistake reported: it asks for what is missing, then goes to the teacher', /сонгоорой/.test(which) && /сонгоорой/.test(what) && sent.length === 1 && sent[0].ref === 'CHK' && sent[0].q === 'c2' && sent[0].text === 'Зөв хариулт нь буруу', JSON.stringify(sent));
+
+    await p.setViewportSize({width: 320, height: 640});
+    const wide = {};
+    const thin = [];
+    for (const t of ['', '?tab=tasks', '?tab=notes', '?tab=help', '?tab=reports']) {
+      await p.goto(`${B}/lead${t}`);
+      await p.locator('main h1').waitFor({timeout: 15000});
+      await sleep(1500);
+      await p.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+      await sleep(400);
+      wide[t] = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      thin.push(...(await squeezed(p)).map((x) => `${t}: ${x}`));
+    }
+    check('flow: lead: 320px with 200% text: no tab wider than the screen, no text squeezed', Object.values(wide).every((w) => w <= 0) && !thin.length, `${JSON.stringify(wide)} ${thin.slice(0, 6).join('; ')}`);
+
+    const c = await login(b, 'chk2', devices['Pixel 7'], 'light');
+    pages.push(c);
+    await c.goto(`${B}/lead`);
+    const whose = await until(() => textOf(c.locator('main')), (v) => /Ангийн даргын хэсэг/.test(v), 15000);
+    check('flow: lead: not a leader: told whose page it is, with a way home', /Ангийн даргын хэсэг/.test(whose) && (await c.locator('main a[href="/"]').count()) === 1, whose.slice(0, 160));
+    check('flow: lead: no page errors', !p.errs.length && !c.errs.length, [...p.errs, ...c.errs].join(' | '));
+  } finally {
+    for (const pg of pages) await pg.context().close().catch(() => {});
+    for (const [i, x] of paths.entries()) await (was[i] === null ? owner('DELETE', x) : owner('PUT', x, was[i]));
+  }
+}
+
 // «Ном» (/books) with a term's worth of books (80): the list comes without covers (bytes counted, against the whole of
 // `books`), a cover only for a card near the screen and never twice, 24 cards at a time, the search (ө typed as о), one
 // opened and read past its end; no sideways scroll (320px, 200% text), taps 44px; before the index is there the page lists
@@ -6917,6 +7011,7 @@ async function main() {
         [2, () => booksFlow(b, o)],
         [2, () => introFlow(b, o)],
         [2, () => tasksFlow(b, o)],
+        [2, () => leadFlow(b, o)],
         [2, () => ayanFlow(b, o)],
         [2, () => sledFlow(b, o)],
         [2, () => parentsFlow(b, o)],
@@ -6946,4 +7041,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {flows, smallTaps, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, playFlow, sledFlow, englishFlow, parentsFlow, teacherPhoneFlow, narrowFlow, profileFlow, profileEditFlow, profileMoreFlow, ownColorsFlow, accountFlow, passwordFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, ayanFlow, reminders, rules, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up, mathFlow};
+module.exports = {flows, leadFlow, smallTaps, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, playFlow, sledFlow, englishFlow, parentsFlow, teacherPhoneFlow, narrowFlow, profileFlow, profileEditFlow, profileMoreFlow, ownColorsFlow, accountFlow, passwordFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, ayanFlow, reminders, rules, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up, mathFlow};

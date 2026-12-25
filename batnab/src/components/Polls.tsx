@@ -4,6 +4,7 @@ import {useFolded} from '../lib/fold';
 import {forClass} from '../lib/live';
 import {addIdea, clip, decline, deleteIdea, entries, IDEAS_EACH, pickers, picks, savePicks, TOP, undecline, useIdeas, useMyVote, usePicks, usePolls, vote, type Entry, type Poll} from '../lib/polls';
 import {dayLabel} from '../lib/time';
+import ReadyButton from './ReadyButton';
 
 /** An ideas poll's lines shown at first; the rest behind «Бүгдийг харах». */
 const FIRST = 8;
@@ -141,9 +142,9 @@ function PollCard({poll, uid}: {poll: Poll; uid: string}) {
           )}
           {error && <p className="text-sm text-red-400">{error}</p>}
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={send} disabled={busy || !ready} className="btn btn-quiet">
+            <ReadyButton onClick={send} busy={busy} missing={!ready && (poll.options.length ? 'Эхлээд сонголтоо дараарай.' : 'Эхлээд хариултаа бичээрэй.')} className="btn btn-quiet press">
               {busy ? 'Илгээж байна…' : had ? 'Шинэчлэх' : 'Илгээх'}
-            </button>
+            </ReadyButton>
             {had ? (
               <button type="button" onClick={() => (setEditing(false), setPicked(null), setText(null))} className="btn btn-sm btn-text press">
                 Болих
@@ -286,9 +287,9 @@ function IdeasCard({poll, uid}: {poll: Poll; uid: string}) {
       {myIdeas.length < IDEAS_EACH ? (
         <form onSubmit={add} className="mt-2 flex flex-wrap items-center gap-2">
           <input value={idea} maxLength={80} onChange={(e) => setIdea(e.target.value)} placeholder="Шинэ санаа нэмэх" aria-label="Шинэ санаа" className="min-w-[10rem] flex-1 rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm outline-none focus:border-blue-400" />
-          <button disabled={busy || !idea.trim()} className="btn btn-quiet shrink-0 px-3">
+          <ReadyButton submit busy={busy} missing={!idea.trim() && 'Эхлээд санаагаа бичээрэй.'} className="btn btn-quiet press shrink-0 px-3">
             <Plus size={15} /> Нэмэх
-          </button>
+          </ReadyButton>
         </form>
       ) : (
         <p className="mt-2 text-xs text-neutral-500">{IDEAS_EACH} санаа нэмсэн. Шинийг нэмэх бол нэгийг нь устгаарай.</p>

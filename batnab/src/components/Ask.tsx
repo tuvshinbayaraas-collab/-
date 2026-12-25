@@ -4,6 +4,7 @@ import {askQuestion, type Question} from '../lib/classroom';
 import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
 import {useSettings} from '../lib/settings';
+import ReadyButton from './ReadyButton';
 import Sheet from './Sheet';
 
 /** "Багшаас асуух": a student's question about one problem, answered by the teacher in the dashboard. */
@@ -70,6 +71,7 @@ export default function AskButton({ctx}: {ctx: Question['ctx']}) {
                 rows={4}
                 onChange={(e) => setText(e.target.value)}
                 placeholder="Жишээ нь: 2-р алхам яагаад ийм болсон бэ?"
+                aria-label="Асуулт"
                 className="w-full resize-y rounded-xl border border-neutral-700 bg-neutral-950 px-3 py-2.5 outline-none focus:border-blue-500"
               />
               {helpOn && (
@@ -85,9 +87,9 @@ export default function AskButton({ctx}: {ctx: Question['ctx']}) {
                 <button type="button" onClick={close} className="btn btn-quiet press">
                   Болих
                 </button>
-                <button disabled={busy || !text.trim()} className="btn btn-main press">
+                <ReadyButton submit busy={busy} missing={!text.trim() && 'Эхлээд асуултаа бичээрэй.'} className="btn btn-main press">
                   {busy ? 'Илгээж байна…' : 'Илгээх'}
-                </button>
+                </ReadyButton>
               </div>
             </form>
           )}
