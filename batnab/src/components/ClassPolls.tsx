@@ -23,6 +23,7 @@ import {useSettings} from '../lib/settings';
 import {useFolded} from '../lib/fold';
 import {Declined, FoldHead} from './Polls';
 import {dayLabel, useNow} from '../lib/time';
+import ReadyButton from './ReadyButton';
 
 /** Shown at first; the rest behind «Бүгдийг харах». */
 const FIRST = 3;
@@ -161,9 +162,9 @@ function NewPoll({cls, slot, onClose}: {cls: string; slot: string | null; onClos
       </div>
       {error && <p className="text-sm text-red-400">{error}</p>}
       <div className="flex flex-wrap items-center gap-2">
-        <button disabled={busy || !q.trim() || filled.length < 2} className="btn btn-quiet">
+        <ReadyButton submit busy={busy} missing={!q.trim() ? 'Эхлээд асуултаа бичээрэй.' : filled.length < 2 && 'Ядаж хоёр сонголт бичээрэй.'} className="btn btn-quiet press">
           {busy ? 'Илгээж байна…' : 'Илгээх'}
-        </button>
+        </ReadyButton>
         <button type="button" onClick={onClose} className="btn btn-sm btn-text press">
           Болих
         </button>
@@ -240,9 +241,9 @@ function Card({poll, uid, votes, onDeclined}: {poll: ClassPoll; uid: string; vot
             })}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button type="button" onClick={send} disabled={busy || !chosen.length} className="btn btn-quiet">
+            <ReadyButton onClick={send} busy={busy} missing={!chosen.length && 'Эхлээд сонголтоо дараарай.'} className="btn btn-quiet press">
               {busy ? 'Илгээж байна…' : had ? 'Шинэчлэх' : 'Илгээх'}
-            </button>
+            </ReadyButton>
             {had && (
               <button type="button" onClick={() => (setEditing(false), setPicked(null))} className="btn btn-sm btn-text press">
                 Болих

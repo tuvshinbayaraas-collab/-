@@ -1,5 +1,6 @@
 import {DatabaseBackup, Download, Loader2, Upload} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
+import ReadyButton from '../../components/ReadyButton';
 import Sheet from '../../components/Sheet';
 import {lastBackup, makeBackup, markBackedUp, partCounts, PARTS, readBackup, restoreBackup, type Backup, type PartId} from '../../lib/backup';
 import {watchTopics} from '../../lib/topics';
@@ -150,13 +151,13 @@ function Restore({file, onClose, onDone}: {file: Backup; onClose: () => void; on
         </p>
       )}
       {error && <p className="mt-3 rounded-xl bg-red-500/10 px-4 py-3 text-sm text-red-300">{error}</p>}
-      <div className="mt-4 flex justify-end gap-2">
+      <div className="mt-4 flex flex-wrap justify-end gap-2">
         <button onClick={onClose} disabled={!!busy} className="btn btn-quiet press">
           Болих
         </button>
-        <button onClick={run} disabled={!chosen.size || !!busy} className="btn btn-main press">
+        <ReadyButton onClick={run} busy={!!busy} missing={!chosen.size && 'Сэргээх хэсгээ сонгоорой.'} className="btn btn-main press">
           Сэргээх
-        </button>
+        </ReadyButton>
       </div>
     </Sheet>
   );

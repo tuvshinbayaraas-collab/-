@@ -632,3 +632,19 @@
     radial-gradient(circle at 50% 58%, var(--gem), transparent 66%),
     linear-gradient(#1b2357, #3a3a86);
 }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* A building of the class's ice town that is new to the one looking (components/IceTown): it waits to be in sight. */
+  .town-new {
+    animation: town-new 900ms cubic-bezier(0.22, 1, 0.36, 1) 250ms backwards;
+  }
+  .town-new ~ .town-new {
+    animation-delay: 500ms;
+  }
+  .town-hold .town-new {
+    animation-play-state: paused;
+  }
+}
+@keyframes town-new {
+  from { opacity: 0; transform: translateY(18px); }
+}

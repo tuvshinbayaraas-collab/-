@@ -338,7 +338,6 @@ export default function ExamRunner({id, exam, uid, saved}: {id: string; exam: Ex
                       setOnlyWrong((o) => !o);
                       setSkill(null);
                     }}
-                    aria-pressed={onlyWrong}
                     className="btn btn-sm btn-quiet press"
                   >
                     {onlyWrong ? 'Бүх бодлогыг харах' : 'Зөвхөн алдсанаа харах'}

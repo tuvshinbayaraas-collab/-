@@ -1390,7 +1390,7 @@
         },
         "ayan": {
           "$season": {
-            ".validate": "$season.matches(/^w26g?$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= ($season === 'w26g' ? 536870911 : 1000) && newData.val() % 1 === 0 && (!data.exists() || newData.val() >= data.val())"
+            ".validate": "$season.matches(/^w26[gc]?$/) && newData.isNumber() && newData.val() >= 0 && newData.val() <= ($season === 'w26g' ? 536870911 : $season === 'w26c' ? 3 : 1000) && newData.val() % 1 === 0 && (!data.exists() || newData.val() >= data.val())"
           }
         },
         "learned": {

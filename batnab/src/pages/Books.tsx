@@ -5,6 +5,7 @@ import Empty from '../components/Empty';
 import Loading from '../components/Loading';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import PageHeader from '../components/PageHeader';
+import ReadyButton from '../components/ReadyButton';
 import Sheet from '../components/Sheet';
 import {
   ACCEPT,
@@ -1140,11 +1141,11 @@ function SearchSheet({pages, onClose}: {pages: React.MutableRefObject<Pages | nu
   const total = found?.reduce((a, g) => a + g.hits.length, 0) ?? 0;
   return (
     <Sheet title="Номоос хайх" onClose={onClose}>
-      <form onSubmit={go} className="flex gap-2" data-reader-search-form>
+      <form onSubmit={go} className="flex flex-wrap gap-2" data-reader-search-form>
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Үг, хэллэг" aria-label="Хайх үг" className="min-w-0 flex-1 rounded-xl bg-neutral-950 px-3 py-2 text-sm outline-none ring-1 ring-neutral-800 focus:ring-blue-500" autoFocus data-reader-search-input />
-        <button type="submit" disabled={busy || !q.trim()} className="btn btn-main press">
+        <ReadyButton submit busy={busy} missing={!q.trim() && 'Эхлээд хайх үгээ бичээрэй.'} className="btn btn-main press">
           Хайх
-        </button>
+        </ReadyButton>
       </form>
       {found !== null && (
         <p className="mt-2 text-xs text-neutral-400" data-reader-search-count>

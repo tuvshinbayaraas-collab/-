@@ -1,5 +1,6 @@
 import {Check, ChevronDown, ChevronRight, Copy, Download, MessageSquareText, RefreshCw, School, Search, Smartphone, UserPlus} from 'lucide-react';
 import {useState, type FormEvent} from 'react';
+import ReadyButton from '../../components/ReadyButton';
 import {createStudent, randomPassword, suggestUsername} from '../../lib/accounts';
 import {useClasses} from '../../lib/classes';
 import {useFolded} from '../../lib/fold';
@@ -237,9 +238,14 @@ function CreateOne({onCreated, classId}: {onCreated: (c: Created) => void; class
         </div>
       </div>
       {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
-      <button disabled={busy || !name.trim() || !username || password.length < 6} className="btn btn-main press mt-4">
+      <ReadyButton
+        submit
+        busy={busy}
+        missing={!name.trim() ? 'Овог нэрийг бичээрэй.' : !username ? 'Нэвтрэх нэрийг бичээрэй.' : password.length < 6 && 'Нууц үг 6-аас доошгүй тэмдэгттэй байна.'}
+        className="btn btn-main press mt-4"
+      >
         {busy ? 'Үүсгэж байна…' : 'Үүсгэх'}
-      </button>
+      </ReadyButton>
     </form>
   );
 }
@@ -282,7 +288,7 @@ function CreateMany({onCreated, classId}: {onCreated: (c: Created) => void; clas
     <div className="rounded-2xl bg-neutral-900 p-4 sm:p-5">
       <h2 className="font-semibold">Олноор нэмэх</h2>
       <p className="mt-1 text-sm text-neutral-400">Мөр бүрт нэг сурагч. Нэвтрэх нэр, нууц үг нь өөрөө гарна.</p>
-      <textarea className={`${field} mt-3 h-28 resize-y`} value={text} onChange={(e) => setText(e.target.value)} placeholder={'Батын Болд\nДоржийн Сараа'} disabled={busy} />
+      <textarea className={`${field} mt-3 h-28 resize-y`} aria-label="Сурагчдын нэр, мөр бүрт нэг" value={text} onChange={(e) => setText(e.target.value)} placeholder={'Батын Болд\nДоржийн Сараа'} disabled={busy} />
       {log.length > 0 && (
         <ul className="mt-2 space-y-0.5 text-sm text-red-400">
           {log.map((l, i) => (
@@ -290,9 +296,9 @@ function CreateMany({onCreated, classId}: {onCreated: (c: Created) => void; clas
           ))}
         </ul>
       )}
-      <button onClick={run} disabled={busy || !names.length} className="btn btn-main press mt-3">
+      <ReadyButton onClick={run} busy={busy} missing={!names.length && 'Сурагчдын нэрийг бичээрэй.'} className="btn btn-main press mt-3">
         {busy ? 'Үүсгэж байна…' : names.length ? `${names.length} сурагч үүсгэх` : 'Үүсгэх'}
-      </button>
+      </ReadyButton>
     </div>
   );
 }

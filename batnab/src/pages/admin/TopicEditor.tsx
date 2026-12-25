@@ -1046,6 +1046,7 @@ function ProblemEditor(props: {
                           onChange((x) => ({...x, choices: {...x.choices, [l]: v} as Partial<Record<Letter, string>>}));
                         }}
                         placeholder={`${LETTER_LABELS[l]} сонголт`}
+                        aria-label={`${LETTER_LABELS[l]} сонголт`}
                         className={`${field} py-2 text-sm`}
                       />
                     </div>
