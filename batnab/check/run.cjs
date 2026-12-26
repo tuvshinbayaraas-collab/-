@@ -6812,6 +6812,15 @@ async function parentsFlow(b, o) {
       sent.startsWith(name) && /Даалгавар: 2 бодлого бодсон/.test(sent) && /дуусгаж амжаагүй, 1\/3 бодсон/.test(sent) && /50%-иас 80% болсон/.test(sent) && /Тестийн дундаж: 80%/.test(sent) && /1\.А 24\/30/.test(sent) && !/undefined|NaN|false/.test(sent) && !Object.values(mates).some((m) => sent.includes(m)) && shared === sent && wide > 200 && !ph.errs.length,
       JSON.stringify({sent, same: shared === sent, wide, errs: ph.errs}),
     );
+    // Six weeks of tests side by side on the narrowest phone.
+    const two = await owner('GET', `history/${uid}`);
+    await owner('PUT', `history/${uid}`, Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [week - n * WEEK, {'1A': {score: 12 + n, total: 30, n: 1}}])));
+    await ph.setViewportSize({width: 320, height: 740});
+    await ph.reload();
+    const bars = await until(() => ph.locator('ul[aria-label="Долоо хоног бүрийн тестийн дундаж"] li').count(), (v) => v === 6, 15000);
+    const over = await ph.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    check('flow: parents: six weeks of tests fit the narrowest phone, nothing sideways', bars === 6 && over === 0, `${bars}; ${over}px`);
+    await owner('PUT', `history/${uid}`, two);
     await ph.context().close();
     // On paper no column of the homework table is cut at the edge: few assignments upright, many on the side and smaller.
     const lots = Object.fromEntries(Array.from({length: 12}, (_, i) => [`chkL${i}`, {kind: 'topic', ref: 'CHK', due: now + (i + 1) * DAY, createdAt: now - DAY, classes: {CA: true}}]));
