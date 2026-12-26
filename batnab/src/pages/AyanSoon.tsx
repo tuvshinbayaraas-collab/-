@@ -34,7 +34,7 @@ const RIDDLES: Record<EventId, string> = {
   sled: 'Уулнаас хурдан буудаг юм.',
   pal: 'Хоёулаа хийдэг зүйл.',
   town: 'Анги нийлж барьдаг юм.',
-  cards: 'Өдөр бүр нэгээр нэмэгддэг.',
+  cards: 'Дасгал хийсэн өдөр нэмэгддэг.',
   crown: 'Замын хамгийн төгсгөлд бий.',
 };
 
@@ -53,7 +53,7 @@ export default function AyanSoon({me}: {me: Profile}) {
       </div>
       <Countdown />
       <p className="mt-4 text-balance text-center font-medium" aria-live="polite" data-soon-box={box + 1 || undefined}>
-        {box < 0 ? `Дасгал хийхэд оноо цуглаж, ${LEVELS} бэлэг нээгдэнэ.` : `Level ${box + 1} хүрэхэд нээгдэнэ.${isBig(box) ? ' Энэ нь том бэлэг.' : ''}`}
+        {box < 0 ? `Дасгал хийхэд оноо цуглаж, ${LEVELS} бэлэг нээгдэнэ.` : `Level ${box + 1} болоход нээгдэнэ.${isBig(box) ? ' Энэ нь том бэлэг.' : ''}`}
       </p>
       <section className="mx-auto mt-6 max-w-lg rounded-2xl bg-neutral-900 px-2 pb-4 pt-4 text-center">
         <h2 className="type-section">{`Бас ${items.length} зүйл гарч ирнэ`}</h2>

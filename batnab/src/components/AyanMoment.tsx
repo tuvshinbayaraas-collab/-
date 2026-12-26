@@ -52,7 +52,7 @@ function newsOf(a: Ayan, was: NonNullable<typeof last>, path: string, shown: New
   const text = gift
     ? came(a)
     : a.today.length > 0 && a.today.every(isDone)
-      ? 'Өнөөдрийн quest бүгд боллоо.'
+      ? 'Daily quest бүгд боллоо.'
       : next
         ? `${nextGift(a.points)} хүртэл ${next.at - a.points} оноо.`
         : 'Титэм бүтэн боллоо.';

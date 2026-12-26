@@ -39,7 +39,7 @@ async function lineFor(db, uid, cls, stats, work, now) {
   const free = (missed) => typeof stats?.rest !== 'string' || missed - midnight(stats.rest) >= 7 * DAY;
   const last = typeof stats?.last === 'string' ? midnight(stats.last) : 0;
   const ends = last === today - DAY ? !free(today) : last === today - 2 * DAY && free(today - DAY);
-  if (ends && num(stats.streak) >= 2) return [`${stats.streak} өдрийн streak чинь тасрах гэж байна. Өнөөдөр ${PROBLEMS} бодлого хийвэл үлдэнэ.`, '/daily'];
+  if (ends && num(stats.streak) >= 2) return [`${stats.streak} өдрийн streak-тэй байна. Өнөөдөр ${PROBLEMS} бодлого бодвол үргэлжилнэ.`, '/daily'];
   if (now >= midnight(SEASON.from) && now < midnight(SEASON.to) + DAY) {
     // (A day's practice: its points, twice as many on a feast's days.)
     const ofDay = (at) => SEASON.day * (SEASON.double(Math.round((at - midnight(SEASON.from)) / DAY)) ? 2 : 1);
@@ -50,7 +50,7 @@ async function lineFor(db, uid, cls, stats, work, now) {
     if (typeof pal === 'string' && (await val(db, `people/${pal}/cls`)) === cls) {
       const did = await val(db, `classDays/${cls}/${Math.round((today - midnight('1970-01-01')) / DAY)}/${pal}`);
       const name = did && (await val(db, `classRoster/${cls}/${pal}`));
-      if (typeof name === 'string') return [`${clip(name, 40)} өнөөдрийн дасгалаа хийчихсэн. Чамайг хүлээж байна.`, '/daily'];
+      if (typeof name === 'string') return [`${clip(name, 40)} өнөөдрийн дасгалаа хийсэн.`, '/daily'];
     }
     const waiting = SEASON.steps.filter((s, i) => points >= s.at && !(num(stats?.ayan?.[`${SEASON.id}g`]) & (1 << i))).length;
     if (waiting) return [`${SEASON.name}: ${waiting} бэлэг чинь нээгээгүй байна.`, '/ayan?gift=1'];

@@ -127,7 +127,7 @@ export const startsAt = midnight(season.from);
 export const endsAt = midnight(season.to) + DAY;
 export const DAYS = Math.round((endsAt - startsAt) / DAY);
 /** The first morning's note, in the bell (lib/notifications) and on the phones (scripts/push.mjs says the same). */
-export const startNote = {at: startsAt + 10 * 3_600_000, text: `${season.name} эхэллээ. Дасгалаа хийгээд эхний бэлгээ нээгээрэй.`};
+export const startNote = {at: startsAt + 10 * 3_600_000, text: `${season.name} эхэллээ. Өдрийн дасгалаа хийгээд эхний бэлгээ нээгээрэй.`};
 
 /** How long before it begins and after it ends it still shows. */
 const AROUND = 7 * DAY;
@@ -281,7 +281,7 @@ const longQuests = (d: Days, learned: number, games: boolean, hills: number, tow
   {id: 'topic', title: 'Сэдвээс бодсон бодлого', now: sum(d.solved), steps: [20, 50, 100], href: '/topics'},
   {id: 'fixed', title: 'Алдааны дэвтрээс сурсан бодлого', now: learned, steps: [1, 3, 6], href: '/mistakes'},
   {id: 'words', title: 'Давтсан англи үг', now: sum(d.words), steps: [100, 250, 500], href: '/english'},
-  ...(games ? [{id: 'game', title: 'Өнөөдрийн сорилд тоглосон өдөр', now: d.played.size, steps: [3, 7, 12], href: '/games/daily'} as const, {id: 'sled', title: '«Чарга»-д давсан уул', now: hills, steps: [3, 10, HILLS], href: '/games/sled'} as const] : []),
+  ...(games ? [{id: 'game', title: 'Өнөөдрийн сорилд тоглосон өдөр', now: d.played.size, steps: [3, 7, 12], href: '/games/daily'} as const, {id: 'sled', title: '«Чарга»-д буусан уул', now: hills, steps: [3, 10, HILLS], href: '/games/sled'} as const] : []),
   {id: 'town', title: 'Ангийн мөсөн хотхоны од', now: town, steps: [1, 2, 3], href: '/ayan#town'},
   ...(together === undefined ? [] : [{id: 'pal', title: 'Найзтайгаа дасгал хийсэн өдөр', now: together, steps: PAL, href: '/ayan#pal'} as const]),
 ];
@@ -317,7 +317,7 @@ export const iceStage = (now = serverNow()) => {
 };
 export type IceStage = NonNullable<ReturnType<typeof iceStage>>;
 /** The ice feast's first morning, in the bell and on the phones, as `startNote`. */
-export const iceNote = {at: startsAt + FEASTS[1].from * DAY + 10 * 3_600_000, text: `${FEASTS[1].name} эхэллээ. Өнөөдөр, маргааш оноо, карт хоёр дахин.`};
+export const iceNote = {at: startsAt + FEASTS[1].from * DAY + 10 * 3_600_000, text: `${FEASTS[1].name} эхэллээ. Өнөөдөр, маргааш өдрийн дасгалын оноо, карт хоёр дахин.`};
 
 const inSeason = (day: string) => day >= season.from && day <= season.to;
 function solvedByDay(progress: Progress | null) {
@@ -507,7 +507,7 @@ export interface Fact {
 }
 /** What was done in the season, only what there is of: the days, the problems, the words and the cards first. */
 export const factsOf = (long: {id: string; now: number}[], cards: number): Fact[] => {
-  const of = {days: 'өдөр', topic: 'бодлого', words: 'англи үг', fixed: 'дэвтрээс сурсан', game: 'сорил', sled: 'чаргаар буусан уул', pal: 'өдөр найзтайгаа'} as Record<string, string>;
+  const of = {days: 'өдөр', topic: 'бодлого', words: 'англи үг', fixed: 'алдаанаас сурсан бодлого', game: 'сорил', sled: 'чаргаар буусан уул', pal: 'өдөр найзтайгаа'} as Record<string, string>;
   const all = long.filter((q) => q.now > 0 && of[q.id]).map((q) => ({id: q.id, n: q.now, of: of[q.id]}));
   const small = (q: {id: string}) => ['fixed', 'game', 'sled', 'pal'].includes(q.id);
   return [...all.filter((q) => !small(q)), ...(cards > 1 ? [{n: cards, of: 'Тооны карт'}] : []), ...all.filter(small)].map(({n, of}) => ({n, of}));

@@ -51,8 +51,8 @@ export const midnight = (day) => Date.parse(`${day}T00:00:00+08:00`);
 
 /** The season's first morning and its ice feast's, for every student (as the bell: src/lib/ayan.ts startNote, iceNote). */
 export const MORNINGS = [
-  {id: `ay:${id}`, at: midnight(from) + 10 * 3_600_000, text: `${name} эхэллээ. Дасгалаа хийгээд эхний бэлгээ нээгээрэй.`, href: '/ayan'},
-  ...feasts.slice(1, 2).map((ice) => ({id: `ay:${id}:ice`, at: midnight(from) + ice.from * DAY + 10 * 3_600_000, text: `${ice.name} эхэллээ. Өнөөдөр, маргааш оноо, карт хоёр дахин.`, href: '/ayan'})),
+  {id: `ay:${id}`, at: midnight(from) + 10 * 3_600_000, text: `${name} эхэллээ. Өдрийн дасгалаа хийгээд эхний бэлгээ нээгээрэй.`, href: '/ayan'},
+  ...feasts.slice(1, 2).map((ice) => ({id: `ay:${id}:ice`, at: midnight(from) + ice.from * DAY + 10 * 3_600_000, text: `${ice.name} эхэллээ. Өнөөдөр, маргааш өдрийн дасгалын оноо, карт хоёр дахин.`, href: '/ayan'})),
 ];
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -211,7 +211,7 @@ async function notesOf(db, users, now) {
       const soon = now >= a.due - DAY;
       if (!soon && !(r && r.by !== uid) && !n) continue;
       if (await work.done(uid, a)) continue;
-      if (soon) notes.push({id: `d:${id}`, at: a.due - DAY, text: `Маргаашаас өмнө дуусгах: ${title} · ${due}`, href});
+      if (soon) notes.push({id: `d:${id}`, at: a.due - DAY, text: `Нэг хоног үлдлээ: ${title} · ${due}`, href});
       if (r && r.by !== uid) notes.push({id: `cr:${id}:${r.at}`, at: num(r.at), text: `Ангийн дарга сануулж байна: ${title} · ${due}`, href});
       if (n) notes.push({id: `nu:${id}:${n.at}`, at: num(n.at), text: `Ангийн дарга ${clip(n.name, 40)} сануулж байна: ${title} · ${due}`, href});
     }
