@@ -8,7 +8,7 @@ import {setSoundOn, sfx, soundOn, unlock} from '../lib/sfx';
 import {countUse} from '../lib/usage';
 import music from '../opening/opening.mp3';
 import type {Film} from '../opening/film';
-import {filmAt, frameAt, lightAt, makeShow, MENU_AT, plays, SAME, type Show, type Spot} from '../opening/video';
+import {filmAt, frameAt, lightAt, makeShow, MENU_AT, plays, SAME, spares, type Show, type Spot} from '../opening/video';
 import Avatar from './Avatar';
 import {CrownArt, EventArt, useEvents} from './EventMenu';
 import './opening.css';
@@ -46,7 +46,7 @@ const tries = (add?: number) => {
   }
 };
 
-/** The film's own music: fetched while the student is still at the door. `film`: the moment the film is at; `none`: there will be no film. */
+/** The film's own music: fetched while the student is still at the door. `film`: the moment the film is at; `none`: there is no film (yet). */
 function useMusic(film: () => number, none: boolean) {
   const m = useRef<{ctx?: AudioContext; gain?: GainNode; data?: AudioBuffer; node?: AudioBufferSourceNode; from: number; on: boolean}>({from: 0, on: false});
   /** Plays from where the film is (when the music is in, and a tap has let it sound). */
@@ -64,7 +64,7 @@ function useMusic(film: () => number, none: boolean) {
   useEffect(() => {
     const v = m.current;
     let gone = false;
-    if (none) return;
+    if (none || v.data) return;
     void fetch(music)
       .then((r) => r.arrayBuffer())
       .then((b) => new OfflineAudioContext(2, 1, 44100).decodeAudioData(b))
@@ -75,17 +75,20 @@ function useMusic(film: () => number, none: boolean) {
       .catch(() => {
         // Without its music the film goes on by its own clock.
       });
+    return () => void (gone = true);
+  }, [play, none]);
+  useEffect(() => {
+    const v = m.current;
     const seen = () => void (document.hidden ? v.ctx?.suspend() : v.ctx?.resume())?.catch(() => {});
     document.addEventListener('visibilitychange', seen);
     return () => {
-      gone = true;
       document.removeEventListener('visibilitychange', seen);
       const {ctx, gain} = v;
       if (!ctx || !gain) return;
       gain.gain.setTargetAtTime(0, ctx.currentTime, 0.15);
       setTimeout(() => void ctx.close().catch(() => {}), 700);
     };
-  }, [play, none]);
+  }, []);
   /** (A phone's sound comes out a little after it is played.) */
   const late = () => Math.min(0.25, m.current.ctx?.outputLatency || 0);
   /** From a tap: it may sound from now on (browsers let sound begin only so). */
@@ -137,9 +140,9 @@ const ease = (x: number) => x * x * (3 - 2 * x);
  * waits at the door for a tap (so that it has its sound); «Алгасах» goes to the menu. `onSeen`: begun or passed over, not to
  * be shown again by itself (without it, the teacher's try-out: whatever is pressed in the menu only closes it); `onGo`: a
  * page is about to open under it; `onLeave`: it begins to clear away over the page. Without WebGL 2 there is the video alone;
- * with less motion asked for, only the last picture and the menu.
+ * on a phone set to less motion only the last picture and the menu, unless a press asked for it (`pressed`).
  */
-export default function Opening({me, onSeen, onGo, onLeave, onClose}: {me: Profile | null; onSeen?: () => void; onGo?: () => void; onLeave?: () => void; onClose: () => void}) {
+export default function Opening({me, pressed, onSeen, onGo, onLeave, onClose}: {me: Profile | null; pressed?: boolean; onSeen?: () => void; onGo?: () => void; onLeave?: () => void; onClose: () => void}) {
   const trial = !onSeen;
   const [stage, setStage] = useState<'wait' | 'gate' | 'film' | 'menu'>('wait');
   const [plain, setPlain] = useState(false);
@@ -156,22 +159,36 @@ export default function Opening({me, onSeen, onGo, onLeave, onClose}: {me: Profi
   /** The story's moment, the clock of what goes on by itself, and how far the menu is out (0–1). */
   /** (`as`: how far its picture is the video's, 0–1.) */
   const at = useRef({stage: 'wait', t: 0, clock: 0, menu: 0, words: 0, as: 0});
-  /** Less motion asked for: only the last picture, so no music either. */
-  const [still] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
-  /** The video, where this phone can have it; `late`: the student waits for it. */
-  const [video, setVideo] = useState(() => !still && plays());
+  /** The phone is set to less motion: only the last picture, so no music either. */
+  const [still] = useState(() => !trial && !pressed && matchMedia('(prefers-reduced-motion: reduce)').matches);
+  /** The video: whether this phone can play it, whether «Нээх» opens it, and how much of it is in (%). */
+  const [can] = useState(() => !still && plays());
+  const [video, setVideo] = useState(() => can && !spares());
+  const [part, setPart] = useState(0);
   const first = useRef(video);
+  /** Pressed before it was in: it begins as soon as it is; `long`: that takes a while. */
+  const wanted = useRef(false);
+  const [long, setLong] = useState(false);
+  const bring = useRef(() => {});
   const show = useRef<Show | null>(null);
   const screen = useRef<HTMLDivElement>(null);
   const mine = useRef<HTMLSpanElement>(null);
-  const [late, setLate] = useState(false);
-  const song = useMusic(useCallback(() => at.current.t, []), still);
+  const song = useMusic(useCallback(() => at.current.t, []), still || (video && part < 100));
   /** The film's part of the site couldn't be fetched: it comes again another time. */
   const missed = useRef(false);
   const to = useCallback((s: 'wait' | 'gate' | 'film' | 'menu') => {
     at.current.stage = s;
     setStage(s);
   }, []);
+  /** The film begins, as soon as it is made. */
+  const roll = useCallback(() => {
+    if (at.current.stage === 'gate') {
+      song.start();
+      return to('film');
+    }
+    eager.current = true;
+    setAsked(true);
+  }, [song, to]);
 
   useEffect(() => {
     const el = place.current!;
@@ -244,7 +261,7 @@ export default function Opening({me, onSeen, onGo, onLeave, onClose}: {me: Profi
         // On with the film: from the same picture near its start, else from the blow.
         s.cut();
         show.current = null;
-        setLate(false);
+        setVideo(false);
         if (T >= SAME) Object.assign(v, {t: HIT, as: 0});
         else if (T >= 2) Object.assign(v, {t: filmAt(T), clock: T + 0.5});
         if (film) return song.start();
@@ -254,7 +271,6 @@ export default function Opening({me, onSeen, onGo, onLeave, onClose}: {me: Profi
         setAsked(true);
         return to('wait');
       }
-      setLate(s.still(now) > 1200);
       const near = MENU_AT - T < 0.3;
       v.clock += dt;
       v.as = T < 2 ? Math.min(1, v.as + dt / 0.6) : 1;
@@ -311,13 +327,24 @@ export default function Opening({me, onSeen, onGo, onLeave, onClose}: {me: Profi
       hold -= dt;
       paint();
     };
-    if (first.current)
-      show.current = makeShow(screen.current!, () => {
+    bring.current = () => {
+      setPart(0);
+      show.current = makeShow(screen.current!, (n) => {
+        if (n !== null) {
+          setPart(Math.floor(n * 100));
+          if (n < 1 || !wanted.current) return;
+          show.current!.start(soundOn());
+          return to('film');
+        }
+        // (Not to be had: the film, at once where «Нээх» is pressed already.)
         show.current?.end();
         show.current = null;
         setVideo(false);
         if (failed) to('menu');
+        else if (wanted.current) roll();
       });
+    };
+    if (first.current) bring.current();
     if (!still) id = requestAnimationFrame(frame);
     (async () => {
       const m = await import('../opening/film').catch((e) => {
@@ -374,7 +401,7 @@ export default function Opening({me, onSeen, onGo, onLeave, onClose}: {me: Profi
       show.current?.end();
       show.current = null;
     };
-  }, [to, song, still]);
+  }, [to, roll, song, still]);
 
   const noted = useRef(onSeen);
   noted.current = onSeen;
@@ -395,24 +422,42 @@ export default function Opening({me, onSeen, onGo, onLeave, onClose}: {me: Profi
   const open = () => {
     unlock();
     song.wake();
-    if (show.current) {
-      show.current.start(sound);
+    const s = show.current;
+    if (!s) return roll();
+    if (s.ready()) {
+      s.start(sound);
       return to('film');
     }
-    if (stage === 'gate') {
-      song.start();
-      return to('film');
-    }
-    eager.current = true;
+    wanted.current = true;
+    s.ask();
     setAsked(true);
   };
+  /** The other of the two: the film, without waiting for the video; or the video, though the internet is to be spared. */
+  const other = () => {
+    if (video) {
+      wanted.current = false;
+      show.current?.end();
+      show.current = null;
+      setVideo(false);
+    } else {
+      setVideo(true);
+      bring.current();
+    }
+    open();
+  };
+  const waits = asked && video;
+  useEffect(() => {
+    if (!waits) return;
+    const id = setTimeout(() => setLong(true), 3000);
+    return () => (clearTimeout(id), setLong(false));
+  }, [waits]);
   /** To the crown and the name, and the menu with them. */
   const skip = () => {
     if (onSeen) countUse('opening-skip');
     unlock();
     show.current?.cut();
     show.current = null;
-    setLate(false);
+    setVideo(false);
     if (!plain) {
       Object.assign(at.current, {t: Math.max(at.current.t, HIT), as: 0});
       song.start();
@@ -450,7 +495,7 @@ export default function Opening({me, onSeen, onGo, onLeave, onClose}: {me: Profi
   return (
     <div ref={box} role="dialog" aria-modal="true" aria-label={`${season.name}-ын нээлт`} tabIndex={-1} className="op pe-night" data-opening={stage} data-plain={plain || undefined}>
       <div ref={place} className="op-place" aria-hidden />
-      {video && (
+      {can && (
         <div ref={screen} className="op-show" aria-hidden>
           <span ref={mine} className="op-mine">
             <Avatar name={me ? shownName(me) : 'Сурагч'} photo={me?.photo} size={FACE} />
@@ -480,15 +525,23 @@ export default function Opening({me, onSeen, onGo, onLeave, onClose}: {me: Profi
         <div ref={door} className="op-gate">
           {plain && <CrownArt className="op-crown" />}
           <h1 className="text-balance text-[min(1.875rem,9vw)] font-extrabold leading-tight">{season.name} эхэллээ</h1>
-          <button ref={go} type="button" onClick={open} aria-busy={asked || undefined} className="btn btn-main press mt-5 min-h-14 min-w-[min(11rem,80vw)] !rounded-[28px] !text-lg">
-            {asked ? 'Ачаалж байна' : 'Нээх'}
+          <button ref={go} type="button" onClick={open} aria-busy={asked || undefined} className="btn btn-main press mt-5 min-h-14 min-w-[min(11rem,80vw)] !rounded-[28px] !text-lg tabular-nums">
+            {!asked ? 'Нээх' : video ? `Ачаалж байна ${part}%` : 'Ачаалж байна'}
           </button>
-          <p className="mt-3 text-sm" style={{color: '#c7d7ff'}}>
-            {video ? 40 : 18} секунд, дуутай
-          </p>
+          <div className="mt-1 flex min-h-11 flex-col items-center justify-center text-sm" style={{color: '#c7d7ff'}}>
+            {!long && (
+              <p className="py-2">
+                {video ? 40 : 18} секунд, дуутай
+              </p>
+            )}
+            {can && !plain && (video ? long : !asked) && (
+              <button type="button" onClick={other} className="op-skip press">
+                {video ? 'Богинохныг нь үзэх' : 'Бүтнээр нь үзэх, 8 MB'}
+              </button>
+            )}
+          </div>
         </div>
       )}
-      {late && <p className="op-late">Ачаалж байна</p>}
       {stage === 'menu' && <Menu me={me} plain={plain} trial={trial} go={go} onGo={leave} />}
     </div>
   );

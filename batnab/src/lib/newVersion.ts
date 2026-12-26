@@ -82,4 +82,4 @@ const typing = () =>
 /** A page where nothing is in progress that a reload would cost (no test, exam, live quiz or editor). */
 export const safePage = (path: string) => SAFE.test(path);
 
-const safeToReload = () => safePage(location.pathname) && !typing();
+const safeToReload = () => (safePage(location.pathname) || location.pathname === '/ayan') && !typing();

@@ -112,7 +112,7 @@ function SeasonOpens({uid, me, path}: {uid: string; me: Profile; path: string}) 
   if (!up) return null;
   return (
     <Suspense fallback={null}>
-      <Opening me={me} onSeen={() => noteOpening(uid)} onGo={() => setGoing(true)} onLeave={() => setOpeningUp(false)} onClose={() => setOn(false)} />
+      <Opening me={me} pressed={asked} onSeen={() => noteOpening(uid)} onGo={() => setGoing(true)} onLeave={() => setOpeningUp(false)} onClose={() => setOn(false)} />
     </Suspense>
   );
 }

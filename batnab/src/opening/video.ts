@@ -1,21 +1,19 @@
 // The opening as a video: ./film's pictures with the season's gifts and games cut in between them, and its sound (40 seconds).
 // The page (components/Opening) shows it between the door and the menu, which ./film draws; where one turns into the other
-// they have the same picture, so nothing jumps. A phone that can't play it, or whose internet can't keep up with it, goes
-// on with ./film.
+// they have the same picture, so nothing jumps. It is played once it is in whole, so that no internet can stop it on the way;
+// a phone that can't play it, or a student who won't wait for it, has ./film.
 import file from './opening.mp4';
 
-const LENGTH = 40;
+/** How large it is, where the server doesn't say (bytes). */
+const SIZE = 8e6;
+/** Nothing more of it for so long, with someone waiting: it isn't coming (ms). */
+const GONE = 10_000;
 /** The menu comes out (seconds); the sound goes on to the end. */
 export const MENU_AT = 38.2;
 /** Up to here the film has the same picture as the video (seconds). */
 export const SAME = 3.9;
 /** The film's own moment at the video's `T`, near its two ends (up to there; from the blow on). */
 export const filmAt = (T: number) => (T < 4 ? T + 0.5 : T - 19.5);
-/** How much has to have come in for each second of it (KB). */
-const NEED = [
-  94, 181, 369, 711, 1052, 1425, 1817, 2049, 2396, 2585, 2846, 2954, 3184, 3391, 3617, 4014, 4384, 4538, 4657, 4844, 4980,
-  5073, 5161, 5273, 5442, 5601, 5710, 5825, 6048, 6346, 6606, 6774, 6919, 7069, 7222, 7422, 7579, 7694, 7817, 7939, 7998,
-];
 
 /** Its picture, width by height (1080 × 2400). */
 const SHAPE = 0.45;
@@ -100,101 +98,127 @@ export function frameAt(T: number, w: number, h: number): Spot | null {
   return {x: w / 2, y: (y - top) * high, wide, clear: Math.min(1, grown * 3, 2 * (1 - out))};
 }
 
-/** A phone that can play it, whose internet is neither slow nor to be spared. (An iPhone doesn't tell: it is seen once it plays.) */
-export function plays() {
+/** A phone that can play it. */
+export const plays = () => document.createElement('video').canPlayType('video/mp4; codecs="avc1.640028, mp4a.40.2"') !== '';
+/**
+ * One that spares its internet, or has next to none: the video only where it is asked for. (What a browser calls «3g» tells
+ * nothing: it goes by how long an answer takes, and from here to the servers that is long on the fastest internet too.)
+ */
+export function spares() {
   const {connection: c} = navigator as Navigator & {connection?: {saveData?: boolean; effectiveType?: string}};
-  if (c?.saveData || /[23]g/.test(c?.effectiveType ?? '')) return false;
-  return document.createElement('video').canPlayType('video/mp4; codecs="avc1.640028, mp4a.40.2"') !== '';
+  return !!c?.saveData || /2g/.test(c?.effectiveType ?? '');
 }
 
 export type Show = ReturnType<typeof makeShow>;
-/** The video in `into`, beginning to come in. `broken`: it can't be had, told before it was asked for. */
-export function makeShow(into: HTMLElement, broken: () => void) {
+/** The video in `into`, beginning to come in. `told`: how much of it is in (0–1; 1: it can be played); null: it can't be had. */
+export function makeShow(into: HTMLElement, told: (part: number | null) => void) {
   const v = document.createElement('video');
   v.className = 'op-video';
   v.setAttribute('playsinline', '');
-  Object.assign(v, {playsInline: true, preload: 'auto', disablePictureInPicture: true, disableRemotePlayback: true, tabIndex: -1, src: file});
+  Object.assign(v, {playsInline: true, preload: 'auto', disablePictureInPicture: true, disableRemotePlayback: true, tabIndex: -1});
   // Where the window is wider than it, its own colours go on at its sides, soft and darker outwards.
   const [sides, small] = [document.createElement('canvas'), document.createElement('canvas')];
   Object.assign(sides, {className: 'op-sides', width: 12, height: 6});
   Object.assign(small, {width: 48, height: 24});
   into.append(sides, v);
 
-  /** When it was asked for and last seen to go on; where it was then; for how long it has stood in all (ms). */
-  let [asked, moved, was, stood] = [0, 0, 0, 0];
-  /** How much of it was in when it was asked for (KB). */
-  let had = 0;
+  /** When it last went on, where it was then, and for how long it has stood in all (ms). */
+  let [moved, was, stood] = [0, 0, 0];
+  let started = false;
   let refused = false;
+  /** Tried from its address too. */
+  let again = false;
   let gone = false;
   let since = 0;
   let painted = 0;
-  const go = () => void v.play().catch((e: Error) => (refused ||= e.name !== 'AbortError'));
+  const go = () => void v.play().catch((e: Error) => (refused ||= e.name === 'NotAllowedError'));
+
+  // The whole of it, into the phone's memory.
+  const coming = new AbortController();
+  let mine = '';
+  let came = performance.now();
+  let wait = 0;
+  const bring = async () => {
+    const r = await fetch(file, {signal: coming.signal});
+    if (!r.ok || !r.body) throw new Error(`${r.status}`);
+    const all = Number(r.headers.get('content-length')) || SIZE;
+    const from = r.body.getReader();
+    const parts: BlobPart[] = [];
+    for (let got = 0; ; ) {
+      const {done, value} = await from.read();
+      if (done) break;
+      parts.push(value);
+      got += value.length;
+      came = performance.now();
+      told(Math.min(0.99, got / all));
+    }
+    v.src = mine = URL.createObjectURL(new Blob(parts, {type: 'video/mp4'}));
+  };
+  bring()
+    .then(
+      () => gone || told(1),
+      () => gone || told(null),
+    )
+    .finally(() => clearInterval(wait));
+
   const off = () => {
     if (gone) return;
     gone = true;
     document.removeEventListener('visibilitychange', hid);
+    clearInterval(wait);
+    coming.abort();
     v.pause();
     v.removeAttribute('src');
     v.load();
     v.remove();
     sides.remove();
+    if (mine) URL.revokeObjectURL(mine);
   };
   const hid = () => {
-    if (!asked) return;
-    moved = performance.now();
+    came = moved = performance.now();
+    if (!started) return;
     if (document.hidden) v.pause();
     else go();
   };
   document.addEventListener('visibilitychange', hid);
-  v.addEventListener('error', () => !asked && !gone && broken());
   v.addEventListener('ended', () => !show.on && off());
-
-  const need = (T: number) => {
-    const i = Math.min(LENGTH - 1, Math.floor(T));
-    return NEED[i] + (NEED[i + 1] - NEED[i]) * Math.min(1, T - i);
-  };
-  /** How much of it is in (KB). (Chrome tells how much of the file, as if its seconds were all as large.) */
-  const inside = () => {
-    const end = v.buffered.length ? v.buffered.end(v.buffered.length - 1) : 0;
-    return 'userAgentData' in navigator ? (end / LENGTH) * NEED[LENGTH] : need(end);
-  };
-  /** Will the rest be in by the time it is shown, if it goes on coming nearly as fast as it has since it was asked for? */
-  const enough = (now: number) => {
-    const [T, has] = [v.currentTime, inside()];
-    if (has > need(T + 7)) return true;
-    const speed = (0.85 * (has - had)) / ((now - asked) / 1000);
-    for (let t = Math.ceil(T); t <= LENGTH; t++) if (need(t) > has + speed * (t - T)) return false;
-    return true;
-  };
 
   const show = {
     /** It has the screen: from the tap to the menu. */
     on: false,
     time: () => v.currentTime,
-    /** From a tap (a browser lets sound begin only so). */
+    /** It is in. */
+    ready: () => !!mine,
+    /** Asked for by a tap, before it is in. (Told to play at once: an iPhone lets it sound later only so.) */
+    ask() {
+      void v.play().catch(() => {});
+      came = performance.now();
+      wait ||= window.setInterval(() => !document.hidden && performance.now() - came > GONE && coming.abort(), 1000);
+    },
+    /** (From a tap, or after one: a browser lets sound begin only so.) */
     start(sound: boolean) {
-      show.on = true;
-      asked = moved = performance.now();
-      had = inside();
+      show.on = started = true;
+      moved = performance.now();
       v.muted = !sound;
       go();
     },
-    /** For how long it has stood still (ms), with someone looking on. */
-    still(now: number) {
-      if (v.currentTime !== was || document.hidden) {
-        if (was > 0 && now - moved > 300) stood += now - moved;
-        [was, moved] = [v.currentTime, now];
-      }
-      return now - moved;
-    },
-    /**
-     * It can't go on: refused, broken, still for too long (at once or bit by bit), or its internet can't keep up. (In its
-     * first four seconds that is told early: the film has the same picture and takes over unseen.)
-     */
+    /** It can't go on: not allowed, broken, or still for too long, at once or bit by bit (a phone too slow for it). */
     lost(now: number) {
       const T = v.currentTime;
-      const still = show.still(now);
-      return refused || !!v.error || still > (T <= 0 ? 6000 : T < SAME ? 1200 : 4000) || still + stood > 6000 || (T > 3 && T < SAME && !enough(now));
+      if (T !== was || document.hidden) {
+        if (was > 0 && now - moved > 300) stood += now - moved;
+        [was, moved] = [T, now];
+      }
+      const still = now - moved;
+      // (A phone that doesn't play it out of its memory: once more, from its address.)
+      if (!again && T <= 0 && (v.error || still > 2500)) {
+        again = true;
+        moved = now;
+        v.src = file;
+        go();
+        return false;
+      }
+      return refused || !!v.error || still > 5000 || still + stood > 8000;
     },
     /** Its picture over what is under it, or away again. */
     up(yes: boolean) {
