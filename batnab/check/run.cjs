@@ -6273,7 +6273,7 @@ async function ayanFlow(b, o) {
     await goTo(-13, '/');
     const icy = await until(() => textOf(p.locator('[data-ayan]')), (v) => /дахин/.test(v), 15000);
     await p.getByRole('button', {name: /^Мэдэгдэл/}).click();
-    const iceTold = p.getByRole('dialog', {name: 'Мэдэгдэл'}).getByText('Мөсний баяр эхэллээ. Өнөөдөр, маргааш дасгалын оноо, карт хоёр дахин.');
+    const iceTold = p.getByRole('dialog', {name: 'Мэдэгдэл'}).getByText('Мөсний баяр эхэллээ. Өнөөдөр, маргааш өдрийн дасгалын оноо, карт хоёр дахин.');
     await iceTold.waitFor({timeout: 10000}).catch(() => {});
     const bell = await iceTold.count();
     await p.keyboard.press('Escape');
@@ -7126,8 +7126,8 @@ async function reminders() {
   // Each: stats, what else is theirs, and the line expected (null: none).
   const who = {
     chkr1: {user: {class: 'CR'}, line: /^Даалгавар дуусаагүй байна: Шалгах гэрийн даалгавар, маргааш 21:00 хүртэл\.$/},
-    chkr2: {stats: {streak: 5, last: day(-1), rest: day(-4), days: days(-1)}, line: /^5 өдрийн streak чинь тасрах гэж байна\. Өнөөдөр 5 бодлого хийвэл үлдэнэ\.$/},
-    chkr3: {stats: {streak: 5, last: day(-2), days: days(-2)}, line: /^5 өдрийн streak чинь тасрах гэж байна/},
+    chkr2: {stats: {streak: 5, last: day(-1), rest: day(-4), days: days(-1)}, line: /^5 өдрийн streak-тэй байна\. Өнөөдөр 5 бодлого бодвол үргэлжилнэ\.$/},
+    chkr3: {stats: {streak: 5, last: day(-2), days: days(-2)}, line: /^5 өдрийн streak-тэй байна/},
     chkr4: {stats: {streak: 5, last: day(-1), days: days(-3, -2, -1)}, line: /^Winter Pass: 3 бэлэг чинь нээгээгүй байна\.$/},
     chkr5: {line: /^Winter Pass: өнөөдрийн дасгалаа хийвэл дараагийн бэлэг нээгдэнэ: «Pine» frame\.$/},
     chkr6: {stats: {streak: 9, last: day(-9), ayan: {w26: 107, w26g: 511}}, line: /^Winter Pass: дараагийн бэлэг хүртэл 11 оноо\. Өдрийн дасгал 10 оноо\.$/},
@@ -7144,7 +7144,7 @@ async function reminders() {
     chkr15: {remind: {at: now - 9 * DAY, n: 6}, stats: {streak: 1, last: day(-5)}, line: /./}, // came since
     chkr16: {line: null}, // told something else an hour ago
     chkr17: {admin: true, line: null},
-    chkr18: {user: {class: 'CP'}, stats: {streak: 1, last: day(-1), days: days(-1)}, line: /^Найз Нь өнөөдрийн дасгалаа хийчихсэн\. Чамайг хүлээж байна\.$/}, // the friend has practised today
+    chkr18: {user: {class: 'CP'}, stats: {streak: 1, last: day(-1), days: days(-1)}, line: /^Найз Нь өнөөдрийн дасгалаа хийсэн\.$/}, // the friend has practised today
     chkr19: {user: {class: 'CP'}, stats: {streak: 1, last: day(-4), days: days(-4)}, line: /^Winter Pass: 1 бэлэг чинь/}, // theirs has not
   };
   const kept = {};

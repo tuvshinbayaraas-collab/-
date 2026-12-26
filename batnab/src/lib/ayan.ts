@@ -127,7 +127,7 @@ export const startsAt = midnight(season.from);
 export const endsAt = midnight(season.to) + DAY;
 export const DAYS = Math.round((endsAt - startsAt) / DAY);
 /** The first morning's note, in the bell (lib/notifications) and on the phones (scripts/push.mjs says the same). */
-export const startNote = {at: startsAt + 10 * 3_600_000, text: `${season.name} эхэллээ. Дасгалаа хийгээд эхний бэлгээ нээгээрэй.`};
+export const startNote = {at: startsAt + 10 * 3_600_000, text: `${season.name} эхэллээ. Өдрийн дасгалаа хийгээд эхний бэлгээ нээгээрэй.`};
 
 /** How long before it begins and after it ends it still shows. */
 const AROUND = 7 * DAY;
@@ -317,7 +317,7 @@ export const iceStage = (now = serverNow()) => {
 };
 export type IceStage = NonNullable<ReturnType<typeof iceStage>>;
 /** The ice feast's first morning, in the bell and on the phones, as `startNote`. */
-export const iceNote = {at: startsAt + FEASTS[1].from * DAY + 10 * 3_600_000, text: `${FEASTS[1].name} эхэллээ. Өнөөдөр, маргааш дасгалын оноо, карт хоёр дахин.`};
+export const iceNote = {at: startsAt + FEASTS[1].from * DAY + 10 * 3_600_000, text: `${FEASTS[1].name} эхэллээ. Өнөөдөр, маргааш өдрийн дасгалын оноо, карт хоёр дахин.`};
 
 const inSeason = (day: string) => day >= season.from && day <= season.to;
 function solvedByDay(progress: Progress | null) {
