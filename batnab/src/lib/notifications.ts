@@ -118,7 +118,7 @@ function useStudentNotes(uid: string | undefined, classId: string | undefined, o
     const due = `${dayLabel(a.due)} ${clock(a.due)} хүртэл`;
     notes.push({id: `a:${a.id}`, kind: 'task', at: a.createdAt, text: `Шинэ даалгавар: ${title} · ${due}`, href});
     const state = assignmentState(a, topics, progress, results ?? [], history);
-    if (!state.done && now >= a.due - DAY && now < a.due) notes.push({id: `d:${a.id}`, kind: 'due', at: a.due - DAY, text: `Маргаашаас өмнө дуусгах: ${title} · ${due}`, href});
+    if (!state.done && now >= a.due - DAY && now < a.due) notes.push({id: `d:${a.id}`, kind: 'due', at: a.due - DAY, text: `Нэг хоног үлдлээ: ${title} · ${due}`, href});
   }
   for (const n of announcements.filter((x) => forClass(x.classes, classId))) notes.push({id: `n:${n.id}`, kind: 'news', at: n.at, text: `Багшийн мэдээ: ${n.text}`, href: '/'});
   // The leader's «Сануулга»: only to those not done yet (their own page knows it), while it is still to do.

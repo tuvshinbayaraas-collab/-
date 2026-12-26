@@ -211,7 +211,7 @@ async function notesOf(db, users, now) {
       const soon = now >= a.due - DAY;
       if (!soon && !(r && r.by !== uid) && !n) continue;
       if (await work.done(uid, a)) continue;
-      if (soon) notes.push({id: `d:${id}`, at: a.due - DAY, text: `Маргаашаас өмнө дуусгах: ${title} · ${due}`, href});
+      if (soon) notes.push({id: `d:${id}`, at: a.due - DAY, text: `Нэг хоног үлдлээ: ${title} · ${due}`, href});
       if (r && r.by !== uid) notes.push({id: `cr:${id}:${r.at}`, at: num(r.at), text: `Ангийн дарга сануулж байна: ${title} · ${due}`, href});
       if (n) notes.push({id: `nu:${id}:${n.at}`, at: num(n.at), text: `Ангийн дарга ${clip(n.name, 40)} сануулж байна: ${title} · ${due}`, href});
     }

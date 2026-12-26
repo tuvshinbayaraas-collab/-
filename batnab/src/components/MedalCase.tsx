@@ -25,7 +25,7 @@ export function howWon(m: Medal) {
   if (m.game) return `14 хоногийн шилдэг оноогоор ${m.place}-р байр.`;
   if (m.top) return `Долоо хоногийн тест бүрийн шилдэг оноог нэмээд ${m.place}-р байр.`;
   const week = m.round ? `${animalOf(m.round)[1]} долоо хоног (№${m.round}). ` : '';
-  return `${week}Тестийн долоо хоногийн эхний гуравт орсон.`;
+  return `${week}Долоо хоногийн тестийн эхний гуравт орсон.`;
 }
 
 /**

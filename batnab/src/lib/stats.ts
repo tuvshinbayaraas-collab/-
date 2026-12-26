@@ -145,7 +145,7 @@ export const BADGES: Omit<Badge, 'earned'>[] = [
   {id: 'streak30', icon: '🌟', name: 'Unstoppable', hint: '30 өдөр дараалан өдрийн дасгал хийх'},
   {id: 'fixer', icon: '🛠️', name: 'Fixer', hint: 'Алдааны дэвтрээс 10 бодлого сурах'},
   {id: 'medal', icon: '🏅', name: 'Medalist', hint: 'Тест, тоглоом эсвэл англи хэлнээс медаль авах'},
-  {id: 'sled', icon: '🛷', name: 'Downhill', hint: `«Чарга»-д ${HILLS} уул давах`},
+  {id: 'sled', icon: '🛷', name: 'Downhill', hint: `«Чарга»-д ${HILLS} уулнаас буух`},
   {id: 'curious', icon: '💬', name: 'Curious', hint: 'Багшаас анхны асуултаа асуух'},
   {id: 'regular', icon: '📅', name: 'Regular', hint: '4 өөр долоо хоногт тест өгөх'},
   {id: 'words50', icon: '🔤', name: 'Word Hunter', hint: '50 англи үг сурч, essay бичих'},
@@ -157,7 +157,7 @@ export const BADGES: Omit<Badge, 'earned'>[] = [
 
 /** A season's own (lib/ayan), for finishing it: listed only once earned, since it can't be earned any other time. */
 export const SEASON_BADGES: Omit<Badge, 'earned'>[] = [
-  {id: 'w26n16', icon: '🧊', name: 'Ice Breaker', hint: 'Winter Pass 2026-д level 16 хүрэх'},
+  {id: 'w26n16', icon: '🧊', name: 'Ice Breaker', hint: 'Winter Pass 2026-д Level 16 болох'},
   {id: 'w26n24', icon: '❄️', name: 'Winter Hero', hint: 'Winter Pass 2026-г дуусгах'},
 ];
 export const ALL_BADGES = [...BADGES, ...SEASON_BADGES];
