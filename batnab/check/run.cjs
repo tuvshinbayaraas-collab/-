@@ -5759,6 +5759,8 @@ async function openingFlow(b, o) {
       const p = await enter('chk1', {...phone, viewport: {width: 320, height: 640}}, 'dark', from(0, opens));
       const song = [];
       p.on('request', (r) => music(r) && song.push(r.url()));
+      // (What a browser far from the servers calls the fastest internet too: no reason to do without the video.)
+      await p.addInitScript(() => Object.defineProperty(Navigator.prototype, 'connection', {configurable: true, get: () => ({saveData: false, effectiveType: '3g', addEventListener() {}, removeEventListener() {}})}));
       await p.goto(`${B}/topics`);
       await p.locator('main h1').waitFor({timeout: 15000});
       await sleep(1200);
@@ -5769,7 +5771,7 @@ async function openingFlow(b, o) {
       const can = await plays(p);
       const says = await textOf(p.locator('.op-gate p'));
       await press(button(p, 'Нээх'));
-      const runs = await reach(p, 'film', 8000);
+      const runs = await reach(p, 'film', 25000);
       const t0 = Date.now();
       let seen = [];
       if (can) {
@@ -5792,18 +5794,14 @@ async function openingFlow(b, o) {
       check('flow: opening: the video: no page errors', !p.errs.length, p.errs.join(' | '));
     };
 
-    // The internet gone after the video's first seconds: the film, with the same picture there, goes on in its place.
+    // A video that doesn't come: in a while the film is offered in its place, and a little later begins by itself.
     const cut = async () => {
       const p = await enter('chk1', phone, 'dark', from(0, opens));
-      const [whole, first] = [fs.readFileSync(path.join(ROOT, 'src/opening/opening.mp4')), 6e5];
-      await p.route(clip, (r) => {
-        // (Nothing more after the first piece, and no answer.)
-        if (/^bytes=0-/.test(r.request().headers().range ?? 'bytes=0-')) return r.fulfill({status: 206, headers: {'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'content-range': `bytes 0-${first - 1}/${whole.length}`}, body: whole.subarray(0, first)});
-      });
+      await p.route(clip, () => {});
       await p.addInitScript(() => {
         const start = AudioBufferSourceNode.prototype.start;
         AudioBufferSourceNode.prototype.start = function (when, at = 0, ...a) {
-          if (this.buffer?.duration > 10) window.__from = at;
+          if (this.buffer?.duration > 10) window.__from ??= at;
           return start.call(this, when, at, ...a);
         };
       });
@@ -5811,12 +5809,36 @@ async function openingFlow(b, o) {
       const door = await reach(p, 'gate');
       const can = await plays(p);
       await press(button(p, 'Нээх'));
-      const far = can ? await until(() => shown(p), (v) => v.up && v.T > 1, 15000) : {up: true};
-      const gone = await until(() => shown(p), (v) => v.T === -1, 15000);
-      const then = [await stage(p), await p.evaluate(() => window.__from)];
+      const waits = [];
+      if (can) {
+        waits.push(await until(() => textOf(p.locator('.op-gate .btn-main')), (v) => /%/.test(v), 3000));
+        waits.push(await button(p, 'Богинохныг нь үзэх').waitFor({timeout: 8000}).then(() => 'offered', () => '-'));
+      }
+      const then = [await reach(p, 'film', 20000), await until(() => p.evaluate(() => window.__from), (v) => v !== undefined, 5000)];
       const end = await reach(p, 'menu', 60000);
-      check('flow: opening: the internet gone after the video’s first seconds: the film goes on from the same place, with its music, to the menu', door === 'gate' && far.up && gone.T === -1 && then[0] === 'film' && (!can || (then[1] > 1.4 && then[1] < 5)) && end === 'menu', `${door}; ${JSON.stringify(far)}; ${gone.T}; ${then}; ${end}`);
-      check('flow: opening: the internet gone: no page errors', !p.errs.length, p.errs.join(' | '));
+      check('flow: opening: a video that doesn’t come: the film is offered, then begins by itself, with its music, to the menu', door === 'gate' && (!can || waits.join() === 'Ачаалж байна 0%,offered') && then[0] === 'film' && then[1] < 5 && end === 'menu', `${door}; ${waits}; ${then}; ${end}`);
+      check('flow: opening: a video that doesn’t come: no page errors', !p.errs.length, p.errs.join(' | '));
+    };
+
+    // A phone that spares its internet: the film, and the video only where it is asked for (here one that doesn't play it out of
+    // its memory: from its address then).
+    const sparing = async () => {
+      const p = await enter('chk1', phone, 'light', from(0, opens));
+      if (!(await plays(p))) return;
+      const came = [];
+      p.on('request', (r) => clip.test(r.url()) && came.push(r.url()));
+      await p.addInitScript(() => {
+        Object.defineProperty(Navigator.prototype, 'connection', {configurable: true, get: () => ({saveData: true, effectiveType: '4g', addEventListener() {}, removeEventListener() {}})});
+        const real = URL.createObjectURL;
+        URL.createObjectURL = (x) => (x.type === 'video/mp4' ? 'blob:none' : real.call(URL, x));
+      });
+      await p.goto(`${B}/`);
+      const door = [await reach(p, 'gate'), await textOf(p.locator('.op-gate p')), came.length].join();
+      const taps = await smallTaps(p, '[data-opening]');
+      await press(button(p, 'Бүтнээр нь үзэх, 8 MB'));
+      const on = await until(() => shown(p), (v) => v.up && v.heard && v.T > 0.5, 25000);
+      check('flow: opening: a phone that spares its internet has the film, and the video where it asks for it', door === 'gate,18 секунд, дуутай,0' && !taps.length && on.up && on.T > 0.5 && came.length > 1, `${door}; ${taps}; ${JSON.stringify(on)}; ${came.length}`);
+      check('flow: opening: a phone that spares its internet: no page errors', !p.errs.length, p.errs.join(' | '));
     };
 
     // No video to be had, and a phone far too slow for the film: its last picture and the menu, soon. «Чарга» from there: its
@@ -5875,10 +5897,14 @@ async function openingFlow(b, o) {
         await press(p.locator('.op-begin'));
         out.push([await reach(p, '-', 10000), new URL(p.url()).pathname].join());
       }
-      check('flow: opening: with less motion its last picture and the menu at once, without music or video; where no picture can be drawn, the video and a plain menu', out.join(' ') === `menu,${ALL},1,0 -,/ayan menu,${ALL},0,0 -,/ayan` && !song.length, `${out.join(' ')}; ${song.length}`);
+      const quiet = song.length;
+      // (Asked for by a press, it is there whole.)
+      await press(calm.locator('[data-again]'));
+      out.push(await reach(calm, 'gate'), await textOf(calm.locator('.op-gate p')));
+      check('flow: opening: with less motion its last picture and the menu at once, without music or video (whole where a press asks for it); where no picture can be drawn, the video and a plain menu', out.join(' ') === `menu,${ALL},1,0 -,/ayan menu,${ALL},0,0 -,/ayan gate ${(await plays(calm)) ? 40 : 18} секунд, дуутай` && !quiet, `${out.join(' ')}; ${quiet}`);
       check('flow: opening: still: no page errors', !calm.errs.length && !plain.errs.length, [...calm.errs, ...plain.errs].join(' | '));
     };
-    await Promise.all([before().then(snail), moment().then(still), whole().then(cut)]);
+    await Promise.all([before().then(snail), moment().then(still), whole().then(cut), sparing()]);
     const now = [await used('opening'), await used('opening-skip')];
     check('flow: opening: how many saw it and how many passed it over is counted, nameless', now[0] >= counted[0] + 1 && now[1] >= counted[1] + 1, `${counted} → ${now}`);
 

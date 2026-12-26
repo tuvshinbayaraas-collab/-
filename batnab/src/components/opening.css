@@ -60,12 +60,6 @@
     mask-image: linear-gradient(90deg, transparent, #000000 4%, #000000 96%, transparent);
   }
 }
-.op-late {
-  position: absolute;
-  inset: auto 0 max(2.25rem, calc(env(safe-area-inset-bottom) + 1.5rem));
-  text-align: center;
-  font-weight: 600;
-}
 /* The student's own picture in the last gift's frame. */
 .op-mine {
   position: absolute;
@@ -321,9 +315,6 @@
   }
   .op-show {
     transition: opacity 260ms linear;
-  }
-  .op-late {
-    animation: op-in 260ms ease-out both;
   }
   .op-gate > * {
     animation: go-up 420ms var(--ease-out) 300ms both;

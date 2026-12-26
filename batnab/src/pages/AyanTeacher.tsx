@@ -29,7 +29,8 @@ export default function AyanTeacher({profile}: {profile: Profile | null}) {
   const [level, setLevel] = useState(0);
   const [opened, setOpened] = useState(0);
   const [opening, setOpening] = useState<number[] | null>(null);
-  const [film, setFilm] = useState(false);
+  // (/ayan?film: at once, from a link.)
+  const [film, setFilm] = useState(() => new URLSearchParams(location.search).has('film'));
   // (A feast tried out: its first day.)
   const [feast, setFeast] = useState<Feast | null>(null);
   const day = feast ? startsAt + feast.from * DAY : now;
