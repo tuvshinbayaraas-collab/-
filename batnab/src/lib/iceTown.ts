@@ -40,7 +40,7 @@ const arch = (m: number, foot: number, w: number, h: number, light: string) =>
   `<path d="M${n(m - w / 2 - 2)} ${foot}V${n(foot - h)}a${n(w / 2 + 2)} ${n(w / 2 + 2)} 0 0 1 ${n(w + 4)} 0V${foot}Z" fill="#1d6f9f"/><path d="M${n(m - w / 2)} ${foot}V${n(foot - h)}a${n(w / 2)} ${n(w / 2)} 0 0 1 ${n(w)} 0V${foot}Z" fill="${light}"/>`;
 const DARK = '#134e79';
 
-/** One building: its name (in «… барьж байна»), the box it is in, and its drawing (`lit`: done, its lamps on). */
+/** One building: its name (in «… хийж байна»), the box it is in, and its drawing (`lit`: done, its lamps on). */
 export interface Building {
   id: string;
   name: string;

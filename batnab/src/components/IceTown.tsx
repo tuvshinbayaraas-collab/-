@@ -47,8 +47,8 @@ export function TownView({p, count, size, today, mine, seen}: {p: Phase; count: 
       : all
         ? ['Хотхон баригдаж дууслаа', `Анги нийт ${count} мөс нэмсэн.`]
         : p === 'over'
-          ? [`${t.done} барилга боссон`, `Анги нийт ${count} мөс нэмсэн.`]
-          : [`Одоо ${TOWN[t.done].name} барьж байна`, `${mine ? 'Чи өнөөдөр мөсөө нэмсэн.' : 'Дасгалаа хийвэл чи нэг мөс нэмнэ.'} Дуустал ${t.left} мөс дутуу.`];
+          ? [`${t.done} нь бэлэн боллоо`, `Анги нийт ${count} мөс нэмсэн.`]
+          : [`Одоо ${TOWN[t.done].name} хийж байна`, `${mine ? 'Чи өнөөдөр мөсөө нэмсэн.' : 'Дасгалаа хийвэл чи нэг мөс нэмнэ.'} Дуустал ${t.left} мөс дутуу.`];
   return (
     <section id="town" className="scroll-mt-20" data-town={t.done} data-town-ice={count}>
       <h2 className="type-section flex flex-wrap items-baseline justify-between gap-x-3">

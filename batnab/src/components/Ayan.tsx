@@ -68,7 +68,7 @@ export function AyanCard({uid}: {uid: string}) {
     p === 'soon'
       ? `${wait > 1 ? `${wait} өдрийн дараа` : 'Маргааш'} эхэлнэ. ${season.steps.length}\u00a0бэлэгтэй.`
       : p === 'over'
-        ? `Дууслаа. Level ${a!.level} хүрсэн.`
+        ? `Дууслаа. Level ${a!.level} болсон.`
         : waiting.length
           ? waiting.length > 1
             ? `${waiting.length} бэлэг нээгээгүй байна.`
@@ -76,9 +76,9 @@ export function AyanCard({uid}: {uid: string}) {
           : !points
             ? 'Дасгалаа хийвэл эхний бэлэг нээгдэнэ.'
             : friend
-              ? `${friend} өнөөдөр хийчихсэн. Чамайг хүлээж байна.`
+              ? `${friend} өнөөдрийн дасгалаа хийсэн.`
             : next && feast && a?.today[0] && !isDone(a.today[0])
-              ? `${feast.id === 'ice' ? feast.name : `Level ${a.level}`}. Өнөөдөр оноо, карт хоёр дахин.`
+              ? `${feast.id === 'ice' ? feast.name : `Level ${a.level}`}. Өнөөдөр дасгалын оноо, карт хоёр дахин.`
               : next
               ? `Level ${a!.level}. ${nextGift(points)} хүртэл ${next.at - points} оноо.`
               : `Level ${a!.level}. Титэм бүтэн боллоо.`;

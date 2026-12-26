@@ -79,7 +79,7 @@ const left = (p: Phase, now: number) => {
   }
   if (p !== 'on') return 'Дууссан';
   const feast = feastNow(now);
-  if (feast) return feast.id === 'ice' ? `${feast.name}: оноо, карт хоёр дахин` : 'Өнөөдөр оноо, карт хоёр дахин';
+  if (feast) return feast.id === 'ice' ? `${feast.name}: дасгалын оноо, карт хоёр дахин` : 'Өнөөдөр дасгалын оноо, карт хоёр дахин';
   const n = daysTo(endsAt, now);
   return n > 1 ? `${n} өдөр үлдсэн` : 'Сүүлийн өдөр';
 };
@@ -186,7 +186,6 @@ export function Stage({pick, points, open, known, me, live, mates, onOpen}: {pic
       {secret && !set ? (
         <div className="mt-3 flex min-h-[172px] flex-col items-center justify-center gap-3 rounded-2xl px-4 py-5 text-center text-sm" style={{background: 'linear-gradient(#16225c, #35509f)', color: '#ffffff'}} data-surprise={first + 1}>
           <Secret size={88} />
-          Нээгээд л мэднэ.
         </div>
       ) : (
         <LookCard gives={gives} me={me} className="mt-3 border border-neutral-800" />
@@ -309,7 +308,7 @@ function Dock({waiting, quests, onOpen}: {waiting: number[]; quests: Quest[]; on
         </button>
       ) : (
         <a href="#quests" onClick={(e) => (e.preventDefault(), goToPart('quests'))} className="press flex min-h-12 flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-[28px] border border-neutral-700 bg-neutral-900 px-5 py-2 text-center text-sm font-semibold shadow-lg" data-dock>
-          Өнөөдрийн quest
+          Daily quest
           <span className="flex gap-1" aria-hidden>
             {quests.map((q) => (
               <span key={q.id} className={`flex h-[20px] w-[20px] items-center justify-center rounded-full ${isDone(q) ? 'bg-green-500 text-black' : 'border-2 border-neutral-600'}`}>{isDone(q) && <Check size={13} strokeWidth={4} />}</span>
@@ -373,7 +372,7 @@ export function Today({p, quests, a, now}: {p: Phase; quests: Quest[]; a: Ayan |
   return (
     <section id="quests" className="ay-in scroll-mt-20">
       <h2 className="type-section flex items-baseline justify-between gap-3">
-        {on ? 'Өнөөдрийн quest' : 'Эхний өдрийн quest'}
+        {on ? 'Daily quest' : 'Day 1 quest'}
         {on && <span className="type-sub font-normal tabular-nums">{`${quests.filter(isDone).length}/${quests.length}`}</span>}
       </h2>
       <ul className={LIST}>
@@ -398,7 +397,7 @@ export function Long({p, quests}: {p: Phase; quests: LongQuest[]}) {
   return (
     <section>
       <h2 className="type-section flex items-baseline justify-between gap-3">
-        Том quest <span className="type-sub font-normal">Од бүр +{POINTS.star}</span>
+        Big quest <span className="type-sub font-normal">Од бүр +{POINTS.star}</span>
       </h2>
       <ul className={LIST}>
         {quests.map((q) => {
@@ -424,7 +423,7 @@ export function Sledding({q, me}: {q: LongQuest; me: Profile | null}) {
         <SledPicture me={me} />
         <span className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3.5">
           <span className="min-w-0 flex-1 basis-48">
-            <span className="block font-semibold leading-snug">Функцийн тоог тааруулж гурван тугаар бууна</span>
+            <span className="block font-semibold leading-snug">Функцийн тоог тааруулж гурван тугийг дайрч бууна</span>
             <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
               <span className="block h-2 min-w-12 flex-1 overflow-hidden rounded-full bg-neutral-800" aria-hidden>
                 <span className="block h-full rounded-full" style={{background: '#f59e0b', transform: `translateX(${(n === 3 ? 1 : q.now / goal) * 100 - 100}%)`}} />
@@ -448,7 +447,7 @@ function Recap({facts, onPicture}: {facts: Fact[]; onPicture: () => void}) {
       <h2 className="type-section">Энэ өвөл хийсэн нь</h2>
       <ul className="mt-2 grid grid-cols-6 gap-2 @max-[16rem]:grid-cols-1">
         {facts.map((f, i) => (
-          <li key={f.of} className={`rounded-2xl bg-neutral-900 px-4 py-3.5 @max-[16rem]:col-span-1 ${facts.length === 1 ? 'col-span-6' : facts.length % 3 && (facts.length < 5 || i < 2) ? 'col-span-3' : 'col-span-2'}`}>
+          <li key={f.of} className={`rounded-2xl bg-neutral-900 px-4 py-3.5 @max-[16rem]:col-span-1 ${facts.length === 1 ? 'col-span-6' : facts.length % 3 && (facts.length < 5 || i < 2) ? 'col-span-3' : 'col-span-2 @max-[20rem]:col-span-3'}`}>
             <span className="block text-3xl font-extrabold leading-tight tabular-nums">{f.n}</span>
             <span className="type-sub"> {f.of}</span>
           </li>
@@ -478,7 +477,7 @@ export function Cards({uid, open, p, now}: {uid?: string; open: number; p: Phase
       </h2>
       {(p === 'soon' || p === 'on') && (
         <p className="type-sub mt-1">
-          Дасгал хийсэн өдөр бүр нэг карт нээгдэнэ.{feast && ` ${feast.over} (${dotted(feast.first)}–${dotted(feast.last)}) хоёр карт, оноо хоёр дахин.`}
+          Дасгал хийсэн өдөр бүр нэг карт нээгдэнэ.{feast && ` ${feast.over} (${dotted(feast.first)}–${dotted(feast.last)}) хоёр карт, дасгалын оноо хоёр дахин.`}
         </p>
       )}
       <Suspense fallback={<div className="h-48" />}>
