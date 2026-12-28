@@ -170,11 +170,14 @@ function cover(b, picture, dir) {
   const ground = picture ? [picture, '-resize', `${W}x${H}^`, '-gravity', 'north', '-extent', `${W}x${H}`] : ['-size', `${W}x${H}`, 'gradient:#2b3f8f-#141a33'];
   const label = (text, size, color, h) => ['(', '-background', 'none', '-fill', color, ...font, '-size', `${W - 60}x${h}`, '-gravity', 'center', '-pointsize', String(size), `caption:${text}`, ')'];
   // The biggest letters that keep every word whole and the name clear of the painting.
-  const lines = (size) => b.title.split(/\s+/).reduce(([n, at], w) => (at && (at + 1 + w.length) * size * 0.74 > W - 60 ? [n + 1, w.length] : [n, at + (at ? 1 : 0) + w.length]), [1, 0])[0];
-  const longest = Math.max(...b.title.split(/\s+/).map((w) => w.length));
+  // (A last word of one to three letters stays with the one before it, where the two fit on a line in large letters.)
+  const title = b.title.replace(/(\S+) (\S{1,3})$/, (both, a, z) => (both.length * 44 * 0.76 > W - 70 ? both : `${a}\u00a0${z}`));
+  const words = title.split(' ');
+  const lines = (size) => words.reduce(([n, at], w) => (at && (at + 1 + w.length) * size * 0.74 > W - 60 ? [n + 1, w.length] : [n, at + (at ? 1 : 0) + w.length]), [1, 0])[0];
+  const longest = Math.max(...words.map((w) => w.length));
   let size = 62;
   while (size > 30 && (longest * size * 0.76 > W - 70 || lines(size) * size * 1.17 > 180)) size--;
-  sh('convert', [...ground, '(', '-size', `${W}x300`, 'xc:#10131f', ')', '-gravity', 'south', '-composite', ...label(b.title.replace(/ (\S{1,3})$/, '\u00a0$1'), size, 'white', 210), '-gravity', 'south', '-geometry', '+0+80', '-composite', ...label(b.author, 26, '#c9d2ff', 60), '-gravity', 'south', '-geometry', '+0+18', '-composite', '-resize', '180x240', '-strip', '-interlace', 'Plane', '-quality', '74', out]);
+  sh('convert', [...ground, '(', '-size', `${W}x300`, 'xc:#10131f', ')', '-gravity', 'south', '-composite', ...label(title, size, 'white', 210), '-gravity', 'south', '-geometry', '+0+80', '-composite', ...label(b.author, 26, '#c9d2ff', 60), '-gravity', 'south', '-geometry', '+0+18', '-composite', '-resize', '180x240', '-strip', '-interlace', 'Plane', '-quality', '74', out]);
   return out;
 }
 
