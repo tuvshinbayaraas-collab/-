@@ -11,6 +11,9 @@
 
 Хүсэлт бүр нэг мөр: `R-<огноо>-<дугаар> · [хүлээн авсан / хийгдэж байна / дууссан / эзэнд асуусан] · товч · commit`.
 
+- R-2026-12-28-1 · хүлээн авсан (2026-12-28, үндсэн чатын мессеж) · Мэдэгдлийг эхний орох үед биш, шалтгаантай үед асуу.
+  Бүтэн текст «R-2026-12-28-1 бүтэн текст» хэсэгт. Нэг ээлжид нэг хүсэлт; R-2026-12-22-1-ийн C, R-2026-12-18-2, KaTeX, «Сануулга»-аас
+  өмнөх эсэхийг үндсэн чат тодорхой хэлээгүй: энэ нь шинэ тул дараалалд дараа нь, байхгүй бол үндсэн чатаас асуу.
 - R-2026-12-22-1 · дууссан (A, B сайтад; C агентуудын branch дээр) · Нэг дизайны систем: A суурь, нүүр, «Өдрийн дасгал», B бодлогын
   карт, C бусад хуудас, бүрхүүл (R-2026-12-17-3-тай хамт). Ээлж бүрт нэг алхам. Бүтэн текст `AGENT_INBOX.md`-д.
   - A · дууссан, сайтад орсон (290484c, PR #17; үндсэн чат явагдаж буй шалгалтыг дээр нь гаргасан) · 5469c41 (2026-12-22) · өндөр 412px: нүүр 1364→1388, /daily
@@ -292,6 +295,30 @@ deploy, нууцтай холбоотой зүйлийг үлдээ.
 бичих үйлдэлд хэзээ ч ашиглахгүй. Шалгалт: хуучин хуулбартай утсан дээр багш сэдэв нэмсэн/хассан бол шинэ нь гарч
 ирнэ, нөгөө сурагчийнх холилдохгүй. Дараалал: R-2-ын үлдсэн хуудсуудын дараа, R-3-аас өмнө. (Өгөгдлийн сангийн
 хэлбэр, дүрэм өөрчлөхгүй: зөвхөн төхөөрөмж дээрх хуулбар.)
+
+### R-2026-12-28-1 бүтэн текст (үндсэн чатаас мессежээр ирсэн, 2026-12-28)
+
+**Ask for notices when there is a reason, instead of on the first visit.**
+Why: very few accounts have notices on (4 devices), and Winter Pass's first day was opened by only a few students. Today
+`components/PushAsk.tsx` opens its sheet about 1.5 s after a student's first visit on a device, before they have anything to
+be told about; most say no and the line folds away.
+What:
+1. No sheet on the first visit. The thin line at the top stays as it is (it folds, the teacher's X, Settings all unchanged).
+2. The sheet comes once per device at a moment when it is useful, whichever is first: (a) the end of «Өнөөдрийн дасгал» on its
+   result screen, asking about tomorrow's reminder; (b) after the first gift opened on /ayan, asking about the next one. One
+   short question that names that reason, «Асаах» / «Үгүй»; «Үгүй» is final on this device (the existing ASKED key). Never
+   over the opening film, a test, a game, an editor or another sheet; wait until the gift's own animation is over.
+3. iPhone without the home-screen app (`support === 'home'`): the same question leads to the existing how-to, no dead end.
+4. No points or gift for turning it on, no second ask, no pressure words. Wording in plain Mongolian as in CLAUDE.md; students
+   are «чи».
+Files: batnab/src/components/PushAsk.tsx, App.tsx (its place), the daily result, pages for /ayan, src/lib/push*.ts. Who has
+already answered or turned it on must see nothing new.
+Done when: works in the emulator in both modes (CHECK_SEASON=1 and without), 320px / 200% text, light and dark, keyboard focus
+goes into the sheet and back; a flow in check/ covers «no sheet on first visit», «sheet after the daily set», «sheet after a
+gift, once», «Үгүй stays»; first load of the home not heavier by more than ~1 KB gz; `npm run check -- --big` all ok. Then
+report the commit to the main chat with before/after pictures; it checks and releases it.
+(Үндсэн чат: 7 хоногийн хязгаар шинэчлэгдсэн, ээлж 21:33-аас дахин асна; Sonnet 5.6, effort high хүртэл, 70%-д зогс, эзэнд мэдэгдэл
+явуулахгүй.)
 
 ## Үндсэн чат одоо өөрчилж буй файлууд
 
