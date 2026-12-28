@@ -102,7 +102,7 @@ function fromOurs(b, dir) {
     .map((x) => {
       const [title, ...rest] = x.split('\n');
       const body = rest.join('\n').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
-      return {title: title.trim(), body: body.map((p) => `<p>${esc(p)}</p>`).join('\n')};
+      return {title: title.trim(), body: body.map((p) => (p.startsWith('> ') ? `<blockquote><p>${esc(p.replace(/^> /gm, '')).replace(/\n/g, '<br/>')}</p></blockquote>` : `<p>${esc(p)}</p>`)).join('\n')};
     });
   return {src: pack(b, chapters, dir), picture: b.pic ? join(clone(b.pic), 'images/cover.jpg') : null};
 }
@@ -224,7 +224,12 @@ export function twin(b, books) {
 /** A book's file and cover, made in `dir`. */
 export async function make(b, dir) {
   let {src, picture} = b.only ? fromOne(b, dir) : b.se ? fromStandard(b, dir) : b.mn ? fromOurs(b, dir) : await fromWiki(b, dir);
-  if (b.art) sh('rsvg-convert', ['-w', '540', '-o', (picture = join(dir, 'art.png')), new URL(`../books/art/${b.art}.svg`, import.meta.url).pathname]);
+  if (b.art) {
+    // Whole above the name: the cover's shape, its lower part left to the words.
+    const art = join(dir, 'art.png');
+    sh('rsvg-convert', ['-w', '540', '-o', art, new URL(`../books/art/${b.art}.svg`, import.meta.url).pathname]);
+    sh('convert', [art, '-gravity', 'north', '-background', '#10131f', '-extent', '540x720', (picture = join(dir, 'art-cover.png'))]);
+  }
   const file = join(dir, `${b.id}.epub`);
   sh('zip', ['-q', '-X0', file, 'mimetype'], {cwd: src});
   sh('zip', ['-q', '-rX9', file, '.', '-x', 'mimetype'], {cwd: src});
