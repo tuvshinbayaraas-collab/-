@@ -3,7 +3,7 @@
 // what each user has done in each book, `files` the files). Where a user is in a book, their marks, notes and bookmarks
 // stay on their device; only how far they've read goes to the database, for the teacher's list.
 //   books/{bid} = {title, author?, format, size, parts, at, cover? (small JPEG), about? (the teacher's word on it),
-//     genre? (GENRES; a book without one is guessed from its name: genreOf)}
+//     genre? (GENRES; a book without one is guessed from its name: genreOf)}; a tale is there in two languages (otherTongue)
 //   bookIndex/{bid} = the same without the cover (pic: true when it has one): what the page lists, so opening it downloads
 //     no pictures (lib/covers gets those as they are seen). Written with the book; scripts/books.mjs puts right what isn't.
 //     Where there is none yet, the page lists `books` itself.
@@ -215,7 +215,7 @@ export interface SharedBook {
   genre?: Genre;
 }
 /** The kinds of book the list can be narrowed to. */
-export const GENRES = {lit: 'Уран зохиол', math: 'Математик', sci: 'Шинжлэх ухаан', hist: 'Түүх', eng: 'Англи хэл', other: 'Бусад'} as const;
+export const GENRES = {lit: 'Уран зохиол', tale: 'Үлгэр', math: 'Математик', sci: 'Шинжлэх ухаан', hist: 'Түүх', eng: 'Англи хэл', other: 'Бусад'} as const;
 export type Genre = keyof typeof GENRES;
 const isGenre = (g: unknown): g is Genre => typeof g === 'string' && (Object.keys(GENRES) as string[]).includes(g);
 /** A book's kind from its name and author: what a new book gets, and what one without a kind shows. */
@@ -224,10 +224,17 @@ export function guessGenre(title: string, author = ''): Genre {
   if (/математик|алгебр|геометр|тригонометр|бодлогын|\bmath|algebra|geometry|calculus/.test(t)) return 'math';
   if (/физик|хими|биологи|газарзүй|шинжлэх ухаан|physics|chemistry|biology|science/.test(t)) return 'sci';
   if (/түүх|history/.test(t)) return 'hist';
+  if (/үлгэр|fairy ?tale/.test(t)) return 'tale';
   if (/[a-z]/.test(title.toLowerCase()) && !/[а-яөү]/.test(title.toLowerCase())) return 'eng';
   return 'lit';
 }
 export const genreOf = (b: {title: string; author?: string; genre?: Genre}): Genre => b.genre ?? guessGenre(b.title, b.author);
+/** The languages a tale can be read in; its own is seen from its name. */
+export const TONGUES = {mn: 'Монголоор', en: 'Англиар'} as const;
+export type Tongue = keyof typeof TONGUES;
+export const tongueOf = (b: {title: string}): Tongue => (/[а-яөүё]/i.test(b.title) ? 'mn' : 'en');
+/** The id of the same tale in the other language (books/list.json: «red-cap» in English, «mn-red-cap» in Mongolian). */
+export const otherTongue = (bid: string) => (bid.startsWith('mn-') ? bid.slice(3) : `mn-${bid}`);
 /** The biggest file a book can be (the database holds them, and every reader downloads it once). */
 export const MAX_BOOK = 20 * 1024 * 1024;
 const PART = 512 * 1024;
@@ -388,9 +395,9 @@ export async function sharedBook(bid: string): Promise<SharedBook | null> {
   const v = (await get(ref(db, `books/${bid}`))).val();
   return v ? (parseShared({[bid]: v})[0] ?? null) : null;
 }
-/** A teacher's book's file: from this device, or downloaded once (three parts at a time) and kept. */
-export async function fileOf(b: SharedBook, step?: (done: number, total: number) => void): Promise<Blob> {
-  const had = await getFile(`s:${b.id}`).catch(() => undefined);
+/** A teacher's book's file: from this device, or downloaded once (three parts at a time) and kept. `anew`: in place of the one here. */
+export async function fileOf(b: SharedBook, step?: (done: number, total: number) => void, anew = false): Promise<Blob> {
+  const had = anew ? undefined : await getFile(`s:${b.id}`).catch(() => undefined);
   if (had) return had;
   const room = await navigator.storage?.estimate?.().catch(() => null);
   if (room?.quota && room.usage !== undefined && b.size > room.quota - room.usage) throw new Error('Төхөөрөмжид зай хүрэхгүй байна.');
@@ -413,6 +420,18 @@ export async function fileOf(b: SharedBook, step?: (done: number, total: number)
   const file = new File(parts as BlobPart[], `${b.id}.${b.format}`, {type: TYPES[b.format]});
   await run(['files'], 'readwrite', (t) => void t.objectStore('files').put(file, `s:${b.id}`)).catch(() => {});
   return file;
+}
+/**
+ * The downloaded books whose text was corrected since (scripts/books.mjs, `again`: the file's size is another one now)
+ * downloaded again, one by one; until its new file is all here a book stays as it was. Big ones are left alone.
+ */
+export async function freshen(books: SharedBook[]) {
+  const kept = await keptFiles();
+  for (const b of books) {
+    if (!kept.has(b.id) || b.size > 2 * 1024 * 1024) continue;
+    const had = await getFile(`s:${b.id}`);
+    if (had && had.size !== b.size) await fileOf(b, undefined, true);
+  }
 }
 /** Which teacher's books are downloaded on this device. */
 export const keptFiles = () => run<IDBValidKey[]>(['files'], 'readonly', (t) => t.objectStore('files').getAllKeys()).then((ks) => new Set(ks.map(String).filter((k) => k.startsWith('s:')).map((k) => k.slice(2))));
