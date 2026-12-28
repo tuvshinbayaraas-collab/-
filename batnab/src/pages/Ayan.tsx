@@ -19,6 +19,7 @@ import {CARDS, CHAPTERS, daysTo, endsAt, factsOf, feastAhead, feastNow, hasCrown
 import {useRoster} from '../lib/lead';
 import {askOpening, useArrival, useOpeningAhead} from '../lib/opening';
 import {isUploaded} from '../lib/ownPhoto';
+import {wantPush} from '../lib/pushBar';
 import {Link} from '../lib/router';
 import {isStudent, shownName, useSession, type Profile} from '../lib/session';
 import {dueLeft, nextTask} from '../lib/tasks';
@@ -587,6 +588,14 @@ function Season({uid, me, live, a, p, now}: {uid: string; me: Profile; live: boo
     return () => window.removeEventListener('batnab:navigate', go);
   }, []);
   const on = p === 'on';
+  // A gift opened and put away: a reason to ask about the next one's reminder (components/PushAsk), if there is one.
+  const [shut, setShut] = useState(0);
+  const more = on && !!nextStep(a.points);
+  useEffect(() => {
+    if (!shut || !more) return;
+    const t = setTimeout(() => wantPush('gift'), 800);
+    return () => clearTimeout(t);
+  }, [shut, more]);
   return (
     <>
       <div className="-mx-gut -mt-4 overflow-hidden sm:mx-0 sm:mt-0 sm:rounded-2xl">
@@ -630,7 +639,7 @@ function Season({uid, me, live, a, p, now}: {uid: string; me: Profile; live: boo
           <RoadPicture name={shownName(me)} points={a.points} facts={facts} onClose={() => setPicture(false)} />
         </Suspense>
       )}
-      {opening && <GiftOpen levels={opening} me={me} live={live} onOpen={(i) => void openGifts(uid, [i]).catch(() => {})} onClose={() => setOpening(null)} />}
+      {opening && <GiftOpen levels={opening} me={me} live={live} onOpen={(i) => void openGifts(uid, [i]).catch(() => {})} onClose={() => (setOpening(null), setShut((n) => n + 1))} />}
     </>
   );
 }

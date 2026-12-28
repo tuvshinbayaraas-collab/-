@@ -13,6 +13,7 @@ import {MistakeItem, mistakeExists, useLastSeen} from '../components/Practice';
 import {ProblemView} from '../components/TopicParts';
 import {useKeys} from '../lib/keys';
 import {addMistakes, isDue, useMistakes} from '../lib/mistakes';
+import {wantPush} from '../lib/pushBar';
 import {isStudent, useSession} from '../lib/session';
 import {dayKey, doneToday, liveStreak, nextRest, practised, rested, useStats} from '../lib/stats';
 import {forClassOf, problemNo, useProgress, useTopics, verdict} from '../lib/topics';
@@ -127,6 +128,22 @@ export default function Daily() {
     practised(stats, saved!.items.length).catch(() => {});
   }, [finished, session.live, stats, saved]);
 
+  // The result has come into view and stayed a moment: a reason to ask about tomorrow's reminder (components/PushAsk).
+  const [result, setResult] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!result) return;
+    let t = 0;
+    const seen = new IntersectionObserver(
+      ([e]) => {
+        clearTimeout(t);
+        if (e.intersectionRatio >= 0.5) t = window.setTimeout(() => wantPush('daily'), 1500);
+      },
+      {threshold: 0.5},
+    );
+    seen.observe(result);
+    return () => (clearTimeout(t), seen.disconnect());
+  }, [result]);
+
   if (!session.ready) return <Loading />;
   if (!session.user) return <LockedNote />;
   if (!uid) return session.admin ? <p className="py-24 text-center text-neutral-400">Энэ хуудас сурагчдынх.</p> : <InactiveNote blocked={!!session.profile?.disabled} />;
@@ -216,11 +233,13 @@ export default function Daily() {
           </div>
           {finished ? (
             <div className="mt-4 space-y-3" data-daily-end>
-              <ResultCard perfect="exam" id={`daily-${uid}-${day}`}>
-                <p className="text-lg font-bold">Өнөөдрийнх дууслаа. Маргааш шинэ нь гарна.</p>
-                <ClassGoalNote uid={uid} cls={session.profile?.class} />
-                <AyanNote uid={uid} day />
-              </ResultCard>
+              <div ref={setResult}>
+                <ResultCard perfect="exam" id={`daily-${uid}-${day}`}>
+                  <p className="text-lg font-bold">Өнөөдрийнх дууслаа. Маргааш шинэ нь гарна.</p>
+                  <ClassGoalNote uid={uid} cls={session.profile?.class} />
+                  <AyanNote uid={uid} day />
+                </ResultCard>
+              </div>
               <NextUp uid={uid} not="/daily" />
             </div>
           ) : (

@@ -37,7 +37,7 @@
 //                            opening a folder, the teacher's preview, an answer and the daily streak written only once the session is live;
 //                            at 320px with 200% text the main student pages don't scroll sideways at all;
 //                            the student's questions (/questions): problems folded, freshest answer first, nothing written before live;
-//                            the streak's one day off a week, «Winter Pass» (/ayan) before, in and after its days: the points
+//                            notifications asked once, after the day's practice or a gift, not on the first visit; the streak's one day off a week, «Winter Pass» (/ayan) before, in and after its days: the points
 //                            counted and kept, a reward put on, the home card, the teacher's list; the phones'
 //                            notifications (scripts/push.mjs) and the evening's reminder (scripts/remind.mjs): to whom and which line;
 //                            a teacher's sign-ins and a changed password (lib/signins, lib/session); a new password the
@@ -192,8 +192,12 @@ async function login(b, user, device, theme, local = {}) {
   await page.addInitScript(({t, local, season}) => {
     localStorage.setItem('batnab.theme', t);
     for (const k of ['guest', 'student', 'teacher']) localStorage.setItem('batnab.guide.hidden.' + k, '1');
-    localStorage.setItem('batnab.push.asked', '1');
-    localStorage.setItem('batnab.push.hide', '1');
+    // (`check.push`: the flow of the notifications' question: nothing answered yet, and the device can still be asked.
+    // Headless Chromium says «denied» by itself.)
+    if (!local['check.push']) {
+      localStorage.setItem('batnab.push.asked', '1');
+      localStorage.setItem('batnab.push.hide', '1');
+    } else Object.defineProperty(Notification, 'permission', {get: () => 'default'});
     if (season) localStorage.setItem('batnab.ayan.from', season);
     for (const [k, v] of Object.entries(local)) localStorage.setItem(k, v);
     // (A flow that goes on to another day of the season keeps it from then on.)
@@ -5971,6 +5975,107 @@ async function openingFlow(b, o) {
 // kept; the home page's strip before, in and after it, nothing outside it; the gifts opened one after the other and noted,
 // put on and taken off again; the road and its parts, the class on it; the number cards; the note after a practice; the profile's locks; the teacher's try-out
 // (nothing written) and list. And the streak's one day off a week (lib/stats).
+// Notifications (components/PushAsk): no question on the first visit, only the line; asked once a device, after the day's
+// practice or a gift opened, whichever comes first; an iPhone's leads to how the site is added to the home screen.
+async function pushFlow(b, o) {
+  const A = o.A.localId;
+  const was = {};
+  for (const x of [`stats/${A}`, `topicProgress/${A}`, `users/${A}`, 'ayanRoad']) was[x] = await owner('GET', x);
+  const day = (n) => new Date(Date.now() + 8 * 3600e3 + n * DAY).toISOString().slice(0, 10);
+  const key = `batnab.daily.${A}.${day(0)}`;
+  const season = {'batnab.ayan.from': day(-1)};
+  const done = {[key]: JSON.stringify({items: ['n:CHK/c2'], done: ['n:CHK/c2']})};
+  const errs = [];
+  const start = async (more = {}, device = devices['Pixel 7']) => login(b, 'chk1', device, 'dark', {'check.push': '1', ...season, ...more});
+  const closed = async (p) => {
+    errs.push(...p.errs);
+    await p.context().close();
+  };
+  const ask = (p) => p.locator('[role=dialog]', {hasText: 'сануулах уу?'});
+  const asked = (p) => p.evaluate(() => localStorage.getItem('batnab.push.asked'));
+  const comes = (p) => ask(p).waitFor({timeout: 6000}).then(() => true, () => false);
+  const none = async (p, ms = 3500) => (await sleep(ms), (await p.locator('[role=dialog]').count()) === 0);
+  const focused = (p) => p.evaluate(() => `${!!document.activeElement.closest('[role=dialog]')}:${document.activeElement.innerText}`);
+  const result = async (p) => {
+    await p.locator('[data-daily-end]').waitFor({timeout: 15000});
+    await p.locator('[data-daily-end]').evaluate((e) => e.scrollIntoView({block: 'start'}));
+  };
+  // A gift waiting: opened from the season's page, then put away.
+  const gift = async (p) => {
+    await owner('PUT', `stats/${A}`, {streak: 1, best: 1, last: day(-1), days: {[day(-1)]: 5}, ayan: {w26: 12}});
+    await p.goto(`${B}/ayan?gift=1`);
+    const g = p.locator('[data-gift-open]');
+    await g.waitFor({timeout: 15000});
+    await sleep(2500);
+    const over = await ask(p).count();
+    await g.getByRole('button', {name: 'Хаах'}).click();
+    await g.waitFor({state: 'detached', timeout: 5000});
+    return over;
+  };
+  try {
+    await owner('PUT', `stats/${A}`, {streak: 1, best: 1, last: day(-1), days: {[day(-1)]: 5}});
+    await owner('DELETE', `topicProgress/${A}/CHK/c1`);
+    // The first visit: the line, and nothing over the page.
+    let p = await start();
+    const line = p.getByText('Мэдэгдэл унтраатай.');
+    await line.waitFor({timeout: 15000});
+    check('flow: push: no question on the first visit, the line is there', (await none(p)) && (await asked(p)) === null && (await line.isVisible()));
+    // The last problem of the day answered: asked once the result is in view.
+    await p.evaluate(([k, v]) => localStorage.setItem(k, v), [key, JSON.stringify({items: ['n:CHK/c1'], done: []})]);
+    await p.goto(`${B}/daily`);
+    const form = p.locator('main ol > li').first();
+    await form.locator('form button', {hasText: '4'}).click({timeout: 15000});
+    await form.getByRole('button', {name: 'Шалгах', exact: true}).click();
+    await result(p);
+    const early = await ask(p).count();
+    const came = await comes(p);
+    await sleep(500);
+    const at = came ? [await textOf(ask(p)), await focused(p), await asked(p)].join(' | ') : '';
+    check("flow: push: asked after the day's practice, a moment after its result, the keys on «Асаах»", !early && came && /Маргааш сануулах уу\?/.test(at) && /\| true:Асаах \| 1$/.test(at), `${early} ${came} ${at}`);
+    check('flow: push: its buttons are 44px', came && !(await smallTaps(p, '[role=dialog]')).length, came && (await smallTaps(p, '[role=dialog]')).join());
+    await ask(p).getByRole('button', {name: 'Үгүй'}).click();
+    await p.reload();
+    await result(p);
+    const again = await none(p);
+    await gift(p);
+    check('flow: push: «Үгүй» is final: not after the next result, nor after a gift', again && (await none(p, 2500)), String(again));
+    await closed(p);
+    // Another device, a gift first: asked when it has been put away, never over it; then not after the practice.
+    p = await start(done);
+    const over = await gift(p);
+    const after = await comes(p);
+    const words = after ? await textOf(ask(p)) : '';
+    check('flow: push: asked after a gift, once it is put away', !over && after && /Дараагийн бэлгийг сануулах уу\?/.test(words) && (await focused(p)) === 'true:Асаах', `${over} ${after} ${words}`);
+    // Left without pressing: it was shown, so not asked again.
+    await p.goto(`${B}/daily`);
+    await result(p);
+    check('flow: push: once a device, even when left unanswered', await none(p));
+    await closed(p);
+    // The line hidden on this device: nothing new.
+    p = await start({...done, 'batnab.push.hide': '1'});
+    await p.goto(`${B}/daily`);
+    await result(p);
+    check('flow: push: one who hid the line is not asked', (await none(p)) && (await asked(p)) === null);
+    await closed(p);
+    // An iPhone in the browser (no PushManager there): the same question, leading to how the site is added.
+    p = await start(done, devices['iPhone 13']);
+    await p.addInitScript(() => delete window.PushManager);
+    await p.goto(`${B}/daily`);
+    await result(p);
+    const ios = await comes(p);
+    const how = p.locator('[role=dialog] a[href="/?app"]');
+    await sleep(500);
+    const onIt = ios ? await focused(p) : '';
+    if (ios) await how.click();
+    const led = await p.waitForURL((x) => x.search === '?app', {timeout: 5000}).then(() => true, () => false);
+    check('flow: push: an iPhone is asked the same and led to «Яаж нэмэх»', ios && onIt === 'true:Яаж нэмэх' && led, `${ios} ${onIt} ${p.url()}`);
+    await closed(p);
+    check('flow: push: no page errors', !errs.length, errs.join(' | '));
+  } finally {
+    for (const [x, v] of Object.entries(was)) await (v === null ? owner('DELETE', x) : owner('PUT', x, v));
+  }
+}
+
 async function ayanFlow(b, o) {
   const A = o.A.localId;
   const day = (n) => new Date(Date.now() + 8 * 3600e3 + n * DAY).toISOString().slice(0, 10);
@@ -7631,6 +7736,7 @@ async function main() {
         [2, () => tasksFlow(b, o)],
         [2, () => leadFlow(b, o)],
         [2, () => ayanFlow(b, o)],
+        [2, () => pushFlow(b, o)],
         [2, () => openingFlow(b, o)],
         [2, () => sledFlow(b, o)],
         [2, () => parentsFlow(b, o)],
@@ -7661,4 +7767,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {flows, leadFlow, smallTaps, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, playFlow, sledFlow, englishFlow, parentsFlow, teacherPhoneFlow, narrowFlow, profileFlow, profileEditFlow, profileMoreFlow, ownColorsFlow, accountFlow, passwordFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, ayanFlow, openingFlow, learnFlow, liveFlow, reminders, rules, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up, mathFlow};
+module.exports = {flows, leadFlow, smallTaps, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, playFlow, sledFlow, englishFlow, parentsFlow, teacherPhoneFlow, narrowFlow, profileFlow, profileEditFlow, profileMoreFlow, ownColorsFlow, accountFlow, passwordFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, ayanFlow, pushFlow, openingFlow, learnFlow, liveFlow, reminders, rules, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up, mathFlow};
