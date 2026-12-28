@@ -11,12 +11,9 @@
 
 Хүсэлт бүр нэг мөр: `R-<огноо>-<дугаар> · [хүлээн авсан / хийгдэж байна / дууссан / эзэнд асуусан] · товч · commit`.
 
-- R-2026-12-28-1 · дууссан (агентуудын branch, сайтад ороогүй) · 3760506 (2026-12-28) · эхний орох үед цонх гарахгүй, нарийн мөр
-  хэвээр; төхөөрөмж бүрт нэг удаа, өдрийн дасгалын дүн харагдсаны дараа эсвэл /ayan-д бэлэг нээгээд хаасны дараа асууна.
-  `lint`, `check -- --big`: `big check, 1811s: all ok`; `pushFlow` CHECK_SEASON=1-тэй ч ok. Эхний ачаалал +250 байт gzip.
-  Өмнө/дараа зураг: https://claude.ai/artifact/QAweeQLmqGSeKc3UALjKyW
-  Миний сонголт: «Оройн сануулга»-аа унтраасан сурагчаас асуухгүй (амлалт худал болно); хоёр асуултын доорх мөр
-  «Орохгүй өдөр 19 цагт сануулна.»; дууссан дасгал руу дахин ороход ч нэг удаа асуудаг. Шалгаагүй: жинхэнэ утас, зөвшөөрлийн цонх.
+- R-2026-12-28-1 · эзэнд асуусан биш, үндсэн чат өөрөө хийсэн (3760506), 12-29-ний хувилбарт өөрөө нийлүүлнэ. Агентууд хийхгүй.
+- R-2026-12-28-2 · хүлээн авсан (2026-12-28) · Алдсан шалтгаанаа тэмдэглэхийг амар болгох. Бүтэн текст «R-2026-12-28-2 бүтэн
+  текст» хэсэгт. Дараагийн ээлж үүнийг хамгийн түрүүнд хийнэ (R-2026-12-22-1-ийн C, R-2026-12-18-2, KaTeX, «Сануулга» дараа нь).
 - R-2026-12-22-1 · дууссан (A, B сайтад; C агентуудын branch дээр) · Нэг дизайны систем: A суурь, нүүр, «Өдрийн дасгал», B бодлогын
   карт, C бусад хуудас, бүрхүүл (R-2026-12-17-3-тай хамт). Ээлж бүрт нэг алхам. Бүтэн текст `AGENT_INBOX.md`-д.
   - A · дууссан, сайтад орсон (290484c, PR #17; үндсэн чат явагдаж буй шалгалтыг дээр нь гаргасан) · 5469c41 (2026-12-22) · өндөр 412px: нүүр 1364→1388, /daily
@@ -299,36 +296,33 @@ deploy, нууцтай холбоотой зүйлийг үлдээ.
 ирнэ, нөгөө сурагчийнх холилдохгүй. Дараалал: R-2-ын үлдсэн хуудсуудын дараа, R-3-аас өмнө. (Өгөгдлийн сангийн
 хэлбэр, дүрэм өөрчлөхгүй: зөвхөн төхөөрөмж дээрх хуулбар.)
 
-### R-2026-12-28-1 бүтэн текст (үндсэн чатаас мессежээр ирсэн, 2026-12-28)
+### R-2026-12-28-2 бүтэн текст (үндсэн чатаас мессежээр ирсэн, 2026-12-28)
 
-**Ask for notices when there is a reason, instead of on the first visit.**
-Why: very few accounts have notices on (4 devices), and Winter Pass's first day was opened by only a few students. Today
-`components/PushAsk.tsx` opens its sheet about 1.5 s after a student's first visit on a device, before they have anything to
-be told about; most say no and the line folds away.
+R-2026-12-28-2 · Алдсан шалтгаанаа тэмдэглэхийг амар болгох.
+Why: «Яагаад алдсан бэ?» is today only in the notebook, behind a quiet link, so almost nobody marks it. The teacher's report
+cannot show «did not know the rule» vs «slipped in the calculation».
 What:
-1. No sheet on the first visit. The thin line at the top stays as it is (it folds, the teacher's X, Settings all unchanged).
-2. The sheet comes once per device at a moment when it is useful, whichever is first: (a) the end of «Өнөөдрийн дасгал» on its
-   result screen, asking about tomorrow's reminder; (b) after the first gift opened on /ayan, asking about the next one. One
-   short question that names that reason, «Асаах» / «Үгүй»; «Үгүй» is final on this device (the existing ASKED key). Never
-   over the opening film, a test, a game, an editor or another sheet; wait until the gift's own animation is over.
-3. iPhone without the home-screen app (`support === 'home'`): the same question leads to the existing how-to, no dead end.
-4. No points or gift for turning it on, no second ask, no pressure words. Wording in plain Mongolian as in CLAUDE.md; students
-   are «чи».
-Files: batnab/src/components/PushAsk.tsx, App.tsx (its place), the daily result, pages for /ayan, src/lib/push*.ts. Who has
-already answered or turned it on must see nothing new.
-Done when: works in the emulator in both modes (CHECK_SEASON=1 and without), 320px / 200% text, light and dark, keyboard focus
-goes into the sheet and back; a flow in check/ covers «no sheet on first visit», «sheet after the daily set», «sheet after a
-gift, once», «Үгүй stays»; first load of the home not heavier by more than ~1 KB gz; `npm run check -- --big` all ok. Then
-report the commit to the main chat with before/after pictures; it checks and releases it.
-(Үндсэн чат: 7 хоногийн хязгаар шинэчлэгдсэн, ээлж 21:33-аас дахин асна; Sonnet 5.6, effort high хүртэл, 70%-д зогс, эзэнд мэдэгдэл
-явуулахгүй.)
+- After a notebook problem is solved again and correct, one line «Яагаад алдсан бэ?» inside the card; the WHYS choices save with
+  one tap (through the current save path, no new field). Also for the notebook problem inside «Өдрийн дасгал».
+- A problem that already has a reason is not asked again. At most 3 times in one sitting. Not required: one can ignore it and go
+  on; no close button needed.
+- After the tap the choice stays, and the advice from WHYS shows in one line.
+- The existing «Яагаад алдсан бэ?» link stays.
+- Marks, scores, tests, exams, settings do not change. No blaming words.
+Files: src/components/Practice.tsx, src/lib/mistakes.ts, src/pages/Mistakes.tsx (if needed).
+Done when: no sideways scroll at 320px, 412px, and 390px + 200% text; buttons 44px; keyboard works; the screen does not jump when
+the problem changes; two new checks (asks / does not ask when a reason exists); `check -- --big` all ok; before and after pictures
+(kept outside the repo). Sonnet 5.6, effort high, stop at 70%. Report the commit to the main chat when done. Never write a
+problem's answer or usage numbers into the repo.
 
 ## Үндсэн чат одоо өөрчилж буй файлууд
 
 Агентууд эдгээрт хүрэхгүй. Ажил эдгээрийг өөрчлөхийг шаардвал хийхгүй, үндсэн чатад мэдэгдэж, «эзэнд асуусан» гэж
 тэмдэглэнэ. Жагсаалтыг үндсэн чат шинэчилнэ.
 
-(Хоосон: 2026-12-17-нд үндсэн чат одоо ямар ч файл өөрчилж байхгүй гэж хэлсэн.)
+2026-12-29-нд үндсэн чат ажиллана (R-2026-12-28-1): `batnab/src/components/PushAsk.tsx`, `pushBar.ts`, `Daily.tsx`-ийн төгсгөл,
+`Ayan.tsx`, `Leaderboard.tsx`, `buddy.ts`, `FloatBuddy.tsx`. Агентууд хөндөхгүй. (`Practice.tsx`, `mistakes.ts`, `Mistakes.tsx`
+чөлөөтэй.)
 
 ## Сайтад оруулах өөрчлөлтүүд (R-2026-12-17-1)
 
