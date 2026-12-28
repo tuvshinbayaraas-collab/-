@@ -8,7 +8,7 @@ import {useHistory} from '../lib/history';
 import {useMedals} from '../lib/medals';
 import {useLive} from '../lib/live';
 import {useMyResults, type Result} from '../lib/results';
-import {openedKeys, waitingKeys} from '../lib/ayan';
+import {openedKeys, sledOut, waitingKeys} from '../lib/ayan';
 import {badges, hillsDone, MEDAL_BADGES, nextBadge, useStats, type BadgeFacts} from '../lib/stats';
 import {BANNERS} from '../lib/banners';
 import {FRAMES} from '../lib/frames';
@@ -74,6 +74,7 @@ export function useBadgeFacts(uid: string | undefined, results: Result[] | null,
     wordMedals: (medals ?? []).filter((m) => m.english).length,
     wordGold: (medals ?? []).some((m) => m.english && m.place === 1),
     hills: hillsDone(stats.sled),
+    sled: sledOut(),
     season: openedKeys(stats.ayan),
     waiting: waitingKeys(stats.ayan),
   };

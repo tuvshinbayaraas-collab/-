@@ -1,5 +1,5 @@
 import {Check, Search, UserPlus} from 'lucide-react';
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {useMemo, useRef, useState} from 'react';
 import {PAL, phase, pickPal, POINTS, season, usePickers, type Ayan, type Phase} from '../lib/ayan';
 import {useRoster} from '../lib/lead';
 import {usePics} from '../lib/leaderboard';
@@ -9,7 +9,6 @@ import {usePeople} from '../lib/people';
 import {Link} from '../lib/router';
 import {shownName, type Profile} from '../lib/session';
 import Avatar from './Avatar';
-import {dotted} from './Ayan';
 import Loading from './Loading';
 import Sheet from './Sheet';
 
@@ -85,17 +84,15 @@ export function PalView({p, me, pal, asked, days, mine, theirs, note, onPick, on
   const every = 'Хоёулаа дасгал хийсэн өдөр бүр нэг гэрэл асна.';
   const [title, text]: [string, string | null] = !pal
     ? [asked.length ? `${asked.map((x) => x.name).join(', ')} чамайг сонголоо` : 'Найзаа сонго', every]
-    : p === 'soon'
-      ? [`${dotted(season.from)}-нд хамт эхэлнэ`, every]
-      : p === 'over'
-        ? [`Хамт ${days} өдөр дасгал хийлээ`, null]
-        : mine && theirs
-          ? ['Өнөөдөр хоёулаа хийлээ', (PAL as readonly number[]).includes(days) ? `Од аслаа, +${POINTS.star} оноо.` : goal ? `${nth(days)[0].toUpperCase()}${nth(days).slice(1)} гэрэл аслаа. Дараагийн од хүртэл ${goal - days} өдөр.` : `Хамт ${days} өдөр боллоо.`]
-          : theirs
-            ? [`${pal.name} өнөөдөр хийчихсэн`, `Чи хийвэл ${next}.`]
-            : mine
-              ? ['Чи өнөөдөр хийчихсэн', `${pal.name} хийвэл ${next}.`]
-              : ['Өнөөдөр хоёулаа хийгээрэй', `Тэгвэл ${next}.`];
+    : p === 'over'
+      ? [`Хамт ${days} өдөр дасгал хийлээ`, null]
+      : mine && theirs
+        ? ['Өнөөдөр хоёулаа хийлээ', (PAL as readonly number[]).includes(days) ? `Од аслаа, +${POINTS.star} оноо.` : goal ? `${nth(days)[0].toUpperCase()}${nth(days).slice(1)} гэрэл аслаа. Дараагийн од хүртэл ${goal - days} өдөр.` : `Хамт ${days} өдөр боллоо.`]
+        : theirs
+          ? [`${pal.name} өнөөдөр хийчихсэн`, `Чи хийвэл ${next}.`]
+          : mine
+            ? ['Чи өнөөдөр хийчихсэн', `${pal.name} хийвэл ${next}.`]
+            : ['Өнөөдөр хоёулаа хийгээрэй', `Тэгвэл ${next}.`];
   return (
     <section id="pal" className="scroll-mt-20" data-pal={pal?.uid ?? ''} data-pal-days={days}>
       <h2 className="type-section flex flex-wrap items-baseline justify-between gap-x-3">
@@ -244,15 +241,6 @@ export default function PalCard({uid, cls, me, p, a}: {uid: string; cls: string;
   const [choosing, setChoosing] = useState(false);
   const [note, setNote] = useState('');
   const asked = useMemo(() => (pickers ?? []).filter((x) => roster?.[x.uid]).map((x) => x.uid), [pickers, roster]);
-  // Come for it (from the bell, or the day's practice): straight to it.
-  const there = !!a.pal && !!roster;
-  useEffect(() => {
-    if (!there) return;
-    const go = () => location.hash === '#pal' && requestAnimationFrame(() => document.getElementById('pal')?.scrollIntoView({block: 'center'}));
-    go();
-    window.addEventListener('batnab:navigate', go);
-    return () => window.removeEventListener('batnab:navigate', go);
-  }, [there]);
   // (One no longer in the class is nobody's friend here.)
   const to = a.pal?.uid && roster?.[a.pal.uid] ? a.pal.uid : undefined;
   const pics = usePics(to ? [to] : []);

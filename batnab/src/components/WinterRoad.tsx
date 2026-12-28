@@ -1,6 +1,6 @@
 import {Check, ChevronLeft, ChevronRight} from 'lucide-react';
 import {memo, Suspense, useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, type Ref} from 'react';
-import {isBig, levelOf, PART, season, towardNext, type Feast, type IceStage} from '../lib/ayan';
+import {isBig, isSurprise, levelOf, PART, season, towardNext, type Feast, type IceStage} from '../lib/ayan';
 import {extra} from '../lib/extra';
 import {usePics} from '../lib/leaderboard';
 import {useNear} from '../lib/near';
@@ -8,7 +8,7 @@ import {shownName, type Profile} from '../lib/session';
 import {FAR, FRONT, front, ground, lantern, MID, mid, NODES, placeOf, roadTo} from '../lib/winterScene';
 import {aurora, far, H, moon, stars, W} from '../lib/winterSky';
 import Avatar from './Avatar';
-import {GiftBox, RewardMini} from './Gift';
+import {GiftBox, RewardMini, Secret} from './Gift';
 import {ProfileEffect} from './ProfileCard';
 import './winter.css';
 
@@ -80,10 +80,11 @@ function Mates({all, side}: {all: Mate[]; side: number}) {
   );
 }
 
-export type NodeState = 'locked' | 'next' | 'gift' | 'open';
-const SAYS: Record<NodeState, string> = {locked: 'хүрээгүй', next: 'дараагийн бэлэг', gift: 'нээгээгүй бэлэг', open: 'нээсэн'};
+/** (`shut`: before the season, its box closed.) */
+export type NodeState = 'shut' | 'locked' | 'next' | 'gift' | 'open';
+const SAYS: Record<NodeState, string> = {shut: 'битүү', locked: 'хүрээгүй', next: 'дараагийн бэлэг', gift: 'нээгээгүй бэлэг', open: 'нээсэн'};
 
-const Node = memo(function Node({i, state, on, tab, pop, me, mates, side, onPick}: {i: number; state: NodeState; on: boolean; tab: boolean; pop: boolean; me?: Profile | null; mates?: Mate[]; side: number; onPick: (i: number) => void}) {
+const Node = memo(function Node({i, state, secret, on, tab, pop, me, mates, side, onPick}: {i: number; state: NodeState; secret: boolean; on: boolean; tab: boolean; pop: boolean; me?: Profile | null; mates?: Mate[]; side: number; onPick: (i: number) => void}) {
   const [x, y] = NODES[i];
   const big = isBig(i);
   const s = big ? 78 : 60;
@@ -97,11 +98,18 @@ const Node = memo(function Node({i, state, on, tab, pop, me, mates, side, onPick
       data-step={i + 1}
       data-pop={pop || undefined}
       aria-current={on || undefined}
-      aria-label={`Level ${i + 1}: ${step.name}, ${SAYS[state]}${mates ? `. Энд ${mates.length} сурагч яваа${mates[0].pal ? ', найз чинь ч энд' : ''}` : ''}`}
+      aria-label={`Level ${i + 1}: ${state === 'shut' ? 'бэлэг' : secret ? 'гэнэтийн бэлэг' : step.name}, ${SAYS[state]}${mates ? `. Энд ${mates.length} сурагч яваа${mates[0].pal ? ', найз чинь ч энд' : ''}` : ''}`}
       tabIndex={tab ? 0 : -1}
       onClick={() => onPick(i)}
     >
-      <span className="wr-disc">{state === 'gift' ? <GiftBox level={i} size={s * 0.86} live /> : <RewardMini gives={step.gives} me={me} size={s} />}</span>
+      <span className="wr-disc">
+        {state === 'gift' || state === 'shut' ? <GiftBox level={i} size={s * 0.86} live={state === 'gift'} /> : secret ? <Secret size={s} /> : <RewardMini gives={step.gives} me={me} size={s} />}
+      </span>
+      {state === 'shut' && on && (
+        <span className="wr-ask" aria-hidden>
+          ?
+        </span>
+      )}
       {state === 'open' && (
         <span className="absolute -right-[6px] -top-[6px] flex h-[24px] w-[24px] items-center justify-center rounded-full border-2 border-white" style={{background: '#16a34a', color: '#ffffff'}} aria-hidden>
           <Check size={14} strokeWidth={3.5} />
@@ -162,6 +170,8 @@ export interface RoadHandle {
 export default function WinterRoad({
   points,
   open,
+  shut,
+  known,
   me,
   pick,
   onPick,
@@ -180,6 +190,10 @@ export default function WinterRoad({
   points: number;
   /** The gifts opened, a bit each. */
   open: number;
+  /** Before the season: nothing of what is in them. */
+  shut?: boolean;
+  /** The surprises too are shown (the teacher's). */
+  known?: boolean;
   me?: Profile | null;
   pick: number;
   onPick: (i: number) => void;
@@ -212,7 +226,7 @@ export default function WinterRoad({
     const [d, room] = [mine - NODES[i][0], [40, 50, 58][Math.min(3, n) - 1]];
     return !me ? 0 : Math.round(d >= 0 ? Math.min(0, d - room) : Math.max(0, d + room));
   };
-  const state = (i: number): NodeState => (i < level ? (open & (1 << i) ? 'open' : 'gift') : i === level ? 'next' : 'locked');
+  const state = (i: number): NodeState => (shut ? 'shut' : i < level ? (open & (1 << i) ? 'open' : 'gift') : i === level ? 'next' : 'locked');
 
   // ---- moving along ----
   const ride = useRef(0);
@@ -452,7 +466,7 @@ export default function WinterRoad({
           <Trail points={at} me={me} />
           <div ref={list} role="group" aria-label="Level-үүд" onKeyDown={keys}>
             {season.steps.map((s, i) => (
-              <Node key={s.key} i={i} state={state(i)} on={pick === i} tab={i === (pick < 0 ? Math.min(level, NODES.length - 1) : pick)} pop={i < level && i >= levelOf(from ?? points)} me={me} mates={mates?.[i]} side={mates?.[i] ? side(i, mates[i].length) : 0} onPick={picked} />
+              <Node key={s.key} i={i} state={state(i)} secret={!known && isSurprise(i, open)} on={pick === i} tab={i === (pick < 0 ? Math.min(level, NODES.length - 1) : pick)} pop={i < level && i >= levelOf(from ?? points)} me={me} mates={mates?.[i]} side={mates?.[i] ? side(i, mates[i].length) : 0} onPick={picked} />
             ))}
           </div>
           {still && layer(2, 'front', front)}

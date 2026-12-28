@@ -1,3 +1,4 @@
+import {useId} from 'react';
 import {ANIMALS} from '../lib/winterArt';
 
 // The winter season's drawn pictures (lib/avatars `art`), 100×100 behind a round edge: an animal of each part of the road
@@ -46,11 +47,12 @@ const PLACES: Record<string, Place> = {
 };
 
 export default function AvatarArt({id, size}: {id: string; size: number}) {
+  const key = useId().replace(/\W/g, '');
   const p = PLACES[id];
   if (!p) return null;
   const [x, y, w] = p.box.split(' ').map(Number);
-  // (The ids inside are the page's: each picture's own, by its name. The same picture twice has the same colours.)
-  const back = p.back.replace(/\bK(\d)\b/g, `av-${id}-$1`);
+  // (The ids inside are the page's: each picture's own.)
+  const back = p.back.replace(/\bK(\d)\b/g, `av-${key}-$1`);
   const body = (p.paint ?? []).reduce((a, [from, to]) => a.replaceAll(from, to), ANIMALS[p.animal]);
   const k = w / 32;
   return (

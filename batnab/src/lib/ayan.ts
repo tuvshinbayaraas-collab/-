@@ -127,7 +127,7 @@ export const startsAt = midnight(season.from);
 export const endsAt = midnight(season.to) + DAY;
 export const DAYS = Math.round((endsAt - startsAt) / DAY);
 /** The first morning's note, in the bell (lib/notifications) and on the phones (scripts/push.mjs says the same). */
-export const startNote = {at: startsAt + 10 * 3_600_000, text: `${season.name} эхэллээ. Дасгалаа хийгээд эхний бэлгээ нээгээрэй.`};
+export const startNote = {at: startsAt + 10 * 3_600_000, text: `${season.name} эхэллээ. Өдрийн дасгалаа хийгээд эхний бэлгээ нээгээрэй.`};
 
 /** How long before it begins and after it ends it still shows. */
 const AROUND = 7 * DAY;
@@ -155,13 +155,56 @@ export const waitingKeys = (ayan: Record<string, number>) => {
   const [bits, reached] = [openBits(ayan), reachedOf(ayan[SEASON.id] ?? 0)];
   return GIFTS.filter((_, i) => i < reached && !(bits & (1 << i))).map((s) => s.key);
 };
-/** Whether a special look is on offer: always, or (a season's) while it can be earned or once it is theirs. */
+
+// ---- what isn't said yet ----
+// Before the season has begun, nothing of what is in it. In it, a gift in each part of the road is a surprise until it is
+// opened, and the crown's treasures until the crown is.
+/** (scripts/push.mjs reads this line.) */
+const SURPRISES = [5, 13, 21];
+export const isSurprise = (i: number, open: number) => SURPRISES.includes(i + 1) && !(open & (1 << i));
+/** The next gift, by the name it can be called. */
+export const nextGift = (points: number) => (isSurprise(GIFTS.findIndex((s) => points < s.at), 0) ? 'Гэнэтийн бэлэг' : 'Дараагийн бэлэг');
+/** The last level's gift is opened: the crown, and with it what comes after. */
+export const hasCrown = (open: number) => !!(open & (1 << (LEVELS - 1)));
+/** A part of the road to wear together, without what is still a surprise in it. */
+export const knownSet = (c: number, open: number): Gives => {
+  const {effect, ...rest} = setOf(c);
+  return isSurprise(SURPRISES[c] - 1, open) ? rest : {effect, ...rest};
+};
+/** Whether a special look is shown in the profile's pickers: always; a season's once it is theirs, or while it can be earned and is known. */
 export const offered = (x: {earn?: {badge?: string; season?: true}}, open: Set<string>) => {
   const e = x.earn;
   if (!e?.season) return !!e;
-  const p = phase();
-  return p === 'soon' || p === 'on' || (!!e.badge && open.has(e.badge));
+  if (e.badge && open.has(e.badge)) return true;
+  const i = GIFTS.findIndex((s) => s.key === e.badge);
+  return phase() === 'on' && !SURPRISES.includes(i + 1) && (i < LEVELS || open.has(GIFTS[LEVELS - 1].key));
 };
+/** «Чарга» (pages/Sled) comes out with the season, and stays. */
+export const sledOut = (now = serverNow()) => now >= startsAt;
+/** Drawn again at the very moment the season begins (a page waiting for it). */
+export function useStart() {
+  const [, begun] = useState(false);
+  useEffect(() => {
+    if (startsAt <= serverNow()) return;
+    let t = 0;
+    // (Looked at each minute, and as soon as the page is seen again: a phone left aside stops its timers.)
+    const look = () => {
+      clearTimeout(t);
+      const left = startsAt - serverNow();
+      if (left <= 0) begun(true);
+      else t = window.setTimeout(look, Math.min(left + 50, 60_000));
+    };
+    look();
+    const back = () => {
+      if (document.visibilityState === 'visible') look();
+    };
+    document.addEventListener('visibilitychange', back);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener('visibilitychange', back);
+    };
+  }, []);
+}
 
 // ---- the quests ----
 export interface Quest {
@@ -238,7 +281,7 @@ const longQuests = (d: Days, learned: number, games: boolean, hills: number, tow
   {id: 'topic', title: 'Сэдвээс бодсон бодлого', now: sum(d.solved), steps: [20, 50, 100], href: '/topics'},
   {id: 'fixed', title: 'Алдааны дэвтрээс сурсан бодлого', now: learned, steps: [1, 3, 6], href: '/mistakes'},
   {id: 'words', title: 'Давтсан англи үг', now: sum(d.words), steps: [100, 250, 500], href: '/english'},
-  ...(games ? [{id: 'game', title: 'Өнөөдрийн сорилд тоглосон өдөр', now: d.played.size, steps: [3, 7, 12], href: '/games/daily'} as const, {id: 'sled', title: '«Чарга»-д давсан уул', now: hills, steps: [3, 10, HILLS], href: '/games/sled'} as const] : []),
+  ...(games ? [{id: 'game', title: 'Өнөөдрийн сорилд тоглосон өдөр', now: d.played.size, steps: [3, 7, 12], href: '/games/daily'} as const, {id: 'sled', title: '«Чарга»-д буусан уул', now: hills, steps: [3, 10, HILLS], href: '/games/sled'} as const] : []),
   {id: 'town', title: 'Ангийн мөсөн хотхоны од', now: town, steps: [1, 2, 3], href: '/ayan#town'},
   ...(together === undefined ? [] : [{id: 'pal', title: 'Найзтайгаа дасгал хийсэн өдөр', now: together, steps: PAL, href: '/ayan#pal'} as const]),
 ];
@@ -274,7 +317,7 @@ export const iceStage = (now = serverNow()) => {
 };
 export type IceStage = NonNullable<ReturnType<typeof iceStage>>;
 /** The ice feast's first morning, in the bell and on the phones, as `startNote`. */
-export const iceNote = {at: startsAt + FEASTS[1].from * DAY + 10 * 3_600_000, text: `${FEASTS[1].name} эхэллээ. Өнөөдөр, маргааш оноо, карт хоёр дахин.`};
+export const iceNote = {at: startsAt + FEASTS[1].from * DAY + 10 * 3_600_000, text: `${FEASTS[1].name} эхэллээ. Өнөөдөр, маргааш өдрийн дасгалын оноо, карт хоёр дахин.`};
 
 const inSeason = (day: string) => day >= season.from && day <= season.to;
 function solvedByDay(progress: Progress | null) {
@@ -464,7 +507,7 @@ export interface Fact {
 }
 /** What was done in the season, only what there is of: the days, the problems, the words and the cards first. */
 export const factsOf = (long: {id: string; now: number}[], cards: number): Fact[] => {
-  const of = {days: 'өдөр', topic: 'бодлого', words: 'англи үг', fixed: 'дэвтрээс сурсан', game: 'сорил', sled: 'чаргаар буусан уул', pal: 'өдөр найзтайгаа'} as Record<string, string>;
+  const of = {days: 'өдөр', topic: 'бодлого', words: 'англи үг', fixed: 'алдаанаас сурсан бодлого', game: 'сорил', sled: 'чаргаар буусан уул', pal: 'өдөр найзтайгаа'} as Record<string, string>;
   const all = long.filter((q) => q.now > 0 && of[q.id]).map((q) => ({id: q.id, n: q.now, of: of[q.id]}));
   const small = (q: {id: string}) => ['fixed', 'game', 'sled', 'pal'].includes(q.id);
   return [...all.filter((q) => !small(q)), ...(cards > 1 ? [{n: cards, of: 'Тооны карт'}] : []), ...all.filter(small)].map(({n, of}) => ({n, of}));

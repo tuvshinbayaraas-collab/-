@@ -1,13 +1,15 @@
-import {ArrowLeft, ArrowRight, Check, ChevronDown, ChevronUp, Lightbulb, RotateCcw, Star, Volume2, VolumeX} from 'lucide-react';
+import {ArrowLeft, ArrowRight, Check, ChevronDown, ChevronUp, Lightbulb, RotateCcw, Snowflake, Star, Volume2, VolumeX} from 'lucide-react';
 import {useState, type KeyboardEvent} from 'react';
+import {dotted} from '../components/Ayan';
 import Fit from '../components/Fit';
 import GamesClosed from '../components/GamesClosed';
 import Loading from '../components/Loading';
 import MathText from '../components/MathText';
-import {InactiveNote, LockedNote} from '../components/Notices';
+import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import Sheet from '../components/Sheet';
 import {fact, hillAt, hint, isLive, letter, missed, missOf, onDial, partOf, PARTS, passedAll, ride as rideOn, tex, type Dial, type Hill, type Nums, type Ride} from '../games/sled';
 import SledScene from '../games/SledScene';
+import {season, sledOut, useStart} from '../lib/ayan';
 import {Link} from '../lib/router';
 import {useSession, type Profile} from '../lib/session';
 import {useSettings} from '../lib/settings';
@@ -34,11 +36,14 @@ export default function Sled() {
   const student = !!session.profile && !session.admin;
   const uid = student ? session.user?.uid : undefined;
   const stats = useStats(uid);
+  useStart();
   const allowed = session.ready && !!session.user && (session.admin || (!!session.profile && !session.profile.disabled));
   if (session.ready && !session.user) return <LockedNote />;
   if (session.ready && !allowed) return <InactiveNote blocked={!!session.profile?.disabled} />;
   if (!allowed || !settings || (uid && !stats)) return <Loading />;
   if (!settings.games && !session.admin) return <GamesClosed />;
+  if (!session.admin && !sledOut() && !hillsDone(stats?.sled ?? ''))
+    return <CenterNote icon={<Snowflake size={36} />} title={`${dotted(season.from)}-нд нээгдэнэ`} href="/ayan" go={season.name} />;
   return <Hills kept={stats?.sled ?? ''} uid={uid} me={session.profile ?? null} />;
 }
 

@@ -65,8 +65,9 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   // Firebase, fonts and anything else from other sites go straight to the network.
   if (url.origin !== self.location.origin) return;
-  // The iPhone profile (/batnab.mobileconfig) is a download for the phone to install, not a page: left to the browser.
-  if (url.pathname.endsWith('.mobileconfig')) return;
+  // The iPhone profile (/batnab.mobileconfig) is a download for the phone to install, not a page: left to the browser. So is
+  // the season's opening, a video: it is fetched a part at a time, which this cache can't keep and the browser's own can.
+  if (/\.(mobileconfig|mp4)$/.test(url.pathname)) return;
 
   if (request.mode === 'navigate') {
     // Pages: the latest from the network; the saved copy when offline, or when the network is slow to answer (a phone

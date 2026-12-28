@@ -486,8 +486,8 @@ function Problems({pid}: {pid: string | null}) {
   const list = usePublishedCodeProblems(ok);
   const subs = useMyCodeSubs(ok && !session.admin ? session.user!.uid : null);
   if (!session.ready) return <Loading small />;
-  if (!session.user) return <LockedNote />;
-  if (!session.admin && (!session.profile || session.profile.disabled)) return <InactiveNote blocked={!!session.profile?.disabled} />;
+  if (!session.user) return <LockedNote part />;
+  if (!session.admin && (!session.profile || session.profile.disabled)) return <InactiveNote blocked={!!session.profile?.disabled} part />;
   if (!list) return <Loading small />;
   const problem = pid ? list.find((p) => p.id === pid) : undefined;
   if (pid && !problem)

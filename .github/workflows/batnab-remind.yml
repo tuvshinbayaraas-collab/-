@@ -1,22 +1,32 @@
 # The evening's reminder on the students' phones, at 19:00 in Mongolia (11:00 UTC), once a day: batnab/scripts/remind.mjs
-# says to whom and what. GitHub starts scheduled runs hours late (and skips some), so there are several from the morning
-# on, and each run of the agent starts one too: the first that comes between 14:30 and 19:00 waits for the hour, sending
-# what is new to the phones every 10 minutes meanwhile; one that comes later, up to 21:30, sends at once. The others end
-# in their first step. The schedule runs from the default branch (main), so this file must be there too; the code comes
-# from the site's branch. The repository and these logs are public: only counts are printed.
+# says to whom and what. GitHub starts scheduled runs up to half a day late (and skips some), so there are some all day
+# long, and each run of the agent and each deploy starts one too: the first that comes within 5.6 hours of the hour
+# (batnab/scripts/hours.mjs) waits for it, sending what is new to the phones every 10 minutes meanwhile; one that comes
+# later, up to 21:30, sends at once. The others end in their first steps. The season's first morning, at 10:00, is waited
+# for the same way. The schedule runs from the default branch (main), so this file must be there too; the code comes from
+# the site's branch. The repository and these logs are public: only counts are printed.
 # Repository secret: FIREBASE_SERVICE_ACCOUNT_RGTBN_BB94F (as in batnab-deploy.yml).
 name: Batnab evening
 
 on:
   schedule:
+    - cron: '23 0 * * *'
     - cron: '37 2 * * *'
     - cron: '11 4 * * *'
     - cron: '43 5 * * *'
     - cron: '52 6 * * *'
     - cron: '7 8 * * *'
     - cron: '33 9 * * *'
+    - cron: '19 11 * * *'
+    - cron: '41 13 * * *'
+    - cron: '26 15 * * *'
+    - cron: '13 17 * * *'
+    - cron: '47 18 * * *'
+    - cron: '9 20 * * *'
+    - cron: '38 21 * * *'
+    - cron: '17 23 * * *'
   workflow_run:
-    workflows: [Batnab agent]
+    workflows: [Batnab agent, Deploy Batnab]
     types: [completed]
   workflow_dispatch:
 
@@ -30,27 +40,30 @@ env:
 jobs:
   remind:
     runs-on: ubuntu-latest
-    timeout-minutes: 330
+    timeout-minutes: 356
     steps:
       # (Not a concurrency group: a run waiting there is cancelled by the next one, and GitHub writes to the owner of it.)
-      - name: Is it time, and is no other run waiting
-        id: time
+      - name: Is no other run waiting
+        id: free
         env:
           KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_RGTBN_BB94F }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          now=$((10#$(date -u +%H%M)))
           if [ -z "$KEY" ]; then echo "::warning::Off: the repository secret FIREBASE_SERVICE_ACCOUNT_RGTBN_BB94F is not set."; exit 0; fi
-          if [ "$now" -lt 630 ] || [ "$now" -ge 1330 ]; then echo "Not between 14:30 and 21:30 in Mongolia."; exit 0; fi
           # (Not known, e.g. the API is down: go on. The script sends once an evening whoever comes.)
           older=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/batnab-remind.yml/runs?status=in_progress&per_page=50" --jq "[.workflow_runs[] | select(.id < $GITHUB_RUN_ID)] | length") || older=0
-          if [ "$older" != 0 ]; then echo "Another run is on it."; exit 0; fi
+          if [ "${older:-0}" != 0 ]; then echo "Another run is on it."; exit 0; fi
           echo "go=true" >> "$GITHUB_OUTPUT"
 
       - uses: actions/checkout@v5
-        if: steps.time.outputs.go == 'true'
+        if: steps.free.outputs.go == 'true'
         with:
           ref: ${{ env.SITE_BRANCH }}
+
+      - name: Is there an hour to wait for
+        id: time
+        if: steps.free.outputs.go == 'true'
+        run: node batnab/scripts/hours.mjs >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@v5
         if: steps.time.outputs.go == 'true'

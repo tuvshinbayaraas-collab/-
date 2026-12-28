@@ -47,8 +47,8 @@ export function TownView({p, count, size, today, mine, seen}: {p: Phase; count: 
       : all
         ? ['Хотхон баригдаж дууслаа', `Анги нийт ${count} мөс нэмсэн.`]
         : p === 'over'
-          ? [`${t.done} барилга боссон`, `Анги нийт ${count} мөс нэмсэн.`]
-          : [`Одоо ${TOWN[t.done].name} барьж байна`, `${mine ? 'Чи өнөөдөр мөсөө нэмсэн.' : 'Дасгалаа хийвэл чи нэг мөс нэмнэ.'} Дуустал ${t.left} мөс дутуу.`];
+          ? [`${t.done} нь бэлэн боллоо`, `Анги нийт ${count} мөс нэмсэн.`]
+          : [`Одоо ${TOWN[t.done].name} хийж байна`, `${mine ? 'Чи өнөөдөр мөсөө нэмсэн.' : 'Дасгалаа хийвэл чи нэг мөс нэмнэ.'} Дуустал ${t.left} мөс дутуу.`];
   return (
     <section id="town" className="scroll-mt-20" data-town={t.done} data-town-ice={count}>
       <h2 className="type-section flex flex-wrap items-baseline justify-between gap-x-3">
@@ -130,10 +130,10 @@ export default function IceTown({uid, cls, me, p, a}: {uid: string; cls: string;
   const at = t && townAt(t.count, t.size);
   const mine = !!t?.by.has(uid);
   const [stars, had] = [mine && at ? at.stars : 0, a.long.find((q) => q.id === 'town')?.now ?? 0];
-  const done = p === 'soon' ? undefined : at?.done;
+  const done = at?.done;
   useEffect(() => {
-    if (p !== 'soon' && stars > had) keepTown(uid, stars).catch(() => {});
-  }, [p, uid, stars, had]);
+    if (stars > had) keepTown(uid, stars).catch(() => {});
+  }, [uid, stars, had]);
   useEffect(() => {
     if (done === undefined) return;
     try {

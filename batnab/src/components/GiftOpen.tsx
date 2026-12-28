@@ -1,6 +1,7 @@
 import {Volume2, VolumeX, X} from 'lucide-react';
 import {useCallback, useEffect, useRef, useState, type CSSProperties} from 'react';
 import {GIFTS, isBig, LEVELS, PART, STONES} from '../lib/ayan';
+import {useModal} from '../lib/modal';
 import {shownName, type Profile} from '../lib/session';
 import {setSoundOn, sfx, soundOn, unlock} from '../lib/sfx';
 import Avatar from './Avatar';
@@ -102,31 +103,7 @@ export default function GiftOpen({levels, me, live, onOpen, onClose}: {levels: n
     return () => clearTimeout(t);
   }, [phase, stone]);
 
-  // The page behind stays where it is, and the keys stay in here.
-  const [opener] = useState(() => document.activeElement as HTMLElement | null);
-  const leave = useRef(onClose);
-  leave.current = onClose;
-  useEffect(() => {
-    const el = box.current!;
-    const was = document.documentElement.style.overflow;
-    document.documentElement.style.overflow = 'hidden';
-    el.focus({preventScroll: true});
-    const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') return leave.current();
-      if (e.key !== 'Tab') return;
-      const all = [...el.querySelectorAll<HTMLElement>('button:not(:disabled), a[href]')];
-      const at = all.indexOf(document.activeElement as HTMLElement);
-      if (!all.length || (e.shiftKey ? at > 0 : at >= 0 && at < all.length - 1)) return;
-      e.preventDefault();
-      all[e.shiftKey ? all.length - 1 : 0].focus();
-    };
-    window.addEventListener('keydown', key);
-    return () => {
-      window.removeEventListener('keydown', key);
-      document.documentElement.style.overflow = was;
-      if (opener?.isConnected) opener.focus({preventScroll: true});
-    };
-  }, [opener]);
+  useModal(box, onClose);
   const skip = useCallback(() => setPhase((p) => (p === 'done' ? p : 'done')), []);
   const go = () => {
     setK(k + 1);

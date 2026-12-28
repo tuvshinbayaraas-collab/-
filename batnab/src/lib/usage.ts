@@ -40,6 +40,14 @@ function firstToday(day: string, place: string) {
   }
 }
 
+/** One more of `place` (a page opened, or something in it), and one more student of it today. */
+export function countUse(place: string) {
+  const day = dayKey();
+  const add: Record<string, object> = {n: increment(1)};
+  if (firstToday(day, place)) add.u = increment(1);
+  update(ref(db, `usage/${day}/${place}`), add).catch(() => {});
+}
+
 /** Counts a student's visit each time the page changes. */
 export function useUsage(path: string, query: URLSearchParams) {
   const session = useSession();
@@ -47,10 +55,6 @@ export function useUsage(path: string, query: URLSearchParams) {
   // (Not «Аниме», a few friends' place: these counts are for the lessons, and anyone may read them.)
   const place = path === '/promo' ? null : placeOf(path, query);
   useEffect(() => {
-    if (!student || !place) return;
-    const day = dayKey();
-    const add: Record<string, object> = {n: increment(1)};
-    if (firstToday(day, place)) add.u = increment(1);
-    update(ref(db, `usage/${day}/${place}`), add).catch(() => {});
+    if (student && place) countUse(place);
   }, [student, place, path]);
 }

@@ -126,6 +126,8 @@ export interface BadgeFacts {
   wordGold: boolean;
   /** Hills of «Чарга» done. */
   hills: number;
+  /** «Чарга» is out (lib/ayan sledOut). */
+  sled: boolean;
   /** The seasons' gifts opened, and those still to be (lib/ayan openedKeys, waitingKeys). */
   season: string[];
   waiting: string[];
@@ -143,7 +145,7 @@ export const BADGES: Omit<Badge, 'earned'>[] = [
   {id: 'streak30', icon: '🌟', name: 'Unstoppable', hint: '30 өдөр дараалан өдрийн дасгал хийх'},
   {id: 'fixer', icon: '🛠️', name: 'Fixer', hint: 'Алдааны дэвтрээс 10 бодлого сурах'},
   {id: 'medal', icon: '🏅', name: 'Medalist', hint: 'Тест, тоглоом эсвэл англи хэлнээс медаль авах'},
-  {id: 'sled', icon: '🛷', name: 'Downhill', hint: `«Чарга»-д ${HILLS} уул давах`},
+  {id: 'sled', icon: '🛷', name: 'Downhill', hint: `«Чарга»-д ${HILLS} уулнаас буух`},
   {id: 'curious', icon: '💬', name: 'Curious', hint: 'Багшаас анхны асуултаа асуух'},
   {id: 'regular', icon: '📅', name: 'Regular', hint: '4 өөр долоо хоногт тест өгөх'},
   {id: 'words50', icon: '🔤', name: 'Word Hunter', hint: '50 англи үг сурч, essay бичих'},
@@ -155,7 +157,7 @@ export const BADGES: Omit<Badge, 'earned'>[] = [
 
 /** A season's own (lib/ayan), for finishing it: listed only once earned, since it can't be earned any other time. */
 export const SEASON_BADGES: Omit<Badge, 'earned'>[] = [
-  {id: 'w26n16', icon: '🧊', name: 'Ice Breaker', hint: 'Winter Pass 2026-д level 16 хүрэх'},
+  {id: 'w26n16', icon: '🧊', name: 'Ice Breaker', hint: 'Winter Pass 2026-д Level 16 болох'},
   {id: 'w26n24', icon: '❄️', name: 'Winter Hero', hint: 'Winter Pass 2026-г дуусгах'},
 ];
 export const ALL_BADGES = [...BADGES, ...SEASON_BADGES];
@@ -186,6 +188,9 @@ export function nextBadge(f: BadgeFacts, streak: number): (Badge & {now: number;
   return begun[0] ?? ['first', 'streak3', 'topic', 'curious', 'fixer'].flatMap((id) => left.find((b) => b.id === id) ?? [])[0] ?? null;
 }
 
+/** Those there are to earn now: «Чарга»'s own comes out with the game (till then only for one who has it). */
+export const yearBadges = (sled: boolean, has: (id: string) => boolean) => BADGES.filter((b) => b.id !== 'sled' || sled || has(b.id));
+
 export function badges(f: BadgeFacts): Badge[] {
   const earned: Record<string, boolean> = {
     first: f.tests > 0,
@@ -207,6 +212,6 @@ export function badges(f: BadgeFacts): Badge[] {
     enchamp: f.wordGold,
     sled: f.hills >= HILLS,
   };
-  return [...BADGES.map((b) => ({...b, earned: !!earned[b.id]})), ...SEASON_BADGES.filter((b) => f.season.includes(b.id)).map((b) => ({...b, earned: true}))];
+  return [...yearBadges(f.sled, (id) => earned[id]).map((b) => ({...b, earned: !!earned[b.id]})), ...SEASON_BADGES.filter((b) => f.season.includes(b.id)).map((b) => ({...b, earned: true}))];
 }
 

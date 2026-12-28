@@ -6,6 +6,7 @@ import Loading from '../components/Loading';
 import {InactiveNote, LockedNote} from '../components/Notices';
 import PageHeader from '../components/PageHeader';
 import SledPicture from '../components/SledPicture';
+import {sledOut, useStart} from '../lib/ayan';
 import {dailyGame, GAMES, liveStreak, standing, ubDay, untilMedals, useDailyBoard, useGameBoard, useMyScore, useStreak, useTry, type GameInfo} from '../lib/games';
 import {Link} from '../lib/router';
 import {useSession} from '../lib/session';
@@ -122,14 +123,17 @@ function SledCard() {
   const student = !!session.profile && !session.admin;
   const stats = useStats(student ? session.user?.uid : undefined);
   const n = hillsDone(stats?.sled ?? '');
+  // (Until then only for one who has begun on it already.)
+  useStart();
+  if (!session.admin && !n && !sledOut()) return null;
   return (
     <Link href="/games/sled" className="press card mt-3 block overflow-hidden p-0 hover:bg-neutral-800" data-sled-card={n}>
       <SledPicture me={session.profile ?? null} />
       <span className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5">
         <span className="min-w-0 flex-1 basis-32">
           <span className="block text-base font-bold leading-snug text-neutral-50">Чарга</span>
-          <span className="block text-sm leading-snug text-neutral-300">Функцийн тоог тааруулж гурван тугаар бууна</span>
-          {student && !stats ? <Pulse className="mt-0.5 h-3.5 w-24" /> : n > 0 && <span className="mt-0.5 block text-xs leading-snug tabular-nums text-neutral-300">{`Давсан уул: ${n}/${HILLS}`}</span>}
+          <span className="block text-sm leading-snug text-neutral-300">Функцийн тоог тааруулж 3 тугийг дайрч бууна</span>
+          {student && !stats ? <Pulse className="mt-0.5 h-3.5 w-24" /> : n > 0 && <span className="mt-0.5 block text-xs leading-snug tabular-nums text-neutral-300">{`Буусан уул: ${n}/${HILLS}`}</span>}
         </span>
         <ChevronRight size={18} className="ml-auto shrink-0 text-neutral-400" aria-hidden />
       </span>

@@ -390,9 +390,9 @@ function SheetCard({s}: {s: Sheet}) {
           <Part title="Тест">
             {weeks.length ? (
               <>
-                <ul className="flex items-end gap-3" aria-label="Долоо хоног бүрийн тестийн дундаж">
+                <ul className="flex flex-wrap items-end gap-x-1.5 gap-y-3 sm:gap-x-3 print:gap-x-3" aria-label="Долоо хоног бүрийн тестийн дундаж">
                   {weeks.map((w) => (
-                    <li key={w.at} className="w-12 text-center text-xs tabular-nums">
+                    <li key={w.at} className="min-w-9 max-w-12 flex-1 text-center text-xs tabular-nums">
                       <span className="font-semibold">{Math.round(w.pct)}%</span>
                       <span aria-hidden className="mx-auto mt-1 flex h-16 w-6 items-end">
                         <span className="block w-full rounded-t bg-[#3987e5] [print-color-adjust:exact]" style={{height: `${Math.max(3, w.pct)}%`}} />
