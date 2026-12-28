@@ -7,9 +7,11 @@
 //   mn: books/mn/{mn}.md, our own Mongolian translation of a free work («# » starts a chapter, a blank line a paragraph);
 //       pic: the Standard Ebooks repository whose painting goes on its cover
 //   aka: other names the class may already have it under
+//   recover: when a new cover was asked for a book added before that: its picture alone is made and written again, once,
+//       the one it had kept at bookCoverWas/{bid}
 // Written as the site itself does (src/lib/books.ts): the file in parts, then the book, so none shows half there. Only new
 // books are written: one that is there, or was once added (bookShelf/{bid} = when; the teacher may have taken it off), is
-// never touched; one the class has already under its own name is left out, with a warning. The log is public: names and sizes only.
+// never touched (but for `recover`); one the class has already under its own name is left out, with a warning. The log is public: names and sizes only.
 //   node scripts/books.mjs            adds what is due («live» in the list; else as with --dry)
 //   node scripts/books.mjs --dry      makes the books and says what it would add
 //   node scripts/books.mjs --dry --all  the same for the whole list
@@ -50,6 +52,7 @@ export function readList() {
     if (!b.about || b.about.length > 200) bad('about');
     if (!/^(lit|math|sci|hist|eng|other)$/.test(b.genre ?? 'eng')) bad('genre');
     if ([b.se, b.ws, b.mn].filter(Boolean).length !== 1) bad('one of se, ws, mn');
+    if (b.recover && !(Date.parse(b.recover) <= Date.now())) bad('recover');
     if (b.mn && !existsSync(new URL(`../books/mn/${b.mn}.md`, import.meta.url))) bad('mn: no such file');
   }
   return list;
@@ -218,7 +221,7 @@ async function add(db, b, made, now) {
   const parts = Math.ceil(bytes.length / PART);
   try {
     for (let i = 0; i < parts; i++) await db.ref(`bookParts/${b.id}/${i}`).set(bytes.subarray(i * PART, (i + 1) * PART).toString('base64'));
-    const pic = `data:image/jpeg;base64,${readFileSync(made.cover).toString('base64')}`;
+    const pic = dataUrl(made.cover);
     const row = {title: b.title, author: b.author, about: b.about, genre: b.genre ?? 'eng', format: 'epub', size: bytes.length, parts, at: now, ...(pic.length <= 60000 ? {cover: pic} : {})};
     await db.ref().update({
       [`books/${b.id}`]: row,
@@ -228,6 +231,16 @@ async function add(db, b, made, now) {
     await db.ref(`bookParts/${b.id}`).remove().catch(() => {});
     throw e;
   }
+}
+
+const dataUrl = (file) => `data:image/jpeg;base64,${readFileSync(file).toString('base64')}`;
+
+/** A book's new cover in place of the one it had (`was`), which is kept. */
+async function newCover(db, b, made, was, now) {
+  const pic = dataUrl(made.cover);
+  if (pic.length > 60000) throw new Error('the new cover is too big');
+  await db.ref().update({[`books/${b.id}/cover`]: pic, [`bookCoverWas/${b.id}`]: was, [`bookShelf/${b.id}`]: now});
+  return pic;
 }
 
 async function main() {
@@ -255,6 +268,8 @@ async function main() {
   let db = null;
   let before = {};
   let todo = due;
+  let again = [];
+  const redone = {};
   if (live) {
     const {applicationDefault, initializeApp} = await import('firebase-admin/app');
     const {getDatabase} = await import('firebase-admin/database');
@@ -267,8 +282,9 @@ async function main() {
     const twins = list.books.filter((b) => twin(b, theirs));
     if (twins.length) console.log(`::warning::the class has these already, another should take their place: ${twins.map((b) => `${b.on} ${b.id}${before[b.id] ? ' (added)' : ''}`).join(', ')}`);
     todo = due.filter((b) => !before[b.id] && !shelf[b.id] && !twins.includes(b));
+    again = due.filter((b) => b.recover && before[b.id]?.cover && shelf[b.id] < Date.parse(b.recover));
   }
-  console.log(`${today()}: ${due.length} due, ${todo.length} to add${live ? '' : ' (dry: nothing is written)'}`);
+  console.log(`${today()}: ${due.length} due, ${todo.length} to add${again.length ? `, ${again.length} to get a new cover` : ''}${live ? '' : ' (dry: nothing is written)'}`);
   let used = Object.values(before).reduce((n, b) => n + (b.size ?? 0), 0);
   let failed = 0;
   // (The list shows the newest first: the first of the day is written last.)
@@ -288,10 +304,22 @@ async function main() {
       rmSync(dir, {recursive: true, force: true});
     }
   }
+  for (const b of again) {
+    const dir = mkdtempSync(join(tmpdir(), 'book-'));
+    try {
+      redone[b.id] = await newCover(db, b, await make(b, dir), before[b.id].cover, Date.now());
+      console.log(`cover ${b.id}: ${b.title}: made again`);
+    } catch (e) {
+      failed++;
+      console.log(`::error::${b.id}: ${String(e.stderr || e.message).slice(0, 300)}`);
+    } finally {
+      rmSync(dir, {recursive: true, force: true});
+    }
+  }
   if (live) {
     const after = (await db.ref('books').get()).val() ?? {};
-    const lost = Object.keys(before).filter((id) => JSON.stringify(after[id]) !== JSON.stringify(before[id]));
-    console.log(`books: ${Object.keys(before).length} before, ${Object.keys(after).length} now; changed among the old ones: ${lost.length}`);
+    const lost = Object.keys(before).filter((id) => JSON.stringify(after[id]) !== JSON.stringify(redone[id] ? {...before[id], cover: redone[id]} : before[id]));
+    console.log(`books: ${Object.keys(before).length} before, ${Object.keys(after).length} now; changed among the old ones: ${lost.length}${again.length ? `, new covers: ${Object.keys(redone).length}` : ''}`);
     const total = Object.values(after).reduce((n, b) => n + (b.size ?? 0), 0);
     console.log(`files: ${Math.round(total / 1048576)} MB of ${ROOM / 1048576} MB`);
     await putRight(db, after);
