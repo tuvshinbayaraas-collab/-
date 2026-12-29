@@ -5060,25 +5060,33 @@ async function booksFlow(b, o) {
     check('flow: books: all are back', (await list.count()) === 24);
 
     const titles = () => list.evaluateAll((ls) => ls.map((l) => l.dataset.book).sort().join());
+    const card = (id) => q.locator(`[data-book="${id}"] [data-book-genre]`).innerText();
+    const order = await list.evaluateAll((ls) => ls.map((l) => l.dataset.book));
     await q.locator('[data-books-genre="tale"]').click();
-    const both = await titles();
+    const tale = {first: await titles(), mn: await card('mn-red-cap')};
     await q.locator('[data-books-tongue="en"]').click();
-    const en = await titles();
+    tale.en = await titles();
+    tale.card = await card('red-cap');
     const to = await q.locator('[data-book="red-cap"] [data-book-other]').evaluate((x) => `${x.textContent.trim()} ${x.getAttribute('href')}`);
-    await q.locator('[data-books-tongue="en"]').click();
-    const again = await titles();
-    await q.locator('[data-books-genre="all"]').click();
-    check('flow: books: tales: a kind of their own, by language, each with a way to the other', both === 'mn-red-cap,red-cap' && en === 'red-cap' && again === both && to === 'Монголоор /books?read=mn-red-cap' && !(await q.locator('[data-books-tongues]').count()), JSON.stringify({both, en, again, to}));
-    await q.locator('[data-books-genre="horror"]').click();
-    const dark = {all: await titles(), chip: await q.locator('[data-books-genre="horror"]').innerText(), card: await q.locator('[data-book="dracula"] [data-book-genre]').innerText()};
-    for (const t of ['en', 'mn']) {
-      await q.locator(`[data-books-tongue="${t}"]`).click();
-      dark[t] = await titles();
-    }
     await q.locator('[data-books-tongue="mn"]').click();
-    dark.other = await q.locator('[data-book="dracula"] [data-book-other]').count();
+    tale.back = await titles();
+    await q.locator('[data-books-find]').fill('little red');
+    await sleep(300);
+    tale.find = await titles();
+    await q.locator('[data-books-find]').fill('');
     await q.locator('[data-books-genre="all"]').click();
-    check('flow: books: horror: a kind of its own, by language, «Дракула» among the English ones', dark.all === 'dracula,mn-monkeys-paw,monkeys-paw' && dark.en === 'dracula,monkeys-paw' && dark.mn === 'mn-monkeys-paw' && !dark.other && /^Аймшгийн\s*3$/.test(dark.chip) && dark.card === 'Аймшгийн', JSON.stringify(dark));
+    check('flow: books: tales: the Mongolian ones at once, the English a tap away, each with a way to the other', tale.first === 'mn-red-cap' && tale.en === 'red-cap' && tale.back === 'mn-red-cap' && to === 'Монголоор унших /books?read=mn-red-cap' && !(await q.locator('[data-books-tongues]').count()), JSON.stringify({...tale, to}));
+    check('flow: books: a tale says its own language, a search looks through both, among all the pair is together, Mongolian first', tale.mn === 'Үлгэр · Монголоор' && tale.card === 'Үлгэр · Англиар' && tale.find === 'red-cap' && order.indexOf('red-cap') === order.indexOf('mn-red-cap') + 1 && order.indexOf('monkeys-paw') === order.indexOf('mn-monkeys-paw') + 1, JSON.stringify({...tale, order: order.slice(0, 6)}));
+    await q.locator('[data-books-genre="horror"]').click();
+    const dark = {first: await titles(), chip: await q.locator('[data-books-genre="horror"]').innerText()};
+    await q.locator('[data-books-tongue="en"]').click();
+    dark.en = await titles();
+    dark.card = await card('dracula');
+    dark.other = await q.locator('[data-book="dracula"] [data-book-other]').count();
+    await q.locator('[data-books-tongue="mn"]').click();
+    dark.mn = await titles();
+    await q.locator('[data-books-genre="all"]').click();
+    check('flow: books: horror: a kind of its own, by language, «Дракула» among the English ones and saying so', dark.first === 'mn-monkeys-paw' && dark.en === 'dracula,monkeys-paw' && dark.mn === 'mn-monkeys-paw' && !dark.other && /^Аймшгийн\s*3$/.test(dark.chip) && dark.card === 'Аймшгийн · Англиар', JSON.stringify(dark));
 
     q.net.covers.length = 0;
     await q.goto(`${B}/books`);
