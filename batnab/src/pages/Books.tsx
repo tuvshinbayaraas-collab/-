@@ -23,6 +23,7 @@ import {
   otherTongue,
   TONGUES,
   tongueOf,
+  TWO_TONGUES,
   getBook,
   getFile,
   isMarkup,
@@ -137,7 +138,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
   const [getting, setGetting] = useState<Record<string, number>>({});
   // «Татсан ном»: only the downloaded books; on by itself when the internet goes.
   const [onlyKept, setOnlyKept] = useState(offline);
-  // The kind of book shown (null: all), and for tales the language (null: both).
+  // The kind of book shown (null: all), and for tales and horror the language (null: both).
   const [genre, setGenre] = useState<Genre | null>(null);
   const [tongue, setTongue] = useState<Tongue | null>(null);
   const [wasOffline, setWasOffline] = useState(offline);
@@ -224,7 +225,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
   const kinds = all ? (Object.keys(GENRES) as Genre[]).map((g) => [g, all.filter((b) => genreOf(b) === g).length] as const).filter(([, n]) => n) : [];
   const kind = kinds.some(([g]) => g === genre) ? genre : null;
   const ofKind = all && (kind ? all.filter((b) => genreOf(b) === kind) : all);
-  const tongues = kind === 'tale' && ofKind ? (Object.keys(TONGUES) as Tongue[]).map((t) => [t, ofKind.filter((b) => tongueOf(b) === t).length] as const).filter(([, n]) => n) : [];
+  const tongues = kind && TWO_TONGUES.includes(kind) && ofKind ? (Object.keys(TONGUES) as Tongue[]).map((t) => [t, ofKind.filter((b) => tongueOf(b) === t).length] as const).filter(([, n]) => n) : [];
   const spoken = tongues.length > 1 ? tongue : null;
   const list = ofKind && findBooks(spoken ? ofKind.filter((b) => tongueOf(b) === spoken) : ofKind, find);
   const total = list?.length ?? 0;
@@ -367,7 +368,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
         </div>
       )}
       {mine !== null && tongues.length > 1 && (
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Үлгэрийн хэл" data-books-tongues>
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Номын хэл" data-books-tongues>
           {tongues.map(([t, n]) => (
             <button
               key={t}
@@ -526,7 +527,7 @@ function SharedCard({
   offline: boolean;
   readers: number | null;
   star?: {count: number; mine: boolean; onToggle: (on: boolean) => void};
-  /** The same tale in the other language. */
+  /** The same story in the other language. */
   other?: string;
   onManage?: () => void;
   onGet: () => void;

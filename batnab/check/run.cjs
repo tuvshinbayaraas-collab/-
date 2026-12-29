@@ -5019,6 +5019,8 @@ async function booksFlow(b, o) {
     const books = Object.fromEntries(Array.from({length: N}, (_, i) => [`bk${i}`, {title: i === 70 ? 'Өвгөн ба далай' : `Шалгах ном дугаар ${i} нь`, author: i === 70 ? 'Эрнест Х.' : 'Зохиолч', about, genre: i % 2 ? 'lit' : 'eng', format: 'fb2', size: file.length, parts: 1, at: at - i * 1000, cover}]));
     // (A tale, in both languages.)
     for (const [id, title] of [['red-cap', 'Little Red-Cap'], ['mn-red-cap', 'Улаан малгайт']]) books[id] = {...books.bk1, title, genre: 'tale', at: at + 1000};
+    // (Horror, too; one in English under its Mongolian name.)
+    for (const [id, title] of [['monkeys-paw', 'The Monkey’s Paw'], ['mn-monkeys-paw', 'Сармагчны сарвуу'], ['dracula', 'Дракула']]) books[id] = {...books.bk1, title, genre: 'horror', at: at + 500};
     await owner('PUT', 'bookParts', Object.fromEntries(Object.keys(books).map((id) => [id, [file.toString('base64')]])));
     await owner('PUT', 'books', books);
     const cards = p.locator('[data-book-list] > li');
@@ -5067,6 +5069,16 @@ async function booksFlow(b, o) {
     const again = await titles();
     await q.locator('[data-books-genre="all"]').click();
     check('flow: books: tales: a kind of their own, by language, each with a way to the other', both === 'mn-red-cap,red-cap' && en === 'red-cap' && again === both && to === 'Монголоор /books?read=mn-red-cap' && !(await q.locator('[data-books-tongues]').count()), JSON.stringify({both, en, again, to}));
+    await q.locator('[data-books-genre="horror"]').click();
+    const dark = {all: await titles(), chip: await q.locator('[data-books-genre="horror"]').innerText(), card: await q.locator('[data-book="dracula"] [data-book-genre]').innerText()};
+    for (const t of ['en', 'mn']) {
+      await q.locator(`[data-books-tongue="${t}"]`).click();
+      dark[t] = await titles();
+    }
+    await q.locator('[data-books-tongue="mn"]').click();
+    dark.other = await q.locator('[data-book="dracula"] [data-book-other]').count();
+    await q.locator('[data-books-genre="all"]').click();
+    check('flow: books: horror: a kind of its own, by language, «Дракула» among the English ones', dark.all === 'dracula,mn-monkeys-paw,monkeys-paw' && dark.en === 'dracula,monkeys-paw' && dark.mn === 'mn-monkeys-paw' && !dark.other && /^Аймшгийн\s*3$/.test(dark.chip) && dark.card === 'Аймшгийн', JSON.stringify(dark));
 
     q.net.covers.length = 0;
     await q.goto(`${B}/books`);

@@ -215,7 +215,7 @@ export interface SharedBook {
   genre?: Genre;
 }
 /** The kinds of book the list can be narrowed to. */
-export const GENRES = {lit: 'Уран зохиол', tale: 'Үлгэр', math: 'Математик', sci: 'Шинжлэх ухаан', hist: 'Түүх', eng: 'Англи хэл', other: 'Бусад'} as const;
+export const GENRES = {lit: 'Уран зохиол', tale: 'Үлгэр', horror: 'Аймшгийн', math: 'Математик', sci: 'Шинжлэх ухаан', hist: 'Түүх', eng: 'Англи хэл', other: 'Бусад'} as const;
 export type Genre = keyof typeof GENRES;
 const isGenre = (g: unknown): g is Genre => typeof g === 'string' && (Object.keys(GENRES) as string[]).includes(g);
 /** A book's kind from its name and author: what a new book gets, and what one without a kind shows. */
@@ -223,17 +223,21 @@ export function guessGenre(title: string, author = ''): Genre {
   const t = `${title} ${author}`.toLowerCase();
   if (/математик|алгебр|геометр|тригонометр|бодлогын|\bmath|algebra|geometry|calculus/.test(t)) return 'math';
   if (/физик|хими|биологи|газарзүй|шинжлэх ухаан|physics|chemistry|biology|science/.test(t)) return 'sci';
+  if (/аймшг|horror|ghost stor/.test(t)) return 'horror';
   if (/түүх|history/.test(t)) return 'hist';
   if (/үлгэр|fairy ?tale/.test(t)) return 'tale';
   if (/[a-z]/.test(title.toLowerCase()) && !/[а-яөү]/.test(title.toLowerCase())) return 'eng';
   return 'lit';
 }
 export const genreOf = (b: {title: string; author?: string; genre?: Genre}): Genre => b.genre ?? guessGenre(b.title, b.author);
-/** The languages a tale can be read in; its own is seen from its name. */
+/** The languages a tale or a horror story can be read in. */
 export const TONGUES = {mn: 'Монголоор', en: 'Англиар'} as const;
 export type Tongue = keyof typeof TONGUES;
-export const tongueOf = (b: {title: string}): Tongue => (/[а-яөүё]/i.test(b.title) ? 'mn' : 'en');
-/** The id of the same tale in the other language (books/list.json: «red-cap» in English, «mn-red-cap» in Mongolian). */
+/** The kinds with books in both. */
+export const TWO_TONGUES: readonly Genre[] = ['tale', 'horror'];
+/** A book's language: by its id for the ones books/list.json adds («mn-…» in Mongolian; «dracula» is «Дракула» only by name), by its name for the teacher's own. */
+export const tongueOf = (b: {id: string; title: string}): Tongue => (/^[a-z]/.test(b.id) ? (b.id.startsWith('mn-') ? 'mn' : 'en') : /[а-яөүё]/i.test(b.title) ? 'mn' : 'en');
+/** The id of the same story in the other language (books/list.json: «red-cap» in English, «mn-red-cap» in Mongolian). */
 export const otherTongue = (bid: string) => (bid.startsWith('mn-') ? bid.slice(3) : `mn-${bid}`);
 /** The biggest file a book can be (the database holds them, and every reader downloads it once). */
 export const MAX_BOOK = 20 * 1024 * 1024;
