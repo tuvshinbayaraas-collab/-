@@ -81,7 +81,7 @@ export function ProgressChart({points}: {points: WeekPoint[]}) {
                 return (
                   <div
                     key={p.week}
-                    className="relative flex h-full flex-1 cursor-default items-end justify-center outline-none"
+                    className="relative flex h-full flex-1 cursor-default items-end justify-center rounded outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                     tabIndex={0}
                     role="group"
                     onMouseEnter={() => setHover(i)}

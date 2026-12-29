@@ -21,7 +21,7 @@ import {useEffect, useMemo, useState} from 'react';
 import {dayNo} from './classGoal';
 import {db, emulators} from './firebase';
 import {useLive, useSignIns} from './live';
-import {useMistakes} from './mistakes';
+import {rightTwiceAt, useMistakes} from './mistakes';
 import {useSettings} from './settings';
 import {dayKey, HILLS, hillsDone, useStats, type Stats} from './stats';
 import {useTasks, type Task} from './tasks';
@@ -214,6 +214,8 @@ export interface Quest {
   need: number;
   points: number;
   href: string;
+  /** Either of two will do: where each is. */
+  either?: {name: string; href: string}[];
 }
 export const isDone = (q: Quest) => q.now >= q.need;
 /** A quest for the whole season, with three stars. */
@@ -247,7 +249,8 @@ export const dayPoints = (i: number) => POINTS.day * (feastOn(i) ? 2 : 1);
 /** What the quests are counted from, by the season's days (0: the first). */
 interface Days {
   practised: Set<number>;
-  /** Problems answered in the topics, and of how many topics. */
+  /** Problems answered in the topics (or as many as the day's practice had, which gives the notebook's first), and of how
+   * many topics. */
   solved: Record<number, number>;
   topics: Record<number, number>;
   /** English words answered. */
@@ -258,28 +261,40 @@ interface Days {
 const TOPIC_QUESTS = [
   {title: 'Сэдвээс 5 бодлого бодох', by: 'solved', need: 5},
   {title: '2 сэдвээс бодлого бодох', by: 'topics', need: 2},
-  {title: 'Сэдвээс 8 бодлого бодох', by: 'solved', need: 8},
+  {title: 'Сэдвээс 6 бодлого бодох', by: 'solved', need: 6},
 ] as const;
-/** The day's three: the practice, one from the topics, and the games' challenge or English by turns. */
+const WORDS = 20;
+/** The day's three: the practice, one from the topics, and the games' challenge or English, whichever they like. */
 function questsOn(i: number, d: Days, games: boolean): Quest[] {
   const t = TOPIC_QUESTS[i % TOPIC_QUESTS.length];
-  const words = i % 4 === 3 ? 30 : 20;
+  const words = Math.min(WORDS, d.words[i] ?? 0);
   return [
     {id: 'day', title: 'Өдрийн дасгал хийх', now: d.practised.has(i) ? 1 : 0, need: 1, points: dayPoints(i), href: '/daily'},
     {id: 'topic', title: t.title, now: d[t.by][i] ?? 0, need: t.need, points: POINTS.quest, href: '/topics'},
-    games && i % 2 === 0
-      ? {id: 'game', title: 'Өнөөдрийн сорилд тоглох', now: d.played.has(i) ? 1 : 0, need: 1, points: POINTS.quest, href: '/games/daily'}
-      : {id: 'words', title: `Англи ${words} үг давтах`, now: d.words[i] ?? 0, need: words, points: POINTS.quest, href: '/english'},
+    games
+      ? {
+          id: 'either',
+          title: `Өнөөдрийн сорил эсвэл англи ${WORDS} үг`,
+          now: d.played.has(i) ? WORDS : words,
+          need: WORDS,
+          points: POINTS.quest,
+          href: '/english',
+          either: [
+            {name: 'Сорилд тоглох', href: '/games/daily'},
+            {name: 'Үг давтах', href: '/english'},
+          ],
+        }
+      : {id: 'words', title: `Англи ${WORDS} үг давтах`, now: words, need: WORDS, points: POINTS.quest, href: '/english'},
   ];
 }
 const sum = (x: Record<number, number>) => Object.values(x).reduce((a, b) => a + b, 0);
 /** «Найзтайгаа»: its three stars, in days practised by both. */
 export const PAL = [3, 7, 12] as const;
 /** `hills`: those of «Чарга» done (pages/Sled); `together`: the days so far with a friend (undefined: not offered). */
-const longQuests = (d: Days, learned: number, games: boolean, hills: number, town: number, together?: number): LongQuest[] => [
+const longQuests = (d: Days, twice: number, games: boolean, hills: number, town: number, together?: number): LongQuest[] => [
   {id: 'days', title: 'Өдрийн дасгал хийсэн өдөр', now: d.practised.size, steps: [5, 10, 15], href: '/daily'},
   {id: 'topic', title: 'Сэдвээс бодсон бодлого', now: sum(d.solved), steps: [20, 50, 100], href: '/topics'},
-  {id: 'fixed', title: 'Алдааны дэвтрээс сурсан бодлого', now: learned, steps: [1, 3, 6], href: '/mistakes'},
+  {id: 'fixed', title: 'Алдааны дэвтрээс 2 удаа зөв бодсон бодлого', now: twice, steps: [1, 3, 6], href: '/mistakes'},
   {id: 'words', title: 'Давтсан англи үг', now: sum(d.words), steps: [100, 250, 500], href: '/english'},
   ...(games ? [{id: 'game', title: 'Өнөөдрийн сорилд тоглосон өдөр', now: d.played.size, steps: [3, 7, 12], href: '/games/daily'} as const, {id: 'sled', title: '«Чарга»-д буусан уул', now: hills, steps: [3, 10, HILLS], href: '/games/sled'} as const] : []),
   {id: 'town', title: 'Ангийн мөсөн хотхоны од', now: town, steps: [1, 2, 3], href: '/ayan#town'},
@@ -331,6 +346,16 @@ function solvedByDay(progress: Progress | null) {
       (of[i] ??= new Set()).add(tid);
     }
   return {solved, topics: Object.fromEntries(Object.entries(of).map(([i, s]) => [i, s.size])) as Record<number, number>};
+}
+/** The day's practice counts for its topic quest too: a student with mistakes is given those first, and they are not in the
+ * topics' answers. (Its new ones are: the larger of the two, not both.) */
+function withPractice(solved: Record<number, number>, stats: Stats) {
+  const all = {...solved};
+  for (const [k, n] of Object.entries(stats.days ?? {})) {
+    const i = inSeason(k) ? indexAt(midnight(k)) : -1;
+    if (i >= 0) all[i] = Math.max(all[i] ?? 0, Number(n) || 0);
+  }
+  return all;
 }
 /** The student's English answers and game challenges of the season, by its days: only those days are read. */
 const useEnglish = (uid: string | undefined) =>
@@ -442,7 +467,7 @@ export function useAyan(uid: string | undefined, classId: string | undefined): A
   return count(stats, {
     tasks,
     byDay,
-    learned: mistakes && mistakes.filter((m) => m.done && m.done >= startsAt && m.done < endsAt).length,
+    twice: mistakes && mistakes.filter((m) => rightTwiceAt(m).some((at) => at >= startsAt && at < endsAt)).length,
     words,
     played,
     games: settings?.games !== false,
@@ -451,17 +476,18 @@ export function useAyan(uid: string | undefined, classId: string | undefined): A
   });
 }
 
-function count(stats: Stats, x: {tasks: Task[] | null; byDay: ReturnType<typeof solvedByDay>; learned: number | null; words: Record<number, number> | null; played: number[] | null; games: boolean; pal: {uid?: string; did: Set<number> | null} | null; all: boolean}): Ayan {
+function count(stats: Stats, x: {tasks: Task[] | null; byDay: ReturnType<typeof solvedByDay>; twice: number | null; words: Record<number, number> | null; played: number[] | null; games: boolean; pal: {uid?: string; did: Set<number> | null} | null; all: boolean}): Ayan {
   const now = serverNow();
   const d: Days = {
     practised: new Set(practisedIn(stats)),
     ...x.byDay,
+    solved: withPractice(x.byDay.solved, stats),
     words: Object.fromEntries(Object.entries(x.words ?? {}).filter(([i]) => Number(i) >= 0 && Number(i) < DAYS)),
     played: new Set((x.played ?? []).filter((i) => i >= 0 && i < DAYS)),
   };
   const today = todayIndex(now);
   const together = [...(x.pal?.did ?? [])].filter((i) => d.practised.has(i)).length;
-  const long = longQuests(d, x.learned ?? 0, x.games, hillsDone(stats.sled), stats.ayan[`${season.id}c`] ?? 0, x.pal ? together : undefined);
+  const long = longQuests(d, x.twice ?? 0, x.games, hillsDone(stats.sled), stats.ayan[`${season.id}c`] ?? 0, x.pal ? together : undefined);
   const tasks = (x.tasks ?? []).filter(isOurs);
   let points = 0;
   if (now >= startsAt) {
@@ -478,7 +504,7 @@ function count(stats: Stats, x: {tasks: Task[] | null; byDay: ReturnType<typeof 
   return {
     points,
     saved,
-    full: x.all && !!x.tasks && (now < startsAt || (x.learned !== null && !!x.words && !!x.played)),
+    full: x.all && !!x.tasks && (now < startsAt || (x.twice !== null && !!x.words && !!x.played)),
     level,
     open,
     gifts: Array.from({length: reachedOf(points)}, (_, i) => i).filter((i) => !(open & (1 << i))),

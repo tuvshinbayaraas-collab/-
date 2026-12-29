@@ -26,7 +26,7 @@ import {dueLeft, nextTask} from '../lib/tasks';
 import {serverNow, useNow} from '../lib/time';
 
 export const DAY = 86_400_000;
-const ICONS: Record<string, LucideIcon> = {day: Flame, days: Flame, topic: BookOpen, game: Gamepad2, words: Languages, fixed: NotebookPen, task: ClipboardList, pal: Users};
+const ICONS: Record<string, LucideIcon> = {day: Flame, days: Flame, topic: BookOpen, game: Gamepad2, words: Languages, either: Gamepad2, fixed: NotebookPen, task: ClipboardList, pal: Users};
 
 /** What is picked: a level (0: the first), or a whole part of the road. */
 type Pick = {level: number} | {set: number};
@@ -324,14 +324,14 @@ function Dock({waiting, quests, onOpen}: {waiting: number[]; quests: Quest[]; on
 
 // ---- the quests ----
 
-/** One row: what to do, how far, its points; the whole row goes there while there is something to do. */
-function Row({id, title, points, done, href, sub, bar, side}: {id: string; title: string; points?: number; done?: boolean; href?: string; sub?: ReactNode; bar?: number; side?: ReactNode}) {
+/** One row: what to do, how far, its points; the whole row goes there while there is something to do (one of two: a button for each). */
+function Row({id, title, points, done, href, sub, bar, side, either}: {id: string; title: string; points?: number; done?: boolean; href?: string; sub?: ReactNode; bar?: number; side?: ReactNode; either?: Quest['either']}) {
   const Icon = ICONS[id] ?? Snowflake;
   const inside = (
     <>
       <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${done ? 'bg-green-500/15 text-green-400' : 'bg-neutral-800 text-neutral-300'}`}>{done ? <Check size={22} strokeWidth={3} /> : <Icon size={20} />}</span>
       <span className="min-w-0 flex-1 basis-40">
-        <span className={`block font-medium leading-snug [overflow-wrap:anywhere] ${done ? 'text-neutral-400' : ''}`}>{title}</span>
+        <span className={`block font-medium leading-snug text-balance [overflow-wrap:anywhere] ${done ? 'text-neutral-400' : ''}`}>{title}</span>
         {bar !== undefined && (
           <span className="mt-1.5 flex items-center gap-2">
             <span className="block h-2 min-w-12 flex-1 overflow-hidden rounded-full bg-neutral-800" aria-hidden>
@@ -347,6 +347,15 @@ function Row({id, title, points, done, href, sub, bar, side}: {id: string; title
         {points !== undefined && <span className={`font-bold tabular-nums ${done ? 'text-neutral-500' : 'text-amber-300'}`}>+{points}</span>}
         {href && !done && <ChevronRight size={18} className="text-neutral-500" />}
       </span>
+      {either && !done && (
+        <span className="mt-1 mb-0.5 flex basis-full flex-wrap gap-2 sm:pl-13">
+          {either.map((x) => (
+            <Link key={x.href} href={x.href} className="btn btn-quiet press min-h-11 flex-auto px-3 sm:flex-none sm:px-4">
+              {x.name}
+            </Link>
+          ))}
+        </span>
+      )}
     </>
   );
   // (With large text the points go under the words.)
@@ -378,7 +387,7 @@ export function Today({p, quests, a, now}: {p: Phase; quests: Quest[]; a: Ayan |
       </h2>
       <ul className={LIST}>
         {quests.map((q) => (
-          <Row key={q.id} id={q.id} title={q.title} points={q.points} done={isDone(q)} href={on ? q.href : undefined} {...(on && q.need > 1 && !isDone(q) ? {bar: q.now / q.need, sub: `${q.now}/${q.need}`} : {})} />
+          <Row key={q.id} id={q.id} title={q.title} points={q.points} done={isDone(q)} href={on && !q.either ? q.href : undefined} either={on ? q.either : undefined} {...(on && q.need > 1 && !isDone(q) && (!q.either || q.now > 0) ? {bar: q.now / q.need, sub: `${q.now}/${q.need}`} : {})} />
         ))}
         <Row
           id="task"
@@ -625,7 +634,7 @@ function Season({uid, me, live, a, p, now}: {uid: string; me: Profile; live: boo
           {on && (
             <div className="order-1 space-y-6">
               <Long p={p} quests={a.long.filter((q) => q.id !== 'pal' && q.id !== 'town' && q !== sled)} />
-              <p className="type-sub">Хожуу эхэлсэн ч амжина. Дүнд нөлөөлөхгүй.</p>
+              <p className="type-sub">Одоо эхэлсэн ч бэлэг авч амжина. Дүнд нөлөөлөхгүй.</p>
               <button type="button" onClick={askOpening} className="btn btn-quiet press w-full sm:w-auto" data-again>
                 <Clapperboard size={18} aria-hidden /> Нээлтийг дахин үзэх
               </button>

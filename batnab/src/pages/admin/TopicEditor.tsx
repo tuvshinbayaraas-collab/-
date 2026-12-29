@@ -357,7 +357,7 @@ function Editor({topic, keys, data}: {topic: Topic; keys: Record<string, string>
               onChange={(e) => change((t) => ({...t, title: e.target.value}))}
               placeholder="Сэдвийн нэр, жишээ нь: Логарифм"
               aria-label="Сэдвийн нэр"
-              className="w-full bg-transparent text-xl font-bold outline-none placeholder:text-neutral-600 sm:text-2xl"
+              className="w-full rounded-md bg-transparent text-xl font-bold outline-none focus-visible:ring-2 focus-visible:ring-blue-500 placeholder:text-neutral-600 sm:text-2xl"
             />
             <textarea
               value={draft.intro ?? ''}

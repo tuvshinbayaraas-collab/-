@@ -531,7 +531,7 @@ export default function Opening({me, pressed, onSeen, onGo, onLeave, onClose}: {
           <div className="mt-1 flex min-h-11 flex-col items-center justify-center text-sm" style={{color: '#c7d7ff'}}>
             {!long && (
               <p className="py-2">
-                {video ? 40 : 18} секунд, дуутай
+                {video ? '40 секунд, дуутай, 8 MB' : '18 секунд, дуутай'}
               </p>
             )}
             {can && !plain && (video ? long : !asked) && (

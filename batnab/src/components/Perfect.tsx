@@ -82,6 +82,10 @@ function firstTime(id: string) {
   return true;
 }
 
+let falling: Promise<unknown> = Promise.resolve();
+/** When the confetti last started has come down (at once when there is none). */
+export const celebrated = () => falling;
+
 /**
  * Confetti over the whole screen for about three seconds: two bursts from the lower corners, then one from the middle.
  * canvas-confetti (github.com/catdad/canvas-confetti, ISC) draws it in a worker, off the page's own thread, so the page
@@ -89,12 +93,14 @@ function firstTime(id: string) {
  */
 export function celebrate(colors: string[]) {
   if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  void import('canvas-confetti')
+  falling = import('canvas-confetti')
     .then(({default: confetti}) => {
       const base = {colors, disableForReducedMotion: true, zIndex: 60, ticks: 260, shapes: ['square', 'circle'] as confetti.Shape[]};
-      void confetti({...base, particleCount: 70, angle: 60, spread: 60, startVelocity: 55, origin: {x: 0, y: 0.8}});
-      void confetti({...base, particleCount: 70, angle: 120, spread: 60, startVelocity: 55, origin: {x: 1, y: 0.8}});
-      setTimeout(() => void confetti({...base, particleCount: 60, spread: 100, startVelocity: 35, origin: {x: 0.5, y: 0.35}}), 250);
+      return Promise.all([
+        confetti({...base, particleCount: 70, angle: 60, spread: 60, startVelocity: 55, origin: {x: 0, y: 0.8}}),
+        confetti({...base, particleCount: 70, angle: 120, spread: 60, startVelocity: 55, origin: {x: 1, y: 0.8}}),
+        new Promise((r) => setTimeout(() => r(confetti({...base, particleCount: 60, spread: 100, startVelocity: 35, origin: {x: 0.5, y: 0.35}})), 250)),
+      ]);
     })
     .catch(() => {
       // Offline and not cached: no confetti, the card still shines.

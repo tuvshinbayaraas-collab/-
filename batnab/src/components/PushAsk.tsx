@@ -92,7 +92,7 @@ export default function PushAsk({path}: {path: string}) {
 
   if (sheet && sheet.path === path)
     return (
-      <Sheet title={TITLE[sheet.why]} sub={support === 'home' ? 'iPhone дээр эхлээд сайтыг нүүр дэлгэцэд нэмнэ.' : 'Орохгүй өдөр 19 цагт сануулна.'} onClose={done}>
+      <Sheet title={TITLE[sheet.why]} sub={support === 'home' ? 'iPhone дээр эхлээд сайтыг нүүр дэлгэцэд нэмнэ.' : '19 цагийн сануулга, шинэ даалгавар утсанд чинь ирнэ.'} onClose={done}>
         <div ref={buttons} className="flex gap-2">
           {support === 'home' ? (
             <Link href="/?app" onClick={done} className="btn btn-main press flex-1">
