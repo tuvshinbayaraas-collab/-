@@ -4986,6 +4986,8 @@ async function booksFlow(b, o) {
     const about = 'Энд ном юуны тухай болохыг хоёр өгүүлбэрээр хэлнэ. Богино, нэг суухад уншина.';
     const at = Date.now() - 1e7;
     const books = Object.fromEntries(Array.from({length: N}, (_, i) => [`bk${i}`, {title: i === 70 ? 'Өвгөн ба далай' : `Шалгах ном дугаар ${i} нь`, author: i === 70 ? 'Эрнест Х.' : 'Зохиолч', about, genre: i % 2 ? 'lit' : 'eng', format: 'fb2', size: file.length, parts: 1, at: at - i * 1000, cover}]));
+    // (A tale, in both languages.)
+    for (const [id, title] of [['red-cap', 'Little Red-Cap'], ['mn-red-cap', 'Улаан малгайт']]) books[id] = {...books.bk1, title, genre: 'tale', at: at + 1000};
     await owner('PUT', 'bookParts', Object.fromEntries(Object.keys(books).map((id) => [id, [file.toString('base64')]])));
     await owner('PUT', 'books', books);
     const cards = p.locator('[data-book-list] > li');
@@ -5024,6 +5026,17 @@ async function booksFlow(b, o) {
     await q.locator('[data-books-find-clear]').click();
     check('flow: books: all are back', (await list.count()) === 24);
 
+    const titles = () => list.evaluateAll((ls) => ls.map((l) => l.dataset.book).sort().join());
+    await q.locator('[data-books-genre="tale"]').click();
+    const both = await titles();
+    await q.locator('[data-books-tongue="en"]').click();
+    const en = await titles();
+    const to = await q.locator('[data-book="red-cap"] [data-book-other]').evaluate((x) => `${x.textContent.trim()} ${x.getAttribute('href')}`);
+    await q.locator('[data-books-tongue="en"]').click();
+    const again = await titles();
+    await q.locator('[data-books-genre="all"]').click();
+    check('flow: books: tales: a kind of their own, by language, each with a way to the other', both === 'mn-red-cap,red-cap' && en === 'red-cap' && again === both && to === 'Монголоор /books?read=mn-red-cap' && !(await q.locator('[data-books-tongues]').count()), JSON.stringify({both, en, again, to}));
+
     q.net.covers.length = 0;
     await q.goto(`${B}/books`);
     await list.first().waitFor();
@@ -5052,6 +5065,27 @@ async function booksFlow(b, o) {
     for (let i = 0; i < 8; i++) await q.locator('[data-reader-next]').click({noWaitAfter: true}).then(() => q.setViewportSize({width: 412, height: 700 + 20 * (i % 3)})).then(() => sleep(40));
     for (let i = 0; i < 6; i++) await q.keyboard.press('ArrowLeft').then(() => sleep(250));
     check('flow: books: a book opens, and past its end the pages still turn back', opened && ended && /Эхний бүлгийн/.test(await text()), JSON.stringify({opened, ended}));
+    // Its text corrected since (another size): the phone that has it downloads it again by itself, the place read stays.
+    const fixed = Buffer.from(file.toString().replace('Эхний бүлгийн үг.', 'Эхний бүлгийн зассан үг.'));
+    await owner('PUT', 'bookParts/bk70', [fixed.toString('base64')]);
+    for (const x of ['books', 'bookIndex']) await owner('PUT', `${x}/bk70/size`, fixed.length);
+    await q.goto(`${B}/books`);
+    await list.first().waitFor();
+    const held = () => q.evaluate(() => new Promise((ok) => {
+      const r = indexedDB.open('batnab-books');
+      r.onsuccess = () => {
+        const t = r.result.transaction(['files', 'books']);
+        const [f, m] = [t.objectStore('files').get('s:bk70'), t.objectStore('books').getAll()];
+        t.oncomplete = () => (r.result.close(), ok({size: f.result?.size, loc: m.result.find((x) => x.bid === 'bk70')?.loc}));
+      };
+    }));
+    let now = await held();
+    for (let i = 0; i < 30 && now.size !== fixed.length; i++) now = await sleep(200).then(held);
+    await q.goto(`${B}/books?read=bk70`);
+    await q.locator('[data-reader]').waitFor({timeout: 20000});
+    await sleep(1500);
+    for (let i = 0; i < 6; i++) await q.keyboard.press('ArrowLeft').then(() => sleep(250));
+    check('flow: books: a corrected book comes to a phone that had it, the place read kept', now.size === fixed.length && !!now.loc && /зассан үг/.test(await text()), JSON.stringify({now, size: fixed.length}));
     check('flow: books: no page errors', !p.errs.length && !q.errs.length, [...p.errs, ...q.errs].join(' | '));
 
     // The teacher: a book added, renamed, deleted; both lists say the same each time.

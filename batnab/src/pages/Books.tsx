@@ -16,9 +16,13 @@ import {
   dropFile,
   entryFor,
   fileOf,
+  freshen,
   findBooks,
   GENRES,
   genreOf,
+  otherTongue,
+  TONGUES,
+  tongueOf,
   getBook,
   getFile,
   isMarkup,
@@ -50,6 +54,7 @@ import {
   type ReadLook,
   type Reads,
   type SharedBook,
+  type Tongue,
 } from '../lib/books';
 import {keepCovers, useCover, whenNear} from '../lib/covers';
 import {addSet, addWords, useMySets} from '../lib/english';
@@ -132,8 +137,9 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
   const [getting, setGetting] = useState<Record<string, number>>({});
   // «Татсан ном»: only the downloaded books; on by itself when the internet goes.
   const [onlyKept, setOnlyKept] = useState(offline);
-  // The kind of book shown (null: all).
+  // The kind of book shown (null: all), and for tales the language (null: both).
   const [genre, setGenre] = useState<Genre | null>(null);
+  const [tongue, setTongue] = useState<Tongue | null>(null);
   const [wasOffline, setWasOffline] = useState(offline);
   if (offline !== wasOffline) {
     setWasOffline(offline);
@@ -167,6 +173,13 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
     for (const k of kept) if (!ids.has(k)) void dropFile(k).catch(() => {});
     void keepCovers(ids).catch(() => {});
   }, [shared, kept]);
+  // The downloaded ones whose text was corrected since, once for each visit.
+  const fresh = useRef(false);
+  useEffect(() => {
+    if (!shared?.length || offline || fresh.current) return;
+    fresh.current = true;
+    void freshen(shared).catch(() => {});
+  }, [shared, offline]);
   const add = async (files: FileList | null) => {
     if (!files?.length) return;
     setError('');
@@ -210,7 +223,10 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
   // How many of each kind (the kinds there are, in GENRES' order); a kind with none here shows all.
   const kinds = all ? (Object.keys(GENRES) as Genre[]).map((g) => [g, all.filter((b) => genreOf(b) === g).length] as const).filter(([, n]) => n) : [];
   const kind = kinds.some(([g]) => g === genre) ? genre : null;
-  const list = all && findBooks(kind ? all.filter((b) => genreOf(b) === kind) : all, find);
+  const ofKind = all && (kind ? all.filter((b) => genreOf(b) === kind) : all);
+  const tongues = kind === 'tale' && ofKind ? (Object.keys(TONGUES) as Tongue[]).map((t) => [t, ofKind.filter((b) => tongueOf(b) === t).length] as const).filter(([, n]) => n) : [];
+  const spoken = tongues.length > 1 ? tongue : null;
+  const list = ofKind && findBooks(spoken ? ofKind.filter((b) => tongueOf(b) === spoken) : ofKind, find);
   const total = list?.length ?? 0;
   const more = mine !== null && total > most;
   useEffect(() => {
@@ -350,6 +366,25 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
           ))}
         </div>
       )}
+      {mine !== null && tongues.length > 1 && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Үлгэрийн хэл" data-books-tongues>
+          {tongues.map(([t, n]) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => {
+                setTongue(spoken === t ? null : t);
+                setMost(PAGE);
+              }}
+              aria-pressed={spoken === t}
+              className="chip"
+              data-books-tongue={t}
+            >
+              {TONGUES[t]} <span className="tabular-nums opacity-70">{n}</span>
+            </button>
+          ))}
+        </div>
+      )}
       {mine === null || (list === null && !offline) ? (
         <Loading />
       ) : list === null ? (
@@ -394,6 +429,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
                     }
                   : undefined
               }
+              other={live.has(otherTongue(b.id)) ? otherTongue(b.id) : undefined}
               onManage={admin && !offline ? () => setManage(b.id) : undefined}
               onGet={() => void get(b)}
               onFree={() => void free(b)}
@@ -478,6 +514,7 @@ function SharedCard({
   offline,
   readers,
   star,
+  other,
   onManage,
   onGet,
   onFree,
@@ -489,6 +526,8 @@ function SharedCard({
   offline: boolean;
   readers: number | null;
   star?: {count: number; mine: boolean; onToggle: (on: boolean) => void};
+  /** The same tale in the other language. */
+  other?: string;
   onManage?: () => void;
   onGet: () => void;
   onFree: () => void;
@@ -516,6 +555,11 @@ function SharedCard({
       </Link>
       <div className="flex flex-wrap items-center gap-1 px-2 pb-2">
         {star && <StarButton title={b.title} {...star} />}
+        {other && (
+          <Link href={`/books?read=${encodeURIComponent(other)}`} aria-label={`«${b.title}»: ${TONGUES[tongueOf(b) === 'mn' ? 'en' : 'mn'].toLowerCase()} унших`} className={quiet} data-book-other={other}>
+            <Languages size={16} aria-hidden /> {TONGUES[tongueOf(b) === 'mn' ? 'en' : 'mn']}
+          </Link>
+        )}
         {kept ? (
           <>
             <span className="flex min-h-11 items-center gap-1 px-2 text-sm text-green-300" data-book-kept>
