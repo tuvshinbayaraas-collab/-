@@ -4,7 +4,7 @@
 //   npm run check -- --big   also both looks for both, 200% text, the database rules' main locks, the page counts
 //                            (lib/usage), the week's problem numbers (scripts/insights.mjs), the agent runner's start
 //                            of a request (scripts/agent.mjs) and a few flows (answer a
-//                            problem, the problem cards' equal choice columns and helper row, the notebook and its hint before answering, the class goal,
+//                            problem, the problem cards' equal choice columns and helper row, the notebook, its hint before answering and «Яагаад алдсан бэ?» after it, the class goal,
 //                            the home page's one filled button, the number line on
 //                            /daily, the home page, the topics page and a topic before the
 //                            database answers (a topic's answers late: its map folded on a phone), change the profile and
@@ -696,6 +696,37 @@ async function cardsFlow(b, o) {
     await solve('log', 0);
     const up1 = await until(() => entry('t', '1A', '0'), (m) => m?.box === 1);
     check('flow: hint first: right without it: up a box', up1?.box === 1, JSON.stringify(up1));
+    // «Яагаад алдсан бэ?» on a card solved right: with no reason yet it asks, one tap saves it and says what to do; with
+    // one it doesn't ask.
+    for (const [s, t, q, why] of [['t', '1A', '0'], ['p', 'CHKC', 'k1', 'calc']]) await owner('PUT', `mistakes/${A}/${mid(s, t, q)}`, {s, t, q, box: 0, next: now - 1000, at: now - 5 * DAY, ...(why ? {why} : {})});
+    await p.goto(`${B}/mistakes`);
+    await nbCard('log').first().waitFor({timeout: 15000});
+    await nbCard('Таван сонголт').waitFor({timeout: 15000});
+    await sleep(1500);
+    const asked = (text) => nbCard(text).getByRole('group', {name: 'Яагаад алдсан бэ?'});
+    const early = await p.getByRole('group', {name: 'Яагаад алдсан бэ?'}).count();
+    await solve('log', 0);
+    await asked('log').waitFor({timeout: 8000}).catch(() => {});
+    const offered = await asked('log').locator('button').allInnerTexts();
+    const guess = asked('log').getByRole('button', {name: 'Таасан', exact: true});
+    await guess.click({timeout: 3000}).catch(() => {});
+    const saved = await until(() => entry('t', '1A', '0'), (m) => m?.why === 'guess');
+    // The chosen one tapped again: the reason stays.
+    await guess.click({timeout: 3000}).catch(() => {});
+    await sleep(800);
+    const after = await textOf(asked('log'));
+    const pressed = await guess.getAttribute('aria-pressed', {timeout: 3000}).catch(() => null);
+    const still = await entry('t', '1A', '0');
+    check(
+      'flow: why: solved right, no reason yet: the card asks, one tap saves it (the same again keeps it) and shows the advice',
+      !early && offered.length === 4 && saved?.why === 'guess' && still?.why === 'guess' && pressed === 'true' && after.includes('Сэдвийнх нь хичээлийг дахин уншаарай.'),
+      `${early} ${JSON.stringify(offered)} ${JSON.stringify(saved)} ${JSON.stringify(still)} ${pressed} ${after}`,
+    );
+    await solve('Таван сонголт', 1);
+    await nbCard('Таван сонголт').getByText(/^Зөв!/).waitFor({timeout: 8000}).catch(() => {});
+    await sleep(800);
+    const has = await textOf(nbCard('Таван сонголт'));
+    check('flow: why: solved right with a reason already: not asked', /Зөв!/.test(has) && has.includes('Шалтгаан: Тооцоонд алдсан') && (await asked('Таван сонголт').count()) === 0, has);
     await owner('DELETE', `topicProgress/${A}/CHKC`);
     await p.goto(`${B}/topics/CHKC`);
     await p.getByText('Таван сонголт').waitFor({timeout: 15000});

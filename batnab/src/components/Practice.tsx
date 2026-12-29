@@ -3,7 +3,7 @@ import {lazy, Suspense, useEffect, useState, type ReactNode} from 'react';
 import {auth} from '../lib/firebase';
 import {choiceAt, useKeys} from '../lib/keys';
 import {useLearnIndex} from '../lib/learn';
-import {addMistakes, isDue, LAST_BOX, mistakeId, NOTE_MAX, reviewed, setNote, setWhy, STEPS, daysAt, useMistakes, whenNext, WHYS, type Mistake, mistakeExists} from '../lib/mistakes';
+import {addMistakes, isDue, LAST_BOX, mistakeId, NOTE_MAX, reviewed, setNote, setWhy, STEPS, daysAt, useMistakes, whenNext, WHYS, type Mistake, mistakeExists, type Why} from '../lib/mistakes';
 import {useMyResults} from '../lib/results';
 import {learnedOne, type Stats} from '../lib/stats';
 import {dayLabel} from '../lib/time';
@@ -125,6 +125,16 @@ type Counted = {it: {s: 'p' | 't'; t: string; q: string; twin: boolean}; last: b
 const countedNow = new Map<string, Counted>();
 // Those whose hint was opened before the answer that counts: right, they don't move up a step.
 const hintedNow = new Set<string>();
+// Those «Яагаад алдсан бэ?» was put to in this sitting (by student and mistake id): three problems at most, so it
+// doesn't tire. The same one shown again takes no new place.
+const askedNow = new Set<string>();
+const ASKS = 3;
+function takeAsk(uid: string | undefined, id: string) {
+  const key = `${uid}/${id}`;
+  if (!askedNow.has(key) && [...askedNow].filter((k) => k.startsWith(`${uid}/`)).length >= ASKS) return false;
+  askedNow.add(key);
+  return true;
+}
 
 /**
  * One notebook problem solved again. Wrong, it says so, then helps on request: a hint, the steps (a test question's
@@ -132,6 +142,7 @@ const hintedNow = new Set<string>();
  * that isn't counted. At the last step before learned it asks a similar problem instead. `practice`: a learned one
  * looked at again (nothing recorded). Either way the notebook moves it on (`onDone`). The first answer is the one
  * counted; once it is, the problem on screen stays the one answered (not the similar one its new step would bring).
+ * Solved right (the first time or on a try again) with no reason given yet, its card asks why it went wrong.
  */
 export function MistakeItem({
   m,
@@ -155,6 +166,8 @@ export function MistakeItem({
     practice ? undefined : (countedNow.get(key) ?? (isDue(m) ? undefined : {it: {s: m.s, t: m.t, q: m.q, twin: false}, last: false})),
   );
   const [mine, setMine] = useState<Counted | undefined>(undefined);
+  // The card asks «Яагаад алдсан бэ?»: set once it is solved right, and it stays with the reason picked.
+  const [asked, setAsked] = useState(false);
   const counted = before ?? mine;
   const mistakes = useMistakes(practice ? undefined : uid);
   // The last step, now (until it is answered: then as it was).
@@ -222,7 +235,10 @@ export function MistakeItem({
           ? `Зөв гэж тоологдсон. Дараагийн давталт: ${dayLabel(m.next)}.`
           : `Энэ бодлогыг давтсан. Дараагийн давталт: ${dayLabel(m.next)}.`);
   const heading = other ? `Төстэй бодлого · ${mistakeLabel(it, topics)}` : label;
-  const tools = <NotebookTools m={m} />;
+  const solved = () => {
+    if (!practice && !m.why && takeAsk(uid, m.id)) setAsked(true);
+  };
+  const tools = <NotebookTools m={m} asked={asked} />;
   // Counted just now: where it went (wrong: the problem itself says tomorrow).
   const nextAt = (box: number) => whenNext(Date.now() + daysAt(box) * 86_400_000 - 1000, Date.now());
   const moved =
@@ -243,9 +259,9 @@ export function MistakeItem({
         banner
       )}
       {it.s === 'p' ? (
-        <TopicProblem tid={it.t} pid={it.q} topics={topics} heading={heading} boxes={boxes} tools={tools} early={early} onAnswered={finish} practice={practice || !!before} />
+        <TopicProblem tid={it.t} pid={it.q} topics={topics} heading={heading} boxes={boxes} tools={tools} early={early} onAnswered={finish} onSolved={solved} practice={practice || !!before} />
       ) : (
-        <TestQuestion test={it.t} q={Number(it.q)} label={heading} testKey={it.t === m.t ? testKey : simKeys[it.t]} boxes={boxes} tools={tools} early={early} onAnswered={finish} practice={practice || !!before} />
+        <TestQuestion test={it.t} q={Number(it.q)} label={heading} testKey={it.t === m.t ? testKey : simKeys[it.t]} boxes={boxes} tools={tools} early={early} onAnswered={finish} onSolved={solved} practice={practice || !!before} />
       )}
       {moved && (
         <p role="status" className={`flex items-start gap-2 rounded-xl px-3 py-2 text-sm ${mine?.learned ? 'bg-green-500/10 text-green-200' : 'bg-violet-500/10 text-violet-100'}`}>
@@ -266,6 +282,7 @@ function TopicProblem({
   tools,
   early,
   onAnswered,
+  onSolved,
   practice,
 }: {
   tid: string;
@@ -276,6 +293,8 @@ function TopicProblem({
   tools: ReactNode;
   early: EarlyHint;
   onAnswered: (right: boolean) => void;
+  /** An answer just checked right (the one that counts, or a try after it). */
+  onSolved: () => void;
   practice?: boolean;
 }) {
   const t = topics.find((x) => x.id === tid);
@@ -286,7 +305,7 @@ function TopicProblem({
       {boxes && <div className="flex items-center justify-end px-1">{boxes}</div>}
       <Suspense fallback={BodyWait}>
         <ol>
-          <ProblemView tid={t.id} p={p} num={0} heading={heading} review={onAnswered} counts={!practice} ask={heading} stepped={!practice} tools={tools} early={early} />
+          <ProblemView tid={t.id} p={p} num={0} heading={heading} review={onAnswered} onTry={(a) => a.ok && onSolved()} counts={!practice} ask={heading} stepped={!practice} tools={tools} early={early} />
         </ol>
       </Suspense>
     </div>
@@ -307,6 +326,7 @@ function TestQuestion({
   tools,
   early,
   onAnswered,
+  onSolved,
   practice,
 }: {
   test: string;
@@ -317,6 +337,7 @@ function TestQuestion({
   tools: ReactNode;
   early: EarlyHint;
   onAnswered: (right: boolean) => void;
+  onSolved: () => void;
   practice?: boolean;
 }) {
   const test = useTest(tid);
@@ -337,6 +358,7 @@ function TestQuestion({
   const check = () => {
     if (pick === null) return setNeed(true);
     setChecked(true);
+    if (pick === right) onSolved();
     if (!counted) {
       setCounted(true);
       onAnswered(pick === right);
@@ -451,10 +473,13 @@ function TestQuestion({
 }
 
 /** A notebook problem's helper controls, in its card's row: why it went wrong (the student's own word) and their own
- * note on it. What they open, and the note kept, takes the line under the row. */
-function NotebookTools({m}: {m: Mistake}) {
+ * note on it. What they open, and the note kept, takes the line under the row. `asked` (solved right): why it went
+ * wrong is asked on a line of its own above the row, one set of choices only. */
+function NotebookTools({m, asked}: {m: Mistake; asked: boolean}) {
   const [editing, setEditing] = useState(false);
   const [picking, setPicking] = useState(false);
+  // The asked line, folded away from the row's button (there once a reason is picked).
+  const [shut, setShut] = useState(false);
   const [text, setText] = useState(m.note ?? '');
   const [error, setError] = useState('');
   const save = () =>
@@ -462,34 +487,44 @@ function NotebookTools({m}: {m: Mistake}) {
       () => setEditing(false),
       (e) => setError((e as Error).message),
     );
+  const why = WHYS.find((w) => w[0] === m.why);
+  const choices = (onPick: (id: Why) => void) =>
+    WHYS.map(([id, name]) => (
+      <button key={id} type="button" aria-pressed={m.why === id} onClick={() => onPick(id)} className="chip">
+        {name}
+      </button>
+    ));
+  const give = (id: Why) => void setWhy(m, id).catch((e) => setError((e as Error).message));
   return (
     <>
-      <button type="button" onClick={() => setPicking(!picking)} aria-expanded={picking} title={m.why ? 'Шалтгаанаа өөрчлөх' : undefined} className={`help-btn hit ${m.why ? 'text-neutral-100' : ''}`}>
-        {m.why ? `Шалтгаан: ${WHYS.find((w) => w[0] === m.why)?.[1]}` : 'Яагаад алдсан бэ?'}
-      </button>
+      {asked && !shut && (
+        <div className="basis-full space-y-2 px-2" role="group" aria-label="Яагаад алдсан бэ?">
+          <p className="text-sm font-medium text-neutral-200">Яагаад алдсан бэ?</p>
+          {/* (The chosen one again keeps it: `setWhy` with the same reason would take it off.) */}
+          <div className="flex flex-wrap gap-2">{choices((id) => id !== m.why && give(id))}</div>
+          <p role="status" className="text-sm text-neutral-300">
+            {why?.[2]}
+          </p>
+        </div>
+      )}
+      {(!asked || why) && (
+        <button type="button" onClick={() => (asked ? setShut(!shut) : setPicking(!picking))} aria-expanded={asked ? !shut : picking} title={why ? 'Шалтгаанаа өөрчлөх' : undefined} className={`help-btn hit ${why ? 'text-neutral-100' : ''}`}>
+          {why ? `Шалтгаан: ${why[1]}` : 'Яагаад алдсан бэ?'}
+        </button>
+      )}
       {!editing && !m.note && (
         <button type="button" onClick={() => setEditing(true)} aria-label="Тэмдэглэл нэмэх" className="help-btn hit">
           <NotebookPen size={13} /> Тэмдэглэл
         </button>
       )}
-      {(picking || editing || m.note || error) && (
+      {((picking && !asked) || editing || m.note || error) && (
         <div className="order-last basis-full space-y-4 px-2">
-          {picking && (
+          {picking && !asked && (
             <div className="flex flex-wrap gap-2" role="group" aria-label="Яагаад алдсан бэ?">
-              {WHYS.map(([id, name]) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={m.why === id}
-                  onClick={() => {
-                    setPicking(false);
-                    void setWhy(m, id).catch((e) => setError((e as Error).message));
-                  }}
-                  className="chip"
-                >
-                  {name}
-                </button>
-              ))}
+              {choices((id) => {
+                setPicking(false);
+                give(id);
+              })}
             </div>
           )}
           {editing ? (
