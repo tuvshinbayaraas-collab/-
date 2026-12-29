@@ -387,7 +387,7 @@ export default function ProblemsDialog({
                         regions[i] = edge === 'top' ? {...regions[i], y0: Math.max(0, Math.min(regions[i].y0 + d, regions[i].y1 - 16))} : {...regions[i], y1: Math.min(H, Math.max(regions[i].y1 + d, regions[i].y0 + 16))};
                         reshape(selected.id, regions);
                       }}
-                      className="absolute z-20 flex h-7 -translate-y-1/2 cursor-ns-resize touch-none items-center justify-center outline-none"
+                      className="absolute z-20 flex h-7 -translate-y-1/2 cursor-ns-resize touch-none items-center justify-center rounded outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                       style={{left: `${(r.x0 / W) * 100}%`, width: `${((r.x1 - r.x0) / W) * 100}%`, top: `${(y / H) * 100}%`}}
                     >
                       <span className="h-1.5 w-14 rounded-full bg-blue-500 shadow ring-2 ring-white" />

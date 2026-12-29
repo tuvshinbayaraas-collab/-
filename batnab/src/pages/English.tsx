@@ -606,7 +606,7 @@ function AiPractice({uid, sets, learn, onClose}: {uid: string; sets: WordSet[]; 
             <p className="text-xs text-neutral-400">
               {words.length} үг: их алдсан, одоо сурч байгаа. Түвшин ойролцоогоор {levelFor(t.learned)}.
             </p>
-            <textarea ref={box} readOnly value={prompt} rows={9} aria-label="AI-д өгөх бичвэр" className="w-full rounded-xl bg-neutral-950 px-3 py-2 font-mono text-xs leading-relaxed outline-none ring-1 ring-neutral-800" data-ai-prompt />
+            <textarea ref={box} readOnly value={prompt} rows={9} aria-label="AI-д өгөх бичвэр" className="w-full rounded-xl bg-neutral-950 px-3 py-2 font-mono text-xs leading-relaxed outline-none ring-1 ring-neutral-800 focus:ring-blue-500" data-ai-prompt />
             <div className="flex flex-wrap items-center gap-2">
               <button type="button" onClick={copy} className="btn btn-main press" data-ai-copy>
                 <ClipboardCopy size={16} /> {copied === 'yes' ? 'Хуулсан' : 'Хуулах'}

@@ -1666,7 +1666,7 @@ function PdfPages({file, start, zoom, onWhere, onToc, pages}: {file: Blob; start
   if (failed) return <p className="p-6 text-center text-sm text-neutral-400">Энэ PDF-ийг нээж чадсангүй.</p>;
   if (!doc) return <Loading />;
   return (
-    <div ref={box} tabIndex={0} role="region" aria-label="Номын хуудсууд" className="absolute inset-0 overflow-auto bg-neutral-950 outline-none" data-reader-pages>
+    <div ref={box} tabIndex={0} role="region" aria-label="Номын хуудсууд" className="absolute inset-0 overflow-auto bg-neutral-950 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-500" data-reader-pages>
       <div className="mx-auto" style={{width: `${zoom * 100}%`, maxWidth: zoom === 1 ? 900 : undefined}}>
         {Array.from({length: doc.numPages}, (_, i) => (
           <div key={i} data-pdf-page={i + 1} className="w-full bg-white" style={{aspectRatio: `1 / ${ratio}`}} />

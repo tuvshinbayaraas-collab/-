@@ -450,7 +450,7 @@ export default function EssayPage({uid, sets, learn, goal}: {uid: string; sets: 
           </summary>
           <div className="space-y-2 px-4 pb-4">
             <p className="text-xs text-neutral-400">Хуулаад AI чатад буулгана. Алдааг чинь заана, өөрөө засна.</p>
-            <textarea ref={ai} readOnly value={prompt} rows={6} aria-label="AI-д өгөх бичвэр" className="w-full rounded-xl bg-neutral-950 px-3 py-2 font-mono text-xs leading-relaxed outline-none ring-1 ring-neutral-800" />
+            <textarea ref={ai} readOnly value={prompt} rows={6} aria-label="AI-д өгөх бичвэр" className="w-full rounded-xl bg-neutral-950 px-3 py-2 font-mono text-xs leading-relaxed outline-none ring-1 ring-neutral-800 focus:ring-blue-500" />
             <div className="flex flex-wrap items-center gap-2">
               <button type="button" onClick={copy} className="btn btn-quiet press" data-essay-ai-copy>
                 <ClipboardCopy size={16} /> {copied === 'yes' ? 'Хуулсан' : 'Хуулах'}

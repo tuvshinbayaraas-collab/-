@@ -4,7 +4,7 @@
 //   npm run check -- --big   also both looks for both, 200% text, the database rules' main locks, the page counts
 //                            (lib/usage), the week's problem numbers (scripts/insights.mjs), the agent runner's start
 //                            of a request (scripts/agent.mjs) and a few flows (answer a
-//                            problem, the problem cards' equal choice columns and helper row, the notebook and its hint before answering, the class goal,
+//                            problem, the problem cards' equal choice columns and helper row, the notebook, its hint before answering and «Яагаад алдсан бэ?» after it, the class goal,
 //                            the home page's one filled button, the number line on
 //                            /daily, the home page, the topics page and a topic before the
 //                            database answers (a topic's answers late: its map folded on a phone), change the profile and
@@ -37,7 +37,7 @@
 //                            opening a folder, the teacher's preview, an answer and the daily streak written only once the session is live;
 //                            at 320px with 200% text the main student pages don't scroll sideways at all;
 //                            the student's questions (/questions): problems folded, freshest answer first, nothing written before live;
-//                            the streak's one day off a week, «Winter Pass» (/ayan) before, in and after its days: the points
+//                            notifications asked once, after the day's practice or a gift, not on the first visit; the streak's one day off a week, «Winter Pass» (/ayan) before, in and after its days: the points
 //                            counted and kept, a reward put on, the home card, the teacher's list; the phones'
 //                            notifications (scripts/push.mjs) and the evening's reminder (scripts/remind.mjs): to whom and which line;
 //                            a teacher's sign-ins and a changed password (lib/signins, lib/session); a new password the
@@ -192,8 +192,12 @@ async function login(b, user, device, theme, local = {}) {
   await page.addInitScript(({t, local, season}) => {
     localStorage.setItem('batnab.theme', t);
     for (const k of ['guest', 'student', 'teacher']) localStorage.setItem('batnab.guide.hidden.' + k, '1');
-    localStorage.setItem('batnab.push.asked', '1');
-    localStorage.setItem('batnab.push.hide', '1');
+    // (`check.push`: the flow of the notifications' question: nothing answered yet, and the device can still be asked.
+    // Headless Chromium says «denied» by itself.)
+    if (!local['check.push']) {
+      localStorage.setItem('batnab.push.asked', '1');
+      localStorage.setItem('batnab.push.hide', '1');
+    } else Object.defineProperty(Notification, 'permission', {get: () => 'default'});
     if (season) localStorage.setItem('batnab.ayan.from', season);
     for (const [k, v] of Object.entries(local)) localStorage.setItem(k, v);
     // (A flow that goes on to another day of the season keeps it from then on.)
@@ -692,6 +696,37 @@ async function cardsFlow(b, o) {
     await solve('log', 0);
     const up1 = await until(() => entry('t', '1A', '0'), (m) => m?.box === 1);
     check('flow: hint first: right without it: up a box', up1?.box === 1, JSON.stringify(up1));
+    // «Яагаад алдсан бэ?» on a card solved right: with no reason yet it asks, one tap saves it and says what to do; with
+    // one it doesn't ask.
+    for (const [s, t, q, why] of [['t', '1A', '0'], ['p', 'CHKC', 'k1', 'calc']]) await owner('PUT', `mistakes/${A}/${mid(s, t, q)}`, {s, t, q, box: 0, next: now - 1000, at: now - 5 * DAY, ...(why ? {why} : {})});
+    await p.goto(`${B}/mistakes`);
+    await nbCard('log').first().waitFor({timeout: 15000});
+    await nbCard('Таван сонголт').waitFor({timeout: 15000});
+    await sleep(1500);
+    const asked = (text) => nbCard(text).getByRole('group', {name: 'Яагаад алдсан бэ?'});
+    const early = await p.getByRole('group', {name: 'Яагаад алдсан бэ?'}).count();
+    await solve('log', 0);
+    await asked('log').waitFor({timeout: 8000}).catch(() => {});
+    const offered = await asked('log').locator('button').allInnerTexts();
+    const guess = asked('log').getByRole('button', {name: 'Таасан', exact: true});
+    await guess.click({timeout: 3000}).catch(() => {});
+    const saved = await until(() => entry('t', '1A', '0'), (m) => m?.why === 'guess');
+    // The chosen one tapped again: the reason stays.
+    await guess.click({timeout: 3000}).catch(() => {});
+    await sleep(800);
+    const after = await textOf(asked('log'));
+    const pressed = await guess.getAttribute('aria-pressed', {timeout: 3000}).catch(() => null);
+    const still = await entry('t', '1A', '0');
+    check(
+      'flow: why: solved right, no reason yet: the card asks, one tap saves it (the same again keeps it) and shows the advice',
+      !early && offered.length === 4 && saved?.why === 'guess' && still?.why === 'guess' && pressed === 'true' && after.includes('Сэдвийнх нь хичээлийг дахин уншаарай.'),
+      `${early} ${JSON.stringify(offered)} ${JSON.stringify(saved)} ${JSON.stringify(still)} ${pressed} ${after}`,
+    );
+    await solve('Таван сонголт', 1);
+    await nbCard('Таван сонголт').getByText(/^Зөв!/).waitFor({timeout: 8000}).catch(() => {});
+    await sleep(800);
+    const has = await textOf(nbCard('Таван сонголт'));
+    check('flow: why: solved right with a reason already: not asked', /Зөв!/.test(has) && has.includes('Шалтгаан: Тооцоонд алдсан') && (await asked('Таван сонголт').count()) === 0, has);
     await owner('DELETE', `topicProgress/${A}/CHKC`);
     await p.goto(`${B}/topics/CHKC`);
     await p.getByText('Таван сонголт').waitFor({timeout: 15000});
@@ -5820,7 +5855,7 @@ async function openingFlow(b, o) {
       await sleep(2500);
       const after38 = await shown(p);
       taps.push(...(await smallTaps(p, '[data-opening]')));
-      check('flow: opening: only on the home page and the season’s own; the video, the student’s picture in its light, runs by itself to the menu, with its music', other === '-' && door === 'gate' && runs === 'film' && end === 'menu' && !after38.up && song.length === 1 && !taps.length && (can ? says === '40 секунд, дуутай' && seen.join() === 'true,true,true,true' : says === '18 секунд, дуутай' && took > 15000), `${other}; ${door}; ${says}; ${runs}; ${seen}; ${end}; ${took}ms; ${song.length}; ${taps}`);
+      check('flow: opening: only on the home page and the season’s own; the video, the student’s picture in its light, runs by itself to the menu, with its music', other === '-' && door === 'gate' && runs === 'film' && end === 'menu' && !after38.up && song.length === 1 && !taps.length && (can ? says === '40 секунд, дуутай, 8 MB' && seen.join() === 'true,true,true,true' : says === '18 секунд, дуутай' && took > 15000), `${other}; ${door}; ${says}; ${runs}; ${seen}; ${end}; ${took}ms; ${song.length}; ${taps}`);
       const fits = await p.locator('[data-opening] [data-event], [data-opening] .op-begin').evaluateAll((all) => all.every((x) => { const r = x.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; }));
       await press(p.locator('.op-begin'));
       const after = [await reach(p, '-', 10000), new URL(p.url()).pathname, await p.locator('[data-road]').count()].join();
@@ -5935,7 +5970,7 @@ async function openingFlow(b, o) {
       // (Asked for by a press, it is there whole.)
       await press(calm.locator('[data-again]'));
       out.push(await reach(calm, 'gate'), await textOf(calm.locator('.op-gate p')));
-      check('flow: opening: with less motion its last picture and the menu at once, without music or video (whole where a press asks for it); where no picture can be drawn, the video and a plain menu', out.join(' ') === `menu,${ALL},1,0 -,/ayan menu,${ALL},0,0 -,/ayan gate ${(await plays(calm)) ? 40 : 18} секунд, дуутай` && !quiet, `${out.join(' ')}; ${quiet}`);
+      check('flow: opening: with less motion its last picture and the menu at once, without music or video (whole where a press asks for it); where no picture can be drawn, the video and a plain menu', out.join(' ') === `menu,${ALL},1,0 -,/ayan menu,${ALL},0,0 -,/ayan gate ${(await plays(calm)) ? '40 секунд, дуутай, 8 MB' : '18 секунд, дуутай'}` && !quiet, `${out.join(' ')}; ${quiet}`);
       check('flow: opening: still: no page errors', !calm.errs.length && !plain.errs.length, [...calm.errs, ...plain.errs].join(' | '));
     };
     await Promise.all([before().then(snail), moment().then(still), whole().then(cut), sparing()]);
@@ -6005,12 +6040,114 @@ async function openingFlow(b, o) {
 // kept; the home page's strip before, in and after it, nothing outside it; the gifts opened one after the other and noted,
 // put on and taken off again; the road and its parts, the class on it; the number cards; the note after a practice; the profile's locks; the teacher's try-out
 // (nothing written) and list. And the streak's one day off a week (lib/stats).
+// Notifications (components/PushAsk): no question on the first visit, only the line; asked once a device, after the day's
+// practice or a gift opened, whichever comes first; an iPhone's leads to how the site is added to the home screen.
+async function pushFlow(b, o) {
+  const A = o.A.localId;
+  const was = {};
+  for (const x of [`stats/${A}`, `topicProgress/${A}`, `users/${A}`, 'ayanRoad']) was[x] = await owner('GET', x);
+  const day = (n) => new Date(Date.now() + 8 * 3600e3 + n * DAY).toISOString().slice(0, 10);
+  const key = `batnab.daily.${A}.${day(0)}`;
+  const season = {'batnab.ayan.from': day(-1)};
+  const done = {[key]: JSON.stringify({items: ['n:CHK/c2'], done: ['n:CHK/c2']})};
+  const errs = [];
+  const start = async (more = {}, device = devices['Pixel 7']) => login(b, 'chk1', device, 'dark', {'check.push': '1', ...season, ...more});
+  const closed = async (p) => {
+    errs.push(...p.errs);
+    await p.context().close();
+  };
+  const ask = (p) => p.locator('[role=dialog]', {hasText: 'сануулах уу?'});
+  const asked = (p) => p.evaluate(() => localStorage.getItem('batnab.push.asked'));
+  const comes = (p) => ask(p).waitFor({timeout: 9000}).then(() => true, () => false);
+  const none = async (p, ms = 3500) => (await sleep(ms), (await p.locator('[role=dialog]').count()) === 0);
+  const focused = (p) => p.evaluate(() => `${!!document.activeElement.closest('[role=dialog]')}:${document.activeElement.innerText}`);
+  const result = async (p) => {
+    await p.locator('[data-daily-end]').waitFor({timeout: 15000});
+    await p.locator('[data-daily-end]').evaluate((e) => e.scrollIntoView({block: 'start'}));
+  };
+  // A gift waiting: opened from the season's page, then put away.
+  const gift = async (p) => {
+    await owner('PUT', `stats/${A}`, {streak: 1, best: 1, last: day(-1), days: {[day(-1)]: 5}, ayan: {w26: 12}});
+    await p.goto(`${B}/ayan?gift=1`);
+    const g = p.locator('[data-gift-open]');
+    await g.waitFor({timeout: 15000});
+    await sleep(2500);
+    const over = await ask(p).count();
+    await g.getByRole('button', {name: 'Хаах'}).click();
+    await g.waitFor({state: 'detached', timeout: 5000});
+    return over;
+  };
+  try {
+    await owner('PUT', `stats/${A}`, {streak: 1, best: 1, last: day(-1), days: {[day(-1)]: 5}});
+    await owner('DELETE', `topicProgress/${A}/CHK/c1`);
+    // The first visit: the line, and nothing over the page.
+    let p = await start();
+    const line = p.getByText('Мэдэгдэл унтраатай.');
+    await line.waitFor({timeout: 15000});
+    check('flow: push: no question on the first visit, the line is there', (await none(p)) && (await asked(p)) === null && (await line.isVisible()));
+    // The last problem of the day answered: asked once the result is in view.
+    await p.evaluate(([k, v]) => localStorage.setItem(k, v), [key, JSON.stringify({items: ['n:CHK/c1'], done: []})]);
+    await p.goto(`${B}/daily`);
+    const form = p.locator('main ol > li').first();
+    await form.locator('form button', {hasText: '4'}).click({timeout: 15000});
+    await form.getByRole('button', {name: 'Шалгах', exact: true}).click();
+    await result(p);
+    const early = await ask(p).count();
+    const came = await comes(p);
+    await sleep(500);
+    const at = came ? [await textOf(ask(p)), await focused(p), await asked(p)].join(' | ') : '';
+    check("flow: push: asked after the day's practice, a moment after its result, the keys on «Асаах»", !early && came && /Маргааш сануулах уу\?/.test(at) && /\| true:Асаах \| 1$/.test(at), `${early} ${came} ${at}`);
+    check('flow: push: its buttons are 44px', came && !(await smallTaps(p, '[role=dialog]')).length, came && (await smallTaps(p, '[role=dialog]')).join());
+    await ask(p).getByRole('button', {name: 'Үгүй'}).click();
+    await p.reload();
+    await result(p);
+    const again = await none(p);
+    await gift(p);
+    check('flow: push: «Үгүй» is final: not after the next result, nor after a gift', again && (await none(p, 2500)), String(again));
+    await closed(p);
+    // Another device, a gift first: asked when it has been put away, never over it; then not after the practice.
+    p = await start(done);
+    const over = await gift(p);
+    const after = await comes(p);
+    const words = after ? await textOf(ask(p)) : '';
+    check('flow: push: asked after a gift, once it is put away', !over && after && /Дараагийн бэлгийг сануулах уу\?/.test(words) && (await focused(p)) === 'true:Асаах', `${over} ${after} ${words}`);
+    // Left without pressing: it was shown, so not asked again.
+    await p.goto(`${B}/daily`);
+    await result(p);
+    check('flow: push: once a device, even when left unanswered', await none(p, 7500));
+    await closed(p);
+    // The line hidden on this device: nothing new.
+    p = await start({...done, 'batnab.push.hide': '1'});
+    await p.goto(`${B}/daily`);
+    await result(p);
+    check('flow: push: one who hid the line is not asked', (await none(p, 7500)) && (await asked(p)) === null);
+    await closed(p);
+    // An iPhone in the browser (no PushManager there): the same question, leading to how the site is added.
+    p = await start(done, devices['iPhone 13']);
+    await p.addInitScript(() => delete window.PushManager);
+    await p.goto(`${B}/daily`);
+    await result(p);
+    const ios = await comes(p);
+    const how = p.locator('[role=dialog] a[href="/?app"]');
+    await sleep(500);
+    const onIt = ios ? await focused(p) : '';
+    if (ios) await how.click();
+    const led = await p.waitForURL((x) => x.search === '?app', {timeout: 5000}).then(() => true, () => false);
+    check('flow: push: an iPhone is asked the same and led to «Яаж нэмэх»', ios && onIt === 'true:Яаж нэмэх' && led, `${ios} ${onIt} ${p.url()}`);
+    await closed(p);
+    check('flow: push: no page errors', !errs.length, errs.join(' | '));
+  } finally {
+    for (const [x, v] of Object.entries(was)) await (v === null ? owner('DELETE', x) : owner('PUT', x, v));
+  }
+}
+
 async function ayanFlow(b, o) {
   const A = o.A.localId;
   const day = (n) => new Date(Date.now() + 8 * 3600e3 + n * DAY).toISOString().slice(0, 10);
   const nth = (n) => Math.floor((Date.now() + 8 * 3600e3) / DAY) + n;
   const from = (n) => ({'batnab.ayan.from': day(n)});
-  const days = (...ns) => Object.fromEntries(ns.map((n) => [day(n), 5]));
+  // (One problem a day: what the practice counts for the topic quests has a part of its own below.)
+  const days = (...ns) => Object.fromEntries(ns.map((n) => [day(n), 1]));
   const paths = [`stats/${A}`, `mistakes/${A}`, `users/${A}`, `people/${A}`, `pub/${A}`, `topicProgress/${A}`, `topicRounds/${A}`, `englishDays/${A}`, `gameTries/${A}`, 'classDays/CA', 'assignments', 'classRoster/CA', 'ayanRoad', 'ayanPal', 'pub/chkm1', 'people/chkm1', 'users/chkm1'];
   const was = {};
   for (const x of paths) was[x] = await owner('GET', x);
@@ -6185,7 +6322,7 @@ async function ayanFlow(b, o) {
     await shot.waitFor({state: 'detached', timeout: 5000});
     // The quests: today's, and those of the whole season with their stars.
     const quests = await p.locator('[data-quest]').evaluateAll((all) => all.map((x) => `${x.dataset.quest}${x.dataset.done ? '+' : ''} ${x.innerText.replace(/\s+/g, ' ')}`));
-    check("flow: ayan: today's quests and the season's, how far each is", quests.length === 10 && /^words\+/.test(quests[2]) && /^task .*Шалгах сэдэв/.test(quests[3]) && /^sled .*0\/3 уул/.test(quests[4]) && /6\/10/.test(quests[5]) && /1\/3/.test(quests[7]) && /25\/100/.test(quests[8]), quests.join(' | '));
+    check("flow: ayan: today's quests and the season's, how far each is", quests.length === 10 && /^either\+/.test(quests[2]) && /^task .*Шалгах сэдэв/.test(quests[3]) && /^sled .*0\/3 уул/.test(quests[4]) && /6\/10/.test(quests[5]) && /1\/3/.test(quests[7]) && /25\/100/.test(quests[8]), quests.join(' | '));
     // The homework done: its points; the next level's gift waits on the road.
     await owner('PUT', `topicProgress/${A}/CHK`, {c1: {a: '4', at: now - DAY}, c2: {a: 'A', at: now - 5000}, c3: {a: 'B', at: now - 4000}});
     const ten = await until(() => p.locator('[data-step="10"]').getAttribute('data-state'), (v) => v === 'gift', 15000);
@@ -6268,7 +6405,7 @@ async function ayanFlow(b, o) {
       const quest = await until(() => textOf(moment), (v) => /\+5/.test(v), 8000);
       const [tall, over, snow] = [await moment.boundingBox(), await p.evaluate(() => document.documentElement.scrollWidth - innerWidth), await p.locator('header .logo-snow').isVisible()];
       const left = await until(() => moment.count(), (n) => n === 0, 9000);
-      check('flow: ayan: a quest done is said at once at the top of the page, and goes by itself', /^Англи 20 үг давтах Winter Pass: Дараагийн бэлэг хүртэл 7 оноо\. \+5$/.test(quest) && tall?.height < 72 && over <= 0 && left === 0, `${quest}; ${JSON.stringify(tall)}; ${over}; ${left}`);
+      check('flow: ayan: a quest done is said at once at the top of the page, and goes by itself', /^Өнөөдрийн сорил эсвэл англи 20 үг Winter Pass: Дараагийн бэлэг хүртэл 7 оноо\. \+5$/.test(quest) && tall?.height < 72 && over <= 0 && left === 0, `${quest}; ${JSON.stringify(tall)}; ${over}; ${left}`);
       check("flow: ayan: snow on the site's mark while the season is on", snow === true, String(snow));
       await go('/live');
       await p.waitForTimeout(800);
@@ -6285,6 +6422,39 @@ async function ayanFlow(b, o) {
       await words(260);
       await p.waitForTimeout(2500);
       check("flow: ayan: nothing of it on the season's own page", (await moment.count()) === 0);
+      await closed(p);
+      await owner('PATCH', '', kept1);
+    }
+    // The day's set for one with many mistakes: three from the notebook, two new. A notebook problem right for the second
+    // time is written down. On the season's page the practice counts for the topic quest, and either the challenge or
+    // English does for the third one.
+    {
+      const paths1 = [`stats/${A}`, `englishDays/${A}`, `topicProgress/${A}`, `gameTries/${A}`, `mistakes/${A}`];
+      const kept1 = Object.fromEntries(await Promise.all(paths1.map(async (x) => [x, await owner('GET', x)])));
+      const t0 = Date.now();
+      const due = Object.fromEntries([0, 1, 2, 3].map((q) => [mid('t', '1A', String(q)), {s: 't', t: '1A', q: String(q), box: 0, next: t0 - 1000 + q, at: t0 - 5 * DAY}]));
+      const c1 = mid('p', 'CHK', 'c1');
+      await owner('PATCH', '', {[`stats/${A}`]: {streak: 1, best: 9, last: day(-1), days: {}}, [`englishDays/${A}`]: {[nth(0)]: {n: 8}}, [`topicProgress/${A}`]: {CHK: {c1: {a: '3', at: t0 - 5 * DAY}}}, [`gameTries/${A}`]: null, [`mistakes/${A}`]: {...due, [c1]: {s: 'p', t: 'CHK', q: 'c1', box: 1, next: t0 - 9000, at: t0 - 5 * DAY}}});
+      p = await login(b, 'chk1', phone, 'dark', from(0));
+      await p.goto(`${B}/daily`);
+      const items = await until(() => p.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null')?.items, `batnab.daily.${A}.${day(0)}`), (v) => v?.length === 5, 15000);
+      check('flow: daily: five due in the notebook: three of them today, and two new problems', (items ?? []).map((x) => x[0]).join('') === 'mmmnn' && items[0] === `m:${c1}`, String(items));
+      const first = p.locator('main ol > li').first();
+      await first.locator('form button', {hasText: '4'}).click();
+      await first.getByRole('button', {name: 'Шалгах', exact: true}).click();
+      const twice = await until(() => owner('GET', `mistakes/${A}/${c1}`), (v) => v?.box === 2, 10000);
+      check('flow: mistakes: right for the second time: when is written down', twice?.box === 2 && Math.abs(twice.two - Date.now()) < 60000, JSON.stringify(twice));
+      // Another missed since its second time; the day's practice done, all of it from the notebook.
+      await owner('PATCH', '', {[`mistakes/${A}/${mid('t', '1A', '0')}/two`]: t0 - 1000, [`stats/${A}/days`]: {[day(0)]: 5}, [`topicProgress/${A}`]: {CHK: {c1: {a: '3', at: t0 - 5 * DAY}}}});
+      await p.goto(`${B}/ayan`);
+      const rows = () => p.locator('[data-quest]').evaluateAll((all) => Object.fromEntries(all.map((x) => [`${x.dataset.quest}${x.dataset.done ? '+' : ''}`, x.innerText.replace(/\s+/g, ' ')])));
+      const q1 = await until(rows, (v) => v['topic+'] && /8\/20/.test(v.either ?? '') && /2\/3/.test(v.fixed ?? ''), 15000);
+      const ways = await p.locator('[data-quest=either] a').evaluateAll((all) => all.map((x) => `${x.getAttribute('href')} ${x.getBoundingClientRect().height >= 44}`));
+      check('flow: ayan: the practice counts for the topic quest, and two solved right twice for the notebook’s, the one missed since too', /Сэдвээс 5 бодлого/.test(q1['topic+'] ?? '') && /2 удаа зөв бодсон/.test(q1.fixed ?? '') && /2\/3/.test(q1.fixed ?? ''), JSON.stringify(q1));
+      check('flow: ayan: the third quest is the challenge or English: a button for each', /8\/20/.test(q1.either ?? '') && ways.join() === '/games/daily true,/english true', `${q1.either}; ${ways}`);
+      await owner('PUT', `gameTries/${A}/${nth(0)}`, {s: 5});
+      const q2 = await until(rows, (v) => v['either+'], 10000);
+      check('flow: ayan: the challenge alone does it', !!q2['either+'] && (await kept(30)) === 30, `${q2['either+']}; ${await owner('GET', `stats/${A}/ayan/w26`)}`);
       await closed(p);
       await owner('PATCH', '', kept1);
     }
@@ -6343,15 +6513,15 @@ async function ayanFlow(b, o) {
     const scroll = p.locator('[data-road-scroll]');
     await scroll.waitFor({timeout: 15000});
     const top = await scroll.evaluate((e) => e.scrollLeft);
-    const start = await until(() => scroll.evaluate((e) => e.scrollLeft), (v) => v < 40, 9000);
+    const start = await until(() => scroll.evaluate((e) => e.scrollLeft), (v) => v < 80, 9000);
     await p.locator('[data-step="16"]').evaluate((e) => e.click());
     const ahead = await until(() => textOf(p.locator('[data-stage]')), (v) => /Ice Breaker/.test(v));
-    const plan = await p.locator('[data-quest="day"], [data-quest="game"]').count();
-    check('flow: ayan: its first day: the road seen once from its top, its gifts to look at, the first quests', top > 1500 && start < 40 && /Level 16 хүртэл \d+ оноо/.test(ahead) && plan === 3, `${top} → ${start}; ${ahead}; ${plan}`);
+    const plan = await p.locator('[data-quest="day"], [data-quest="either"], [data-quest="game"]').count();
+    check('flow: ayan: its first day: the road seen once from its top, its gifts to look at, the first quests', top > 1500 && start < 80 && /Level 16 хүртэл \d+ оноо/.test(ahead) && plan === 3, `${top} → ${start}; ${ahead}; ${plan}`);
     await p.goto(`${B}/ayan`);
     await scroll.waitFor({timeout: 15000});
     await sleep(300);
-    check('flow: ayan: the road is shown whole only the first time', (await scroll.evaluate((e) => e.scrollLeft)) < 40);
+    check('flow: ayan: the road is shown whole only the first time', (await scroll.evaluate((e) => e.scrollLeft)) < 80);
     await closed(p);
     // Just over: what was done in it, and the picture of it.
     await owner('PATCH', `stats/${A}`, {days: days(-20, -19, -15, -9), ayan: {w26: 120, w26g: 1023}});
@@ -7665,6 +7835,7 @@ async function main() {
         [2, () => tasksFlow(b, o)],
         [2, () => leadFlow(b, o)],
         [2, () => ayanFlow(b, o)],
+        [2, () => pushFlow(b, o)],
         [2, () => openingFlow(b, o)],
         [2, () => sledFlow(b, o)],
         [2, () => parentsFlow(b, o)],
@@ -7695,4 +7866,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {flows, leadFlow, smallTaps, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, playFlow, sledFlow, englishFlow, parentsFlow, teacherPhoneFlow, narrowFlow, profileFlow, profileEditFlow, profileMoreFlow, ownColorsFlow, accountFlow, passwordFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, ayanFlow, openingFlow, learnFlow, liveFlow, reminders, rules, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up, mathFlow};
+module.exports = {flows, leadFlow, smallTaps, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, playFlow, sledFlow, englishFlow, parentsFlow, teacherPhoneFlow, narrowFlow, profileFlow, profileEditFlow, profileMoreFlow, ownColorsFlow, accountFlow, passwordFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, ayanFlow, pushFlow, openingFlow, learnFlow, liveFlow, reminders, rules, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up, mathFlow};

@@ -24,6 +24,8 @@ export interface Mistake {
   note?: string;
   /** When it was learned: out of the notebook, kept to look at again. */
   done?: number;
+  /** When it was last solved right for the second time in a row (kept when it is missed later: what the season counts). */
+  two?: number;
 }
 
 /** Why a problem went wrong, as the student sees it. */
@@ -66,6 +68,10 @@ export const isDue = (m: Mistake, now = serverNow()) => !m.done && m.next <= now
 /** Whether a notebook problem can still be solved again: it's there, and (a topic's) still has a right answer to check against. */
 export const mistakeExists = (m: Mistake, topics: Topic[]) =>
   m.s === 't' ? !!testInfo(m.t) && Number(m.q) < testInfo(m.t)!.count : !!topics.find((t) => t.id === m.t)?.problems.some((p) => p.id === m.q && p.k);
+
+/** When it was solved right twice or more: learned, the second time, and its last step since (all that is kept of the ones
+ * from before `two` was). */
+export const rightTwiceAt = (m: Mistake) => [m.done, m.two, !m.done && m.box >= 2 ? m.next - daysAt(m.box) * DAY : undefined].filter((at) => at !== undefined);
 
 /** Due now and can be solved: what the notebook lists today (a problem taken off since is left out). */
 export const dueCount = (mistakes: Mistake[] | null, topics: Topic[] | null) =>
@@ -123,7 +129,7 @@ export async function reviewed(m: Mistake, right: boolean, hinted?: boolean) {
   const now = serverNow();
   const box = right ? m.box + 1 : 0;
   // Wrong: tomorrow. Right: after the wait of its new box.
-  await update(ref(db, path), {box, next: now + (right ? WAIT[box] : 1) * DAY});
+  await update(ref(db, path), {box, next: now + (right ? WAIT[box] : 1) * DAY, ...(right && box === 2 ? {two: now} : {})});
   return false;
 }
 

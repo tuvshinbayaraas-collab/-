@@ -4,8 +4,8 @@ name: Batnab books
 
 on:
   schedule:
-    # 06:07 in Ulaanbaatar, every day: most days there is nothing due.
-    - cron: '7 22 * * *'
+    # 00:07 in Ulaanbaatar, every day (GitHub starts it three or four hours late: in the students' morning it is there).
+    - cron: '7 16 * * *'
   push:
     branches: [claude/youtube-site-batnab-jfgjry]
     paths: ['batnab/books/**', 'batnab/scripts/books.mjs', '.github/workflows/batnab-books.yml']

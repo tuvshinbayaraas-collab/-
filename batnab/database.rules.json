@@ -1352,6 +1352,9 @@
           "done": {
             ".validate": "newData.isNumber()"
           },
+          "two": {
+            ".validate": "newData.isNumber()"
+          },
           "$other": {
             ".validate": false
           }

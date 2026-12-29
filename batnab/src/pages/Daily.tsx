@@ -8,11 +8,12 @@ import NextUp from '../components/NextUp';
 import PageHeader from '../components/PageHeader';
 import Track from '../components/Track';
 import {InactiveNote, LockedNote} from '../components/Notices';
-import {ResultCard} from '../components/Perfect';
+import {celebrated, ResultCard} from '../components/Perfect';
 import {MistakeItem, mistakeExists, useLastSeen} from '../components/Practice';
 import {ProblemView} from '../components/TopicParts';
 import {useKeys} from '../lib/keys';
 import {addMistakes, isDue, useMistakes} from '../lib/mistakes';
+import {wantPush} from '../lib/pushBar';
 import {isStudent, useSession} from '../lib/session';
 import {dayKey, doneToday, liveStreak, nextRest, practised, rested, useStats} from '../lib/stats';
 import {forClassOf, problemNo, useProgress, useTopics, verdict} from '../lib/topics';
@@ -22,6 +23,8 @@ import Loading from '../components/Loading';
 void loadKatex();
 
 const SIZE = 5;
+/** At most so many of them from the notebook, while there are new ones: one with many mistakes gets on with the topics too. */
+const DUE = 3;
 type Saved = {items: string[]; done: string[]};
 const storeKey = (uid: string, day: string) => `batnab.daily.${uid}.${day}`;
 const load = (k: string): Saved | null => {
@@ -52,8 +55,8 @@ function shuffle<T>(xs: T[], seed: string) {
 }
 
 /**
- * /daily: five problems a day — first those due in the mistakes notebook, then topic problems not yet solved, then
- * solved ones again. Finishing them keeps the streak going. Those done before this visit are folded away, so the next one
+ * /daily: five problems a day — up to three of those due in the mistakes notebook, then topic problems not yet solved
+ * (none left: more from the notebook, then solved ones again). Finishing them keeps the streak going. Those done before this visit are folded away, so the next one
  * is at the top; finished, what it earned and what to do next stand under the last one.
  */
 export default function Daily() {
@@ -79,9 +82,10 @@ export default function Daily() {
     if (stored) return setSaved(stored);
     const mine = topics.filter((t) => forClassOf(t, session.profile?.class));
     const due = mistakes.filter((m) => isDue(m) && mistakeExists(m, topics)).sort((a, b) => a.next - b.next);
-    const items = due.slice(0, SIZE).map((m) => `m:${m.id}`);
+    const items = due.slice(0, DUE).map((m) => `m:${m.id}`);
     const fresh = mine.flatMap((t) => t.problems.filter((p) => p.k && !progress[t.id]?.[p.id]).map((p) => `n:${t.id}/${p.id}`));
     items.push(...fresh.slice(0, SIZE - items.length));
+    items.push(...due.slice(DUE, DUE + SIZE - items.length).map((m) => `m:${m.id}`));
     const again = shuffle(
       mine.flatMap((t) => t.problems.filter((p) => p.k && progress[t.id]?.[p.id]).map((p) => `a:${t.id}/${p.id}`)),
       uid + day,
@@ -126,6 +130,24 @@ export default function Daily() {
     counted.current = true;
     practised(stats, saved!.items.length).catch(() => {});
   }, [finished, session.live, stats, saved]);
+
+  // The result has come into view and stayed a moment: a reason to ask about tomorrow's reminder (components/PushAsk).
+  const [result, setResult] = useState<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!result) return;
+    let [t, there] = [0, false];
+    const seen = new IntersectionObserver(
+      ([e]) => {
+        clearTimeout(t);
+        there = e.intersectionRatio >= 0.5;
+        // (Not under the confetti: once it has come down.)
+        if (there) t = window.setTimeout(() => void celebrated().then(() => there && wantPush('daily')), 1500);
+      },
+      {threshold: 0.5},
+    );
+    seen.observe(result);
+    return () => ((there = false), clearTimeout(t), seen.disconnect());
+  }, [result]);
 
   if (!session.ready) return <Loading />;
   if (!session.user) return <LockedNote />;
@@ -216,11 +238,13 @@ export default function Daily() {
           </div>
           {finished ? (
             <div className="mt-4 space-y-3" data-daily-end>
-              <ResultCard perfect="exam" id={`daily-${uid}-${day}`}>
-                <p className="text-lg font-bold">Өнөөдрийнх дууслаа. Маргааш шинэ нь гарна.</p>
-                <ClassGoalNote uid={uid} cls={session.profile?.class} />
-                <AyanNote uid={uid} day />
-              </ResultCard>
+              <div ref={setResult}>
+                <ResultCard perfect="exam" id={`daily-${uid}-${day}`}>
+                  <p className="text-lg font-bold">Өнөөдрийнх дууслаа. Маргааш шинэ нь гарна.</p>
+                  <ClassGoalNote uid={uid} cls={session.profile?.class} />
+                  <AyanNote uid={uid} day />
+                </ResultCard>
+              </div>
               <NextUp uid={uid} not="/daily" />
             </div>
           ) : (

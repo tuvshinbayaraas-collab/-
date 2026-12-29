@@ -288,7 +288,7 @@ export default function CodeEditor({
             autoComplete="off"
             autoCorrect="off"
             wrap="off"
-            className="relative block h-full w-full resize-none bg-transparent px-3 py-2 font-mono text-[13px] leading-6 text-transparent caret-neutral-100 outline-none selection:bg-blue-500/30"
+            className="relative block h-full w-full resize-none bg-transparent px-3 py-2 font-mono text-[13px] leading-6 text-transparent caret-neutral-100 outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-blue-500 selection:bg-blue-500/30"
             style={{...noLigatures, WebkitTextFillColor: 'transparent'}}
           />
         </div>
