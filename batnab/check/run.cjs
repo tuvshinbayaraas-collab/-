@@ -4963,11 +4963,13 @@ async function leadFlow(b, o) {
 // `books`), a cover only for a card near the screen and never twice, 24 cards at a time, the search (ө typed as о), one
 // opened and read past its end; no sideways scroll (320px, 200% text), taps 44px; before the index is there the page lists
 // `books`; the teacher's add, change and delete keep `books` and `bookIndex` the same, and the job puts right what isn't.
+// «Миний уншсан» (?tab=mine): the time read is counted on the phone and stored without adding twice, a finished book is
+// finished on every device, and nobody but the reader can see it.
 async function booksFlow(b, o) {
   const a = o.A.idToken;
   const N = 80;
   const pages = [];
-  const names = ['books', 'bookIndex', 'bookParts', 'bookStars', 'bookReads'];
+  const names = ['books', 'bookIndex', 'bookParts', 'bookStars', 'bookReads', 'reading'];
   const clear = () => Promise.all(names.map((n) => owner('DELETE', n)));
   process.env.FIREBASE_DATABASE_EMULATOR_HOST = '127.0.0.1:9000';
   const {initializeApp, getApps} = require('firebase-admin/app');
@@ -5151,6 +5153,93 @@ async function booksFlow(b, o) {
     const plain1 = await offer('bk1', 'paginated');
     check('flow: books: another book, by pages: its last page, then three more of its kind, none opened before', plain1.turns === 1 && plain1.books === 'bk3,bk5,bk7', JSON.stringify(plain1));
     await q.evaluate(() => localStorage.removeItem('batnab.books.look'));
+
+    // «Миний уншсан»: finished, and the time of it, counted on this phone; sent again it stays as it was.
+    const C = o.C.localId;
+    const day = new Date(Date.now() + 288e5).toISOString().slice(0, 10);
+    const book = (bid) => owner('GET', `reading/${C}/${bid}`);
+    // (Every day of it: midnight may come in between.)
+    const secs = (r) => Object.values(r?.t ?? {}).flatMap((x) => Object.values(x)).reduce((n, x) => n + x, 0);
+    const kept = (bid) => q.evaluate(([u, bid]) => Object.values(JSON.parse(localStorage.getItem(`batnab.reading.${u}`))?.t[bid] ?? {}).reduce((n, x) => n + Math.floor(x / 1000), 0), [C, bid]);
+    await q.goto(`${B}/books`);
+    await list.first().waitFor();
+    const took1 = await until(() => book('mn-red-cap'), (v) => v?.done && secs(v) > 3, 8000);
+    const [had, held1] = [secs(took1), await kept('mn-red-cap')];
+    await q.evaluate((u) => {
+      const k = `batnab.reading.${u}`;
+      localStorage.setItem(k, JSON.stringify({...JSON.parse(localStorage.getItem(k)), sent: {}}));
+    }, C);
+    await q.reload();
+    await list.first().waitFor();
+    const again1 = await until(() => q.evaluate((u) => Object.values(JSON.parse(localStorage.getItem(`batnab.reading.${u}`)).sent['mn-red-cap'] ?? {}).reduce((n, x) => n + x, 0), C), (v) => v > 0, 8000);
+    check('flow: books: mine: a book read to its end is kept as finished, with the time of it; sent again, the time isn\'t added', typeof took1?.done === 'number' && had > 3 && had < 300 && had === held1 && again1 === had && secs(await book('mn-red-cap')) === had, JSON.stringify({took1, held1, again1}));
+    // Out of view nothing is counted; a page looked at for long counts three minutes of it, and goes to the database while they read on.
+    await q.goto(`${B}/books?read=bk9`);
+    await q.locator('[data-reader]').waitFor({timeout: 20000});
+    await sleep(1300);
+    const touch = () => q.evaluate(() => void dispatchEvent(new PointerEvent('pointerdown')));
+    const look = (v) => q.evaluate((v) => {
+      Object.defineProperty(document, 'visibilityState', {value: v, configurable: true});
+      document.dispatchEvent(new Event('visibilitychange'));
+    }, v);
+    await look('hidden');
+    const out0 = await kept('bk9');
+    await sleep(2500);
+    await touch();
+    const out1 = await kept('bk9');
+    await look('visible');
+    await q.evaluate(() => {
+      const now = performance.now.bind(performance);
+      performance.now = () => now() + 600000;
+    });
+    await touch();
+    const long1 = await until(() => kept('bk9'), (v) => v > out1 + 100, 3000);
+    const there = await until(() => book('bk9'), (v) => secs(v) >= 180, 6000);
+    check('flow: books: mine: out of view nothing is counted, a page left open counts three minutes, stored while still reading', out0 === out1 && long1 - out1 >= 180 && long1 - out1 <= 184 && secs(there) >= 180 && !there.done, JSON.stringify({out0, out1, long1, there}));
+    // The page of it: what was finished and how long it took, this month apart, on another phone too; what is being read.
+    const month = day.slice(0, 7);
+    const old = new Date(Date.parse(`${month}-01T00:00:00+08:00`) - 5 * 864e5);
+    const oldDay = new Date(+old + 288e5).toISOString().slice(0, 10);
+    await owner('PUT', `reading/${C}/bk5`, {done: +old, t: {[oldDay]: {zzzzz1: 3600, zzzzz2: 1200}}});
+    await owner('PUT', `reading/${C}/bk7`, {done: Date.now() - 1000});
+    await owner('PUT', `reading/${C}/mn-red-cap/t/${day}/zzzzz3`, 7200);
+    await q.goto(`${B}/books`);
+    const row1 = await until(() => textOf(q.locator('[data-books-mine]')), (v) => /5 ном/.test(v), 8000);
+    const small1 = (await q.locator('[data-books-mine]').boundingBox())?.height ?? 0;
+    await q.locator('[data-books-mine]').click();
+    await q.locator('[data-reading-done-book]').first().waitFor({timeout: 8000});
+    await q.waitForFunction(() => document.querySelectorAll('[data-reading-done-book]').length === 5, null, {timeout: 5000}).catch(() => {});
+    const [sum1, now1, done1] = [await textOf(q.locator('[data-reading-sum]')), await textOf(q.locator('[data-reading-now]')), await q.locator('[data-reading-done-book]').evaluateAll((all) => all.map((x) => x.dataset.readingDoneBook).join())];
+    const title1 = await q.locator('h1').allInnerTexts();
+    check('flow: books: mine: books finished, time read, this month apart, the last first; from another phone too', /^Миний уншсан 5 ном · 3 цаг 2\d мин$/.test(row1.trim()) && /ном дуусгасан 5/.test(sum1) && /3 цаг 2\d мин/.test(sum1) && /Энэ сард 4 ном, 2 цаг \d мин\./.test(sum1) && done1 === 'bk7,bk1,mn-red-cap,bk70,bk5' && /3 мин уншсан/.test(now1) && title1.join() === 'Миний уншсан', JSON.stringify({row1, sum1, now1, done1, title1}));
+    const taps1 = await smallTaps(q, 'main');
+    const wide1 = {};
+    await q.setViewportSize({width: 320, height: 640});
+    for (const size of ['100%', '200%']) {
+      await q.evaluate((s) => (document.documentElement.style.fontSize = s), size);
+      await sleep(300);
+      wide1[size] = await q.evaluate(() => [document.documentElement.scrollWidth - document.documentElement.clientWidth, [...document.querySelectorAll('[data-my-reading] *')].filter((x) => x.scrollWidth > x.clientWidth + 1 && getComputedStyle(x).display !== 'inline').length].join());
+    }
+    await q.setViewportSize(devices['Pixel 7'].viewport);
+    check('flow: books: mine: no sideways scroll at 320px, with 200% text too; taps 44px; its row on the shelf a small one', Object.values(wide1).every((w) => w === '0,0') && !taps1.length && small1 >= 44 && small1 < 80, JSON.stringify({wide1, taps1, small1}));
+    // Finished on another phone: so it says in the list, and the teacher isn't told a lower per cent when it is opened here.
+    await q.goto(`${B}/books?q=${encodeURIComponent('дугаар 5 нь')}`);
+    const card5 = await until(() => textOf(q.locator('[data-book="bk5"]')), (v) => /Дууссан/.test(v), 8000);
+    await q.goto(`${B}/books?read=bk5`);
+    await q.locator('[data-reader]').waitFor({timeout: 20000});
+    const read5 = await until(() => owner('GET', `bookReads/${C}/bk5`), (v) => v?.p === 100, 6000);
+    check('flow: books: mine: finished on another phone it is finished here', /Дууссан/.test(card5) && read5?.p === 100, JSON.stringify({card5, read5}));
+    // Nothing read yet: a line, and the way to the books; no row on the shelf.
+    await p.goto(`${B}/books`);
+    await cards.first().waitFor();
+    await sleep(600);
+    const none = await p.locator('[data-books-mine]').count();
+    await p.goto(`${B}/books?tab=mine`);
+    const empty = await until(() => textOf(p.locator('[data-my-reading]')), (v) => /цугларна/.test(v), 8000);
+    await p.locator('[data-reading-choose]').click();
+    const chose = await p.waitForURL((x) => x.pathname === '/books' && !x.search, {timeout: 5000}).then(() => true, () => false);
+    check('flow: books: mine: nothing read yet: one line and a button to the books', none === 0 && empty === 'Ном Миний уншсан Зөвхөн чамд харагдана. Дуусгасан Дуусгасан ном чинь энд цугларна. Ном сонгох' && chose, JSON.stringify({none, empty, chose}));
+
     await q.goto(`${B}/books?q=${encodeURIComponent('Улаан малгайт')}`);
     const card1 = await until(() => textOf(q.locator('[data-book-list] > li').first()), (v) => /Дууссан/.test(v), 8000);
     check('flow: books: the one read says «Дууссан» in the list', /Улаан малгайт/.test(card1) && /Дууссан/.test(card1), card1);
@@ -5219,6 +5308,18 @@ async function booksFlow(b, o) {
     const T = o.T.idToken;
     const said = [await as(a, 'GET', 'bookIndex'), await as(null, 'GET', 'bookIndex'), await as(a, 'PUT', 'bookIndex/bk1/title', 'x'), await as(T, 'PUT', 'bookIndex/bk1', {...row, pic: true}), await as(T, 'PUT', 'bookIndex/nobook', row), await as(T, 'PUT', 'bookIndex/bk1', {...row, cover}), await as(T, 'PUT', 'bookIndex/bk1', {...row, pic: 'x'})];
     check('rules: books: the index: students read, the teacher writes, only of books there are and without covers', said.join() === '200,401,401,200,401,401,401', said.join());
+    // What one has read: one's own alone.
+    const at1 = `reading/${o.C.localId}`;
+    const [c1, now2] = [o.C.idToken, Date.now()];
+    const seen1 = [await as(c1, 'GET', at1), await as(a, 'GET', at1), await as(T, 'GET', at1), await as(null, 'GET', at1), await as(T, 'GET', 'reading'), await as(c1, 'GET', 'reading')];
+    check('rules: books: mine: nobody but the reader reads it, the teacher neither', seen1.join() === '200,401,401,401,401,401', seen1.join());
+    const ends1 = [await as(c1, 'PUT', `${at1}/bk11/done`, now2 + 36e5), await as(c1, 'PUT', `${at1}/bk11/done`, now2 + 0.5), await as(c1, 'PUT', `${at1}/bk11/done`, 5), await as(c1, 'PUT', `${at1}/nobook/done`, now2), await as(a, 'PUT', `${at1}/bk11/done`, now2), await as(T, 'PUT', `${at1}/bk11/done`, now2), await as(c1, 'PUT', `${at1}/bk11/done`, now2), await as(c1, 'PUT', `${at1}/bk11/done`, now2), await as(c1, 'DELETE', `${at1}/bk11/done`)];
+    check('rules: books: mine: finished once, now or before, only a book there is', ends1.join() === '401,401,401,401,401,401,200,401,401', ends1.join());
+    const at2 = `${at1}/bk11/t/${day}/abc123`;
+    const times1 = [await as(c1, 'PUT', at2, 60), await as(c1, 'PUT', at2, 60), await as(c1, 'PUT', at2, 90), await as(c1, 'PUT', at2, 89), await as(c1, 'PUT', at2, 90.5), await as(c1, 'PUT', at2, '95'), await as(c1, 'PUT', at2, 86401), await as(c1, 'DELETE', at2), await as(a, 'PUT', at2, 95), await as(c1, 'PUT', `${at1}/bk11/t/${day}/ABC123`, 5), await as(c1, 'PUT', `${at1}/bk11/t/${day}/abc1234`, 5), await as(c1, 'PUT', `${at1}/bk11/t/2026-13-99x/abc123`, 5), await as(c1, 'PUT', `${at1}/nobook/t/${day}/abc123`, 5), await as(c1, 'PUT', `${at1}/bk11/note`, 'x'), await as(c1, 'PUT', `${at1}/bk11`, {done: now2})];
+    check('rules: books: mine: a day\'s time only grows, at most a day of it, in its own place', times1.join() === `200,200,200,${Array(12).fill(401).join()}`, times1.join());
+    const ends2 = [await as(c1, 'DELETE', at1), await as(T, 'PUT', at1, {bk1: {done: now2}}), await as(T, 'DELETE', at1)];
+    check('rules: books: mine: gone with the account, which the teacher deletes', ends2.join() === '401,401,200' && (await owner('GET', at1)) === null, ends2.join());
   } finally {
     for (const p of pages) await p.context().close().catch(() => {});
     await clear();

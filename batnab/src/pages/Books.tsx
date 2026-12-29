@@ -1,8 +1,11 @@
-import {ArrowLeft, Bookmark, Check, ChevronLeft, ChevronRight, Download, Languages, List, Minus, PenLine, Plus, Search, Settings2, Star, Trash2, Type, Volume2} from 'lucide-react';
+import {ArrowLeft, BookCheck, Bookmark, Check, ChevronLeft, ChevronRight, Download, Languages, List, Minus, PenLine, Plus, Search, Settings2, Star, Trash2, Type, Volume2} from 'lucide-react';
 import {useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
+import {get, ref} from 'firebase/database';
 import type {PDFDocumentProxy} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import BookCover from '../components/BookCover';
 import Empty from '../components/Empty';
 import Loading from '../components/Loading';
+import MyReading from '../components/MyReading';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import PageHeader from '../components/PageHeader';
 import ReadyButton from '../components/ReadyButton';
@@ -65,13 +68,16 @@ import {
 import {keepCovers, useCover, whenNear} from '../lib/covers';
 import {addSet, addWords, useMySets} from '../lib/english';
 import {useOffline} from '../lib/connection';
+import {db} from '../lib/firebase';
 import {useLive} from '../lib/live';
 import {canSpeak, speak} from '../lib/speech';
 import {translate, translateUrl, type Translation} from '../lib/translate';
 import {openPdf} from '../lib/pdf';
+import {spent, sumOf, tellDone, timeOf, useCatchUp, useReading, useReadingTime} from '../lib/reading';
 import {Link, navigate, useLocation} from '../lib/router';
 import {useSession} from '../lib/session';
 import {useTheme} from '../lib/theme';
+import {serverNow} from '../lib/time';
 import type {FoliateView, RelocateDetail, SearchHit, TocItem} from '../vendor/foliate-js/view';
 import {useAllUsers} from '../lib/students';
 
@@ -80,22 +86,23 @@ import {useAllUsers} from '../lib/students';
  * everyone reads them here (?read=id), each book downloaded once to the device. The reader opens where reading
  * stopped, with marked passages and notes, bookmarks and a search (as Readest and Foliate do), a passage translated or
  * read aloud, and a word from an English book put into one's English notes to learn. At its end it says so and offers
- * what to read next.
+ * what to read next. What one has read, and for how long, is on a page of one's own (?tab=mine, components/MyReading).
  */
 export default function Books() {
   const session = useSession();
   const q = useLocation().query;
   const offline = useOffline();
   const id = q.get('read');
+  const own = q.get('tab') === 'mine';
   if (!session.ready) {
     // Without the internet the account's details never come: the books downloaded here open all the same.
     // (Who it is isn't known then: how far they read goes to the teacher next time, from the internet.)
-    if (session.user && offline) return id ? <Reader key={id} uid={session.user.uid} id={id} admin={false} tell={false} /> : <Library uid={session.user.uid} admin={false} offline />;
+    if (session.user && offline) return id ? <Reader key={id} uid={session.user.uid} id={id} admin={false} tell={false} /> : own ? <MyReading uid={session.user.uid} offline /> : <Library uid={session.user.uid} admin={false} offline />;
     return <Loading />;
   }
   if (!session.user) return <LockedNote />;
   if (!session.admin && (!session.profile || session.profile.disabled)) return <InactiveNote blocked={!!session.profile?.disabled} />;
-  return id ? <Reader key={id} uid={session.user.uid} id={id} admin={session.admin} /> : <Library uid={session.user.uid} admin={session.admin} offline={offline} />;
+  return id ? <Reader key={id} uid={session.user.uid} id={id} admin={session.admin} /> : own ? <MyReading uid={session.user.uid} admin={session.admin} offline={offline} /> : <Library uid={session.user.uid} admin={session.admin} offline={offline} />;
 }
 
 /** Cards drawn at once; from how many books there is a search. */
@@ -133,6 +140,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
   const shared = useSharedBooks();
   const reads = useReads(admin ? 'bookReads' : null);
   const stars = useStars(!offline);
+  const {all: read, sure} = useReading(uid);
   // What this user has done in each book on this device, and which books are downloaded here.
   const [mine, setMine] = useState<BookEntry[] | null>(null);
   const [kept, setKept] = useState<Set<string>>(new Set());
@@ -186,6 +194,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
     fresh.current = true;
     void freshen(shared).catch(() => {});
   }, [shared, offline]);
+  useCatchUp(uid, offline ? null : shared, mine, sure ? read : null);
   const add = async (files: FileList | null) => {
     if (!files?.length) return;
     setError('');
@@ -242,7 +251,10 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
   // (Without the internet, only a downloaded one opens.)
   const live = new Set((offline || !shared ? keptBooks : shared).map((b) => b.id));
   // The book being read: the last opened, not finished.
-  const going = mine?.find((e) => e.opened && !isFinished(e) && (!e.bid || live.has(e.bid)));
+  const going = mine?.find((e) => e.opened && !isFinished(e) && (!e.bid || (live.has(e.bid) && (read?.[e.bid]?.done ?? 0) < e.opened)));
+  // Finished, and how long they have read: the way to the page of it.
+  const sum = read && sumOf(read);
+  const sums = sum ? [sum.books > 0 && `${sum.books} ном`, spent(sum.time)].filter(Boolean).join(' · ') : '';
   const students = admin ? Object.keys(reads ?? {}).length : 0;
   const managed = shared?.find((b) => b.id === manage);
   return (
@@ -291,7 +303,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
       )}
       {going && (
         <Link href={hrefOf(going)} className="flex items-center gap-3 rounded-2xl bg-amber-500/10 p-3 hover:bg-amber-500/15" data-book-going={going.bid ?? going.id}>
-          <Cover title={going.title} format={going.format} blob={going.cover} url={going.coverUrl} className="h-16 w-12 shrink-0 rounded-lg" />
+          <BookCover title={going.title} format={going.format} blob={going.cover} url={going.coverUrl} className="h-16 w-12 shrink-0 rounded-lg" />
           <span className="min-w-0 flex-1">
             <span className="block text-xs font-semibold text-amber-300">Үргэлжлүүлэх</span>
             <span className="block font-semibold leading-snug [overflow-wrap:anywhere]">{going.title}</span>
@@ -299,6 +311,16 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
               {Math.round(going.pct * 100)}%{going.chapter ? ` · ${going.chapter}` : ''}
             </span>
             {going.left ? <span className="block text-xs text-neutral-400">Бүлэг дуустал {going.left} мин</span> : null}
+          </span>
+          <ChevronRight size={18} className="shrink-0 text-neutral-400" />
+        </Link>
+      )}
+      {sums && (
+        <Link href="/books?tab=mine" className="flex min-h-12 items-center gap-3 rounded-2xl bg-neutral-900 px-3 py-2.5 hover:bg-neutral-800" data-books-mine>
+          <BookCheck size={20} className="shrink-0 text-neutral-300" aria-hidden />
+          <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+            <span className="font-semibold">Миний уншсан</span>
+            <span className="type-sub tabular-nums">{sums}</span>
           </span>
           <ChevronRight size={18} className="shrink-0 text-neutral-400" />
         </Link>
@@ -423,6 +445,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
               key={b.id}
               b={b}
               e={mine.find((e) => e.bid === b.id)}
+              over={!!read?.[b.id]?.done}
               kept={kept.has(b.id)}
               getting={getting[b.id]}
               offline={offline}
@@ -453,7 +476,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
             {own.map((b) => (
               <li key={b.id} className="relative min-w-0" data-book={b.id}>
                 <Link href={hrefOf(b)} className="block rounded-2xl bg-neutral-900 p-2 hover:bg-neutral-800">
-                  <Cover title={b.title} format={b.format} blob={b.cover} className="aspect-[3/4] rounded-xl" />
+                  <BookCover title={b.title} format={b.format} blob={b.cover} className="aspect-[3/4] rounded-xl" />
                   <span className="mt-2 line-clamp-2 block text-sm font-semibold leading-snug">{b.title}</span>
                   <Progress e={b} />
                 </Link>
@@ -472,33 +495,9 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
   );
 }
 
-/** A book's cover, or its name on grey. */
-function Cover({title, format, blob, url, className = ''}: {title: string; format: string; blob?: Blob; url?: string; className?: string}) {
-  const [src, setSrc] = useState<string | null>(null);
-  useEffect(() => {
-    if (!blob) return;
-    const u = URL.createObjectURL(blob);
-    setSrc(u);
-    return () => URL.revokeObjectURL(u);
-  }, [blob]);
-  const shown = url ?? src;
-  return (
-    <span className={`relative block overflow-hidden bg-neutral-800 ${className}`}>
-      {shown ? (
-        <img src={shown} alt="" className="h-full w-full object-cover" />
-      ) : (
-        <span className="flex h-full flex-col justify-between p-2">
-          <span className="line-clamp-5 text-xs font-semibold text-neutral-200">{title}</span>
-          <span className="text-[10px] uppercase text-neutral-500">{format}</span>
-        </span>
-      )}
-    </span>
-  );
-}
-
-/** How far a book is read: a bar and the per cent, «Дууссан» or «Шинэ»; its notes counted. */
-function Progress({e}: {e?: BookEntry}) {
-  const over = !!e && isFinished(e);
+/** How far a book is read: a bar and the per cent, «Дууссан» (`done`: finished on another device) or «Шинэ»; its notes counted. */
+function Progress({e, done}: {e?: BookEntry; done?: boolean}) {
+  const over = done || (!!e && isFinished(e));
   const pct = over ? 100 : Math.round((e?.pct ?? 0) * 100);
   const marks = e?.notes?.length ?? 0;
   return (
@@ -517,6 +516,7 @@ function Progress({e}: {e?: BookEntry}) {
 function SharedCard({
   b,
   e,
+  over,
   kept,
   getting,
   offline,
@@ -529,6 +529,8 @@ function SharedCard({
 }: {
   b: SharedBook;
   e?: BookEntry;
+  /** Finished, on this device or another. */
+  over: boolean;
   kept: boolean;
   getting?: number;
   offline: boolean;
@@ -548,7 +550,7 @@ function SharedCard({
   return (
     <li ref={card} className="flex min-w-0 flex-col rounded-2xl bg-neutral-900" data-book={b.id}>
       <Link href={`/books?read=${encodeURIComponent(b.id)}`} className="flex flex-1 flex-wrap items-start gap-3 rounded-2xl p-3 hover:bg-neutral-800">
-        <Cover title={b.title} format={b.format} url={cover} className="aspect-[3/4] w-24 shrink-0 rounded-xl" />
+        <BookCover title={b.title} format={b.format} url={cover} className="aspect-[3/4] w-24 shrink-0 rounded-xl" />
         <span className="min-w-0 flex-[1_1_8rem]">
           <span className="block font-semibold leading-snug [overflow-wrap:anywhere]">{b.title}</span>
           {b.author && <span className="block text-sm text-neutral-400 [overflow-wrap:anywhere]">{b.author}</span>}
@@ -561,7 +563,7 @@ function SharedCard({
               {tongue ? aboutOf(b.about) : b.about}
             </span>
           )}
-          {e?.opened ? <Progress e={e} /> : null}
+          {e?.opened || over ? <Progress e={e} done={over} /> : null}
           {readers ? <span className="mt-1 block text-sm text-neutral-400" data-book-readers>{readers} сурагч уншиж байна</span> : null}
         </span>
       </Link>
@@ -799,6 +801,9 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
   const key = useRef('');
   const told = useRef<{bid: string; p: number} | null>(null);
   const over = useRef(false);
+  // The time they read it, while its pages are in view.
+  const reading = book && !('failed' in book) ? book.entry.bid : undefined;
+  useReadingTime(uid, reading, tell, [where, open, selected, say]);
   const {light} = useTheme();
   useEffect(() => {
     let live = true;
@@ -827,6 +832,8 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
       key.current = entry.id;
       over.current = isFinished(entry);
       if (entry.bid && !admin && tell) told.current = {bid: entry.bid, p: -1};
+      // (Finished on another device.)
+      if (entry.bid && tell) void get(ref(db, `reading/${uid}/${entry.bid}/done`)).then((x) => x.exists() && (over.current = true), () => {});
       setBook({entry, file});
       setNotes(entry.notes ?? []);
       setWhere({pct: entry.pct, loc: entry.loc, chapter: entry.chapter});
@@ -846,7 +853,10 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
     saved.current = k;
     void saveProgress(key.current, w).catch(() => {});
     // (Read to its end once: turning back in it doesn't take that away.)
-    over.current ||= w.pct >= DONE;
+    if (!over.current && w.pct >= DONE) {
+      over.current = true;
+      if (reading && tell) void tellDone(uid, reading, serverNow()).catch(() => {});
+    }
     const pct = over.current ? 1 : w.pct;
     const t = told.current;
     if (t && Math.round(pct * 100) !== t.p) {
@@ -1051,7 +1061,7 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
         />
       )}
       {open === 'search' && <SearchSheet pages={pages} onClose={() => setOpen(null)} />}
-      {open === 'end' && <EndSheet uid={uid} bid={entry.bid!} title={entry.title} onClose={() => setOpen(null)} />}
+      {open === 'end' && <EndSheet uid={uid} bid={entry.bid!} title={entry.title} admin={admin} onClose={() => setOpen(null)} />}
       {open === 'look' && (
         <Sheet title="Үсэг, мөр" onClose={() => setOpen(null)}>
           <div className="space-y-4 pb-2" data-reader-looks>
@@ -1090,10 +1100,11 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
   );
 }
 
-/** A book finished: a star for it, the same story in the other language, and three to read next (lib/books nextBooks). */
-function EndSheet({uid, bid, title, onClose}: {uid: string; bid: string; title: string; onClose: () => void}) {
+/** A book finished: how long it took, a star for it, the same story in the other language, and three to read next (lib/books nextBooks). */
+function EndSheet({uid, bid, title, admin, onClose}: {uid: string; bid: string; title: string; admin: boolean; onClose: () => void}) {
   const shared = useSharedBooks();
   const stars = useStars();
+  const {all: read, sure} = useReading(uid);
   const [mine, setMine] = useState<BookEntry[] | null>(null);
   const [error, setError] = useState('');
   useEffect(() => {
@@ -1102,10 +1113,18 @@ function EndSheet({uid, bid, title, onClose}: {uid: string; bid: string; title: 
   const b = shared?.find((x) => x.id === bid);
   const other = b && shared?.find((x) => x.id === otherTongue(bid));
   // (Taken off the shelf since: only the way to the others.)
-  const next = shared && mine && (b ? nextBooks(shared, b, new Set(mine.flatMap((e) => (e.opened && e.bid ? [e.bid] : [])))) : []);
+  const next = shared && mine && (b ? nextBooks(shared, b, new Set([...Object.keys(read ?? {}), ...mine.flatMap((e) => (e.opened && e.bid ? [e.bid] : []))])) : []);
+  const took = spent(timeOf(read?.[bid]));
+  // (This one may not be told yet.)
+  const count = new Set([bid, ...Object.keys(read ?? {}).filter((x) => read![x].done)]).size;
   return (
     <Sheet title="Уншиж дууслаа" sub={title} onClose={onClose}>
       <div className="space-y-5 pb-2" data-reader-next-books>
+        {(took || sure) && (
+          <p className="text-sm text-neutral-200" data-reader-took>
+            {[took && `${took} уншсан.`, sure && (count > 1 ? `Нийт ${count} ном дуусгасан.` : `Дуусгасан анхны ном ${admin ? 'тань' : 'чинь'}.`)].filter(Boolean).join(' ')}
+          </p>
+        )}
         {b && stars && (
           <div className="flex flex-wrap items-center gap-x-2">
             <span className="text-sm text-neutral-200">Таалагдсан бол од өгөөрэй</span>
@@ -1142,9 +1161,14 @@ function EndSheet({uid, bid, title, onClose}: {uid: string; bid: string; title: 
             )}
           </>
         )}
-        <Link href="/books" className="btn btn-quiet press w-full">
-          Бүх ном
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/books?tab=mine" className="btn btn-quiet press flex-1 whitespace-nowrap">
+            Миний уншсан
+          </Link>
+          <Link href="/books" className="btn btn-quiet press flex-1 whitespace-nowrap">
+            Бүх ном
+          </Link>
+        </div>
       </div>
     </Sheet>
   );
@@ -1157,7 +1181,7 @@ function NextBook({b, wide}: {b: SharedBook; wide?: boolean}) {
   return (
     <li ref={at} className="min-w-0">
       <Link href={`/books?read=${encodeURIComponent(b.id)}`} className={`block rounded-xl hover:bg-neutral-800 ${wide ? 'flex items-center gap-3' : ''}`} data-next-book={b.id}>
-        <Cover title={b.title} format={b.format} url={cover} className={`aspect-[3/4] rounded-lg ${wide ? 'w-16 shrink-0' : ''}`} />
+        <BookCover title={b.title} format={b.format} url={cover} className={`aspect-[3/4] rounded-lg ${wide ? 'w-16 shrink-0' : ''}`} />
         <span className={`block min-w-0 leading-snug [overflow-wrap:anywhere] ${wide ? 'text-sm' : 'mt-1.5 text-xs'}`}>
           <span className="font-medium">{b.title}</span>
           {b.author && <span className="mt-0.5 block text-xs text-neutral-400">{b.author}</span>}
