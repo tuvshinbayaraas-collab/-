@@ -1,6 +1,7 @@
 import {BadgeCheck, CheckCircle2, ChevronRight, ClipboardList, Flame, Megaphone, MessageCircleQuestion, NotebookPen, X, Zap} from 'lucide-react';
 import {useState} from 'react';
 import {useAnnouncements, useMyQuestions} from '../lib/classroom';
+import {dailyLeft, SIZE} from '../lib/daily';
 import {NOTE_DAYS, useClassNotes, useHelpQueue, waitingHelp} from '../lib/lead';
 import {forClass} from '../lib/live';
 import {liveOn, useLiveQuiz} from '../lib/liveQuiz';
@@ -172,6 +173,15 @@ function DailyCard({uid, classId, quiet}: {uid: string; classId?: string; quiet?
   const done = doneToday(stats);
   const goal = !!classId && !!settings?.classGoal;
   const main = !done && !quiet;
+  // Begun on this device: how many are left, and on from there.
+  const left = done ? 0 : dailyLeft(uid);
+  const say = done
+    ? `Өнөөдөр хийсэн.${goal ? ' Ангидаа 1 өдөр нэмсэн.' : ''}`
+    : left
+      ? `${left} бодлого үлдсэн`
+      : rested(stats)
+        ? 'Өчигдөр амарсан. Өнөөдөр хийвэл streak үргэлжилнэ.'
+        : `${SIZE} бодлого`;
   return (
     <section aria-labelledby="daily-card" className={main ? 'card-main' : 'card'} data-today={done ? 'done' : 'todo'}>
       {/* (The button beside the name where it fits, under it on a narrow phone.) */}
@@ -189,11 +199,11 @@ function DailyCard({uid, classId, quiet}: {uid: string; classId?: string; quiet?
               </span>
             )}
           </div>
-          <p className="type-sub mt-0.5">{done ? (goal ? 'Өнөөдөр хийсэн. Ангидаа 1 өдөр нэмсэн.' : 'Өнөөдөр хийсэн.') : rested(stats) ? 'Өчигдөр амарсан. Өнөөдөр хийвэл streak үргэлжилнэ.' : goal ? 'Хийвэл ангидаа +1 өдөр' : 'Өдөр бүр хэдэн бодлого'}</p>
+          <p className="type-sub mt-0.5">{say}</p>
         </div>
         {!done && (
           <Link href="/daily" className={`btn press ml-auto ${main ? 'btn-main' : 'btn-quiet'}`}>
-            Эхлэх
+            {left ? 'Үргэлжлүүлэх' : 'Эхлэх'}
             <ChevronRight size={18} />
           </Link>
         )}

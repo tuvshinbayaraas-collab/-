@@ -25,14 +25,17 @@ import {
   TONGUES,
   tongueOf,
   TWO_TONGUES,
+  DONE,
   getBook,
   getFile,
+  isFinished,
   isMarkup,
   keptFiles,
   listBooks,
   markOpened,
   MARKS,
   MAX_BOOK,
+  nextBooks,
   readLook,
   saveBook,
   saveLook,
@@ -40,6 +43,7 @@ import {
   saveProgress,
   sendRead,
   sharedBook,
+  shareOut,
   SIZES,
   SPACINGS,
   starBook,
@@ -75,7 +79,8 @@ import {useAllUsers} from '../lib/students';
  * /books «Ном»: the teacher's books for the class (lib/books). The teacher adds them and sees who has read how far;
  * everyone reads them here (?read=id), each book downloaded once to the device. The reader opens where reading
  * stopped, with marked passages and notes, bookmarks and a search (as Readest and Foliate do), a passage translated or
- * read aloud, and a word from an English book put into one's English notes to learn.
+ * read aloud, and a word from an English book put into one's English notes to learn. At its end it says so and offers
+ * what to read next.
  */
 export default function Books() {
   const session = useSession();
@@ -93,7 +98,6 @@ export default function Books() {
   return id ? <Reader key={id} uid={session.user.uid} id={id} admin={session.admin} /> : <Library uid={session.user.uid} admin={session.admin} offline={offline} />;
 }
 
-const DONE = 0.99;
 /** Cards drawn at once; from how many books there is a search. */
 const PAGE = 24;
 const FINDABLE = 8;
@@ -238,7 +242,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
   // (Without the internet, only a downloaded one opens.)
   const live = new Set((offline || !shared ? keptBooks : shared).map((b) => b.id));
   // The book being read: the last opened, not finished.
-  const going = mine?.find((e) => e.opened && e.pct < DONE && (!e.bid || live.has(e.bid)));
+  const going = mine?.find((e) => e.opened && !isFinished(e) && (!e.bid || live.has(e.bid)));
   const students = admin ? Object.keys(reads ?? {}).length : 0;
   const managed = shared?.find((b) => b.id === manage);
   return (
@@ -494,7 +498,8 @@ function Cover({title, format, blob, url, className = ''}: {title: string; forma
 
 /** How far a book is read: a bar and the per cent, «Дууссан» or «Шинэ»; its notes counted. */
 function Progress({e}: {e?: BookEntry}) {
-  const pct = Math.round((e?.pct ?? 0) * 100);
+  const over = !!e && isFinished(e);
+  const pct = over ? 100 : Math.round((e?.pct ?? 0) * 100);
   const marks = e?.notes?.length ?? 0;
   return (
     <>
@@ -502,7 +507,7 @@ function Progress({e}: {e?: BookEntry}) {
         <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-neutral-800">
           <span className="block h-full rounded-full bg-amber-400" style={{width: `${pct}%`}} />
         </span>
-        <span className="text-xs tabular-nums text-neutral-400">{e && e.pct >= DONE ? 'Дууссан' : e?.opened ? `${pct}%` : 'Шинэ'}</span>
+        <span className="text-xs tabular-nums text-neutral-400">{over ? 'Дууссан' : e?.opened ? `${pct}%` : 'Шинэ'}</span>
       </span>
       {marks > 0 && <span className="mt-1 block text-xs text-neutral-500">{marks} тэмдэглэл</span>}
     </>
@@ -766,7 +771,10 @@ interface Selected {
   around?: string;
 }
 interface Where {
+  /** How much of the book has been read (1: its story to the end). */
   pct: number;
+  /** The place as the reader counts it, which bookmarks and marks are kept by. */
+  at?: number;
   loc?: string;
   chapter?: string;
   /** Reading minutes left in the chapter. */
@@ -780,7 +788,7 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
   const [where, setWhere] = useState<Where>({pct: 0});
   const [toc, setToc] = useState<TocItem[]>([]);
   const [notes, setNotes] = useState<BookNote[]>([]);
-  const [open, setOpen] = useState<'toc' | 'look' | 'search' | null>(null);
+  const [open, setOpen] = useState<'toc' | 'look' | 'search' | 'end' | null>(null);
   const [editing, setEditing] = useState<BookNote | null>(null);
   const [selected, setSelected] = useState<Selected | null>(null);
   const [say, setSay] = useState<Selected | null>(null);
@@ -790,6 +798,7 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
   // This user's record of the book on this device, and (for a teacher's book read by a student) how far they've told.
   const key = useRef('');
   const told = useRef<{bid: string; p: number} | null>(null);
+  const over = useRef(false);
   const {light} = useTheme();
   useEffect(() => {
     let live = true;
@@ -816,6 +825,7 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
       // foliate-js reads a book's kind from its file's name as well.
       if (!(file instanceof File)) file = new File([file], `book.${entry.format}`, {type: file.type});
       key.current = entry.id;
+      over.current = isFinished(entry);
       if (entry.bid && !admin && tell) told.current = {bid: entry.bid, p: -1};
       setBook({entry, file});
       setNotes(entry.notes ?? []);
@@ -830,15 +840,18 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
   // teacher when it changes.
   const saved = useRef('');
   const latest = useRef<Where | null>(null);
-  const save = (w: Where) => {
+  const save = ({at: _, ...w}: Where) => {
     const k = JSON.stringify(w);
     if (k === saved.current || !key.current) return;
     saved.current = k;
     void saveProgress(key.current, w).catch(() => {});
+    // (Read to its end once: turning back in it doesn't take that away.)
+    over.current ||= w.pct >= DONE;
+    const pct = over.current ? 1 : w.pct;
     const t = told.current;
-    if (t && Math.round(w.pct * 100) !== t.p) {
-      t.p = Math.round(w.pct * 100);
-      void sendRead(uid, t.bid, w.pct).catch(() => {});
+    if (t && Math.round(pct * 100) !== t.p) {
+      t.p = Math.round(pct * 100);
+      void sendRead(uid, t.bid, pct).catch(() => {});
     }
   };
   useEffect(() => {
@@ -892,6 +905,8 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
     );
   const {entry, file} = book;
   const pdf = entry.format === 'pdf';
+  // Read to its end: the next one is offered (a class book's, with the internet to bring it).
+  const ended = where.pct >= DONE && !!entry.bid && tell;
   const bar = 'flex items-center gap-0.5 border-neutral-800 bg-page px-1.5';
   const icon = 'rounded-full p-2 text-neutral-300 hover:bg-neutral-800 disabled:opacity-40';
   const changeLook = (l: ReadLook) => {
@@ -899,16 +914,16 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
     saveLook(l);
   };
   // A bookmark here: the same page of a PDF, or within a hair of this place in the same chapter.
-  const here = notes.find((n) => n.kind === 'bookmark' && (pdf ? n.loc === where.loc : n.chapter === where.chapter && Math.abs(n.pct - where.pct) < 0.004));
+  const here = notes.find((n) => n.kind === 'bookmark' && (pdf ? n.loc === where.loc : n.chapter === where.chapter && Math.abs(n.pct - (where.at ?? where.pct)) < 0.004));
   const toggleBookmark = () => {
     if (here) return keep(notes.filter((n) => n !== here));
     if (!where.loc) return;
-    keep([...notes, {id: crypto.randomUUID(), kind: 'bookmark', loc: where.loc, chapter: where.chapter, pct: where.pct, at: Date.now()}]);
+    keep([...notes, {id: crypto.randomUUID(), kind: 'bookmark', loc: where.loc, chapter: where.chapter, pct: where.at ?? where.pct, at: Date.now()}]);
   };
   const mark = (color: MarkColor, withNote = false) => {
     const m = pages.current?.mark?.(color);
     if (!m) return;
-    const n: BookNote = {id: crypto.randomUUID(), kind: 'mark', loc: m.loc, text: m.text, color, chapter: where.chapter, pct: where.pct, at: Date.now()};
+    const n: BookNote = {id: crypto.randomUUID(), kind: 'mark', loc: m.loc, text: m.text, color, chapter: where.chapter, pct: where.at ?? where.pct, at: Date.now()};
     keep([...notes, n]);
     setSelected(null);
     if (withNote) setEditing(n);
@@ -992,15 +1007,29 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
         <button type="button" onClick={() => pages.current?.prev()} aria-label="Өмнөх хуудас" className={icon} data-reader-prev>
           <ChevronLeft size={22} />
         </button>
-        <div className="min-w-0 flex-1 text-center">
-          <div className="mx-auto h-1 max-w-md overflow-hidden rounded-full bg-neutral-800">
-            <div className="h-full rounded-full bg-amber-400" style={{width: `${Math.round(where.pct * 100)}%`}} />
+        {ended ? (
+          <div className="@container min-w-0 flex-1">
+            <div className="flex items-center justify-center gap-x-3">
+              {/* (Letters made twice as big on a small phone: the button only.) */}
+              <span className="sr-only min-w-0 text-sm leading-tight text-neutral-300 @[13rem]:not-sr-only" role="status">
+                Уншиж дууслаа
+              </span>
+              <button type="button" onClick={() => setOpen('end')} className="btn btn-main press px-3 text-xs leading-tight @[13rem]:shrink-0 @[13rem]:whitespace-nowrap @[13rem]:px-4 @[13rem]:text-sm" data-reader-end>
+                Дараагийн ном
+              </button>
+            </div>
           </div>
-          <p className="mt-1 truncate text-xs text-neutral-400" data-reader-where>
-            {Math.round(where.pct * 100)}%{where.chapter ? ` · ${where.chapter}` : ''}
-            {where.left ? ` · ${where.left} мин` : ''}
-          </p>
-        </div>
+        ) : (
+          <div className="min-w-0 flex-1 text-center">
+            <div className="mx-auto h-1 max-w-md overflow-hidden rounded-full bg-neutral-800">
+              <div className="h-full rounded-full bg-amber-400" style={{width: `${Math.round(where.pct * 100)}%`}} />
+            </div>
+            <p className="mt-1 truncate text-xs text-neutral-400" data-reader-where>
+              {Math.round(where.pct * 100)}%{where.chapter ? ` · ${where.chapter}` : ''}
+              {where.left ? ` · ${where.left} мин` : ''}
+            </p>
+          </div>
+        )}
         <button type="button" onClick={() => pages.current?.next()} aria-label="Дараах хуудас" className={icon} data-reader-next>
           <ChevronRight size={22} />
         </button>
@@ -1022,6 +1051,7 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
         />
       )}
       {open === 'search' && <SearchSheet pages={pages} onClose={() => setOpen(null)} />}
+      {open === 'end' && <EndSheet uid={uid} bid={entry.bid!} title={entry.title} onClose={() => setOpen(null)} />}
       {open === 'look' && (
         <Sheet title="Үсэг, мөр" onClose={() => setOpen(null)}>
           <div className="space-y-4 pb-2" data-reader-looks>
@@ -1057,6 +1087,83 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
         />
       )}
     </div>
+  );
+}
+
+/** A book finished: a star for it, the same story in the other language, and three to read next (lib/books nextBooks). */
+function EndSheet({uid, bid, title, onClose}: {uid: string; bid: string; title: string; onClose: () => void}) {
+  const shared = useSharedBooks();
+  const stars = useStars();
+  const [mine, setMine] = useState<BookEntry[] | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    void listBooks(uid).then(setMine, () => setMine([]));
+  }, [uid]);
+  const b = shared?.find((x) => x.id === bid);
+  const other = b && shared?.find((x) => x.id === otherTongue(bid));
+  // (Taken off the shelf since: only the way to the others.)
+  const next = shared && mine && (b ? nextBooks(shared, b, new Set(mine.flatMap((e) => (e.opened && e.bid ? [e.bid] : [])))) : []);
+  return (
+    <Sheet title="Уншиж дууслаа" sub={title} onClose={onClose}>
+      <div className="space-y-5 pb-2" data-reader-next-books>
+        {b && stars && (
+          <div className="flex flex-wrap items-center gap-x-2">
+            <span className="text-sm text-neutral-200">Таалагдсан бол од өгөөрэй</span>
+            <StarButton
+              title={title}
+              count={starsOf(stars, bid)}
+              mine={!!stars[uid]?.[bid]}
+              onToggle={(on) => void starBook(uid, bid, on).catch(() => setError('Од өгч чадсангүй. Интернэтээ шалгаад дахин дараарай.'))}
+            />
+          </div>
+        )}
+        {error && <p className="text-sm text-red-400">{error}</p>}
+        {!next ? (
+          <Loading small />
+        ) : (
+          <>
+            {other && (
+              <section className="space-y-2">
+                <h3 className="font-semibold">{TONGUES[tongueOf(other)]} унших</h3>
+                <ul>
+                  <NextBook b={other} wide />
+                </ul>
+              </section>
+            )}
+            {next.length > 0 && (
+              <section className="space-y-2">
+                <h3 className="font-semibold">Дараагийн ном</h3>
+                <ul className="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-3">
+                  {next.map((x) => (
+                    <NextBook key={x.id} b={x} />
+                  ))}
+                </ul>
+              </section>
+            )}
+          </>
+        )}
+        <Link href="/books" className="btn btn-quiet press w-full">
+          Бүх ном
+        </Link>
+      </div>
+    </Sheet>
+  );
+}
+
+/** A book to read next: its cover and its name (`wide`: beside the cover). The whole of it opens the book. */
+function NextBook({b, wide}: {b: SharedBook; wide?: boolean}) {
+  const at = useRef<HTMLLIElement>(null);
+  const cover = useCover(b, at);
+  return (
+    <li ref={at} className="min-w-0">
+      <Link href={`/books?read=${encodeURIComponent(b.id)}`} className={`block rounded-xl hover:bg-neutral-800 ${wide ? 'flex items-center gap-3' : ''}`} data-next-book={b.id}>
+        <Cover title={b.title} format={b.format} url={cover} className={`aspect-[3/4] rounded-lg ${wide ? 'w-16 shrink-0' : ''}`} />
+        <span className={`block min-w-0 leading-snug [overflow-wrap:anywhere] ${wide ? 'text-sm' : 'mt-1.5 text-xs'}`}>
+          <span className="font-medium">{b.title}</span>
+          {b.author && <span className="mt-0.5 block text-xs text-neutral-400">{b.author}</span>}
+        </span>
+      </Link>
+    </li>
   );
 }
 
@@ -1460,10 +1567,16 @@ function FoliatePages({
           .then((x) => (typeof x === 'string' && isMarkup(type) ? cleanMarkup(x, type) : x))
           .catch(() => '');
       });
+      const {parts, end} = shareOut(it.book);
       it.addEventListener('relocate', (e) => {
         const d = (e as CustomEvent<RelocateDetail>).detail;
         const left = d.time?.section;
-        where.current({pct: d.fraction ?? 0, loc: d.cfi, chapter: d.tocItem?.label?.trim() || undefined, ...(left && left >= 1 ? {left: Math.round(left)} : {})});
+        const at = d.fraction ?? 0;
+        // (`at` is the end of the page, but the top of the screen when scrolling: what is on the screen counts as well, and
+        // the last line's margin needn't be in sight.)
+        const r = it.renderer;
+        const seen = at + (r.scrolled && r.viewSize ? ((Math.min(r.viewSize, r.end! + 40) - r.start!) / r.viewSize) * (parts[d.section?.current ?? -1] ?? 0) : 0);
+        where.current({pct: seen >= end - 1e-6 ? 1 : seen, at, loc: d.cfi, chapter: d.tocItem?.label?.trim() || undefined, ...(left && left >= 1 ? {left: Math.round(left)} : {})});
         // Gone to another chapter: what was selected in the last is no longer there to mark.
         if (sel && !it.renderer.getContents?.().some((c) => c.doc === sel?.doc)) {
           sel = null;
