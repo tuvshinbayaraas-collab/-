@@ -11,14 +11,17 @@
 
 Хүсэлт бүр нэг мөр: `R-<огноо>-<дугаар> · [хүлээн авсан / хийгдэж байна / дууссан / эзэнд асуусан] · товч · commit`.
 
-- R-2026-12-28-1 · эзэнд асуусан биш, үндсэн чат өөрөө хийсэн (3760506), 12-29-ний хувилбарт өөрөө нийлүүлнэ. Агентууд хийхгүй.
-- R-2026-12-28-2 · дууссан (агентуудын branch, сайтад ороогүй) · 5538b8d (2026-12-29) · дэвтэр, өдрийн дасгалд бодлогыг зөв
-  бодсоны дараа карт дотор «Яагаад алдсан бэ?» мөр, нэг даралтаар хадгална. `npm run lint`, `check -- --big`:
-  `big check, 1732s: all ok` (2 шинэ шалгалт). 412px дэвтрийн хуудас 1088→1088; зөв бодсон карт 371→503px.
-  Зураг: https://claude.ai/artifact/9qgnqDabZhd7dFyLEvbyZz
-  Миний сонголт: шалтгаан сонгох хүртэл доорх «Яагаад алдсан бэ?» холбоос нуугдана (нэг асуулт хоёр удаа гарахгүй).
-  Жижиг үлдсэн зүйл: «Тэмдэглэл» табаас нээсэн бодлогыг бодоход карт дахин зурагдаж мөр алга болж болно (кодоос харсан,
-  туршаагүй).
+- R-2026-12-29-1 · хүлээн авсан (2026-12-29, үндсэн чатын мессеж) · «Яагаад алдсан бэ?»-ийн үргэлжлэл, ээлж бүрт нэг алхам:
+  (1) «Алдааны дэвтэр»-ийн дээд талд ижил шалтгаантай 3+ алдаа байвал нэг мөр: ямар шалтгаан олон, тэднийг давтах товч (шинэ
+  өгөгдөл бичихгүй, байгаа `why`-г уншина); (2) багшийн тайланд шалтгаануудыг ангиар нэгтгэсэн нэг хэсэг: эхэнд нь юу хийж болох,
+  дараа нь тоо, сурагчийн нэр жагсаахгүй. Хоёул нь 320px, 200% үсэг, харанхуй ба цайвар дээр зурагтай. Winter Pass, «Бодоо», «Аниме»-д
+  хүрэхгүй. Асуулт байвал энд бичнэ, эзнээс шууд асуухгүй. Дараагийн ээлж (1) эхэлнэ, дараа нь (2); дараа нь R-2026-12-22-1-ийн C,
+  R-2026-12-18-2, KaTeX, «Сануулга» (үндсэн чат тэдгээрийг хойш тавьсан эсэхийг тодорхой хэлээгүй: сайтын кодод байгаа эсэхийг
+  эхлээд шалга, байвал дууссанд тэмдэглэ).
+- R-2026-12-28-1 · дууссан, үндсэн чат өөрөө хийж сайтад гаргасан (main 1a26081). Агентууд хийхгүй. Мэдэгдлийн асуулт цацаг унаж
+  дууссаны дараа (`Perfect.tsx`-ийн `celebrated()`) гарна, дэлгэц дээр хоёр зүйл давхцахгүй.
+- R-2026-12-28-2 · дууссан, үндсэн чат өөрөө хийж сайтад гаргасан (main 1a26081). «Өдрийн дасгал»: алдааны дэвтрээс 3 хүртэл, үлдсэн
+  нь шинэ бодлого (`Daily.tsx`). Дараа ижил ажилд үүнийг анхаар.
 - R-2026-12-22-1 · дууссан (A, B сайтад; C агентуудын branch дээр) · Нэг дизайны систем: A суурь, нүүр, «Өдрийн дасгал», B бодлогын
   карт, C бусад хуудас, бүрхүүл (R-2026-12-17-3-тай хамт). Ээлж бүрт нэг алхам. Бүтэн текст `AGENT_INBOX.md`-д.
   - A · дууссан, сайтад орсон (290484c, PR #17; үндсэн чат явагдаж буй шалгалтыг дээр нь гаргасан) · 5469c41 (2026-12-22) · өндөр 412px: нүүр 1364→1388, /daily
@@ -301,33 +304,12 @@ deploy, нууцтай холбоотой зүйлийг үлдээ.
 ирнэ, нөгөө сурагчийнх холилдохгүй. Дараалал: R-2-ын үлдсэн хуудсуудын дараа, R-3-аас өмнө. (Өгөгдлийн сангийн
 хэлбэр, дүрэм өөрчлөхгүй: зөвхөн төхөөрөмж дээрх хуулбар.)
 
-### R-2026-12-28-2 бүтэн текст (үндсэн чатаас мессежээр ирсэн, 2026-12-28)
-
-R-2026-12-28-2 · Алдсан шалтгаанаа тэмдэглэхийг амар болгох.
-Why: «Яагаад алдсан бэ?» is today only in the notebook, behind a quiet link, so almost nobody marks it. The teacher's report
-cannot show «did not know the rule» vs «slipped in the calculation».
-What:
-- After a notebook problem is solved again and correct, one line «Яагаад алдсан бэ?» inside the card; the WHYS choices save with
-  one tap (through the current save path, no new field). Also for the notebook problem inside «Өдрийн дасгал».
-- A problem that already has a reason is not asked again. At most 3 times in one sitting. Not required: one can ignore it and go
-  on; no close button needed.
-- After the tap the choice stays, and the advice from WHYS shows in one line.
-- The existing «Яагаад алдсан бэ?» link stays.
-- Marks, scores, tests, exams, settings do not change. No blaming words.
-Files: src/components/Practice.tsx, src/lib/mistakes.ts, src/pages/Mistakes.tsx (if needed).
-Done when: no sideways scroll at 320px, 412px, and 390px + 200% text; buttons 44px; keyboard works; the screen does not jump when
-the problem changes; two new checks (asks / does not ask when a reason exists); `check -- --big` all ok; before and after pictures
-(kept outside the repo). Sonnet 5.6, effort high, stop at 70%. Report the commit to the main chat when done. Never write a
-problem's answer or usage numbers into the repo.
-
 ## Үндсэн чат одоо өөрчилж буй файлууд
 
 Агентууд эдгээрт хүрэхгүй. Ажил эдгээрийг өөрчлөхийг шаардвал хийхгүй, үндсэн чатад мэдэгдэж, «эзэнд асуусан» гэж
 тэмдэглэнэ. Жагсаалтыг үндсэн чат шинэчилнэ.
 
-2026-12-29-нд үндсэн чат ажиллана (R-2026-12-28-1): `batnab/src/components/PushAsk.tsx`, `pushBar.ts`, `Daily.tsx`-ийн төгсгөл,
-`Ayan.tsx`, `Leaderboard.tsx`, `buddy.ts`, `FloatBuddy.tsx`. Агентууд хөндөхгүй. (`Practice.tsx`, `mistakes.ts`, `Mistakes.tsx`
-чөлөөтэй.)
+(Хоосон: 2026-12-29-нд үндсэн чат R-2026-12-28-1, -2-г сайтад гаргаж дууссан.)
 
 ## Сайтад оруулах өөрчлөлтүүд (R-2026-12-17-1)
 
