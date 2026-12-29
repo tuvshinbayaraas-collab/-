@@ -43,6 +43,8 @@ export default function Mistakes() {
     setKept((k) => (ids.every((id) => k.includes(id)) ? k : [...new Set([...k, ...ids])]));
   }, [mistakes]);
   const [shown, setShown] = useState(PAGE);
+  // Whether any reason was given when the page was read (set below).
+  const [hadWhy, setHadWhy] = useState<boolean>();
   useBackfill(uid, mistakes);
   const testIds = [...new Set((mistakes ?? []).filter((m) => m.s === 't').map((m) => m.t))];
   const keys = useKeys(testIds);
@@ -78,6 +80,9 @@ export default function Mistakes() {
   const whys = WHYS.map(([id, name, tip]) => ({id, name, tip, n: there.filter((m) => m.why === id).length}))
     .filter((x) => x.n > 0)
     .sort((a, b) => b.n - a.n);
+  // The box below comes for reasons only if there was one when the page was read: the first one, picked on a card
+  // under it, would push that card down.
+  if (ready && hadWhy === undefined) setHadWhy(whys.length > 0);
   const learnedCount = Math.max(stats?.learned ?? 0, there.filter((m) => m.done).length);
   const tile = (t: Tab, label: string, value: number, tone = '') => (
     <button
@@ -119,7 +124,7 @@ export default function Mistakes() {
         </div>
       </div>
 
-      {ready && (chips.length > 1 || whys.length > 0 || !!topic) && (
+      {ready && (chips.length > 1 || (hadWhy && whys.length > 0) || !!topic) && (
         <details className="group mt-3 rounded-2xl bg-neutral-900 text-sm">
           <summary className="hit flex min-h-[44px] cursor-pointer list-none items-center gap-2 px-4 py-2 font-medium [&::-webkit-details-marker]:hidden">
             <span>Шүүлтүүр ба шалтгаан</span>

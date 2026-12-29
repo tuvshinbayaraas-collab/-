@@ -144,7 +144,7 @@ export default function Leaderboard() {
       <p className="mt-3 text-center text-xs text-neutral-500">
         {/* (Nobody yet: said in the student's card below, once.) */}
         {list.length ? `${list.length} сурагч · ` : session.admin || prefs.lbOff ? 'Энэ долоо хоногт тест өгсөн хүн алга. ' : ''}
-        <Link href="/people" className="font-medium text-blue-300 underline underline-offset-2">
+        <Link href="/people" className="hit font-medium text-blue-300 underline underline-offset-2">
           Бүх сурагчийн профайл
         </Link>
       </p>

@@ -1,10 +1,10 @@
 import {BellOff, ChevronDown, ChevronUp, X} from 'lucide-react';
-import {useEffect, useState} from 'react';
+import {useEffect, useRef, useState} from 'react';
 import {useGuideOpen} from '../lib/guide';
 import {safePage} from '../lib/newVersion';
 import {useOpeningAhead} from '../lib/opening';
 import {pushSupport, turnOnPush} from '../lib/push';
-import {hidePushBar, usePushBarHidden} from '../lib/pushBar';
+import {hidePushBar, usePushBarHidden, usePushWant, wantPush, type PushWant} from '../lib/pushBar';
 import {Link} from '../lib/router';
 import {likely, useSession} from '../lib/session';
 import Sheet from './Sheet';
@@ -29,10 +29,14 @@ const write = (k: string, on: boolean) => {
 };
 const permission = () => (typeof Notification === 'function' ? Notification.permission : 'default');
 
+const TITLE = {daily: 'Маргааш сануулах уу?', gift: 'Дараагийн бэлгийг сануулах уу?'};
+
 /**
- * Notifications on the phone (lib/push): asked on the first visit on this device («Асаах» / «Үгүй»). Until they are on, a
- * line at the top of the site that folds to a small button; gone as soon as they are on. Not over a test or an editor.
- * The teacher hides the line with its X; anyone, in «Тохиргоо» (lib/pushBar, on this device).
+ * Notifications on the phone (lib/push). Until they are on, a line at the top of the site that folds to a small button;
+ * gone as soon as they are on. Not over a test or an editor. The teacher hides the line with its X; anyone, in «Тохиргоо»
+ * (lib/pushBar, on this device). And one question («Асаах» / «Үгүй»), once a device, when a student has a reason for it
+ * (lib/pushBar wantPush): not the teacher, not one who has answered, turned them on, blocked them or hid the line, not
+ * with the evening's reminder off, and never over something else.
  */
 export default function PushAsk({path}: {path: string}) {
   const session = useSession();
@@ -43,20 +47,29 @@ export default function PushAsk({path}: {path: string}) {
   const opening = useOpeningAhead(session.admin ? undefined : session.user?.uid);
   const support = pushSupport();
   const [state, setState] = useState(permission);
-  const [asked, setAsked] = useState(() => read(ASKED));
   const [fold, setFold] = useState(() => read(FOLD));
-  const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
-  // A moment after the page opens, not the very first thing on the screen.
+  const want = usePushWant();
+  const [sheet, setSheet] = useState<PushWant | null>(null);
+  const buttons = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const t = setTimeout(() => setReady(true), 1500);
-    return () => clearTimeout(t);
-  }, []);
-  if (!signedIn || hidden || support === 'no' || state === 'granted' || !safePage(path)) return null;
+    if (!want) return;
+    wantPush(null);
+    // Held back (something else is up): not noted, so a later moment can ask.
+    if (!session.user || session.admin || session.profile?.prefs?.remindOff || hidden || support === 'no' || permission() !== 'default' || read(ASKED)) return;
+    if (guide || opening || document.querySelector('[aria-modal="true"]')) return;
+    // Noted as it is shown: once, even if they leave without pressing.
+    write(ASKED, true);
+    setSheet(want);
+  }, [want]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Left the page: the question goes with it.
+  useEffect(() => setSheet((s) => (s && s.path !== path ? null : s)), [path]);
+  // The keys go into it (and Sheet gives them back).
+  useEffect(() => buttons.current?.querySelector<HTMLElement>('.btn-main')?.focus({preventScroll: true}), [sheet]);
 
   const done = () => {
     write(ASKED, true);
-    setAsked(true);
+    setSheet(null);
   };
   const on = () => {
     setBusy(true);
@@ -77,11 +90,10 @@ export default function PushAsk({path}: {path: string}) {
     </button>
   );
 
-  if (!asked) {
-    if (!ready || guide || opening) return null;
+  if (sheet && sheet.path === path)
     return (
-      <Sheet title="Мэдэгдэл асаах уу?" sub={support === 'home' ? 'iPhone дээр эхлээд сайтыг нүүр дэлгэцэд нэмнэ.' : 'Даалгавар, сануулга утсанд чинь ирнэ.'} onClose={done}>
-        <div className="flex gap-2">
+      <Sheet title={TITLE[sheet.why]} sub={support === 'home' ? 'iPhone дээр эхлээд сайтыг нүүр дэлгэцэд нэмнэ.' : '19 цагийн сануулга, шинэ даалгавар утсанд чинь ирнэ.'} onClose={done}>
+        <div ref={buttons} className="flex gap-2">
           {support === 'home' ? (
             <Link href="/?app" onClick={done} className="btn btn-main press flex-1">
               Яаж нэмэх
@@ -97,7 +109,7 @@ export default function PushAsk({path}: {path: string}) {
         </div>
       </Sheet>
     );
-  }
+  if (!signedIn || hidden || support === 'no' || state === 'granted' || !safePage(path)) return null;
 
   if (fold)
     return (
