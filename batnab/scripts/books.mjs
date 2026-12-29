@@ -6,16 +6,19 @@
 //       only: one text of it («rapunzel»: epub/text/rapunzel.xhtml) as a book of its own; from: whose words they are
 //   ws: pages of Wikisource, made into an EPUB
 //   mn: books/mn/{mn}.md, our own Mongolian translation of a free work («# » starts a chapter, a blank line a paragraph);
-//       pic: the Standard Ebooks repository whose painting goes on its cover
+//   pic: the Standard Ebooks repository whose painting goes on its cover (none: the book's own); low: how far down the painting
+//       what the cover shows begins, where that is not its top (the painting 540 wide: 0–390)
 //   art: a drawing of ours for the cover (books/art/{art}.svg, 540x420)
 //   aka: other names the class may already have it under
 //   recover: when a new cover was asked for a book added before that: its picture alone is made and written again, once,
 //       the one it had kept at bookCoverWas/{bid}
 //   again: when the text of a book added before that was corrected: its file is made and written again, once (its kind too,
 //       where the list names one), the book and the file as they were kept at bookWas/{bid}
+//   moved: when a book added before that got another kind: its kind and its line about it are written again, once, its file
+//       left as it is, what they were kept at bookKindWas/{bid}
 // Written as the site itself does (src/lib/books.ts): the file in parts, then the book, so none shows half there. Only new
 // books are written: one that is there, or was once added (bookShelf/{bid} = when; the teacher may have taken it off), is
-// never touched (but for `recover` and `again`); one the class has already under its own name is left out, with a warning. The log is public: names and sizes only.
+// never touched (but for `recover`, `again` and `moved`); one the class has already under its own name is left out, with a warning. The log is public: names and sizes only.
 //   node scripts/books.mjs            adds what is due («live» in the list; else as with --dry)
 //   node scripts/books.mjs --dry      makes the books and says what it would add
 //   node scripts/books.mjs --dry --all  the same for the whole list
@@ -54,9 +57,11 @@ export function readList() {
     // (A name that ends in a number is a series' volume to the site.)
     if (/\d\s*$/.test(b.title)) bad('title ends in a number');
     if (!b.about || b.about.length > 200) bad('about');
-    if (!/^(lit|tale|math|sci|hist|eng|other)$/.test(b.genre ?? 'eng')) bad('genre');
+    if (!/^(lit|tale|horror|math|sci|hist|eng|other)$/.test(b.genre ?? 'eng')) bad('genre');
     if ([b.se, b.ws, b.mn].filter(Boolean).length !== 1) bad('one of se, ws, mn');
-    for (const k of ['recover', 'again']) if (b[k] && !(Date.parse(b[k]) <= Date.now())) bad(k);
+    for (const k of ['recover', 'again', 'moved']) if (b[k] && !(Date.parse(b[k]) <= Date.now())) bad(k);
+    if (b.moved && !b.genre) bad('moved: genre');
+    if (b.low !== undefined && !(b.low >= 0 && b.low <= 390)) bad('low');
     if (b.only && !(b.se && b.from)) bad('only: se, from');
     if (b.art && !existsSync(new URL(`../books/art/${b.art}.svg`, import.meta.url))) bad('art: no such file');
     if (b.mn && !existsSync(new URL(`../books/mn/${b.mn}.md`, import.meta.url))) bad('mn: no such file');
@@ -192,7 +197,7 @@ function fromStandard(b, dir) {
     rmSync(join(src, 'epub/images/cover.svg'), {force: true});
   }
   lighten(src);
-  return {src, picture: join(at, 'images/cover.jpg')};
+  return {src, picture: join(b.pic ? clone(b.pic) : at, 'images/cover.jpg')};
 }
 
 /** The cover in the list: the book's painting (or a plain ground) with its Mongolian name under it. */
@@ -200,7 +205,7 @@ function cover(b, picture, dir) {
   const out = join(dir, 'cover.jpg');
   const [W, H] = [540, 720];
   const font = ['-font', process.env.BOOK_FONT || 'DejaVu-Sans-Bold'];
-  const ground = picture ? [picture, '-resize', `${W}x${H}^`, '-gravity', 'north', '-extent', `${W}x${H}`] : ['-size', `${W}x${H}`, 'gradient:#2b3f8f-#141a33'];
+  const ground = picture ? [picture, '-resize', `${W}x${H}^`, '-gravity', 'north', '-extent', `${W}x${H}+0+${b.low ?? 0}`] : ['-size', `${W}x${H}`, 'gradient:#2b3f8f-#141a33'];
   const label = (text, size, color, h) => ['(', '-background', 'none', '-fill', color, ...font, '-size', `${W - 60}x${h}`, '-gravity', 'center', '-pointsize', String(size), `caption:${text}`, ')'];
   // The biggest letters that keep every word whole and the name clear of the painting.
   // (A last word of one to three letters stays with the one before it, where the two fit on a line in large letters.)
@@ -296,6 +301,13 @@ async function newFile(db, b, made, was, now) {
   return change;
 }
 
+/** A book's other kind, and its line about it as the list has it now; what it had is kept. */
+async function newKind(db, b, was, now) {
+  const change = {genre: b.genre, about: b.about};
+  await db.ref().update({[`books/${b.id}/genre`]: b.genre, [`books/${b.id}/about`]: b.about, [`bookKindWas/${b.id}`]: {at: now, genre: was.genre ?? null, about: was.about ?? null}, [`bookShelf/${b.id}`]: now});
+  return change;
+}
+
 async function main() {
   const list = readList();
   if (names) {
@@ -323,6 +335,7 @@ async function main() {
   let todo = due;
   let again = [];
   let fixed = [];
+  let moved = [];
   const redone = {};
   if (live) {
     const {applicationDefault, initializeApp} = await import('firebase-admin/app');
@@ -338,8 +351,9 @@ async function main() {
     todo = due.filter((b) => !before[b.id] && !shelf[b.id] && !twins.includes(b));
     again = due.filter((b) => b.recover && before[b.id]?.cover && shelf[b.id] < Date.parse(b.recover));
     fixed = due.filter((b) => b.again && before[b.id] && shelf[b.id] < Date.parse(b.again));
+    moved = due.filter((b) => b.moved && before[b.id] && shelf[b.id] < Date.parse(b.moved));
   }
-  console.log(`${today()}: ${due.length} due, ${todo.length} to add${again.length ? `, ${again.length} to get a new cover` : ''}${fixed.length ? `, ${fixed.length} corrected` : ''}${live ? '' : ' (dry: nothing is written)'}`);
+  console.log(`${today()}: ${due.length} due, ${todo.length} to add${again.length ? `, ${again.length} to get a new cover` : ''}${fixed.length ? `, ${fixed.length} corrected` : ''}${moved.length ? `, ${moved.length} of another kind` : ''}${live ? '' : ' (dry: nothing is written)'}`);
   let used = Object.values(before).reduce((n, b) => n + (b.size ?? 0), 0);
   let failed = 0;
   // (The list shows the newest first: the first of the day is written last.)
@@ -383,11 +397,19 @@ async function main() {
       rmSync(dir, {recursive: true, force: true});
     }
   }
+  for (const b of moved)
+    try {
+      redone[b.id] = {...redone[b.id], ...(await newKind(db, b, before[b.id], Date.now()))};
+      console.log(`kind ${b.id}: ${b.title}: ${b.genre}`);
+    } catch (e) {
+      failed++;
+      console.log(`::error::${b.id}: ${String(e.message).slice(0, 300)}`);
+    }
   if (live) {
     const after = (await db.ref('books').get()).val() ?? {};
     const sorted = (x) => JSON.stringify(Object.entries(x ?? {}).sort());
     const lost = Object.keys(before).filter((id) => sorted(after[id]) !== sorted({...before[id], ...redone[id]}));
-    console.log(`books: ${Object.keys(before).length} before, ${Object.keys(after).length} now; changed among the old ones: ${lost.length}${again.length + fixed.length ? `, asked for: ${Object.keys(redone).length}` : ''}`);
+    console.log(`books: ${Object.keys(before).length} before, ${Object.keys(after).length} now; changed among the old ones: ${lost.length}${again.length + fixed.length + moved.length ? `, asked for: ${Object.keys(redone).length}` : ''}`);
     const total = Object.values(after).reduce((n, b) => n + (b.size ?? 0), 0);
     console.log(`files: ${Math.round(total / 1048576)} MB of ${ROOM / 1048576} MB`);
     await putRight(db, after);
