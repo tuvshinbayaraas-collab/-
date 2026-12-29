@@ -20,6 +20,7 @@ import {
   findBooks,
   GENRES,
   genreOf,
+  aboutOf,
   otherTongue,
   TONGUES,
   tongueOf,
@@ -138,9 +139,9 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
   const [getting, setGetting] = useState<Record<string, number>>({});
   // «Татсан ном»: only the downloaded books; on by itself when the internet goes.
   const [onlyKept, setOnlyKept] = useState(offline);
-  // The kind of book shown (null: all), and for tales and horror the language (null: both).
+  // The kind of book shown (null: all), and for tales and horror the language.
   const [genre, setGenre] = useState<Genre | null>(null);
-  const [tongue, setTongue] = useState<Tongue | null>(null);
+  const [tongue, setTongue] = useState<Tongue>('mn');
   const [wasOffline, setWasOffline] = useState(offline);
   if (offline !== wasOffline) {
     setWasOffline(offline);
@@ -226,7 +227,8 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
   const kind = kinds.some(([g]) => g === genre) ? genre : null;
   const ofKind = all && (kind ? all.filter((b) => genreOf(b) === kind) : all);
   const tongues = kind && TWO_TONGUES.includes(kind) && ofKind ? (Object.keys(TONGUES) as Tongue[]).map((t) => [t, ofKind.filter((b) => tongueOf(b) === t).length] as const).filter(([, n]) => n) : [];
-  const spoken = tongues.length > 1 ? tongue : null;
+  // (A search looks through both languages.)
+  const spoken = tongues.length > 1 && !find.trim() ? tongue : null;
   const list = ofKind && findBooks(spoken ? ofKind.filter((b) => tongueOf(b) === spoken) : ofKind, find);
   const total = list?.length ?? 0;
   const more = mine !== null && total > most;
@@ -367,14 +369,14 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
           ))}
         </div>
       )}
-      {mine !== null && tongues.length > 1 && (
+      {mine !== null && spoken && (
         <div className="flex flex-wrap gap-2" role="group" aria-label="Номын хэл" data-books-tongues>
           {tongues.map(([t, n]) => (
             <button
               key={t}
               type="button"
               onClick={() => {
-                setTongue(spoken === t ? null : t);
+                setTongue(t);
                 setMost(PAGE);
               }}
               aria-pressed={spoken === t}
@@ -535,6 +537,9 @@ function SharedCard({
 }) {
   const card = useRef<HTMLLIElement>(null);
   const cover = useCover(b, card, e?.coverUrl);
+  // The language it is in, said where a kind has books in both.
+  const tongue = TWO_TONGUES.includes(genreOf(b)) ? tongueOf(b) : null;
+  const another = TONGUES[tongueOf(b) === 'mn' ? 'en' : 'mn'];
   return (
     <li ref={card} className="flex min-w-0 flex-col rounded-2xl bg-neutral-900" data-book={b.id}>
       <Link href={`/books?read=${encodeURIComponent(b.id)}`} className="flex flex-1 flex-wrap items-start gap-3 rounded-2xl p-3 hover:bg-neutral-800">
@@ -544,10 +549,11 @@ function SharedCard({
           {b.author && <span className="block text-sm text-neutral-400 [overflow-wrap:anywhere]">{b.author}</span>}
           <span className="block text-sm text-neutral-400" data-book-genre={genreOf(b)}>
             {GENRES[genreOf(b)]}
+            {tongue && <span className="font-semibold text-neutral-200"> · {TONGUES[tongue]}</span>}
           </span>
           {b.about && (
             <span className="mt-1.5 block text-sm leading-snug text-neutral-200 [overflow-wrap:anywhere]" data-book-about>
-              {b.about}
+              {tongue ? aboutOf(b.about) : b.about}
             </span>
           )}
           {e?.opened ? <Progress e={e} /> : null}
@@ -557,8 +563,8 @@ function SharedCard({
       <div className="flex flex-wrap items-center gap-1 px-2 pb-2">
         {star && <StarButton title={b.title} {...star} />}
         {other && (
-          <Link href={`/books?read=${encodeURIComponent(other)}`} aria-label={`«${b.title}»: ${TONGUES[tongueOf(b) === 'mn' ? 'en' : 'mn'].toLowerCase()} унших`} className={quiet} data-book-other={other}>
-            <Languages size={16} aria-hidden /> {TONGUES[tongueOf(b) === 'mn' ? 'en' : 'mn']}
+          <Link href={`/books?read=${encodeURIComponent(other)}`} aria-label={`«${b.title}»: ${another.toLowerCase()} унших`} className={quiet} data-book-other={other}>
+            <Languages size={16} aria-hidden /> {another} унших
           </Link>
         )}
         {kept ? (
@@ -590,7 +596,7 @@ function SharedCard({
   );
 }
 /** A card's own small buttons. */
-const quiet = 'btn btn-text press min-w-11';
+const quiet = 'btn btn-text press min-w-11 px-2.5';
 
 /**
  * The yellow star on a book: how many gave it one; a tap gives this user's (the star pops), again takes it back.

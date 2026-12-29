@@ -215,7 +215,7 @@ export interface SharedBook {
   genre?: Genre;
 }
 /** The kinds of book the list can be narrowed to. */
-export const GENRES = {lit: 'Уран зохиол', tale: 'Үлгэр', horror: 'Аймшгийн', math: 'Математик', sci: 'Шинжлэх ухаан', hist: 'Түүх', eng: 'Англи хэл', other: 'Бусад'} as const;
+export const GENRES = {lit: 'Уран зохиол', tale: 'Үлгэр', horror: 'Аймшгийн', math: 'Математик', sci: 'Шинжлэх ухаан', hist: 'Түүх', eng: 'Англи ном', other: 'Бусад'} as const;
 export type Genre = keyof typeof GENRES;
 const isGenre = (g: unknown): g is Genre => typeof g === 'string' && (Object.keys(GENRES) as string[]).includes(g);
 /** A book's kind from its name and author: what a new book gets, and what one without a kind shows. */
@@ -237,6 +237,8 @@ export type Tongue = keyof typeof TONGUES;
 export const TWO_TONGUES: readonly Genre[] = ['tale', 'horror'];
 /** A book's language: by its id for the ones books/list.json adds («mn-…» in Mongolian; «dracula» is «Дракула» only by name), by its name for the teacher's own. */
 export const tongueOf = (b: {id: string; title: string}): Tongue => (/^[a-z]/.test(b.id) ? (b.id.startsWith('mn-') ? 'mn' : 'en') : /[а-яөүё]/i.test(b.title) ? 'mn' : 'en');
+/** A book's word without the language it begins with («Монголоор. …»), where the card says the language itself. */
+export const aboutOf = (about: string) => about.replace(/^(Монголоор|Англиар)\. /, '');
 /** The id of the same story in the other language (books/list.json: «red-cap» in English, «mn-red-cap» in Mongolian). */
 export const otherTongue = (bid: string) => (bid.startsWith('mn-') ? bid.slice(3) : `mn-${bid}`);
 /** The biggest file a book can be (the database holds them, and every reader downloads it once). */
@@ -261,15 +263,19 @@ export function parseShared(v: unknown): SharedBook[] {
     if (!x || typeof x.title !== 'string' || !FORMATS.includes(x.format as BookFormat) || typeof x.parts !== 'number') continue;
     out.push({id, title: x.title, author: x.author ?? '', format: x.format as BookFormat, size: x.size ?? 0, parts: x.parts, at: x.at ?? 0, cover: x.cover, ...(x.cover || x.pic === true ? {pic: true} : {}), about: x.about, ...(isGenre(x.genre) ? {genre: x.genre} : {})});
   }
-  // Newest first; the volumes of a series together, in their order, where its newest volume would be.
+  // Newest first; the volumes of a series together, in their order, where its newest volume would be; a story in both
+  // languages likewise, the Mongolian first.
+  const ids = new Set(out.map((b) => b.id));
+  const placeOf = (b: SharedBook) => (ids.has(otherTongue(b.id)) ? {series: `= ${b.id.replace(/^mn-/, '')}`, n: b.id.startsWith('mn-') ? 0 : 1} : volume(b.title));
+  const place = new Map(out.map((b) => [b, placeOf(b)]));
   const newest = new Map<string, number>();
   for (const b of out) {
-    const s = volume(b.title).series;
+    const s = place.get(b)!.series;
     newest.set(s, Math.max(newest.get(s) ?? 0, b.at));
   }
   return out.sort((a, b) => {
-    const x = volume(a.title);
-    const y = volume(b.title);
+    const x = place.get(a)!;
+    const y = place.get(b)!;
     if (x.series !== y.series) return newest.get(y.series)! - newest.get(x.series)! || (x.series < y.series ? -1 : 1);
     return x.n - y.n || b.at - a.at;
   });
