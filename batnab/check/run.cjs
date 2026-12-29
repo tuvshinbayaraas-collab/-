@@ -5237,8 +5237,134 @@ async function booksFlow(b, o) {
     await p.goto(`${B}/books?tab=mine`);
     const empty = await until(() => textOf(p.locator('[data-my-reading]')), (v) => /цугларна/.test(v), 8000);
     await p.locator('[data-reading-choose]').click();
-    const chose = await p.waitForURL((x) => x.pathname === '/books' && !x.search, {timeout: 5000}).then(() => true, () => false);
-    check('flow: books: mine: nothing read yet: one line and a button to the books', none === 0 && empty === 'Ном Миний уншсан Зөвхөн чамд харагдана. Дуусгасан Дуусгасан ном чинь энд цугларна. Ном сонгох' && chose, JSON.stringify({none, empty, chose}));
+    const chose = await p.waitForURL((x) => x.search === '?tab=pick', {timeout: 5000}).then(() => true, () => false);
+    check('flow: books: mine: nothing read yet: one line and a button to choose a book', none === 0 && empty === 'Ном Миний уншсан Зөвхөн чамд харагдана. Дуусгасан Дуусгасан ном чинь энд цугларна. Ном сонгох' && chose, JSON.stringify({none, empty, chose}));
+
+    // «Ном сонгох»: what it is about, then one book at a time with its first lines (src/data/picks.json, made of books/list.json).
+    const picks = require('../src/data/picks.json');
+    const page0 = fs.readFileSync(path.join(ROOT, 'src/components/PickBook.tsx'), 'utf8');
+    const off = require('../books/list.json').books.filter(({id, topics}) => !topics?.length || topics.some((t) => !page0.includes(`\n  ${t}: {label: '`)) || picks[id]?.t.join() !== topics.join() || !(picks[id].m >= 1) || picks[id].f.join(' ').length < 150).map((x) => x.id);
+    check('books: every book in the list has its topics and first lines (node scripts/book-lines.mjs)', !off.length, off.join());
+    for (const [id, title] of [['mn-boys', 'Хөвгүүд'], ['mn-happy-prince', 'Аз жаргалтай ханхүү'], ['alice', 'Алисын гайхамшигт явдал']]) {
+      await owner('PUT', `bookParts/${id}`, [file.toString('base64')]);
+      await owner('PUT', `books/${id}`, {...books.bk1, title});
+    }
+    await putRight(db, await owner('GET', 'books'));
+    const shelf = Object.keys((await owner('GET', 'bookIndex')) ?? {}).filter((id) => picks[id]);
+    const of = (tongue, t) => shelf.filter((id) => id.startsWith('mn-') === (tongue === 'mn') && (t === 'all' || picks[id].t.includes(t)));
+    const counts = () => p.locator('[data-pick-topic]').evaluateAll((all) => all.map((x) => `${x.dataset.pickTopic} ${x.textContent.match(/\d+$/)?.[0]}`).sort().join());
+    const right = (tongue) => ['all', ...new Set(of(tongue, 'all').flatMap((id) => picks[id].t))].map((t) => `${t} ${of(tongue, t).length}`).sort().join();
+    await p.goto(`${B}/books`);
+    await p.locator('[data-books-pick]').click();
+    await p.locator('[data-pick-topic]').first().waitFor({timeout: 10000});
+    const pick1 = {mn: await counts(), small: await smallTaps(p, 'main')};
+    await p.locator('[data-pick-tongue="en"]').click();
+    pick1.en = await counts();
+    await p.locator('[data-pick-tongue="mn"]').click();
+    check('flow: books: pick: what the books are about, Mongolian ones first, and how many of each', pick1.mn === right('mn') && pick1.en === right('en') && !pick1.small.length, JSON.stringify({...pick1, want: [right('mn'), right('en')]}));
+    await p.locator('[data-pick-topic="magic"]').click();
+    const shown = p.locator('[data-pick-book]');
+    await shown.waitFor({timeout: 8000});
+    const tour = [];
+    for (let i = 0; i < 4; i++) {
+      const id = await shown.getAttribute('data-pick-book');
+      tour.push({id, at: await textOf(p.locator('[data-pick-place]')), lines: (await textOf(p.locator('[data-pick-lines]'))) === picks[id].f.join(' ')});
+      await p.locator('[data-pick-next]').click();
+      await sleep(100);
+      tour.at(-1).kept = await p.evaluate(() => document.activeElement?.hasAttribute('data-pick-next'));
+    }
+    const seen = await shown.getAttribute('data-pick-book');
+    const small2 = await smallTaps(p, 'main');
+    await p.locator('[data-pick-read]').click();
+    await p.locator('[data-reader]').waitFor({timeout: 20000});
+    const opened2 = new URL(p.url()).searchParams.get('read');
+    await p.locator('[data-reader-back]').click();
+    await shown.waitFor({timeout: 8000});
+    const back2 = await shown.getAttribute('data-pick-book');
+    check('flow: books: pick: one at a time with its own first lines, round and round; read, and back to the same one', new Set(tour.slice(0, 3).map((x) => x.id)).size === 3 && tour[3].id === tour[0].id && tour.map((x) => x.at).join() === '1 / 3,2 / 3,3 / 3,1 / 3' && tour.every((x) => x.lines && x.kept && of('mn', 'magic').includes(x.id)) && opened2 === seen && back2 === seen && !small2.length, JSON.stringify({tour, seen, opened2, back2, small2}));
+    const wide2 = {};
+    await p.setViewportSize({width: 320, height: 640});
+    for (const at of ['', '&topic=magic'])
+      for (const size of ['100%', '200%']) {
+        await p.goto(`${B}/books?tab=pick${at}`);
+        await p.locator(at ? '[data-pick-book]' : '[data-pick-topic]').first().waitFor({timeout: 10000});
+        await p.evaluate((s) => (document.documentElement.style.fontSize = s), size);
+        await sleep(250);
+        wide2[size + at] = await p.evaluate(() => [document.documentElement.scrollWidth - document.documentElement.clientWidth, [...document.querySelectorAll('[data-pick] *')].filter((x) => x.scrollWidth > x.clientWidth + 1 && !/inline/.test(getComputedStyle(x).display) && !x.matches('.sr-only')).map((x) => x.className).join('|')].join());
+      }
+    await p.setViewportSize(devices['Pixel 7'].viewport);
+    // (Of the one who has read «Улаан малгайт» to its end.)
+    await q.goto(`${B}/books?tab=pick&topic=animals`);
+    const read3 = await until(() => textOf(q.locator('[data-pick]')), (v) => /уншиж эхэлсэн/.test(v), 8000);
+    check('flow: books: pick: no sideways scroll at 320px, with 200% text too; a book read already isn\'t offered', Object.values(wide2).every((w) => w === '0,') && of('mn', 'animals').join() === 'mn-red-cap' && /уншиж эхэлсэн байна\. Өөр сэдэв$/.test(read3), JSON.stringify({wide2, read3}));
+
+    // An English book: a tap on a word tells what it means, and its whole sentence; the word goes into one's English notes.
+    const A = o.A.localId;
+    const story = Buffer.from(file.toString().replace('<p>Эхний бүлгийн үг.</p>', '<p>Mr. White was old. “Dreary nights, J. B.,” he said, “are long.” Nobody came.</p>').replace('Сүүлийн бүлгийн үг.', 'The end.').replace(/<p>(Нэг|Хоёр)<\/p>/g, '<p>Part one</p>'));
+    await owner('PUT', 'bookParts/monkeys-paw', [story.toString('base64')]);
+    for (const x of ['books', 'bookIndex']) await owner('PUT', `${x}/monkeys-paw/size`, story.length);
+    const asked = [];
+    let net = true;
+    await p.route('https://translate.googleapis.com/**', (r) => {
+      const x = new URL(r.request().url()).searchParams.get('q');
+      asked.push(x);
+      return net ? r.fulfill({json: [[[x.includes(' ') ? 'Өгүүлбэр нь.' : 'уйтгартай', x, null, null, 1]], x.includes(' ') ? null : [['adjective', ['гунигтай', 'бүрхэг'], []]]], headers: {'access-control-allow-origin': '*'}}) : r.abort();
+    });
+    /** A finger on a word of the page (or, without a word, under its last line). */
+    const tapOn = async (word) => {
+      for (const f of p.frames().slice(1)) {
+        const at = await f.evaluate((word) => {
+          const all = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+          for (let n = all.nextNode(); n; n = all.nextNode()) {
+            const i = n.data.indexOf(word ?? 'Nobody came.');
+            if (i < 0) continue;
+            const r = document.createRange();
+            r.setStart(n, i);
+            r.setEnd(n, i + (word ?? 'Nobody came.').length);
+            const b = [...r.getClientRects()].at(-1);
+            return word ? [b.left + b.width / 2, b.top + b.height / 2] : [b.left + 20, b.bottom + 70];
+          }
+          return null;
+        }, word).catch(() => null);
+        if (!at) continue;
+        const box = await (await f.frameElement()).boundingBox();
+        await p.touchscreen.tap(box.x + at[0], box.y + at[1]);
+        return;
+      }
+    };
+    const bar = p.locator('[data-word-bar]');
+    await p.goto(`${B}/books?read=mn-monkeys-paw`);
+    await p.locator('[data-reader-where]').waitFor({timeout: 20000});
+    await sleep(900);
+    const tips = [await p.locator('[data-word-tip]').count()];
+    await p.goto(`${B}/books?read=monkeys-paw`);
+    await p.locator('[data-word-tip]').waitFor({timeout: 20000}).catch(() => {});
+    tips.push(await p.locator('[data-word-tip]').count());
+    await sleep(400);
+    await tapOn('Dreary');
+    const told1 = await until(() => textOf(bar), (v) => /уйтгартай/.test(v), 6000);
+    tips.push(await p.locator('[data-word-tip]').count());
+    const small3 = await smallTaps(p, '[data-word-bar]');
+    await p.locator('[data-word-all]').click({timeout: 5000}).catch(() => {});
+    const told2 = await until(() => textOf(bar), (v) => /Өгүүлбэр нь\./.test(v), 6000);
+    check('flow: books: word: a tap on an English word tells its meaning and others, then its whole sentence', /^dreary уйтгартай гунигтай, бүрхэг /.test(told1) && /Өгүүлбэр нь\./.test(told2) && asked.join('|') === 'dreary|“Dreary nights, J. B.,” he said, “are long.”' && !small3.length, JSON.stringify({told1, told2, asked, small3}));
+    await p.locator('[data-word-keep]').click({timeout: 5000}).catch(() => {});
+    const mine2 = await until(() => owner('GET', `englishMine/${A}`), (v) => Object.values(v ?? {}).some((x) => x.title === 'Номоос'), 6000);
+    const sid = Object.keys(mine2 ?? {}).find((k) => mine2[k].title === 'Номоос');
+    const kept2 = Object.values((await until(() => owner('GET', `englishWords/${A}/${sid}`), (v) => !!v, 5000)) ?? {});
+    const told3 = await until(() => textOf(bar), (v) => /орлоо/.test(v), 5000);
+    await tapOn(null);
+    const shut = await until(() => bar.count(), (n) => n === 0, 3000);
+    net = false;
+    await tapOn('Nobody');
+    const lost = await until(() => textOf(bar), (v) => /чадсангүй/.test(v), 6000);
+    await p.locator('[data-word-close]').click({timeout: 5000}).catch(() => {});
+    if (sid) await Promise.all([owner('DELETE', `englishMine/${A}/${sid}`), owner('DELETE', `englishWords/${A}/${sid}`)]);
+    await p.goto(`${B}/books?read=monkeys-paw`);
+    await p.locator('[data-reader-where]').waitFor({timeout: 20000});
+    await sleep(900);
+    tips.push(await p.locator('[data-word-tip]').count());
+    check('flow: books: word: into the English notes with its sentence, once; a tap beside the words closes it; without the internet it says so; that a word can be tapped is said in an English book until it has been', kept2.length === 1 && kept2[0].en === 'dreary' && kept2[0].mn === 'уйтгартай' && /^“Dreary nights/.test(kept2[0].ex ?? '') && /«Номоос» тэмдэглэлд орлоо/.test(told3) && !(await p.locator('[data-word-keep]').count()) && shut === 0 && /^nobody Орчуулж чадсангүй/i.test(lost) && tips.join() === '0,1,0,0', JSON.stringify({kept2, told3, shut, lost, tips}));
 
     await q.goto(`${B}/books?q=${encodeURIComponent('Улаан малгайт')}`);
     const card1 = await until(() => textOf(q.locator('[data-book-list] > li').first()), (v) => /Дууссан/.test(v), 8000);

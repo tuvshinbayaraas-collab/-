@@ -15,11 +15,15 @@ export type Lang = 'en' | 'mn';
 /** Google Translate opened on `text` in the browser (or its app), from one language to the other. */
 export const translateUrl = (text: string, from: Lang) => `https://translate.google.com/?sl=${from}&tl=${from === 'en' ? 'mn' : 'en'}&text=${encodeURIComponent(text)}&op=translate`;
 
+/** A whole sentence keeps its marks; a word or a few of them lose what stands around them. */
+const whole = (t: string) => /[.!?…][”"’»)]*\s*$/.test(t) && t.trim().split(/\s+/).length > 4;
+const bare = (t: string, sentence: boolean) => (sentence ? t.replace(/\s+/g, ' ').trim() : tidy(t));
+
 /** Google's answer read: its sentences joined, its dictionary's words (all parts of speech) after it. */
-export function parseTranslation(v: unknown): Translation | null {
+function parseTranslation(v: unknown, sentence: boolean): Translation | null {
   if (!Array.isArray(v)) return null;
   const parts = Array.isArray(v[0]) ? (v[0] as unknown[]) : [];
-  const text = tidy(parts.map((p) => (Array.isArray(p) && typeof p[0] === 'string' ? p[0] : '')).join(''));
+  const text = bare(parts.map((p) => (Array.isArray(p) && typeof p[0] === 'string' ? p[0] : '')).join(''), sentence);
   if (!text) return null;
   const alts: string[] = [];
   if (Array.isArray(v[1]))
@@ -33,7 +37,8 @@ const kept = new Map<string, Translation>();
 
 /** `text` translated (null when it can't be: offline, refused, too slow). Asked once a visit for the same text. */
 export async function translate(text: string, from: Lang): Promise<Translation | null> {
-  const q = tidy(text).slice(0, 500);
+  const sentence = whole(text);
+  const q = bare(text, sentence).slice(0, 500);
   if (!q) return null;
   const key = `${from}:${q.toLowerCase()}`;
   const hit = kept.get(key);
@@ -44,7 +49,7 @@ export async function translate(text: string, from: Lang): Promise<Translation |
     const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${from}&tl=${from === 'en' ? 'mn' : 'en'}&dt=t&dt=bd&q=${encodeURIComponent(q)}`;
     const r = await fetch(url, {signal: stop.signal, credentials: 'omit', referrerPolicy: 'no-referrer'});
     if (!r.ok) return null;
-    const t = parseTranslation(await r.json());
+    const t = parseTranslation(await r.json(), sentence);
     if (t) kept.set(key, t);
     return t;
   } catch {

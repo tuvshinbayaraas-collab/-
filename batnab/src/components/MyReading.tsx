@@ -44,7 +44,7 @@ export default function MyReading({uid, admin = false, offline = false}: {uid: s
   // Read before the time was counted.
   const before = done.some((x) => dayKey(x.at) < SINCE);
   const choose = !going.length && (
-    <Link href="/books" className="btn btn-main press" data-reading-choose>
+    <Link href="/books?tab=pick" className="btn btn-main press" data-reading-choose>
       Ном сонгох
     </Link>
   );

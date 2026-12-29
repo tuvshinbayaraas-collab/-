@@ -1,4 +1,4 @@
-import {ArrowLeft, BookCheck, Bookmark, Check, ChevronLeft, ChevronRight, Download, Languages, List, Minus, PenLine, Plus, Search, Settings2, Star, Trash2, Type, Volume2} from 'lucide-react';
+import {ArrowLeft, BookCheck, Bookmark, Check, ChevronLeft, ChevronRight, Compass, Download, Languages, List, Minus, PenLine, Plus, Search, Settings2, Star, Trash2, Type, Volume2} from 'lucide-react';
 import {useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
 import {get, ref} from 'firebase/database';
 import type {PDFDocumentProxy} from 'pdfjs-dist/legacy/build/pdf.mjs';
@@ -8,6 +8,8 @@ import Loading from '../components/Loading';
 import MyReading from '../components/MyReading';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import PageHeader from '../components/PageHeader';
+import PickBook from '../components/PickBook';
+import WordBar, {WordTip} from '../components/WordBar';
 import ReadyButton from '../components/ReadyButton';
 import Sheet from '../components/Sheet';
 import {
@@ -66,7 +68,7 @@ import {
   type Tongue,
 } from '../lib/books';
 import {keepCovers, useCover, whenNear} from '../lib/covers';
-import {addSet, addWords, useMySets} from '../lib/english';
+import {FROM_BOOKS, sentenceOf, tappedOf, useKeepWord, wordAt, wordTip, wordTold, type TappedWord} from '../lib/bookWords';
 import {useOffline} from '../lib/connection';
 import {db} from '../lib/firebase';
 import {useLive} from '../lib/live';
@@ -78,31 +80,38 @@ import {Link, navigate, useLocation} from '../lib/router';
 import {useSession} from '../lib/session';
 import {useTheme} from '../lib/theme';
 import {serverNow} from '../lib/time';
+import type {Overlayer} from '../vendor/foliate-js/overlayer';
 import type {FoliateView, RelocateDetail, SearchHit, TocItem} from '../vendor/foliate-js/view';
 import {useAllUsers} from '../lib/students';
 
 /**
  * /books «Ном»: the teacher's books for the class (lib/books). The teacher adds them and sees who has read how far;
- * everyone reads them here (?read=id), each book downloaded once to the device. The reader opens where reading
- * stopped, with marked passages and notes, bookmarks and a search (as Readest and Foliate do), a passage translated or
- * read aloud, and a word from an English book put into one's English notes to learn. At its end it says so and offers
- * what to read next. What one has read, and for how long, is on a page of one's own (?tab=mine, components/MyReading).
+ * everyone reads them here (?read=id), each book downloaded once to the device. The reader opens where reading stopped, with
+ * marked passages and notes, bookmarks and a search (as Readest and Foliate do), a passage translated or read aloud; a tap on
+ * an English word tells what it means (components/WordBar), and it can go into one's English notes to learn. At its end it
+ * says so and offers what to read next. What one has read, and for how long, is on a page of one's own (?tab=mine,
+ * components/MyReading); a book is chosen by what it is about and its first lines at ?tab=pick (components/PickBook).
  */
 export default function Books() {
   const session = useSession();
   const q = useLocation().query;
   const offline = useOffline();
   const id = q.get('read');
-  const own = q.get('tab') === 'mine';
+  const tab = q.get('tab');
   if (!session.ready) {
     // Without the internet the account's details never come: the books downloaded here open all the same.
     // (Who it is isn't known then: how far they read goes to the teacher next time, from the internet.)
-    if (session.user && offline) return id ? <Reader key={id} uid={session.user.uid} id={id} admin={false} tell={false} /> : own ? <MyReading uid={session.user.uid} offline /> : <Library uid={session.user.uid} admin={false} offline />;
+    if (session.user && offline) return id ? <Reader key={id} uid={session.user.uid} id={id} admin={false} tell={false} /> : tab === 'mine' ? <MyReading uid={session.user.uid} offline /> : tab === 'pick' ? <PickBook uid={session.user.uid} topic={null} offline /> : <Library uid={session.user.uid} admin={false} offline />;
     return <Loading />;
   }
   if (!session.user) return <LockedNote />;
   if (!session.admin && (!session.profile || session.profile.disabled)) return <InactiveNote blocked={!!session.profile?.disabled} />;
-  return id ? <Reader key={id} uid={session.user.uid} id={id} admin={session.admin} /> : own ? <MyReading uid={session.user.uid} admin={session.admin} offline={offline} /> : <Library uid={session.user.uid} admin={session.admin} offline={offline} />;
+  // (Opened from «Ном сонгох»: back to the topic it was chosen in.)
+  const topic = q.get('topic');
+  if (id) return <Reader key={id} uid={session.user.uid} id={id} admin={session.admin} back={topic ? `/books?tab=pick&topic=${encodeURIComponent(topic)}` : undefined} />;
+  if (tab === 'mine') return <MyReading uid={session.user.uid} admin={session.admin} offline={offline} />;
+  if (tab === 'pick') return <PickBook uid={session.user.uid} topic={topic} offline={offline} />;
+  return <Library uid={session.user.uid} admin={session.admin} offline={offline} />;
 }
 
 /** Cards drawn at once; from how many books there is a search. */
@@ -315,15 +324,25 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
           <ChevronRight size={18} className="shrink-0 text-neutral-400" />
         </Link>
       )}
-      {sums && (
-        <Link href="/books?tab=mine" className="flex min-h-12 items-center gap-3 rounded-2xl bg-neutral-900 px-3 py-2.5 hover:bg-neutral-800" data-books-mine>
-          <BookCheck size={20} className="shrink-0 text-neutral-300" aria-hidden />
-          <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
-            <span className="font-semibold">Миний уншсан</span>
-            <span className="type-sub tabular-nums">{sums}</span>
-          </span>
-          <ChevronRight size={18} className="shrink-0 text-neutral-400" />
-        </Link>
+      {(sums || (!offline && !!shared?.length)) && (
+        <div className="divide-y divide-neutral-800 overflow-hidden rounded-2xl bg-neutral-900">
+          {[
+            !offline && !!shared?.length && {to: 'pick', icon: Compass, name: 'Ном сонгох', sub: 'Сэдэв, эхний мөрөөр нь'},
+            !!sums && {to: 'mine', icon: BookCheck, name: 'Миний уншсан', sub: sums},
+          ].map(
+            (x) =>
+              x && (
+                <Link key={x.to} href={`/books?tab=${x.to}`} className="flex min-h-12 items-center gap-3 px-3 py-2.5 hover:bg-neutral-800" {...{[`data-books-${x.to}`]: true}}>
+                  <x.icon size={20} className="shrink-0 text-neutral-300" aria-hidden />
+                  <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+                    <span className="font-semibold">{x.name}</span>
+                    <span className="type-sub tabular-nums">{x.sub}</span>
+                  </span>
+                  <ChevronRight size={18} className="shrink-0 text-neutral-400" />
+                </Link>
+              ),
+          )}
+        </div>
       )}
       {offline && (
         <p className="rounded-xl bg-neutral-800/70 px-3 py-2 text-sm text-neutral-300" role="status" data-books-offline>
@@ -766,6 +785,8 @@ interface Pages {
   recolor?: (loc: string, color: MarkColor) => void;
   search?: (q: string, found: (label: string, hits: SearchHit[]) => void) => Promise<void>;
   clearSearch?: () => void;
+  /** The tapped word no longer coloured. */
+  dropWord?: () => void;
 }
 /** A passage selected in the book, with the sentence around it (for a word's example). */
 interface Selected {
@@ -784,7 +805,7 @@ interface Where {
 }
 
 /** A book open: its pages, a bar above (back, bookmark, search, contents, look) and below (back, where, on). */
-function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: boolean; tell?: boolean}) {
+function Reader({uid, id, admin, tell = true, back = '/books'}: {uid: string; id: string; admin: boolean; tell?: boolean; back?: string}) {
   const [book, setBook] = useState<{entry: BookEntry; file: Blob} | null | {failed: string}>(null);
   const [got, setGot] = useState<{done: number; size: number} | null>(null);
   const [where, setWhere] = useState<Where>({pct: 0});
@@ -794,6 +815,11 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
   const [editing, setEditing] = useState<BookNote | null>(null);
   const [selected, setSelected] = useState<Selected | null>(null);
   const [say, setSay] = useState<Selected | null>(null);
+  const [word, setWord] = useState<TappedWord | null>(null);
+  // That a word can be tapped is said in an English book, until the reader has gone some way on.
+  const [tip, setTip] = useState(false);
+  const tipped = useRef(false);
+  const moves = useRef(0);
   const [look, setLook] = useState<ReadLook>(readLook);
   const [zoom, setZoom] = useState(1);
   const pages = useRef<Pages | null>(null);
@@ -803,7 +829,7 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
   const over = useRef(false);
   // The time they read it, while its pages are in view.
   const reading = book && !('failed' in book) ? book.entry.bid : undefined;
-  useReadingTime(uid, reading, tell, [where, open, selected, say]);
+  useReadingTime(uid, reading, tell, [where, open, selected, say, word]);
   const {light} = useTheme();
   useEffect(() => {
     let live = true;
@@ -880,10 +906,22 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
+  useEffect(() => {
+    if (tip && ++moves.current > 4) setTip(false);
+  }, [where, tip]);
+  const dropWord = () => {
+    pages.current?.dropWord?.();
+    setWord(null);
+  };
+  const endTip = () => {
+    setTip(false);
+    wordTold();
+  };
   // The arrow keys turn pages.
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (open || editing || say || (e.target as HTMLElement)?.closest?.('input, textarea')) return;
+      if (e.key === 'Escape') dropWord();
       if (e.key === 'ArrowRight' || e.key === 'PageDown') pages.current?.next();
       if (e.key === 'ArrowLeft' || e.key === 'PageUp') pages.current?.prev();
     };
@@ -941,7 +979,7 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
   return (
     <div className="fixed inset-0 z-[45] flex flex-col bg-page" data-reader={entry.format}>
       <div className={`${bar} relative h-12 shrink-0 border-b pt-[env(safe-area-inset-top)]`}>
-        <button type="button" onClick={() => navigate('/books')} aria-label="Номын сан руу буцах" className={icon} data-reader-back>
+        <button type="button" onClick={() => navigate(back)} aria-label="Буцах" className={icon} data-reader-back>
           <ArrowLeft size={20} />
         </button>
         <p className="min-w-0 flex-1 truncate px-1 text-sm font-semibold">{entry.title}</p>
@@ -1008,10 +1046,21 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
             onWhere={setWhere}
             onToc={setToc}
             onSelect={setSelected}
+            onWord={(w) => {
+              if (!w) return dropWord();
+              setWord(w);
+              endTip();
+            }}
+            onEnglish={() => {
+              if (tipped.current) return;
+              tipped.current = true;
+              setTip(wordTip());
+            }}
             onShowNote={(loc) => setEditing(notes.find((n) => n.loc === loc) ?? null)}
             pages={pages}
           />
         )}
+        {word ? <WordBar word={word} uid={uid} canKeep={!admin && tell} onClose={dropWord} /> : tip && <WordTip onClose={endTip} />}
       </div>
       <div className={`${bar} h-14 shrink-0 border-t pb-[env(safe-area-inset-bottom)]`}>
         <button type="button" onClick={() => pages.current?.prev()} aria-label="Өмнөх хуудас" className={icon} data-reader-prev>
@@ -1386,21 +1435,6 @@ function TocList({items, current, onPick, depth = 0}: {items: TocItem[]; current
  * A selection's ends moved into its text (a whole paragraph picked by the element ends on the element itself, and its
  * place then names no words): the first and last letters of the text in it.
  */
-/** The sentence a passage stands in (at most 300 letters): an example for a word put into the English notes. */
-function sentenceOf(r: Range, text: string): string | undefined {
-  const start = r.startContainer;
-  const block = (start.nodeType === Node.ELEMENT_NODE ? (start as Element) : start.parentElement)?.closest('p, li, blockquote, dd, td, h1, h2, h3, h4, h5, h6, div');
-  const all = block?.textContent?.replace(/\s+/g, ' ').trim();
-  const t = text.replace(/\s+/g, ' ');
-  const at = all ? all.indexOf(t) : -1;
-  if (!all || at < 0) return undefined;
-  const from = Math.max(all.lastIndexOf('. ', at), all.lastIndexOf('! ', at), all.lastIndexOf('? ', at));
-  const end = /[.!?](\s|$)/.exec(all.slice(at + t.length));
-  const out = all.slice(from < 0 ? 0 : from + 2, end ? at + t.length + end.index + 1 : all.length).trim();
-  return out.length > t.length && out.length <= 300 ? out : undefined;
-}
-
-const FROM_BOOKS = 'Номоос';
 /**
  * A passage translated (lib/translate: Google, asked on the tap), English read aloud, and a word or short phrase from
  * an English book put into the student's own English note «Номоос», with the sentence it stood in, to learn there.
@@ -1409,8 +1443,8 @@ function TranslateSheet({sel, uid, canKeep, onClose}: {sel: Selected; uid: strin
   const en = latin(sel.text);
   const [t, setT] = useState<Translation | null | undefined>(undefined);
   const [pick, setPick] = useState('');
-  const [kept, setKept] = useState<'' | 'saving' | 'done' | 'failed'>('');
-  const sets = useMySets(canKeep ? uid : null);
+  const {ready, keep, how} = useKeepWord(uid, canKeep);
+  const kept = how(sel.text);
   useEffect(() => {
     let live = true;
     void translate(sel.text, en ? 'en' : 'mn').then((r) => {
@@ -1423,18 +1457,6 @@ function TranslateSheet({sel, uid, canKeep, onClose}: {sel: Selected; uid: strin
     };
   }, [sel.text, en]);
   const word = en && sel.text.split(/\s+/).length <= 4 && sel.text.length <= 60;
-  const keepWord = async () => {
-    if (!pick || !sets) return;
-    setKept('saving');
-    try {
-      const o = {mine: true as const, uid};
-      const sid = sets.find((x) => x.title === FROM_BOOKS && !x.archived)?.id ?? addSet(o, FROM_BOOKS).id;
-      await addWords(o, sid, [{en: sel.text, mn: pick, ...(sel.around ? {ex: sel.around} : {})}]);
-      setKept('done');
-    } catch {
-      setKept('failed');
-    }
-  };
   return (
     <Sheet title="Орчуулга" onClose={onClose}>
       <div className="space-y-3 pb-2" data-translate-sheet>
@@ -1480,8 +1502,8 @@ function TranslateSheet({sel, uid, canKeep, onClose}: {sel: Selected; uid: strin
           {word && canKeep && t && kept !== 'done' && (
             <button
               type="button"
-              onClick={() => void keepWord()}
-              disabled={kept === 'saving' || !sets}
+              onClick={() => void keep(sel.text, pick, sel.around)}
+              disabled={kept === 'saving' || !ready}
               className="btn btn-main press"
               data-translate-keep
             >
@@ -1541,6 +1563,8 @@ function FoliatePages({
   onWhere,
   onToc,
   onSelect,
+  onWord,
+  onEnglish,
   onShowNote,
   pages,
 }: {
@@ -1552,6 +1576,9 @@ function FoliatePages({
   onWhere: (w: Where) => void;
   onToc: (t: TocItem[]) => void;
   onSelect: (s: Selected | null) => void;
+  onWord: (w: TappedWord | null) => void;
+  /** A page in English is shown. */
+  onEnglish: () => void;
   onShowNote: (loc: string) => void;
   pages: React.MutableRefObject<Pages | null>;
 }) {
@@ -1560,6 +1587,8 @@ function FoliatePages({
   const [failed, setFailed] = useState(false);
   const where = useLatest(onWhere);
   const select = useLatest(onSelect);
+  const word = useLatest(onWord);
+  const english = useLatest(onEnglish);
   const show = useLatest(onShowNote);
   const marks = useLatest(notes);
   const style = (v: FoliateView, l: ReadLook, d: boolean) => {
@@ -1574,6 +1603,21 @@ function FoliatePages({
     let v: FoliateView | null = null;
     // The passage selected now, on the page where it is.
     let sel: {index: number; range: Range; doc: Document} | null = null;
+    // The English word tapped last, coloured on its page (by a key of the found words' kind: a tap on it opens no note).
+    const TAPPED = 'foliate-search:tapped';
+    let tapped: {range: Range; over?: Overlayer} | null = null;
+    const drop = () => {
+      tapped?.over?.remove(TAPPED);
+      tapped = null;
+    };
+    /** Where a word is on the screen: from the top of the pages, and whether it can be seen. */
+    const placeOf = (r: Range) => {
+      const box = host.current!.getBoundingClientRect();
+      const frame = r.startContainer.ownerDocument?.defaultView?.frameElement?.getBoundingClientRect();
+      const b = r.getBoundingClientRect();
+      const [x, y] = [(frame?.left ?? 0) + b.left - box.left, (frame?.top ?? 0) + b.bottom - box.top];
+      return {low: y > box.height * 0.55, seen: !!b.width && x + b.width > 0 && x < box.width && y > 0 && y - b.height < box.height};
+    };
     (async () => {
       await import('../vendor/foliate-js/view.js');
       const {Overlayer} = await import('../vendor/foliate-js/overlayer.js');
@@ -1606,20 +1650,44 @@ function FoliatePages({
           sel = null;
           select.current(null);
         }
+        if (tapped && !placeOf(tapped.range).seen) {
+          drop();
+          word.current(null);
+        }
       });
-      // A page loaded: arrows turn pages from inside it too, and a selection in it can be marked.
+      // A page loaded: arrows turn pages from inside it too, a selection in it can be marked, a tapped English word told.
       it.addEventListener('load', (e) => {
         const {doc, index} = (e as CustomEvent<{doc: Document; index: number}>).detail;
         doc.addEventListener('keydown', (k) => {
           if (k.key === 'ArrowRight') void it.goRight();
           if (k.key === 'ArrowLeft') void it.goLeft();
+          if (k.key === 'Escape') {
+            drop();
+            word.current(null);
+          }
+        });
+        if (latin(doc.body?.textContent?.slice(0, 3000) ?? '')) english.current();
+        doc.addEventListener('click', (c) => {
+          const over = it.renderer.getContents?.().find((x) => x.doc === doc)?.overlayer;
+          const [mark] = over?.hitTest({x: c.clientX, y: c.clientY}) ?? [];
+          // (A link and a marked passage do their own; the end of a selection is no tap.)
+          if ((mark && !mark.startsWith('foliate-search:')) || (c.target as Element | null)?.closest?.('a[href]') || doc.getSelection()?.isCollapsed === false) return;
+          drop();
+          const range = wordAt(doc, c.clientX, c.clientY);
+          if (range) {
+            over?.add(TAPPED, range, Overlayer.highlight, {color: '#3b82f6'});
+            tapped = {range, over};
+          }
+          word.current(range && tappedOf(range, placeOf(range).low));
         });
         doc.addEventListener('selectionchange', () => {
           const s = doc.getSelection();
           const text = s && !s.isCollapsed ? s.toString().trim() : '';
           if (text && s) {
+            drop();
+            word.current(null);
             sel = {index, range: toText(s.getRangeAt(0).cloneRange(), doc), doc};
-            select.current({text, around: sentenceOf(sel.range, text)});
+            select.current({text, around: sentenceOf(sel.range)});
           } else if (sel?.doc === doc) {
             sel = null;
             select.current(null);
@@ -1661,6 +1729,7 @@ function FoliatePages({
           }
         },
         clearSearch: () => it.clearSearch(),
+        dropWord: drop,
       };
       await it.init({lastLocation: start ?? null, showTextStart: !start});
     })().catch(() => live && setFailed(true));
@@ -1682,7 +1751,8 @@ function FoliatePages({
     if (view.current) style(view.current, look, dark);
   }, [look, dark]);
   if (failed) return <p className="p-6 text-center text-sm text-neutral-400">Энэ номыг нээж чадсангүй.</p>;
-  return <div ref={host} className="absolute inset-0" data-reader-pages />;
+  // (A tap beside the page's own text closes what a word told, too.)
+  return <div ref={host} onClick={() => word.current(null)} className="absolute inset-0" data-reader-pages />;
 }
 
 /** The pages of a PDF joined one under another with no gaps, drawn only near where you are (a long book stays light), fit to the width. */

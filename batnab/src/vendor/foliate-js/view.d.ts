@@ -1,4 +1,6 @@
 // Types for the parts of foliate-js (view.js) the «Ном» reader uses.
+import type {Overlayer} from './overlayer';
+
 export interface TocItem {
   label: string;
   href: string;
@@ -30,7 +32,7 @@ export interface SearchHit {
 export type SearchResult = {progress: number} | {label: string; subitems: SearchHit[]} | 'done';
 export interface FoliateView extends HTMLElement {
   book: FoliateBook;
-  renderer: HTMLElement & {setStyles?: (css: string) => void; next: () => Promise<void>; prev: () => Promise<void>; getContents?: () => {doc: Document; index: number}[]; scrolled?: boolean; start?: number; end?: number; viewSize?: number};
+  renderer: HTMLElement & {setStyles?: (css: string) => void; next: () => Promise<void>; prev: () => Promise<void>; getContents?: () => {doc: Document; index: number; overlayer?: Overlayer}[]; scrolled?: boolean; start?: number; end?: number; viewSize?: number};
   open(file: File | Blob | string): Promise<void>;
   init(o: {lastLocation?: string | null; showTextStart?: boolean}): Promise<void>;
   goTo(target: string | number): Promise<unknown>;
