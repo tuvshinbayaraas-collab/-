@@ -39,6 +39,8 @@ export interface BookEntry {
   cover?: Blob;
   /** How far read, 0–1. */
   pct: number;
+  /** When it was read to its end: it stays finished, wherever in it one looks again. */
+  done?: number;
   /** Where reading stopped: an EPUB CFI, or a PDF's page number. */
   loc?: string;
   /** The chapter there. */
@@ -132,9 +134,12 @@ export async function listBooks(uid: string): Promise<BookEntry[]> {
 }
 export const getBook = (id: string) => run<BookEntry | undefined>(['books'], 'readonly', (t) => t.objectStore('books').get(id));
 export const getFile = (id: string) => run<Blob | undefined>(['files'], 'readonly', (t) => t.objectStore('files').get(id));
+/** From here on a book counts as read to its end. */
+export const DONE = 0.99;
+export const isFinished = (b: Pick<BookEntry, 'pct' | 'done'>) => !!b.done || b.pct >= DONE;
 /** How far read, kept as reading goes. */
 export const saveProgress = (id: string, p: {pct: number; loc?: string; chapter?: string; left?: number}) =>
-  change(id, (b) => ({...b, ...p, pct: Math.min(1, Math.max(0, p.pct)), opened: Date.now()}));
+  change(id, (b) => ({...b, ...p, pct: Math.min(1, Math.max(0, p.pct)), opened: Date.now(), ...(!b.done && (isFinished(b) || p.pct >= DONE) ? {done: Date.now()} : {})}));
 export const markOpened = (id: string) => change(id, (b) => ({...b, opened: Date.now()}));
 export const deleteBook = (id: string) =>
   run(['books', 'files'], 'readwrite', (t) => {
@@ -299,6 +304,22 @@ export const plainName = (t: string) =>
 export function findBooks<T extends {title: string; author: string}>(list: T[], q: string): T[] {
   const words = plainName(q).split(' ').filter(Boolean);
   return words.length ? list.filter((b) => words.every((w) => plainName(`${b.title} ${b.author}`).includes(w))) : list;
+}
+
+/**
+ * What to read after `b`: the next volume of its series, then those not opened yet (`opened`: the ones that were) in its
+ * language, of its kind first.
+ */
+export function nextBooks(list: SharedBook[], b: SharedBook, opened: Set<string>, n = 3): SharedBook[] {
+  const v = volume(b.title);
+  const rank = (x: SharedBook) => {
+    const w = volume(x.title);
+    return v.n > 0 && w.series === v.series && w.n === v.n + 1 ? 0 : genreOf(x) === genreOf(b) ? 1 : 2;
+  };
+  return list
+    .filter((x) => x.id !== b.id && x.id !== otherTongue(b.id) && !opened.has(x.id) && tongueOf(x) === tongueOf(b))
+    .sort((x, y) => rank(x) - rank(y))
+    .slice(0, n);
 }
 
 /** How far each student has read each book: {uid: {bid: {p, at}}} (the teacher reads it all, a student their own). */
@@ -476,6 +497,23 @@ export function cleanMarkup(str: string, type: string): string {
     head.prepend(meta);
   }
   return type === 'text/html' ? `<!DOCTYPE html>\n${doc.documentElement.outerHTML}` : new XMLSerializer().serializeToString(doc);
+}
+
+/** What stands after a book's story: notes on the text, lists of pictures, who made the file and its licence… */
+const BACK = /(^|\/)(endnotes|loi|colophon|uncopyright|copyright|imprint)[^/]*$/i;
+/** …and in the books made for the site (scripts/books.mjs) a last chapter on where the words are from. */
+const ABOUT = /^(Орчуулгын тухай|About this book)$/;
+/** How a book is shared out: how much of the whole each of its parts is (0–1), and how far into it the story ends. */
+export function shareOut(book: {sections?: ({id?: unknown; size?: number; linear?: string} | null)[]; toc?: {label?: string; href?: string}[] | null}) {
+  const all = book.sections ?? [];
+  const sizes = all.map((s) => (s && s.linear !== 'no' && s.size ? s.size : 0));
+  const sum = (xs: number[]) => xs.reduce((n, x) => n + x, 0);
+  const total = sum(sizes) || 1;
+  const about = new Set((book.toc ?? []).flatMap((t) => (ABOUT.test(t.label?.trim() ?? '') ? [t.href?.split('#')[0]] : [])));
+  const after = (id: string) => BACK.test(id) || about.has(id);
+  let n = all.length;
+  while (n > 0 && (!sizes[n - 1] || after(String(all[n - 1]?.id)))) n--;
+  return {parts: sizes.map((x) => x / total), end: n > 0 ? sum(sizes.slice(0, n)) / total : 1};
 }
 
 /** How a reader shows books: letter size, line spacing, pages or scrolling (kept on the device). */

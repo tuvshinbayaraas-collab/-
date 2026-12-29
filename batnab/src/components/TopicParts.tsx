@@ -7,6 +7,7 @@ import {useDbConnected} from '../lib/connection';
 import {auth} from '../lib/firebase';
 import {answer, answerRound, LETTER_LABELS, lettersOf, normalize, readKey, sendWork, useTopicImage, useWork, verdict, type Letter, type Mark, type Problem} from '../lib/topics';
 import VideoEmbed from './VideoEmbed';
+import {WhyWrong} from './WhyAsk';
 import MathText from './MathText';
 import HelpLadder, {HintBefore, type EarlyHint} from './HelpLadder';
 import ZoomView from './ZoomView';
@@ -559,6 +560,8 @@ export function ProblemView(props: {
               {solution}
             </details>
           )}
+          {/* (Not a later time at the topic: only the first time's go in the notebook.) */}
+          {justDone && recV === false && !again2 && <WhyWrong tid={tid} pid={p.id} />}
           {((outcome.key !== null && !review) || (justDone && onNext)) && (
             <div className="flex flex-wrap gap-2.5">
               {justDone && onNext && (

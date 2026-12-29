@@ -16,6 +16,7 @@ import {SKILLS, skillOf} from '../tests/skills';
 import type {Test} from '../tests/types';
 import AskButton from './Ask';
 import ReportButton from './ReportMistake';
+import {takeAsk, WhyAsk} from './WhyAsk';
 
 // The problem's body (math typesetting) loads after the notebook's list has painted.
 const HelpLadder = lazy(() => import('./HelpLadder'));
@@ -125,16 +126,6 @@ type Counted = {it: {s: 'p' | 't'; t: string; q: string; twin: boolean}; last: b
 const countedNow = new Map<string, Counted>();
 // Those whose hint was opened before the answer that counts: right, they don't move up a step.
 const hintedNow = new Set<string>();
-// Those «Яагаад алдсан бэ?» was put to in this sitting (by student and mistake id): three problems at most, so it
-// doesn't tire. The same one shown again takes no new place.
-const askedNow = new Set<string>();
-const ASKS = 3;
-function takeAsk(uid: string | undefined, id: string) {
-  const key = `${uid}/${id}`;
-  if (!askedNow.has(key) && [...askedNow].filter((k) => k.startsWith(`${uid}/`)).length >= ASKS) return false;
-  askedNow.add(key);
-  return true;
-}
 
 /**
  * One notebook problem solved again. Wrong, it says so, then helps on request: a hint, the steps (a test question's
@@ -488,25 +479,10 @@ function NotebookTools({m, asked}: {m: Mistake; asked: boolean}) {
       (e) => setError((e as Error).message),
     );
   const why = WHYS.find((w) => w[0] === m.why);
-  const choices = (onPick: (id: Why) => void) =>
-    WHYS.map(([id, name]) => (
-      <button key={id} type="button" aria-pressed={m.why === id} onClick={() => onPick(id)} className="chip">
-        {name}
-      </button>
-    ));
   const give = (id: Why) => void setWhy(m, id).catch((e) => setError((e as Error).message));
   return (
     <>
-      {asked && !shut && (
-        <div className="basis-full space-y-2 px-2" role="group" aria-label="Яагаад алдсан бэ?">
-          <p className="text-sm font-medium text-neutral-200">Яагаад алдсан бэ?</p>
-          {/* (The chosen one again keeps it: `setWhy` with the same reason would take it off.) */}
-          <div className="flex flex-wrap gap-2">{choices((id) => id !== m.why && give(id))}</div>
-          <p role="status" className="text-sm text-neutral-300">
-            {why?.[2]}
-          </p>
-        </div>
-      )}
+      {asked && !shut && <WhyAsk why={m.why} onPick={give} className="basis-full px-2" />}
       {(!asked || why) && (
         <button type="button" onClick={() => (asked ? setShut(!shut) : setPicking(!picking))} aria-expanded={asked ? !shut : picking} title={why ? 'Шалтгаанаа өөрчлөх' : undefined} className={`help-btn hit ${why ? 'text-neutral-100' : ''}`}>
           {why ? `Шалтгаан: ${why[1]}` : 'Яагаад алдсан бэ?'}
@@ -521,10 +497,20 @@ function NotebookTools({m, asked}: {m: Mistake; asked: boolean}) {
         <div className="order-last basis-full space-y-4 px-2">
           {picking && !asked && (
             <div className="flex flex-wrap gap-2" role="group" aria-label="Яагаад алдсан бэ?">
-              {choices((id) => {
-                setPicking(false);
-                give(id);
-              })}
+              {WHYS.map(([id, name]) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={m.why === id}
+                  onClick={() => {
+                    setPicking(false);
+                    give(id);
+                  }}
+                  className="chip"
+                >
+                  {name}
+                </button>
+              ))}
             </div>
           )}
           {editing ? (
