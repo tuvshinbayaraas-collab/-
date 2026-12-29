@@ -548,6 +548,8 @@ export function bookCss(l: ReadLook, dark: boolean) {
     p, li, blockquote, dd, div { line-height: ${l.spacing}; }
     pre { white-space: pre-wrap !important; }
     img, svg, video { max-width: 100%; height: auto; }
+    /* (A word can be tapped: an iPhone tells of a tap only on what looks pressable.) */
+    @media (hover: none) { body > * { cursor: pointer; -webkit-tap-highlight-color: transparent; } }
     ${
       dark
         ? `html, body { background: #171717 !important; color: #e5e5e5 !important; }
