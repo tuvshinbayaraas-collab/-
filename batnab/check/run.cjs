@@ -820,6 +820,28 @@ async function commonWhyFlow(b, o) {
     await p.getByRole('button', {name: /Өнөөдөр давтах/}).click();
     await sleep(800);
     check('flow: common reason: a tile leaves the review', (await back.count()) === 0 && (await again.count()) === 1);
+    // All of them answered: what was done, then what is still due today; that done too: what to do next.
+    // (Other topics' mistakes the page has put in by itself: learned, so that only 5 is left.)
+    for (const [id, m] of Object.entries(await read())) if (m.t !== 'CHKW') await owner('PATCH', `mistakes/${A}/${id}`, {done: Date.now()});
+    const end = p.locator('[data-mistakes-end]');
+    const ended = () => textOf(end);
+    await again.click({timeout: 5000}).catch(() => {});
+    const tip = await p.getByText('Алхам бүрээ бичээд эцэст нь шалгаарай.', {exact: true}).count();
+    await p.getByRole('button', {name: /^Дараагийн 1 бодлого/}).click({timeout: 5000}).catch(() => {});
+    const early = await end.count();
+    for (const i of [1, 2, 3, 4]) await solve(i);
+    const said4 = await ended();
+    await end.getByRole('button').click({timeout: 5000}).catch(() => {});
+    await card(5).waitFor({timeout: 8000}).catch(() => {});
+    const toDue = [await p.getByRole('button', {name: /Өнөөдөр давтах/}).getAttribute('aria-pressed'), await end.count(), String(await shown())];
+    await solve(5);
+    const saidDue = await ended();
+    const nextUp = await p.locator('[data-mistakes-end] [data-next-up]').count();
+    check(
+      'flow: common reason: with its advice; at the end how many were done and what is still due; that done too, what to do next',
+      tip === 1 && early === 0 && /^4 бодлого давтлаа, бүгд зөв\. Өнөөдөр давтах 1 бодлого$/.test(said4) && toDue[0] === 'true' && toDue[1] === 0 && toDue[2] === '5' && /^Өнөөдрийн давталт дууслаа\. Дараагийнх нь /.test(saidDue) && nextUp === 1,
+      JSON.stringify({tip, early, said4, toDue, saidDue, nextUp}),
+    );
     await again.click({timeout: 5000}).catch(() => {});
     const wide = {};
     for (const w of [320, 390]) {
@@ -2073,6 +2095,16 @@ async function testFlow(b, o) {
     const notebook = await until(() => owner('GET', `mistakes/${A}`), (v) => Object.values(v ?? {}).filter((m) => m?.t === '1A').length === wrongTapped, 8000);
     const listed = Object.values(notebook ?? {}).filter((m) => m?.t === '1A').length;
     check('flow: test: once handed in the student reads the key, and the questions answered wrong go into the notebook', readKey === 200 && wrongTapped > 0 && listed === wrongTapped, JSON.stringify({readKey, wrongTapped, listed}));
+    // One of them learned since, the finished page opened again: it stays learned.
+    const lid = Object.keys(notebook ?? {}).find((x) => notebook[x]?.t === '1A');
+    if (lid) {
+      await owner('PATCH', `mistakes/${A}/${lid}`, {box: 3, done: Date.now() + 1000});
+      await p.reload();
+      const back = await until(() => mainText(p), (v) => /Дахин өгөх|Зөв/.test(v), 10000);
+      await sleep(2500);
+      const kept = await owner('GET', `mistakes/${A}/${lid}`);
+      check('flow: test: its finished page opened again leaves a question learned since learned', !!kept?.done && kept.box === 3 && back.length > 100, JSON.stringify(kept));
+    }
     // The teacher's preview: says so, writes no result and no live entry, shows the right answers at the end.
     t = await login(b, 'chkt', {viewport: {width: 1280, height: 900}}, 'light');
     await open(t);

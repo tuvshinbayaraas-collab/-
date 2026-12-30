@@ -1,11 +1,11 @@
 import {CheckCircle2, ChevronDown, NotebookPen, RotateCcw, Sparkles} from 'lucide-react';
 import {useEffect, useRef, useState} from 'react';
 import {InactiveNote, LockedNote} from '../components/Notices';
+import NextUp from '../components/NextUp';
 import {MistakeItem, mistakeExists, mistakeLabel, mistakeTopic, useLastSeen} from '../components/Practice';
 import {choiceAt, useKeys} from '../lib/keys';
 import {addMistakes, isDue, LAST_BOX, reopen, STEPS, useMistakes, whenNext, WHYS, type Mistake, type Why} from '../lib/mistakes';
 import {useMyResults} from '../lib/results';
-import {Link} from '../lib/router';
 import {isStudent, useSession} from '../lib/session';
 import {useStats} from '../lib/stats';
 import {dayLabel, serverNow} from '../lib/time';
@@ -49,6 +49,8 @@ export default function Mistakes() {
   const [common, setCommon] = useState<Why | null>();
   // Those problems being reviewed (null: not), each with whether it was due when «Давтах» was pressed.
   const [review, setReview] = useState<{id: string; due: boolean}[] | null>(null);
+  // How each of them was answered first in that review.
+  const [answers, setAnswers] = useState<Record<string, boolean>>({});
   const [more, setMore] = useState(PAGE);
   useBackfill(uid, mistakes);
   const testIds = [...new Set((mistakes ?? []).filter((m) => m.s === 't').map((m) => m.t))];
@@ -95,11 +97,12 @@ export default function Mistakes() {
     setCommon(most.n >= 3 ? most.id : null);
   }
   const same = waiting.filter((m) => m.why === common);
-  const commonName = WHYS.find((w) => w[0] === common)?.[1];
+  const [, commonName, commonTip] = WHYS.find((w) => w[0] === common) ?? [];
   const toggleReview = () => {
     if (review) return setReview(null);
     setTopic(null);
     setMore(PAGE);
+    setAnswers({});
     // Due ones first, then the rest; the oldest mistake first in each.
     setReview(same.map((m) => ({id: m.id, due: isDue(m, now), at: m.at})).sort((a, b) => Number(b.due) - Number(a.due) || a.at - b.at || a.id.localeCompare(b.id)));
   };
@@ -107,6 +110,9 @@ export default function Mistakes() {
     const m = find(id);
     return m && mistakeExists(m, ts) ? [{m, due}] : [];
   });
+  const right = reviewing.filter(({m}) => answers[m.id]).length;
+  // Due today in all topics.
+  const dueAll = waiting.filter((m) => isDue(m, now)).length;
   const pickTopic = (key: string | null) => {
     setTopic(key);
     setReview(null);
@@ -156,13 +162,16 @@ export default function Mistakes() {
       </div>
 
       {ready && common && (same.length > 0 || !!review) && (
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-2xl bg-neutral-900 py-2 pl-4 pr-2">
-          <p className="min-w-0 text-sm [overflow-wrap:anywhere]">
-            {commonName}: <b className="tabular-nums">{same.length}</b> алдаа
-          </p>
-          <button type="button" onClick={toggleReview} aria-label={review ? 'Буцах' : `Давтах: ${commonName}`} className="btn btn-quiet press">
-            {review ? 'Буцах' : 'Давтах'}
-          </button>
+        <div className="mt-3 rounded-2xl bg-neutral-900 py-2 pl-4 pr-2">
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+            <p className="min-w-0 text-sm [overflow-wrap:anywhere]">
+              {commonName}: <b className="tabular-nums">{review ? reviewing.length : same.length}</b> алдаа
+            </p>
+            <button type="button" onClick={toggleReview} aria-label={review ? 'Буцах' : `Давтах: ${commonName}`} className="btn btn-quiet press">
+              {review ? 'Буцах' : 'Давтах'}
+            </button>
+          </div>
+          {review && <p className="py-1 pr-2 text-sm text-neutral-300">{commonTip}</p>}
         </div>
       )}
 
@@ -220,27 +229,60 @@ export default function Mistakes() {
         <div className="mt-5 space-y-6">
           {reviewing.slice(0, more).map(({m, due}) => (
             // One not due when pressed is practice: nothing counted.
-            <MistakeItem key={m.id} m={m} topics={ts} testKey={m.s === 't' ? keys[m.t] : undefined} stats={stats} practice={due ? undefined : true} />
+            <MistakeItem
+              key={m.id}
+              m={m}
+              topics={ts}
+              testKey={m.s === 't' ? keys[m.t] : undefined}
+              stats={stats}
+              practice={due ? undefined : true}
+              onDone={(ok) => setAnswers((a) => (m.id in a ? a : {...a, [m.id]: ok}))}
+            />
           ))}
           {reviewing.length > more && (
             <button onClick={() => setMore((n) => n + PAGE)} className="btn btn-quiet press w-full">
               Дараагийн {Math.min(PAGE, reviewing.length - more)} бодлого ({reviewing.length - more} үлдсэн)
             </button>
           )}
+          {reviewing.length > 0 && reviewing.every(({m}) => m.id in answers) && (
+            <div className="space-y-3" data-mistakes-end>
+              <p className="rounded-2xl bg-neutral-900 px-4 py-3 font-semibold" role="status">
+                {reviewing.length} бодлого давтлаа{right ? `, ${right === reviewing.length ? 'бүгд' : `${right} нь`} зөв` : ''}.
+              </p>
+              {dueAll ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    // Only those left: the ones just answered would come first.
+                    setKept(waiting.filter((m) => isDue(m, now)).map((m) => m.id));
+                    setShown(PAGE);
+                    setTab('due');
+                    setReview(null);
+                    scrollTo({top: 0});
+                  }}
+                  className="btn btn-main press w-full"
+                >
+                  Өнөөдөр давтах {dueAll} бодлого
+                </button>
+              ) : (
+                <NextUp uid={uid} not="/mistakes" />
+              )}
+            </div>
+          )}
         </div>
       )}
 
       {ready && !review && tab === 'due' &&
         (!due.length ? (
-          <div className="mt-6 rounded-2xl bg-neutral-900 p-8 text-center">
-            <Sparkles size={28} className="mx-auto text-amber-300" />
-            <p className="mt-3 font-semibold">{list.length ? 'Өнөөдөр давтах бодлого алга' : 'Дэвтэр хоосон байна'}</p>
-            <p className="mt-1 text-sm text-neutral-400">
-              {list.length ? 'Дараагийн давталт ' + when(list[0].next, now) + '.' : 'Алдсан бодлого энд нэмэгдэнэ.'}{' '}
-              <Link href="/daily" className="hit text-blue-400 hover:underline">
-                Өдрийн дасгал
-              </Link>
-            </p>
+          <div className="mt-6 space-y-3">
+            <div className="rounded-2xl bg-neutral-900 p-8 text-center">
+              <Sparkles size={28} className="mx-auto text-amber-300" />
+              <p className="mt-3 font-semibold">{list.length ? 'Өнөөдөр давтах бодлого алга' : 'Дэвтэр хоосон байна'}</p>
+              <p className="mt-1 text-sm text-neutral-400">
+                {list.length ? 'Дараагийн давталт ' + when(list[0].next, now) + '.' : 'Алдсан бодлого энд нэмэгдэнэ.'}
+              </p>
+            </div>
+            <NextUp uid={uid} not="/mistakes" />
           </div>
         ) : (
           <div className="mt-5 space-y-6">
@@ -251,6 +293,14 @@ export default function Mistakes() {
               <button onClick={() => setShown((n) => n + PAGE)} className="btn btn-quiet press w-full">
                 Дараагийн {Math.min(PAGE, due.length - shown)} бодлого ({due.length - shown} үлдсэн)
               </button>
+            )}
+            {due.length <= shown && !dueAll && (
+              <div className="space-y-3" data-mistakes-end>
+                <p className="rounded-2xl bg-neutral-900 px-4 py-3 font-semibold" role="status">
+                  Өнөөдрийн давталт дууслаа.{list.length > 0 && ` Дараагийнх нь ${when(list[0].next, now)}.`}
+                </p>
+                <NextUp uid={uid} not="/mistakes" />
+              </div>
             )}
           </div>
         ))}
