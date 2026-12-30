@@ -75,26 +75,26 @@ export function tappedOf(r: Range, low: boolean): TappedWord {
   return {text: plain ? word[0].toLowerCase() + word.slice(1) : word, sentence, around: sentence && sentence.length <= 300 ? sentence : undefined, low};
 }
 
-// The words put into the notes since the site was opened: not twice.
+// The words put into the notes since the site was opened, by reader: not twice.
 const here = new Set<string>();
 /** An English word from a book put into the reader's own note «Номоос» (`on`: a student, on the internet). */
 export function useKeepWord(uid: string, on: boolean) {
   const sets = useMySets(on ? uid : null);
   const [now, setNow] = useState<{en: string; how: 'saving' | 'failed'} | null>(null);
   const keep = async (en: string, mn: string, ex?: string) => {
-    if (!mn || !sets || here.has(en)) return;
+    if (!mn || !sets || here.has(`${uid} ${en}`)) return;
     setNow({en, how: 'saving'});
     try {
       const o = {mine: true as const, uid};
       const sid = sets.find((x) => x.title === FROM_BOOKS && !x.archived)?.id ?? addSet(o, FROM_BOOKS).id;
       await addWords(o, sid, [{en, mn, ...(ex ? {ex} : {})}]);
-      here.add(en);
+      here.add(`${uid} ${en}`);
       setNow(null);
     } catch {
       setNow({en, how: 'failed'});
     }
   };
-  return {ready: on && !!sets, keep, how: (en: string): '' | 'saving' | 'failed' | 'done' => (here.has(en) ? 'done' : now?.en === en ? now.how : '')};
+  return {ready: on && !!sets, keep, how: (en: string): '' | 'saving' | 'failed' | 'done' => (here.has(`${uid} ${en}`) ? 'done' : now?.en === en ? now.how : '')};
 }
 
 const TIP = 'batnab.books.wordTip';
