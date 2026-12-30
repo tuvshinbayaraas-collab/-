@@ -748,6 +748,117 @@ async function cardsFlow(b, o) {
   }
 }
 
+// The notebook's line for the commonest reason (3 or more mistakes still there): which and how many, and «Давтах» for
+// exactly those.
+async function commonWhyFlow(b, o) {
+  const A = o.A.localId;
+  const now = Date.now();
+  const paths = ['topics/CHKW', 'topicKeys/CHKW', `mistakes/${A}`, `topicProgress/${A}/CHKW`];
+  const was = {};
+  for (const x of paths) was[x] = await owner('GET', x);
+  const names = ['нэг', 'хоёр', 'гурав', 'дөрөв', 'тав', 'зургаа'];
+  const text = (i) => `Шалтгааны бодлого ${names[i - 1]}`;
+  // 1, 2 due and 3, 4 not, for the same reason; 5 due for another; 6 the same reason but learned.
+  const entry = (i, why, more = {}) => [mid('p', 'CHKW', `w${i}`), {s: 'p', t: 'CHKW', q: `w${i}`, box: 0, next: now + (i === 3 || i === 4 ? 3 * DAY : -1000), at: now - (20 - i) * DAY, why, ...more}];
+  const book = (list) => owner('PUT', `mistakes/${A}`, Object.fromEntries(list));
+  let p;
+  try {
+    await owner('PUT', 'topics/CHKW', {title: 'Шалтгааны сэдэв', published: true, order: now + 1, createdAt: now, problems: names.map((_, i) => ({id: `w${i + 1}`, kind: 'choice', k: true, text: text(i + 1), choices: {A: '1', B: '2'}}))});
+    await owner('PUT', 'topicKeys/CHKW', Object.fromEntries(names.map((_, i) => [`w${i + 1}`, 'A'])));
+    // (The learned one's too: opening the page must leave it learned.)
+    await owner('PUT', `topicProgress/${A}/CHKW`, Object.fromEntries(names.map((_, i) => [`w${i + 1}`, {a: 'B', at: now - 5 * DAY}])));
+    const others = [entry(5, 'read'), entry(6, 'calc', {box: 3, done: now - DAY})];
+    await book([entry(1, 'calc'), entry(2, 'calc'), ...others]);
+    p = await login(b, 'chk1', devices['Pixel 7'], 'dark');
+    const open = async () => {
+      await p.goto(`${B}/mistakes`);
+      await p.getByText(text(1)).first().waitFor({timeout: 15000});
+      await sleep(1500);
+    };
+    const line = p.getByText(/^Тооцоонд алдсан: \d+ алдаа$/);
+    const again = p.getByRole('button', {name: /^Давтах/});
+    const back = p.getByRole('button', {name: 'Буцах', exact: true});
+    await open();
+    const learned = await owner('GET', `mistakes/${A}/${mid('p', 'CHKW', 'w6')}`);
+    check('flow: mistakes: opening the page leaves a learned one (wrong first answer in its topic) learned', !!learned?.done && learned.box === 3, JSON.stringify(learned));
+    check('flow: common reason: with 2 the same (a learned one not counted): no line', (await line.count()) === 0 && (await again.count()) === 0);
+    await book([entry(1, 'calc'), entry(2, 'calc'), entry(3, 'calc'), entry(4, 'calc'), ...others]);
+    await open();
+    const said = await line.innerText({timeout: 5000}).catch(() => '');
+    check('flow: common reason: 3 or more the same: one line, which and how many', said === 'Тооцоонд алдсан: 4 алдаа', said);
+    const read = () => owner('GET', `mistakes/${A}`);
+    const before = JSON.stringify(await read());
+    const shown = async () => (await p.locator('main ol > li').allInnerTexts()).map((t) => names.findIndex((_, i) => t.includes(text(i + 1))) + 1);
+    const pressed = () => p.locator('main button[aria-pressed="true"]', {hasText: /Өнөөдөр давтах|Дэвтэрт|Сурсан/}).count();
+    await p.getByRole('button', {name: /Дэвтэрт/}).click();
+    await again.click({timeout: 5000}).catch(() => {});
+    await sleep(1000);
+    const first = await shown();
+    const inView = await pressed();
+    await p.getByRole('button', {name: /^Дараагийн 1 бодлого/}).click({timeout: 5000}).catch(() => {});
+    await sleep(1000);
+    const all = await shown();
+    check('flow: common reason: «Давтах»: those problems only, due first, three at a time, no tile pressed', String(first) === '1,2,3' && String(all) === '1,2,3,4' && inView === 0, JSON.stringify({first, all, inView}));
+    await back.click({timeout: 5000}).catch(() => {});
+    await sleep(800);
+    const tab = await p.getByRole('button', {name: /Дэвтэрт/}).getAttribute('aria-pressed');
+    check('flow: common reason: «Буцах»: the tab that was open', tab === 'true' && (await again.count()) === 1 && (await p.locator('main ol > li').count()) === 0, tab);
+    check('flow: common reason: opening and closing writes nothing to the notebook', JSON.stringify(await read()) === before);
+    await again.click({timeout: 5000}).catch(() => {});
+    const card = (i) => p.locator('main ol > li', {hasText: text(i)});
+    const solve = async (i) => {
+      await card(i).locator('button[aria-pressed]').first().click({timeout: 5000}).catch(() => {});
+      await card(i).getByRole('button', {name: 'Шалгах', exact: true}).click({timeout: 5000}).catch(() => {});
+      await card(i).getByText(/^Зөв!/).waitFor({timeout: 8000}).catch(() => {});
+    };
+    await solve(3);
+    await sleep(1500);
+    check('flow: common reason: one not due solved there is practice: nothing written', (await card(3).getByText(/^Зөв!/).count()) === 1 && JSON.stringify(await read()) === before);
+    await solve(1);
+    const up = await until(() => owner('GET', `mistakes/${A}/${mid('p', 'CHKW', 'w1')}`), (m) => m?.box === 1);
+    check('flow: common reason: a due one solved there counts, and stays with its outcome', up?.box === 1 && (await p.locator('main [role=group]', {hasText: text(1)}).getByText(/^Шат 1\/4\./).count()) === 1, JSON.stringify(up));
+    await p.getByRole('button', {name: /Өнөөдөр давтах/}).click();
+    await sleep(800);
+    check('flow: common reason: a tile leaves the review', (await back.count()) === 0 && (await again.count()) === 1);
+    // All of them answered: what was done, then what is still due today; that done too: what to do next.
+    // (Other topics' mistakes the page has put in by itself: learned, so that only 5 is left.)
+    for (const [id, m] of Object.entries(await read())) if (m.t !== 'CHKW') await owner('PATCH', `mistakes/${A}/${id}`, {done: Date.now()});
+    const end = p.locator('[data-mistakes-end]');
+    const ended = () => textOf(end);
+    await again.click({timeout: 5000}).catch(() => {});
+    const tip = await p.getByText('Алхам бүрээ бичээд эцэст нь шалгаарай.', {exact: true}).count();
+    await p.getByRole('button', {name: /^Дараагийн 1 бодлого/}).click({timeout: 5000}).catch(() => {});
+    const early = await end.count();
+    for (const i of [1, 2, 3, 4]) await solve(i);
+    const said4 = await ended();
+    await end.getByRole('button').click({timeout: 5000}).catch(() => {});
+    await card(5).waitFor({timeout: 8000}).catch(() => {});
+    const toDue = [await p.getByRole('button', {name: /Өнөөдөр давтах/}).getAttribute('aria-pressed'), await end.count(), String(await shown())];
+    await solve(5);
+    const saidDue = await ended();
+    const nextUp = await p.locator('[data-mistakes-end] [data-next-up]').count();
+    check(
+      'flow: common reason: with its advice; at the end how many were done and what is still due; that done too, what to do next',
+      tip === 1 && early === 0 && /^4 бодлого давтлаа, бүгд зөв\. Өнөөдөр давтах 1 бодлого$/.test(said4) && toDue[0] === 'true' && toDue[1] === 0 && toDue[2] === '5' && /^Өнөөдрийн давталт дууслаа\. Дараагийнх нь /.test(saidDue) && nextUp === 1,
+      JSON.stringify({tip, early, said4, toDue, saidDue, nextUp}),
+    );
+    await again.click({timeout: 5000}).catch(() => {});
+    const wide = {};
+    for (const w of [320, 390]) {
+      await p.setViewportSize({width: w, height: 700});
+      await p.evaluate(() => (document.documentElement.style.fontSize = '200%'));
+      await sleep(700);
+      wide[w] = await p.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+      await p.evaluate(() => (document.documentElement.style.fontSize = ''));
+    }
+    check('flow: common reason: 320px and 390px with 200% text: no sideways scroll', Object.values(wide).every((w) => w <= 1) && (await line.count()) === 1, JSON.stringify(wide));
+    check('flow: common reason: no page errors', !p.errs.length, p.errs.join(' | '));
+  } finally {
+    await p?.context().close();
+    for (const x of paths) await (was[x] === null ? owner('DELETE', x) : owner('PUT', x, was[x]));
+  }
+}
+
 async function flows(b, o) {
   const p = await login(b, 'chk1', devices['Pixel 7'], 'dark');
   // Answer a problem: saved, and right or wrong said.
@@ -1984,6 +2095,16 @@ async function testFlow(b, o) {
     const notebook = await until(() => owner('GET', `mistakes/${A}`), (v) => Object.values(v ?? {}).filter((m) => m?.t === '1A').length === wrongTapped, 8000);
     const listed = Object.values(notebook ?? {}).filter((m) => m?.t === '1A').length;
     check('flow: test: once handed in the student reads the key, and the questions answered wrong go into the notebook', readKey === 200 && wrongTapped > 0 && listed === wrongTapped, JSON.stringify({readKey, wrongTapped, listed}));
+    // One of them learned since, the finished page opened again: it stays learned.
+    const lid = Object.keys(notebook ?? {}).find((x) => notebook[x]?.t === '1A');
+    if (lid) {
+      await owner('PATCH', `mistakes/${A}/${lid}`, {box: 3, done: Date.now() + 1000});
+      await p.reload();
+      const back = await until(() => mainText(p), (v) => /Дахин өгөх|Зөв/.test(v), 10000);
+      await sleep(2500);
+      const kept = await owner('GET', `mistakes/${A}/${lid}`);
+      check('flow: test: its finished page opened again leaves a question learned since learned', !!kept?.done && kept.box === 3 && back.length > 100, JSON.stringify(kept));
+    }
     // The teacher's preview: says so, writes no result and no live entry, shows the right answers at the end.
     t = await login(b, 'chkt', {viewport: {width: 1280, height: 900}}, 'light');
     await open(t);
@@ -8200,6 +8321,7 @@ async function main() {
         [1, () => reminders()],
         [1, () => flows(b, o)],
         [1, () => cardsFlow(b, o)],
+        [1, () => commonWhyFlow(b, o)],
         [1, () => resultsFlow(b, o)],
         [1, () => gamesFlow(b, o)],
         [1, () => playFlow(b, o)],
@@ -8253,4 +8375,4 @@ if (require.main === module)
     process.exit(1);
   });
 // (For a closer look at one page: the servers, the made-up data and signing in.)
-module.exports = {flows, dailyFlow, leadFlow, smallTaps, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, playFlow, sledFlow, englishFlow, parentsFlow, teacherPhoneFlow, narrowFlow, profileFlow, profileEditFlow, profileMoreFlow, ownColorsFlow, accountFlow, passwordFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, ayanFlow, pushFlow, openingFlow, learnFlow, liveFlow, reminders, rules, keptFlow, studentsFlow, gameFlow, cardsFlow, STUDENT, TEACHER, sleep, B, DB, NS, up, mathFlow};
+module.exports = {flows, dailyFlow, leadFlow, smallTaps, serve, stop, seed, seedResults, clearResults, seedGames, clearGames, seedProfile, clearProfile, seedBank, clearBank, BANKS, holdBack, login, sweep, testFlow, resultsFlow, gamesFlow, playFlow, sledFlow, englishFlow, parentsFlow, teacherPhoneFlow, narrowFlow, profileFlow, profileEditFlow, profileMoreFlow, ownColorsFlow, accountFlow, passwordFlow, bankFlow, questionsFlow, promoFlow, secretFlow, shelfFlow, booksFlow, introFlow, tasksFlow, ayanFlow, pushFlow, openingFlow, learnFlow, liveFlow, reminders, rules, keptFlow, studentsFlow, gameFlow, cardsFlow, commonWhyFlow, STUDENT, TEACHER, sleep, B, DB, NS, up, mathFlow};
