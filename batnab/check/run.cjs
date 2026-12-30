@@ -765,9 +765,9 @@ async function commonWhyFlow(b, o) {
   try {
     await owner('PUT', 'topics/CHKW', {title: 'Шалтгааны сэдэв', published: true, order: now + 1, createdAt: now, problems: names.map((_, i) => ({id: `w${i + 1}`, kind: 'choice', k: true, text: text(i + 1), choices: {A: '1', B: '2'}}))});
     await owner('PUT', 'topicKeys/CHKW', Object.fromEntries(names.map((_, i) => [`w${i + 1}`, 'A'])));
-    // (Not the learned one's: a wrong answer this week would put it back in the notebook.)
-    await owner('PUT', `topicProgress/${A}/CHKW`, Object.fromEntries(names.slice(0, 5).map((_, i) => [`w${i + 1}`, {a: 'B', at: now - 5 * DAY}])));
-    const others = [entry(5, 'read'), entry(6, 'calc', {done: now - DAY})];
+    // (The learned one's too: opening the page must leave it learned.)
+    await owner('PUT', `topicProgress/${A}/CHKW`, Object.fromEntries(names.map((_, i) => [`w${i + 1}`, {a: 'B', at: now - 5 * DAY}])));
+    const others = [entry(5, 'read'), entry(6, 'calc', {box: 3, done: now - DAY})];
     await book([entry(1, 'calc'), entry(2, 'calc'), ...others]);
     p = await login(b, 'chk1', devices['Pixel 7'], 'dark');
     const open = async () => {
@@ -779,6 +779,8 @@ async function commonWhyFlow(b, o) {
     const again = p.getByRole('button', {name: /^Давтах/});
     const back = p.getByRole('button', {name: 'Буцах', exact: true});
     await open();
+    const learned = await owner('GET', `mistakes/${A}/${mid('p', 'CHKW', 'w6')}`);
+    check('flow: mistakes: opening the page leaves a learned one (wrong first answer in its topic) learned', !!learned?.done && learned.box === 3, JSON.stringify(learned));
     check('flow: common reason: with 2 the same (a learned one not counted): no line', (await line.count()) === 0 && (await again.count()) === 0);
     await book([entry(1, 'calc'), entry(2, 'calc'), entry(3, 'calc'), entry(4, 'calc'), ...others]);
     await open();

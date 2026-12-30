@@ -336,7 +336,7 @@ export default function Mistakes() {
 
 /**
  * Mistakes made before the notebook existed (or on another device): this week's wrong test answers and wrong first
- * answers in topics go in once per visit.
+ * answers in topics go in once per visit. Only the missing ones: a learned one stays learned.
  */
 function useBackfill(uid: string | undefined, mistakes: Mistake[] | null) {
   const results = useMyResults();
@@ -369,7 +369,7 @@ function useBackfill(uid: string | undefined, mistakes: Mistake[] | null) {
           if (verdict(mine.a, key, marks[t.id]?.[p.id]) === false) items.push({s: 'p', t: t.id, q: p.id});
         }
       }
-      await addMistakes(items, mistakes);
+      await addMistakes(items, mistakes, true);
     })().catch(() => {});
   }, [uid, mistakes, results, topics, progress, marks, keys, session.profile?.class]);
 }
