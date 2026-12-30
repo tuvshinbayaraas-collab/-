@@ -39,6 +39,8 @@ export interface BookEntry {
   cover?: Blob;
   /** How far read, 0–1. */
   pct: number;
+  /** When it was read to its end: it stays finished, wherever in it one looks again. */
+  done?: number;
   /** Where reading stopped: an EPUB CFI, or a PDF's page number. */
   loc?: string;
   /** The chapter there. */
@@ -132,9 +134,12 @@ export async function listBooks(uid: string): Promise<BookEntry[]> {
 }
 export const getBook = (id: string) => run<BookEntry | undefined>(['books'], 'readonly', (t) => t.objectStore('books').get(id));
 export const getFile = (id: string) => run<Blob | undefined>(['files'], 'readonly', (t) => t.objectStore('files').get(id));
+/** From here on a book counts as read to its end. */
+export const DONE = 0.99;
+export const isFinished = (b: Pick<BookEntry, 'pct' | 'done'>) => !!b.done || b.pct >= DONE;
 /** How far read, kept as reading goes. */
 export const saveProgress = (id: string, p: {pct: number; loc?: string; chapter?: string; left?: number}) =>
-  change(id, (b) => ({...b, ...p, pct: Math.min(1, Math.max(0, p.pct)), opened: Date.now()}));
+  change(id, (b) => ({...b, ...p, pct: Math.min(1, Math.max(0, p.pct)), opened: Date.now(), ...(!b.done && (isFinished(b) || p.pct >= DONE) ? {done: Date.now()} : {})}));
 export const markOpened = (id: string) => change(id, (b) => ({...b, opened: Date.now()}));
 export const deleteBook = (id: string) =>
   run(['books', 'files'], 'readwrite', (t) => {
@@ -215,7 +220,7 @@ export interface SharedBook {
   genre?: Genre;
 }
 /** The kinds of book the list can be narrowed to. */
-export const GENRES = {lit: 'Уран зохиол', tale: 'Үлгэр', math: 'Математик', sci: 'Шинжлэх ухаан', hist: 'Түүх', eng: 'Англи хэл', other: 'Бусад'} as const;
+export const GENRES = {lit: 'Уран зохиол', tale: 'Үлгэр', horror: 'Аймшгийн', math: 'Математик', sci: 'Шинжлэх ухаан', hist: 'Түүх', eng: 'Англи ном', other: 'Бусад'} as const;
 export type Genre = keyof typeof GENRES;
 const isGenre = (g: unknown): g is Genre => typeof g === 'string' && (Object.keys(GENRES) as string[]).includes(g);
 /** A book's kind from its name and author: what a new book gets, and what one without a kind shows. */
@@ -223,17 +228,23 @@ export function guessGenre(title: string, author = ''): Genre {
   const t = `${title} ${author}`.toLowerCase();
   if (/математик|алгебр|геометр|тригонометр|бодлогын|\bmath|algebra|geometry|calculus/.test(t)) return 'math';
   if (/физик|хими|биологи|газарзүй|шинжлэх ухаан|physics|chemistry|biology|science/.test(t)) return 'sci';
+  if (/аймшг|horror|ghost stor/.test(t)) return 'horror';
   if (/түүх|history/.test(t)) return 'hist';
   if (/үлгэр|fairy ?tale/.test(t)) return 'tale';
   if (/[a-z]/.test(title.toLowerCase()) && !/[а-яөү]/.test(title.toLowerCase())) return 'eng';
   return 'lit';
 }
 export const genreOf = (b: {title: string; author?: string; genre?: Genre}): Genre => b.genre ?? guessGenre(b.title, b.author);
-/** The languages a tale can be read in; its own is seen from its name. */
+/** The languages a tale or a horror story can be read in. */
 export const TONGUES = {mn: 'Монголоор', en: 'Англиар'} as const;
 export type Tongue = keyof typeof TONGUES;
-export const tongueOf = (b: {title: string}): Tongue => (/[а-яөүё]/i.test(b.title) ? 'mn' : 'en');
-/** The id of the same tale in the other language (books/list.json: «red-cap» in English, «mn-red-cap» in Mongolian). */
+/** The kinds with books in both. */
+export const TWO_TONGUES: readonly Genre[] = ['tale', 'horror'];
+/** A book's language: by its id for the ones books/list.json adds («mn-…» in Mongolian; «dracula» is «Дракула» only by name), by its name for the teacher's own. */
+export const tongueOf = (b: {id: string; title: string}): Tongue => (/^[a-z]/.test(b.id) ? (b.id.startsWith('mn-') ? 'mn' : 'en') : /[а-яөүё]/i.test(b.title) ? 'mn' : 'en');
+/** A book's word without the language it begins with («Монголоор. …»), where the card says the language itself. */
+export const aboutOf = (about: string) => about.replace(/^(Монголоор|Англиар)\. /, '');
+/** The id of the same story in the other language (books/list.json: «red-cap» in English, «mn-red-cap» in Mongolian). */
 export const otherTongue = (bid: string) => (bid.startsWith('mn-') ? bid.slice(3) : `mn-${bid}`);
 /** The biggest file a book can be (the database holds them, and every reader downloads it once). */
 export const MAX_BOOK = 20 * 1024 * 1024;
@@ -257,15 +268,19 @@ export function parseShared(v: unknown): SharedBook[] {
     if (!x || typeof x.title !== 'string' || !FORMATS.includes(x.format as BookFormat) || typeof x.parts !== 'number') continue;
     out.push({id, title: x.title, author: x.author ?? '', format: x.format as BookFormat, size: x.size ?? 0, parts: x.parts, at: x.at ?? 0, cover: x.cover, ...(x.cover || x.pic === true ? {pic: true} : {}), about: x.about, ...(isGenre(x.genre) ? {genre: x.genre} : {})});
   }
-  // Newest first; the volumes of a series together, in their order, where its newest volume would be.
+  // Newest first; the volumes of a series together, in their order, where its newest volume would be; a story in both
+  // languages likewise, the Mongolian first.
+  const ids = new Set(out.map((b) => b.id));
+  const placeOf = (b: SharedBook) => (ids.has(otherTongue(b.id)) ? {series: `= ${b.id.replace(/^mn-/, '')}`, n: b.id.startsWith('mn-') ? 0 : 1} : volume(b.title));
+  const place = new Map(out.map((b) => [b, placeOf(b)]));
   const newest = new Map<string, number>();
   for (const b of out) {
-    const s = volume(b.title).series;
+    const s = place.get(b)!.series;
     newest.set(s, Math.max(newest.get(s) ?? 0, b.at));
   }
   return out.sort((a, b) => {
-    const x = volume(a.title);
-    const y = volume(b.title);
+    const x = place.get(a)!;
+    const y = place.get(b)!;
     if (x.series !== y.series) return newest.get(y.series)! - newest.get(x.series)! || (x.series < y.series ? -1 : 1);
     return x.n - y.n || b.at - a.at;
   });
@@ -289,6 +304,22 @@ export const plainName = (t: string) =>
 export function findBooks<T extends {title: string; author: string}>(list: T[], q: string): T[] {
   const words = plainName(q).split(' ').filter(Boolean);
   return words.length ? list.filter((b) => words.every((w) => plainName(`${b.title} ${b.author}`).includes(w))) : list;
+}
+
+/**
+ * What to read after `b`: the next volume of its series, then those not opened yet (`opened`: the ones that were) in its
+ * language, of its kind first.
+ */
+export function nextBooks(list: SharedBook[], b: SharedBook, opened: Set<string>, n = 3): SharedBook[] {
+  const v = volume(b.title);
+  const rank = (x: SharedBook) => {
+    const w = volume(x.title);
+    return v.n > 0 && w.series === v.series && w.n === v.n + 1 ? 0 : genreOf(x) === genreOf(b) ? 1 : 2;
+  };
+  return list
+    .filter((x) => x.id !== b.id && x.id !== otherTongue(b.id) && !opened.has(x.id) && tongueOf(x) === tongueOf(b))
+    .sort((x, y) => rank(x) - rank(y))
+    .slice(0, n);
 }
 
 /** How far each student has read each book: {uid: {bid: {p, at}}} (the teacher reads it all, a student their own). */
@@ -468,6 +499,23 @@ export function cleanMarkup(str: string, type: string): string {
   return type === 'text/html' ? `<!DOCTYPE html>\n${doc.documentElement.outerHTML}` : new XMLSerializer().serializeToString(doc);
 }
 
+/** What stands after a book's story: notes on the text, lists of pictures, who made the file and its licence… */
+const BACK = /(^|\/)(endnotes|loi|colophon|uncopyright|copyright|imprint)[^/]*$/i;
+/** …and in the books made for the site (scripts/books.mjs) a last chapter on where the words are from. */
+const ABOUT = /^(Орчуулгын тухай|About this book)$/;
+/** How a book is shared out: how much of the whole each of its parts is (0–1), and how far into it the story ends. */
+export function shareOut(book: {sections?: ({id?: unknown; size?: number; linear?: string} | null)[]; toc?: {label?: string; href?: string}[] | null}) {
+  const all = book.sections ?? [];
+  const sizes = all.map((s) => (s && s.linear !== 'no' && s.size ? s.size : 0));
+  const sum = (xs: number[]) => xs.reduce((n, x) => n + x, 0);
+  const total = sum(sizes) || 1;
+  const about = new Set((book.toc ?? []).flatMap((t) => (ABOUT.test(t.label?.trim() ?? '') ? [t.href?.split('#')[0]] : [])));
+  const after = (id: string) => BACK.test(id) || about.has(id);
+  let n = all.length;
+  while (n > 0 && (!sizes[n - 1] || after(String(all[n - 1]?.id)))) n--;
+  return {parts: sizes.map((x) => x / total), end: n > 0 ? sum(sizes.slice(0, n)) / total : 1};
+}
+
 /** How a reader shows books: letter size, line spacing, pages or scrolling (kept on the device). */
 export interface ReadLook {
   size: number;
@@ -500,6 +548,8 @@ export function bookCss(l: ReadLook, dark: boolean) {
     p, li, blockquote, dd, div { line-height: ${l.spacing}; }
     pre { white-space: pre-wrap !important; }
     img, svg, video { max-width: 100%; height: auto; }
+    /* (A word can be tapped: an iPhone tells of a tap only on what looks pressable.) */
+    @media (hover: none) { body > * { cursor: pointer; -webkit-tap-highlight-color: transparent; } }
     ${
       dark
         ? `html, body { background: #171717 !important; color: #e5e5e5 !important; }

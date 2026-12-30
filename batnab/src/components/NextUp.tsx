@@ -1,6 +1,7 @@
 import {ChevronRight} from 'lucide-react';
 import type {ReactNode} from 'react';
 import {Link} from '../lib/router';
+import {dailyLeft} from '../lib/daily';
 import {useSession} from '../lib/session';
 import {doneToday, useStats} from '../lib/stats';
 import {dueLeft, nextTask, useTasks} from '../lib/tasks';
@@ -26,12 +27,14 @@ export default function NextUp({uid, not, className}: {uid: string; not: string;
         Дараагийн даалгавар: <span className={task.over ? 'text-red-400' : ''}>{dueLeft(task.due, now).toLowerCase()}</span>
       </Row>
     );
-  if (not !== '/daily' && !doneToday(stats))
+  if (not !== '/daily' && !doneToday(stats)) {
+    const n = dailyLeft(uid);
     return (
-      <Row className={className} href="/daily" title="Өдрийн дасгал">
-        Өнөөдөр хийгээгүй
+      <Row className={className} href="/daily" title="Өдрийн дасгал" begun={n > 0}>
+        {n > 0 ? `${n} бодлого үлдсэн` : 'Өнөөдөр хийгээгүй'}
       </Row>
     );
+  }
   const left = (t: Topic) => t.problems.filter((p) => !progress[t.id]?.[p.id]).length;
   const open = topics.filter((t) => forClassOf(t, classId) && `/topics/${t.id}` !== not && left(t) > 0).reverse();
   const topic = open.find((t) => left(t) < t.problems.length) ?? open[0];

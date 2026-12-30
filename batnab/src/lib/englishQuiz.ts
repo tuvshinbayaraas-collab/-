@@ -263,8 +263,11 @@ const TRAIL = /[\s\-–—•·*+.,:;"'“”‘’«»`_]+$/;
 const plain = (s: string) => s.replace(INVISIBLE, '').replace(SPACES, ' ').replace(/\*\*|__|`/g, '').replace(/\s+/g, ' ');
 /** A word or meaning as it should be kept: «- apple.», «1. **apple**», « “apple”, » all become «apple». */
 export const tidy = (s: string) => plain(s).replace(LEAD, '').replace(TRAIL, '');
-/** An example sentence: its start cleaned the same way, its own full stop kept. */
-export const tidyEx = (s: string) => plain(s).replace(LEAD, '').trim();
+/** An example sentence: its start cleaned the same way, its own full stop kept, and so are the marks of what someone says in it. */
+export const tidyEx = (s: string) => {
+  const ex = plain(s).trim();
+  return /^[“"«][^“"«]*[”"»]/.test(ex) ? ex : ex.replace(LEAD, '').trim();
+};
 
 const CYR = /[Ѐ-ӿ]/;
 const LAT = /[A-Za-z]/;

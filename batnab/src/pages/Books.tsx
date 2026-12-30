@@ -1,10 +1,15 @@
-import {ArrowLeft, Bookmark, Check, ChevronLeft, ChevronRight, Download, Languages, List, Minus, PenLine, Plus, Search, Settings2, Star, Trash2, Type, Volume2} from 'lucide-react';
+import {ArrowLeft, BookCheck, Bookmark, Check, ChevronLeft, ChevronRight, Compass, Download, Languages, List, Minus, PenLine, Plus, Search, Settings2, Star, Trash2, Type, Volume2} from 'lucide-react';
 import {useEffect, useRef, useState, type FormEvent, type ReactNode} from 'react';
+import {get, ref} from 'firebase/database';
 import type {PDFDocumentProxy} from 'pdfjs-dist/legacy/build/pdf.mjs';
+import BookCover from '../components/BookCover';
 import Empty from '../components/Empty';
 import Loading from '../components/Loading';
+import MyReading from '../components/MyReading';
 import {CenterNote, InactiveNote, LockedNote} from '../components/Notices';
 import PageHeader from '../components/PageHeader';
+import PickBook from '../components/PickBook';
+import WordBar, {WordTip} from '../components/WordBar';
 import ReadyButton from '../components/ReadyButton';
 import Sheet from '../components/Sheet';
 import {
@@ -20,17 +25,22 @@ import {
   findBooks,
   GENRES,
   genreOf,
+  aboutOf,
   otherTongue,
   TONGUES,
   tongueOf,
+  TWO_TONGUES,
+  DONE,
   getBook,
   getFile,
+  isFinished,
   isMarkup,
   keptFiles,
   listBooks,
   markOpened,
   MARKS,
   MAX_BOOK,
+  nextBooks,
   readLook,
   saveBook,
   saveLook,
@@ -38,6 +48,7 @@ import {
   saveProgress,
   sendRead,
   sharedBook,
+  shareOut,
   SIZES,
   SPACINGS,
   starBook,
@@ -57,41 +68,52 @@ import {
   type Tongue,
 } from '../lib/books';
 import {keepCovers, useCover, whenNear} from '../lib/covers';
-import {addSet, addWords, useMySets} from '../lib/english';
+import {FROM_BOOKS, sentenceOf, tappedOf, useKeepWord, wordAt, wordTip, wordTold, type TappedWord} from '../lib/bookWords';
 import {useOffline} from '../lib/connection';
+import {db} from '../lib/firebase';
 import {useLive} from '../lib/live';
 import {canSpeak, speak} from '../lib/speech';
 import {translate, translateUrl, type Translation} from '../lib/translate';
 import {openPdf} from '../lib/pdf';
+import {spent, sumOf, tellDone, timeOf, useCatchUp, useReading, useReadingTime} from '../lib/reading';
 import {Link, navigate, useLocation} from '../lib/router';
 import {useSession} from '../lib/session';
 import {useTheme} from '../lib/theme';
+import {serverNow} from '../lib/time';
+import type {Overlayer} from '../vendor/foliate-js/overlayer';
 import type {FoliateView, RelocateDetail, SearchHit, TocItem} from '../vendor/foliate-js/view';
 import {useAllUsers} from '../lib/students';
 
 /**
  * /books «Ном»: the teacher's books for the class (lib/books). The teacher adds them and sees who has read how far;
- * everyone reads them here (?read=id), each book downloaded once to the device. The reader opens where reading
- * stopped, with marked passages and notes, bookmarks and a search (as Readest and Foliate do), a passage translated or
- * read aloud, and a word from an English book put into one's English notes to learn.
+ * everyone reads them here (?read=id), each book downloaded once to the device. The reader opens where reading stopped, with
+ * marked passages and notes, bookmarks and a search (as Readest and Foliate do), a passage translated or read aloud; a tap on
+ * an English word tells what it means (components/WordBar), and it can go into one's English notes to learn. At its end it
+ * says so and offers what to read next. What one has read, and for how long, is on a page of one's own (?tab=mine,
+ * components/MyReading); a book is chosen by what it is about and its first lines at ?tab=pick (components/PickBook).
  */
 export default function Books() {
   const session = useSession();
   const q = useLocation().query;
   const offline = useOffline();
   const id = q.get('read');
+  const tab = q.get('tab');
   if (!session.ready) {
     // Without the internet the account's details never come: the books downloaded here open all the same.
     // (Who it is isn't known then: how far they read goes to the teacher next time, from the internet.)
-    if (session.user && offline) return id ? <Reader key={id} uid={session.user.uid} id={id} admin={false} tell={false} /> : <Library uid={session.user.uid} admin={false} offline />;
+    if (session.user && offline) return id ? <Reader key={id} uid={session.user.uid} id={id} admin={false} tell={false} /> : tab === 'mine' ? <MyReading uid={session.user.uid} offline /> : tab === 'pick' ? <PickBook uid={session.user.uid} topic={null} offline /> : <Library uid={session.user.uid} admin={false} offline />;
     return <Loading />;
   }
   if (!session.user) return <LockedNote />;
   if (!session.admin && (!session.profile || session.profile.disabled)) return <InactiveNote blocked={!!session.profile?.disabled} />;
-  return id ? <Reader key={id} uid={session.user.uid} id={id} admin={session.admin} /> : <Library uid={session.user.uid} admin={session.admin} offline={offline} />;
+  // (Opened from «Ном сонгох»: back to the topic it was chosen in.)
+  const topic = q.get('topic');
+  if (id) return <Reader key={id} uid={session.user.uid} id={id} admin={session.admin} back={topic ? `/books?tab=pick&topic=${encodeURIComponent(topic)}` : undefined} />;
+  if (tab === 'mine') return <MyReading uid={session.user.uid} admin={session.admin} offline={offline} />;
+  if (tab === 'pick') return <PickBook uid={session.user.uid} topic={topic} offline={offline} />;
+  return <Library uid={session.user.uid} admin={session.admin} offline={offline} />;
 }
 
-const DONE = 0.99;
 /** Cards drawn at once; from how many books there is a search. */
 const PAGE = 24;
 const FINDABLE = 8;
@@ -127,6 +149,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
   const shared = useSharedBooks();
   const reads = useReads(admin ? 'bookReads' : null);
   const stars = useStars(!offline);
+  const {all: read, sure} = useReading(uid);
   // What this user has done in each book on this device, and which books are downloaded here.
   const [mine, setMine] = useState<BookEntry[] | null>(null);
   const [kept, setKept] = useState<Set<string>>(new Set());
@@ -137,9 +160,9 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
   const [getting, setGetting] = useState<Record<string, number>>({});
   // «Татсан ном»: only the downloaded books; on by itself when the internet goes.
   const [onlyKept, setOnlyKept] = useState(offline);
-  // The kind of book shown (null: all), and for tales the language (null: both).
+  // The kind of book shown (null: all), and for tales and horror the language.
   const [genre, setGenre] = useState<Genre | null>(null);
-  const [tongue, setTongue] = useState<Tongue | null>(null);
+  const [tongue, setTongue] = useState<Tongue>('mn');
   const [wasOffline, setWasOffline] = useState(offline);
   if (offline !== wasOffline) {
     setWasOffline(offline);
@@ -180,6 +203,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
     fresh.current = true;
     void freshen(shared).catch(() => {});
   }, [shared, offline]);
+  useCatchUp(uid, offline ? null : shared, mine, sure ? read : null);
   const add = async (files: FileList | null) => {
     if (!files?.length) return;
     setError('');
@@ -224,8 +248,9 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
   const kinds = all ? (Object.keys(GENRES) as Genre[]).map((g) => [g, all.filter((b) => genreOf(b) === g).length] as const).filter(([, n]) => n) : [];
   const kind = kinds.some(([g]) => g === genre) ? genre : null;
   const ofKind = all && (kind ? all.filter((b) => genreOf(b) === kind) : all);
-  const tongues = kind === 'tale' && ofKind ? (Object.keys(TONGUES) as Tongue[]).map((t) => [t, ofKind.filter((b) => tongueOf(b) === t).length] as const).filter(([, n]) => n) : [];
-  const spoken = tongues.length > 1 ? tongue : null;
+  const tongues = kind && TWO_TONGUES.includes(kind) && ofKind ? (Object.keys(TONGUES) as Tongue[]).map((t) => [t, ofKind.filter((b) => tongueOf(b) === t).length] as const).filter(([, n]) => n) : [];
+  // (A search looks through both languages.)
+  const spoken = tongues.length > 1 && !find.trim() ? tongue : null;
   const list = ofKind && findBooks(spoken ? ofKind.filter((b) => tongueOf(b) === spoken) : ofKind, find);
   const total = list?.length ?? 0;
   const more = mine !== null && total > most;
@@ -235,7 +260,10 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
   // (Without the internet, only a downloaded one opens.)
   const live = new Set((offline || !shared ? keptBooks : shared).map((b) => b.id));
   // The book being read: the last opened, not finished.
-  const going = mine?.find((e) => e.opened && e.pct < DONE && (!e.bid || live.has(e.bid)));
+  const going = mine?.find((e) => e.opened && !isFinished(e) && (!e.bid || (live.has(e.bid) && (read?.[e.bid]?.done ?? 0) < e.opened)));
+  // Finished, and how long they have read: the way to the page of it.
+  const sum = read && sumOf(read);
+  const sums = sum ? [sum.books > 0 && `${sum.books} ном`, spent(sum.time)].filter(Boolean).join(' · ') : '';
   const students = admin ? Object.keys(reads ?? {}).length : 0;
   const managed = shared?.find((b) => b.id === manage);
   return (
@@ -284,7 +312,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
       )}
       {going && (
         <Link href={hrefOf(going)} className="flex items-center gap-3 rounded-2xl bg-amber-500/10 p-3 hover:bg-amber-500/15" data-book-going={going.bid ?? going.id}>
-          <Cover title={going.title} format={going.format} blob={going.cover} url={going.coverUrl} className="h-16 w-12 shrink-0 rounded-lg" />
+          <BookCover title={going.title} format={going.format} blob={going.cover} url={going.coverUrl} className="h-16 w-12 shrink-0 rounded-lg" />
           <span className="min-w-0 flex-1">
             <span className="block text-xs font-semibold text-amber-300">Үргэлжлүүлэх</span>
             <span className="block font-semibold leading-snug [overflow-wrap:anywhere]">{going.title}</span>
@@ -295,6 +323,26 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
           </span>
           <ChevronRight size={18} className="shrink-0 text-neutral-400" />
         </Link>
+      )}
+      {(sums || (!offline && !!shared?.length)) && (
+        <div className="divide-y divide-neutral-800 overflow-hidden rounded-2xl bg-neutral-900">
+          {[
+            !offline && !!shared?.length && {to: 'pick', icon: Compass, name: 'Ном сонгох', sub: 'Сэдэв, эхний мөрөөр нь'},
+            !!sums && {to: 'mine', icon: BookCheck, name: 'Миний уншсан', sub: sums},
+          ].map(
+            (x) =>
+              x && (
+                <Link key={x.to} href={`/books?tab=${x.to}`} className="flex min-h-12 items-center gap-3 px-3 py-2.5 hover:bg-neutral-800" {...{[`data-books-${x.to}`]: true}}>
+                  <x.icon size={20} className="shrink-0 text-neutral-300" aria-hidden />
+                  <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
+                    <span className="font-semibold">{x.name}</span>
+                    <span className="type-sub tabular-nums">{x.sub}</span>
+                  </span>
+                  <ChevronRight size={18} className="shrink-0 text-neutral-400" />
+                </Link>
+              ),
+          )}
+        </div>
       )}
       {offline && (
         <p className="rounded-xl bg-neutral-800/70 px-3 py-2 text-sm text-neutral-300" role="status" data-books-offline>
@@ -366,14 +414,14 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
           ))}
         </div>
       )}
-      {mine !== null && tongues.length > 1 && (
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Үлгэрийн хэл" data-books-tongues>
+      {mine !== null && spoken && (
+        <div className="flex flex-wrap gap-2" role="group" aria-label="Номын хэл" data-books-tongues>
           {tongues.map(([t, n]) => (
             <button
               key={t}
               type="button"
               onClick={() => {
-                setTongue(spoken === t ? null : t);
+                setTongue(t);
                 setMost(PAGE);
               }}
               aria-pressed={spoken === t}
@@ -416,6 +464,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
               key={b.id}
               b={b}
               e={mine.find((e) => e.bid === b.id)}
+              over={!!read?.[b.id]?.done}
               kept={kept.has(b.id)}
               getting={getting[b.id]}
               offline={offline}
@@ -446,7 +495,7 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
             {own.map((b) => (
               <li key={b.id} className="relative min-w-0" data-book={b.id}>
                 <Link href={hrefOf(b)} className="block rounded-2xl bg-neutral-900 p-2 hover:bg-neutral-800">
-                  <Cover title={b.title} format={b.format} blob={b.cover} className="aspect-[3/4] rounded-xl" />
+                  <BookCover title={b.title} format={b.format} blob={b.cover} className="aspect-[3/4] rounded-xl" />
                   <span className="mt-2 line-clamp-2 block text-sm font-semibold leading-snug">{b.title}</span>
                   <Progress e={b} />
                 </Link>
@@ -465,33 +514,10 @@ function Library({uid, admin, offline = false}: {uid: string; admin: boolean; of
   );
 }
 
-/** A book's cover, or its name on grey. */
-function Cover({title, format, blob, url, className = ''}: {title: string; format: string; blob?: Blob; url?: string; className?: string}) {
-  const [src, setSrc] = useState<string | null>(null);
-  useEffect(() => {
-    if (!blob) return;
-    const u = URL.createObjectURL(blob);
-    setSrc(u);
-    return () => URL.revokeObjectURL(u);
-  }, [blob]);
-  const shown = url ?? src;
-  return (
-    <span className={`relative block overflow-hidden bg-neutral-800 ${className}`}>
-      {shown ? (
-        <img src={shown} alt="" className="h-full w-full object-cover" />
-      ) : (
-        <span className="flex h-full flex-col justify-between p-2">
-          <span className="line-clamp-5 text-xs font-semibold text-neutral-200">{title}</span>
-          <span className="text-[10px] uppercase text-neutral-500">{format}</span>
-        </span>
-      )}
-    </span>
-  );
-}
-
-/** How far a book is read: a bar and the per cent, «Дууссан» or «Шинэ»; its notes counted. */
-function Progress({e}: {e?: BookEntry}) {
-  const pct = Math.round((e?.pct ?? 0) * 100);
+/** How far a book is read: a bar and the per cent, «Дууссан» (`done`: finished on another device) or «Шинэ»; its notes counted. */
+function Progress({e, done}: {e?: BookEntry; done?: boolean}) {
+  const over = done || (!!e && isFinished(e));
+  const pct = over ? 100 : Math.round((e?.pct ?? 0) * 100);
   const marks = e?.notes?.length ?? 0;
   return (
     <>
@@ -499,7 +525,7 @@ function Progress({e}: {e?: BookEntry}) {
         <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-neutral-800">
           <span className="block h-full rounded-full bg-amber-400" style={{width: `${pct}%`}} />
         </span>
-        <span className="text-xs tabular-nums text-neutral-400">{e && e.pct >= DONE ? 'Дууссан' : e?.opened ? `${pct}%` : 'Шинэ'}</span>
+        <span className="text-xs tabular-nums text-neutral-400">{over ? 'Дууссан' : e?.opened ? `${pct}%` : 'Шинэ'}</span>
       </span>
       {marks > 0 && <span className="mt-1 block text-xs text-neutral-500">{marks} тэмдэглэл</span>}
     </>
@@ -509,6 +535,7 @@ function Progress({e}: {e?: BookEntry}) {
 function SharedCard({
   b,
   e,
+  over,
   kept,
   getting,
   offline,
@@ -521,12 +548,14 @@ function SharedCard({
 }: {
   b: SharedBook;
   e?: BookEntry;
+  /** Finished, on this device or another. */
+  over: boolean;
   kept: boolean;
   getting?: number;
   offline: boolean;
   readers: number | null;
   star?: {count: number; mine: boolean; onToggle: (on: boolean) => void};
-  /** The same tale in the other language. */
+  /** The same story in the other language. */
   other?: string;
   onManage?: () => void;
   onGet: () => void;
@@ -534,30 +563,34 @@ function SharedCard({
 }) {
   const card = useRef<HTMLLIElement>(null);
   const cover = useCover(b, card, e?.coverUrl);
+  // The language it is in, said where a kind has books in both.
+  const tongue = TWO_TONGUES.includes(genreOf(b)) ? tongueOf(b) : null;
+  const another = TONGUES[tongueOf(b) === 'mn' ? 'en' : 'mn'];
   return (
     <li ref={card} className="flex min-w-0 flex-col rounded-2xl bg-neutral-900" data-book={b.id}>
       <Link href={`/books?read=${encodeURIComponent(b.id)}`} className="flex flex-1 flex-wrap items-start gap-3 rounded-2xl p-3 hover:bg-neutral-800">
-        <Cover title={b.title} format={b.format} url={cover} className="aspect-[3/4] w-24 shrink-0 rounded-xl" />
+        <BookCover title={b.title} format={b.format} url={cover} className="aspect-[3/4] w-24 shrink-0 rounded-xl" />
         <span className="min-w-0 flex-[1_1_8rem]">
           <span className="block font-semibold leading-snug [overflow-wrap:anywhere]">{b.title}</span>
           {b.author && <span className="block text-sm text-neutral-400 [overflow-wrap:anywhere]">{b.author}</span>}
           <span className="block text-sm text-neutral-400" data-book-genre={genreOf(b)}>
             {GENRES[genreOf(b)]}
+            {tongue && <span className="font-semibold text-neutral-200"> · {TONGUES[tongue]}</span>}
           </span>
           {b.about && (
             <span className="mt-1.5 block text-sm leading-snug text-neutral-200 [overflow-wrap:anywhere]" data-book-about>
-              {b.about}
+              {tongue ? aboutOf(b.about) : b.about}
             </span>
           )}
-          {e?.opened ? <Progress e={e} /> : null}
+          {e?.opened || over ? <Progress e={e} done={over} /> : null}
           {readers ? <span className="mt-1 block text-sm text-neutral-400" data-book-readers>{readers} сурагч уншиж байна</span> : null}
         </span>
       </Link>
       <div className="flex flex-wrap items-center gap-1 px-2 pb-2">
         {star && <StarButton title={b.title} {...star} />}
         {other && (
-          <Link href={`/books?read=${encodeURIComponent(other)}`} aria-label={`«${b.title}»: ${TONGUES[tongueOf(b) === 'mn' ? 'en' : 'mn'].toLowerCase()} унших`} className={quiet} data-book-other={other}>
-            <Languages size={16} aria-hidden /> {TONGUES[tongueOf(b) === 'mn' ? 'en' : 'mn']}
+          <Link href={`/books?read=${encodeURIComponent(other)}`} aria-label={`«${b.title}»: ${another.toLowerCase()} унших`} className={quiet} data-book-other={other}>
+            <Languages size={16} aria-hidden /> {another} унших
           </Link>
         )}
         {kept ? (
@@ -589,7 +622,7 @@ function SharedCard({
   );
 }
 /** A card's own small buttons. */
-const quiet = 'btn btn-text press min-w-11';
+const quiet = 'btn btn-text press min-w-11 px-2.5';
 
 /**
  * The yellow star on a book: how many gave it one; a tap gives this user's (the star pops), again takes it back.
@@ -752,6 +785,8 @@ interface Pages {
   recolor?: (loc: string, color: MarkColor) => void;
   search?: (q: string, found: (label: string, hits: SearchHit[]) => void) => Promise<void>;
   clearSearch?: () => void;
+  /** The tapped word no longer coloured. */
+  dropWord?: () => void;
 }
 /** A passage selected in the book, with the sentence around it (for a word's example). */
 interface Selected {
@@ -759,7 +794,10 @@ interface Selected {
   around?: string;
 }
 interface Where {
+  /** How much of the book has been read (1: its story to the end). */
   pct: number;
+  /** The place as the reader counts it, which bookmarks and marks are kept by. */
+  at?: number;
   loc?: string;
   chapter?: string;
   /** Reading minutes left in the chapter. */
@@ -767,22 +805,31 @@ interface Where {
 }
 
 /** A book open: its pages, a bar above (back, bookmark, search, contents, look) and below (back, where, on). */
-function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: boolean; tell?: boolean}) {
+function Reader({uid, id, admin, tell = true, back = '/books'}: {uid: string; id: string; admin: boolean; tell?: boolean; back?: string}) {
   const [book, setBook] = useState<{entry: BookEntry; file: Blob} | null | {failed: string}>(null);
   const [got, setGot] = useState<{done: number; size: number} | null>(null);
   const [where, setWhere] = useState<Where>({pct: 0});
   const [toc, setToc] = useState<TocItem[]>([]);
   const [notes, setNotes] = useState<BookNote[]>([]);
-  const [open, setOpen] = useState<'toc' | 'look' | 'search' | null>(null);
+  const [open, setOpen] = useState<'toc' | 'look' | 'search' | 'end' | null>(null);
   const [editing, setEditing] = useState<BookNote | null>(null);
   const [selected, setSelected] = useState<Selected | null>(null);
   const [say, setSay] = useState<Selected | null>(null);
+  const [word, setWord] = useState<TappedWord | null>(null);
+  // That a word can be tapped is said in an English book, until the reader has gone some way on.
+  const [tip, setTip] = useState(false);
+  const tipped = useRef(false);
+  const moves = useRef(0);
   const [look, setLook] = useState<ReadLook>(readLook);
   const [zoom, setZoom] = useState(1);
   const pages = useRef<Pages | null>(null);
   // This user's record of the book on this device, and (for a teacher's book read by a student) how far they've told.
   const key = useRef('');
   const told = useRef<{bid: string; p: number} | null>(null);
+  const over = useRef(false);
+  // The time they read it, while its pages are in view.
+  const reading = book && !('failed' in book) ? book.entry.bid : undefined;
+  useReadingTime(uid, reading, tell, [where, open, selected, say, word]);
   const {light} = useTheme();
   useEffect(() => {
     let live = true;
@@ -809,7 +856,10 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
       // foliate-js reads a book's kind from its file's name as well.
       if (!(file instanceof File)) file = new File([file], `book.${entry.format}`, {type: file.type});
       key.current = entry.id;
+      over.current = isFinished(entry);
       if (entry.bid && !admin && tell) told.current = {bid: entry.bid, p: -1};
+      // (Finished on another device.)
+      if (entry.bid && tell) void get(ref(db, `reading/${uid}/${entry.bid}/done`)).then((x) => x.exists() && (over.current = true), () => {});
       setBook({entry, file});
       setNotes(entry.notes ?? []);
       setWhere({pct: entry.pct, loc: entry.loc, chapter: entry.chapter});
@@ -823,15 +873,21 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
   // teacher when it changes.
   const saved = useRef('');
   const latest = useRef<Where | null>(null);
-  const save = (w: Where) => {
+  const save = ({at: _, ...w}: Where) => {
     const k = JSON.stringify(w);
     if (k === saved.current || !key.current) return;
     saved.current = k;
     void saveProgress(key.current, w).catch(() => {});
+    // (Read to its end once: turning back in it doesn't take that away.)
+    if (!over.current && w.pct >= DONE) {
+      over.current = true;
+      if (reading && tell) void tellDone(uid, reading, serverNow()).catch(() => {});
+    }
+    const pct = over.current ? 1 : w.pct;
     const t = told.current;
-    if (t && Math.round(w.pct * 100) !== t.p) {
-      t.p = Math.round(w.pct * 100);
-      void sendRead(uid, t.bid, w.pct).catch(() => {});
+    if (t && Math.round(pct * 100) !== t.p) {
+      t.p = Math.round(pct * 100);
+      void sendRead(uid, t.bid, pct).catch(() => {});
     }
   };
   useEffect(() => {
@@ -850,10 +906,22 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
+  useEffect(() => {
+    if (tip && ++moves.current > 4) setTip(false);
+  }, [where, tip]);
+  const dropWord = () => {
+    pages.current?.dropWord?.();
+    setWord(null);
+  };
+  const endTip = () => {
+    setTip(false);
+    wordTold();
+  };
   // The arrow keys turn pages.
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (open || editing || say || (e.target as HTMLElement)?.closest?.('input, textarea')) return;
+      if (e.key === 'Escape') dropWord();
       if (e.key === 'ArrowRight' || e.key === 'PageDown') pages.current?.next();
       if (e.key === 'ArrowLeft' || e.key === 'PageUp') pages.current?.prev();
     };
@@ -885,6 +953,8 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
     );
   const {entry, file} = book;
   const pdf = entry.format === 'pdf';
+  // Read to its end: the next one is offered (a class book's, with the internet to bring it).
+  const ended = where.pct >= DONE && !!entry.bid && tell;
   const bar = 'flex items-center gap-0.5 border-neutral-800 bg-page px-1.5';
   const icon = 'rounded-full p-2 text-neutral-300 hover:bg-neutral-800 disabled:opacity-40';
   const changeLook = (l: ReadLook) => {
@@ -892,16 +962,16 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
     saveLook(l);
   };
   // A bookmark here: the same page of a PDF, or within a hair of this place in the same chapter.
-  const here = notes.find((n) => n.kind === 'bookmark' && (pdf ? n.loc === where.loc : n.chapter === where.chapter && Math.abs(n.pct - where.pct) < 0.004));
+  const here = notes.find((n) => n.kind === 'bookmark' && (pdf ? n.loc === where.loc : n.chapter === where.chapter && Math.abs(n.pct - (where.at ?? where.pct)) < 0.004));
   const toggleBookmark = () => {
     if (here) return keep(notes.filter((n) => n !== here));
     if (!where.loc) return;
-    keep([...notes, {id: crypto.randomUUID(), kind: 'bookmark', loc: where.loc, chapter: where.chapter, pct: where.pct, at: Date.now()}]);
+    keep([...notes, {id: crypto.randomUUID(), kind: 'bookmark', loc: where.loc, chapter: where.chapter, pct: where.at ?? where.pct, at: Date.now()}]);
   };
   const mark = (color: MarkColor, withNote = false) => {
     const m = pages.current?.mark?.(color);
     if (!m) return;
-    const n: BookNote = {id: crypto.randomUUID(), kind: 'mark', loc: m.loc, text: m.text, color, chapter: where.chapter, pct: where.pct, at: Date.now()};
+    const n: BookNote = {id: crypto.randomUUID(), kind: 'mark', loc: m.loc, text: m.text, color, chapter: where.chapter, pct: where.at ?? where.pct, at: Date.now()};
     keep([...notes, n]);
     setSelected(null);
     if (withNote) setEditing(n);
@@ -909,7 +979,7 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
   return (
     <div className="fixed inset-0 z-[45] flex flex-col bg-page" data-reader={entry.format}>
       <div className={`${bar} relative h-12 shrink-0 border-b pt-[env(safe-area-inset-top)]`}>
-        <button type="button" onClick={() => navigate('/books')} aria-label="Номын сан руу буцах" className={icon} data-reader-back>
+        <button type="button" onClick={() => navigate(back)} aria-label="Буцах" className={icon} data-reader-back>
           <ArrowLeft size={20} />
         </button>
         <p className="min-w-0 flex-1 truncate px-1 text-sm font-semibold">{entry.title}</p>
@@ -976,24 +1046,49 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
             onWhere={setWhere}
             onToc={setToc}
             onSelect={setSelected}
+            onWord={(w) => {
+              if (!w) return dropWord();
+              setWord(w);
+              endTip();
+            }}
+            onEnglish={() => {
+              if (tipped.current) return;
+              tipped.current = true;
+              setTip(wordTip());
+            }}
             onShowNote={(loc) => setEditing(notes.find((n) => n.loc === loc) ?? null)}
             pages={pages}
           />
         )}
+        {word ? <WordBar word={word} uid={uid} canKeep={!admin && tell} onClose={dropWord} /> : tip && <WordTip onClose={endTip} />}
       </div>
       <div className={`${bar} h-14 shrink-0 border-t pb-[env(safe-area-inset-bottom)]`}>
         <button type="button" onClick={() => pages.current?.prev()} aria-label="Өмнөх хуудас" className={icon} data-reader-prev>
           <ChevronLeft size={22} />
         </button>
-        <div className="min-w-0 flex-1 text-center">
-          <div className="mx-auto h-1 max-w-md overflow-hidden rounded-full bg-neutral-800">
-            <div className="h-full rounded-full bg-amber-400" style={{width: `${Math.round(where.pct * 100)}%`}} />
+        {ended ? (
+          <div className="@container min-w-0 flex-1">
+            <div className="flex items-center justify-center gap-x-3">
+              {/* (Letters made twice as big on a small phone: the button only.) */}
+              <span className="sr-only min-w-0 text-sm leading-tight text-neutral-300 @[13rem]:not-sr-only" role="status">
+                Уншиж дууслаа
+              </span>
+              <button type="button" onClick={() => setOpen('end')} className="btn btn-main press px-3 text-xs leading-tight @[13rem]:shrink-0 @[13rem]:whitespace-nowrap @[13rem]:px-4 @[13rem]:text-sm" data-reader-end>
+                Дараагийн ном
+              </button>
+            </div>
           </div>
-          <p className="mt-1 truncate text-xs text-neutral-400" data-reader-where>
-            {Math.round(where.pct * 100)}%{where.chapter ? ` · ${where.chapter}` : ''}
-            {where.left ? ` · ${where.left} мин` : ''}
-          </p>
-        </div>
+        ) : (
+          <div className="min-w-0 flex-1 text-center">
+            <div className="mx-auto h-1 max-w-md overflow-hidden rounded-full bg-neutral-800">
+              <div className="h-full rounded-full bg-amber-400" style={{width: `${Math.round(where.pct * 100)}%`}} />
+            </div>
+            <p className="mt-1 truncate text-xs text-neutral-400" data-reader-where>
+              {Math.round(where.pct * 100)}%{where.chapter ? ` · ${where.chapter}` : ''}
+              {where.left ? ` · ${where.left} мин` : ''}
+            </p>
+          </div>
+        )}
         <button type="button" onClick={() => pages.current?.next()} aria-label="Дараах хуудас" className={icon} data-reader-next>
           <ChevronRight size={22} />
         </button>
@@ -1015,6 +1110,7 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
         />
       )}
       {open === 'search' && <SearchSheet pages={pages} onClose={() => setOpen(null)} />}
+      {open === 'end' && <EndSheet uid={uid} bid={entry.bid!} title={entry.title} admin={admin} onClose={() => setOpen(null)} />}
       {open === 'look' && (
         <Sheet title="Үсэг, мөр" onClose={() => setOpen(null)}>
           <div className="space-y-4 pb-2" data-reader-looks>
@@ -1050,6 +1146,97 @@ function Reader({uid, id, admin, tell = true}: {uid: string; id: string; admin: 
         />
       )}
     </div>
+  );
+}
+
+/** A book finished: how long it took, a star for it, the same story in the other language, and three to read next (lib/books nextBooks). */
+function EndSheet({uid, bid, title, admin, onClose}: {uid: string; bid: string; title: string; admin: boolean; onClose: () => void}) {
+  const shared = useSharedBooks();
+  const stars = useStars();
+  const {all: read, sure} = useReading(uid);
+  const [mine, setMine] = useState<BookEntry[] | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    void listBooks(uid).then(setMine, () => setMine([]));
+  }, [uid]);
+  const b = shared?.find((x) => x.id === bid);
+  const other = b && shared?.find((x) => x.id === otherTongue(bid));
+  // (Taken off the shelf since: only the way to the others.)
+  const next = shared && mine && (b ? nextBooks(shared, b, new Set([...Object.keys(read ?? {}), ...mine.flatMap((e) => (e.opened && e.bid ? [e.bid] : []))])) : []);
+  const took = spent(timeOf(read?.[bid]));
+  // (This one may not be told yet.)
+  const count = new Set([bid, ...Object.keys(read ?? {}).filter((x) => read![x].done)]).size;
+  return (
+    <Sheet title="Уншиж дууслаа" sub={title} onClose={onClose}>
+      <div className="space-y-5 pb-2" data-reader-next-books>
+        {(took || sure) && (
+          <p className="text-sm text-neutral-200" data-reader-took>
+            {[took && `${took} уншсан.`, sure && (count > 1 ? `Нийт ${count} ном дуусгасан.` : `Дуусгасан анхны ном ${admin ? 'тань' : 'чинь'}.`)].filter(Boolean).join(' ')}
+          </p>
+        )}
+        {b && stars && (
+          <div className="flex flex-wrap items-center gap-x-2">
+            <span className="text-sm text-neutral-200">Таалагдсан бол од өгөөрэй</span>
+            <StarButton
+              title={title}
+              count={starsOf(stars, bid)}
+              mine={!!stars[uid]?.[bid]}
+              onToggle={(on) => void starBook(uid, bid, on).catch(() => setError('Од өгч чадсангүй. Интернэтээ шалгаад дахин дараарай.'))}
+            />
+          </div>
+        )}
+        {error && <p className="text-sm text-red-400">{error}</p>}
+        {!next ? (
+          <Loading small />
+        ) : (
+          <>
+            {other && (
+              <section className="space-y-2">
+                <h3 className="font-semibold">{TONGUES[tongueOf(other)]} унших</h3>
+                <ul>
+                  <NextBook b={other} wide />
+                </ul>
+              </section>
+            )}
+            {next.length > 0 && (
+              <section className="space-y-2">
+                <h3 className="font-semibold">Дараагийн ном</h3>
+                <ul className="grid grid-cols-[repeat(auto-fit,minmax(6rem,1fr))] gap-3">
+                  {next.map((x) => (
+                    <NextBook key={x.id} b={x} />
+                  ))}
+                </ul>
+              </section>
+            )}
+          </>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Link href="/books?tab=mine" className="btn btn-quiet press flex-1 whitespace-nowrap">
+            Миний уншсан
+          </Link>
+          <Link href="/books" className="btn btn-quiet press flex-1 whitespace-nowrap">
+            Бүх ном
+          </Link>
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+/** A book to read next: its cover and its name (`wide`: beside the cover). The whole of it opens the book. */
+function NextBook({b, wide}: {b: SharedBook; wide?: boolean}) {
+  const at = useRef<HTMLLIElement>(null);
+  const cover = useCover(b, at);
+  return (
+    <li ref={at} className="min-w-0">
+      <Link href={`/books?read=${encodeURIComponent(b.id)}`} className={`block rounded-xl hover:bg-neutral-800 ${wide ? 'flex items-center gap-3' : ''}`} data-next-book={b.id}>
+        <BookCover title={b.title} format={b.format} url={cover} className={`aspect-[3/4] rounded-lg ${wide ? 'w-16 shrink-0' : ''}`} />
+        <span className={`block min-w-0 leading-snug [overflow-wrap:anywhere] ${wide ? 'text-sm' : 'mt-1.5 text-xs'}`}>
+          <span className="font-medium">{b.title}</span>
+          {b.author && <span className="mt-0.5 block text-xs text-neutral-400">{b.author}</span>}
+        </span>
+      </Link>
+    </li>
   );
 }
 
@@ -1248,21 +1435,6 @@ function TocList({items, current, onPick, depth = 0}: {items: TocItem[]; current
  * A selection's ends moved into its text (a whole paragraph picked by the element ends on the element itself, and its
  * place then names no words): the first and last letters of the text in it.
  */
-/** The sentence a passage stands in (at most 300 letters): an example for a word put into the English notes. */
-function sentenceOf(r: Range, text: string): string | undefined {
-  const start = r.startContainer;
-  const block = (start.nodeType === Node.ELEMENT_NODE ? (start as Element) : start.parentElement)?.closest('p, li, blockquote, dd, td, h1, h2, h3, h4, h5, h6, div');
-  const all = block?.textContent?.replace(/\s+/g, ' ').trim();
-  const t = text.replace(/\s+/g, ' ');
-  const at = all ? all.indexOf(t) : -1;
-  if (!all || at < 0) return undefined;
-  const from = Math.max(all.lastIndexOf('. ', at), all.lastIndexOf('! ', at), all.lastIndexOf('? ', at));
-  const end = /[.!?](\s|$)/.exec(all.slice(at + t.length));
-  const out = all.slice(from < 0 ? 0 : from + 2, end ? at + t.length + end.index + 1 : all.length).trim();
-  return out.length > t.length && out.length <= 300 ? out : undefined;
-}
-
-const FROM_BOOKS = 'Номоос';
 /**
  * A passage translated (lib/translate: Google, asked on the tap), English read aloud, and a word or short phrase from
  * an English book put into the student's own English note «Номоос», with the sentence it stood in, to learn there.
@@ -1271,8 +1443,8 @@ function TranslateSheet({sel, uid, canKeep, onClose}: {sel: Selected; uid: strin
   const en = latin(sel.text);
   const [t, setT] = useState<Translation | null | undefined>(undefined);
   const [pick, setPick] = useState('');
-  const [kept, setKept] = useState<'' | 'saving' | 'done' | 'failed'>('');
-  const sets = useMySets(canKeep ? uid : null);
+  const {ready, keep, how} = useKeepWord(uid, canKeep);
+  const kept = how(sel.text);
   useEffect(() => {
     let live = true;
     void translate(sel.text, en ? 'en' : 'mn').then((r) => {
@@ -1285,18 +1457,6 @@ function TranslateSheet({sel, uid, canKeep, onClose}: {sel: Selected; uid: strin
     };
   }, [sel.text, en]);
   const word = en && sel.text.split(/\s+/).length <= 4 && sel.text.length <= 60;
-  const keepWord = async () => {
-    if (!pick || !sets) return;
-    setKept('saving');
-    try {
-      const o = {mine: true as const, uid};
-      const sid = sets.find((x) => x.title === FROM_BOOKS && !x.archived)?.id ?? addSet(o, FROM_BOOKS).id;
-      await addWords(o, sid, [{en: sel.text, mn: pick, ...(sel.around ? {ex: sel.around} : {})}]);
-      setKept('done');
-    } catch {
-      setKept('failed');
-    }
-  };
   return (
     <Sheet title="Орчуулга" onClose={onClose}>
       <div className="space-y-3 pb-2" data-translate-sheet>
@@ -1342,8 +1502,8 @@ function TranslateSheet({sel, uid, canKeep, onClose}: {sel: Selected; uid: strin
           {word && canKeep && t && kept !== 'done' && (
             <button
               type="button"
-              onClick={() => void keepWord()}
-              disabled={kept === 'saving' || !sets}
+              onClick={() => void keep(sel.text, pick, sel.around)}
+              disabled={kept === 'saving' || !ready}
               className="btn btn-main press"
               data-translate-keep
             >
@@ -1403,6 +1563,8 @@ function FoliatePages({
   onWhere,
   onToc,
   onSelect,
+  onWord,
+  onEnglish,
   onShowNote,
   pages,
 }: {
@@ -1414,6 +1576,9 @@ function FoliatePages({
   onWhere: (w: Where) => void;
   onToc: (t: TocItem[]) => void;
   onSelect: (s: Selected | null) => void;
+  onWord: (w: TappedWord | null) => void;
+  /** A page in English is shown. */
+  onEnglish: () => void;
   onShowNote: (loc: string) => void;
   pages: React.MutableRefObject<Pages | null>;
 }) {
@@ -1422,6 +1587,8 @@ function FoliatePages({
   const [failed, setFailed] = useState(false);
   const where = useLatest(onWhere);
   const select = useLatest(onSelect);
+  const word = useLatest(onWord);
+  const english = useLatest(onEnglish);
   const show = useLatest(onShowNote);
   const marks = useLatest(notes);
   const style = (v: FoliateView, l: ReadLook, d: boolean) => {
@@ -1436,6 +1603,21 @@ function FoliatePages({
     let v: FoliateView | null = null;
     // The passage selected now, on the page where it is.
     let sel: {index: number; range: Range; doc: Document} | null = null;
+    // The English word tapped last, coloured on its page (by a key of the found words' kind: a tap on it opens no note).
+    const TAPPED = 'foliate-search:tapped';
+    let tapped: {range: Range; over?: Overlayer} | null = null;
+    const drop = () => {
+      tapped?.over?.remove(TAPPED);
+      tapped = null;
+    };
+    /** Where a word is on the screen: from the top of the pages, and whether it can be seen. */
+    const placeOf = (r: Range) => {
+      const box = host.current!.getBoundingClientRect();
+      const frame = r.startContainer.ownerDocument?.defaultView?.frameElement?.getBoundingClientRect();
+      const b = r.getBoundingClientRect();
+      const [x, y] = [(frame?.left ?? 0) + b.left - box.left, (frame?.top ?? 0) + b.bottom - box.top];
+      return {low: y > box.height * 0.55, seen: !!b.width && x + b.width > 0 && x < box.width && y > 0 && y - b.height < box.height};
+    };
     (async () => {
       await import('../vendor/foliate-js/view.js');
       const {Overlayer} = await import('../vendor/foliate-js/overlayer.js');
@@ -1453,29 +1635,59 @@ function FoliatePages({
           .then((x) => (typeof x === 'string' && isMarkup(type) ? cleanMarkup(x, type) : x))
           .catch(() => '');
       });
+      const {parts, end} = shareOut(it.book);
       it.addEventListener('relocate', (e) => {
         const d = (e as CustomEvent<RelocateDetail>).detail;
         const left = d.time?.section;
-        where.current({pct: d.fraction ?? 0, loc: d.cfi, chapter: d.tocItem?.label?.trim() || undefined, ...(left && left >= 1 ? {left: Math.round(left)} : {})});
+        const at = d.fraction ?? 0;
+        // (`at` is the end of the page, but the top of the screen when scrolling: what is on the screen counts as well, and
+        // the last line's margin needn't be in sight.)
+        const r = it.renderer;
+        const seen = at + (r.scrolled && r.viewSize ? ((Math.min(r.viewSize, r.end! + 40) - r.start!) / r.viewSize) * (parts[d.section?.current ?? -1] ?? 0) : 0);
+        where.current({pct: seen >= end - 1e-6 ? 1 : seen, at, loc: d.cfi, chapter: d.tocItem?.label?.trim() || undefined, ...(left && left >= 1 ? {left: Math.round(left)} : {})});
         // Gone to another chapter: what was selected in the last is no longer there to mark.
         if (sel && !it.renderer.getContents?.().some((c) => c.doc === sel?.doc)) {
           sel = null;
           select.current(null);
         }
+        if (tapped && !placeOf(tapped.range).seen) {
+          drop();
+          word.current(null);
+        }
       });
-      // A page loaded: arrows turn pages from inside it too, and a selection in it can be marked.
+      // A page loaded: arrows turn pages from inside it too, a selection in it can be marked, a tapped English word told.
       it.addEventListener('load', (e) => {
         const {doc, index} = (e as CustomEvent<{doc: Document; index: number}>).detail;
         doc.addEventListener('keydown', (k) => {
           if (k.key === 'ArrowRight') void it.goRight();
           if (k.key === 'ArrowLeft') void it.goLeft();
+          if (k.key === 'Escape') {
+            drop();
+            word.current(null);
+          }
+        });
+        if (latin(doc.body?.textContent?.slice(0, 3000) ?? '')) english.current();
+        doc.addEventListener('click', (c) => {
+          const over = it.renderer.getContents?.().find((x) => x.doc === doc)?.overlayer;
+          const [mark] = over?.hitTest({x: c.clientX, y: c.clientY}) ?? [];
+          // (A link and a marked passage do their own; the end of a selection is no tap.)
+          if ((mark && !mark.startsWith('foliate-search:')) || (c.target as Element | null)?.closest?.('a[href]') || doc.getSelection()?.isCollapsed === false) return;
+          drop();
+          const range = wordAt(doc, c.clientX, c.clientY);
+          if (range) {
+            over?.add(TAPPED, range, Overlayer.highlight, {color: '#3b82f6'});
+            tapped = {range, over};
+          }
+          word.current(range && tappedOf(range, placeOf(range).low));
         });
         doc.addEventListener('selectionchange', () => {
           const s = doc.getSelection();
           const text = s && !s.isCollapsed ? s.toString().trim() : '';
           if (text && s) {
+            drop();
+            word.current(null);
             sel = {index, range: toText(s.getRangeAt(0).cloneRange(), doc), doc};
-            select.current({text, around: sentenceOf(sel.range, text)});
+            select.current({text, around: sentenceOf(sel.range)});
           } else if (sel?.doc === doc) {
             sel = null;
             select.current(null);
@@ -1517,6 +1729,7 @@ function FoliatePages({
           }
         },
         clearSearch: () => it.clearSearch(),
+        dropWord: drop,
       };
       await it.init({lastLocation: start ?? null, showTextStart: !start});
     })().catch(() => live && setFailed(true));
@@ -1538,7 +1751,8 @@ function FoliatePages({
     if (view.current) style(view.current, look, dark);
   }, [look, dark]);
   if (failed) return <p className="p-6 text-center text-sm text-neutral-400">Энэ номыг нээж чадсангүй.</p>;
-  return <div ref={host} className="absolute inset-0" data-reader-pages />;
+  // (A tap beside the page's own text closes what a word told, too.)
+  return <div ref={host} onClick={() => word.current(null)} className="absolute inset-0" data-reader-pages />;
 }
 
 /** The pages of a PDF joined one under another with no gaps, drawn only near where you are (a long book stays light), fit to the width. */

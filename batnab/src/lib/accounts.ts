@@ -100,6 +100,7 @@ export async function deleteStudent(uid: string) {
     [`learnDone/${uid}`]: null,
     [`bookReads/${uid}`]: null,
     [`bookStars/${uid}`]: null,
+    [`reading/${uid}`]: null,
     // Their poll answers, ideas and picks.
     ...pollPathsOf(uid, polls),
     // Their class polls (with those polls' votes) and their votes on classmates'.

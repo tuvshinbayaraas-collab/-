@@ -1,63 +1,32 @@
-import {ChevronDown, Flame} from 'lucide-react';
+import {Check, ChevronRight, Flame} from 'lucide-react';
 import {useEffect, useMemo, useRef, useState} from 'react';
+import {flushSync} from 'react-dom';
 import Empty from '../components/Empty';
 import {loadKatex} from '../components/katexLoad';
 import {AyanNote} from '../components/Ayan';
 import {ClassGoalNote} from '../components/ClassGoal';
 import NextUp from '../components/NextUp';
 import PageHeader from '../components/PageHeader';
-import Track from '../components/Track';
 import {InactiveNote, LockedNote} from '../components/Notices';
 import {celebrated, ResultCard} from '../components/Perfect';
 import {MistakeItem, mistakeExists, useLastSeen} from '../components/Practice';
 import {ProblemView} from '../components/TopicParts';
+import {loadDaily, pickDaily, saveDaily, type Daily as Today} from '../lib/daily';
 import {useKeys} from '../lib/keys';
 import {addMistakes, isDue, useMistakes} from '../lib/mistakes';
 import {wantPush} from '../lib/pushBar';
 import {isStudent, useSession} from '../lib/session';
 import {dayKey, doneToday, liveStreak, nextRest, practised, rested, useStats} from '../lib/stats';
-import {forClassOf, problemNo, useProgress, useTopics, verdict} from '../lib/topics';
+import {problemNo, useProgress, useTopics, verdict} from '../lib/topics';
 import Loading from '../components/Loading';
 
 // Problems are sure to be shown here: KaTeX starts downloading with the page.
 void loadKatex();
 
-const SIZE = 5;
-/** At most so many of them from the notebook, while there are new ones: one with many mistakes gets on with the topics too. */
-const DUE = 3;
-type Saved = {items: string[]; done: string[]};
-const storeKey = (uid: string, day: string) => `batnab.daily.${uid}.${day}`;
-const load = (k: string): Saved | null => {
-  try {
-    return JSON.parse(localStorage.getItem(k) ?? 'null');
-  } catch {
-    return null;
-  }
-};
-const save = (k: string, v: Saved) => {
-  try {
-    localStorage.setItem(k, JSON.stringify(v));
-  } catch {
-    // storage blocked: today's set is picked again on the next visit
-  }
-};
-/** The same shuffle all day long, different each day. */
-function shuffle<T>(xs: T[], seed: string) {
-  let h = 2166136261;
-  for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
-  const out = [...xs];
-  for (let i = out.length - 1; i > 0; i--) {
-    h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;
-    const j = h % (i + 1);
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-}
-
 /**
- * /daily: five problems a day — up to three of those due in the mistakes notebook, then topic problems not yet solved
- * (none left: more from the notebook, then solved ones again). Finishing them keeps the streak going. Those done before this visit are folded away, so the next one
- * is at the top; finished, what it earned and what to do next stand under the last one.
+ * /daily: five problems a day (lib/daily picks them), one on the screen at a time. The numbers above say which are done
+ * and go to any of them; done, the next one is a tap away, and one that won't come can wait («Дараа бодох»). Finishing
+ * them all keeps the streak going: what it earned and what to do next stand under the last one.
  */
 export default function Daily() {
   const session = useSession();
@@ -68,31 +37,22 @@ export default function Daily() {
   const stats = useStats(uid);
   const find = useLastSeen(mistakes);
   const day = dayKey();
-  const [saved, setSaved] = useState<Saved | null>(null);
+  const [saved, setSaved] = useState<Today | null>(null);
   const [best, setBest] = useState(false);
-  const [came, setCame] = useState<string[] | null>(null);
-  if (saved && !came) setCame(saved.done);
-  const [all, setAll] = useState(false);
+  // The one on the screen (null: every one was done before this visit), and those shown so far: they stay on the page,
+  // hidden, so an answer begun is still there on coming back to it.
+  const [at, setAt] = useState<number | null>();
+  const [shown, setShown] = useState<number[]>([]);
+  const steps = useRef<HTMLDivElement>(null);
+  const card = useRef<HTMLDivElement>(null);
 
   // Today's set, picked once (and kept on this device for the day).
   useEffect(() => {
     if (!uid || !mistakes || !topics || !progress || saved) return;
-    const k = storeKey(uid, day);
-    const stored = load(k);
+    const stored = loadDaily(uid, day);
     if (stored) return setSaved(stored);
-    const mine = topics.filter((t) => forClassOf(t, session.profile?.class));
-    const due = mistakes.filter((m) => isDue(m) && mistakeExists(m, topics)).sort((a, b) => a.next - b.next);
-    const items = due.slice(0, DUE).map((m) => `m:${m.id}`);
-    const fresh = mine.flatMap((t) => t.problems.filter((p) => p.k && !progress[t.id]?.[p.id]).map((p) => `n:${t.id}/${p.id}`));
-    items.push(...fresh.slice(0, SIZE - items.length));
-    items.push(...due.slice(DUE, DUE + SIZE - items.length).map((m) => `m:${m.id}`));
-    const again = shuffle(
-      mine.flatMap((t) => t.problems.filter((p) => p.k && progress[t.id]?.[p.id]).map((p) => `a:${t.id}/${p.id}`)),
-      uid + day,
-    );
-    items.push(...again.slice(0, SIZE - items.length));
-    const v = {items, done: []};
-    save(k, v);
+    const v = {items: pickDaily(uid, session.profile?.class, mistakes, topics, progress, day), done: []};
+    saveDaily(uid, v, day);
     setSaved(v);
   }, [uid, mistakes, topics, progress, saved, day, session.profile?.class]);
 
@@ -101,26 +61,52 @@ export default function Daily() {
   const markDone = (item: string) => {
     // Saved here, not in the updater: it must stick even when the page is already left.
     if (uid) {
-      const k = storeKey(uid, day);
-      const stored = load(k);
-      if (stored && !stored.done.includes(item)) save(k, {...stored, done: [...stored.done, item]});
+      const stored = loadDaily(uid, day);
+      if (stored && !stored.done.includes(item)) saveDaily(uid, {...stored, done: [...stored.done, item]}, day);
     }
     setSaved((v) => (!v || v.done.includes(item) ? v : {...v, done: [...v.done, item]}));
   };
 
-  // Done somewhere else since today's set was picked (on the notebook's page, the topic's, another device): counted
-  // here too, so the set can still be finished.
-  useEffect(() => {
-    if (!saved || !mistakes || !progress) return;
-    for (const item of saved.items) {
-      if (saved.done.includes(item)) continue;
-      const rest = item.slice(2);
-      const [tid, pid] = rest.split('/');
-      const m = item[0] === 'm' ? mistakes.find((x) => x.id === rest) : undefined;
-      if ((m && !isDue(m)) || (item[0] === 'n' && progress[tid]?.[pid])) markDone(item);
+  const ready = !!saved && !!topics && !!mistakes && !!progress;
+  const items = saved?.items ?? [];
+  /** What an item is now (once `ready`): the noted mistake, or the topic's problem and its answer; null when it is gone. */
+  const itemOf = (item: string) => {
+    const rest = item.slice(2);
+    if (item[0] === 'm') {
+      const m = find(rest);
+      return m && mistakeExists(m, topics!) ? {m} : null;
     }
+    const [tid, pid] = rest.split('/');
+    const t = topics!.find((x) => x.id === tid);
+    const p = t?.problems.find((x) => x.id === pid);
+    // (Solving again: its right answer taken off since, it can't be checked.)
+    return t && p && (item[0] !== 'a' || p.k) ? {t, p, first: progress![tid]?.[pid]} : null;
+  };
+  // Done here, or somewhere else since today's set was picked (on the notebook's page, the topic's, another device), or
+  // gone: the set can still be finished.
+  const isDone = (item: string) => {
+    if (saved!.done.includes(item)) return true;
+    const x = itemOf(item);
+    return !x || (x.m ? !isDue(x.m) : item[0] === 'n' && !!x.first);
+  };
+  useEffect(() => {
+    if (ready) for (const item of items) if (!saved.done.includes(item) && isDone(item)) markDone(item);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [saved, mistakes, progress]);
+  }, [saved, mistakes, topics, progress]);
+  const todo = ready ? items.flatMap((x, i) => (isDone(x) ? [] : [i])) : [];
+  if (ready && at === undefined) setAt(todo[0] ?? null);
+  // The next one to do after this one, then from the start (-1: none but this one).
+  const others = todo.filter((i) => i !== at);
+  const next = others.find((i) => i > (at ?? -1)) ?? others[0] ?? -1;
+  const go = (i: number) => {
+    flushSync(() => {
+      if (typeof at === 'number') setShown((s) => (s.includes(at) ? s : [...s, at]));
+      setAt(i);
+    });
+    card.current?.focus({preventScroll: true});
+    // (Only when the numbers have gone by: a short problem stays where it is.)
+    steps.current?.scrollIntoView({block: 'nearest'});
+  };
 
   // All done: the streak moves on (once a day).
   const counted = useRef(false);
@@ -152,11 +138,9 @@ export default function Daily() {
   if (!session.ready) return <Loading />;
   if (!session.user) return <LockedNote />;
   if (!uid) return session.admin ? <p className="py-24 text-center text-neutral-400">Энэ хуудас сурагчдынх.</p> : <InactiveNote blocked={!!session.profile?.disabled} />;
-  const ready = !!saved && !!topics && !!mistakes && !!progress;
   const streak = liveStreak(stats);
-  const total = saved?.items.length ?? 0;
-  const doneCount = saved?.done.length ?? 0;
-  const before = came ? (saved?.items ?? []).filter((x) => came.includes(x)) : [];
+  const total = items.length;
+  const doneCount = ready ? total - todo.length : 0;
   return (
     <div className="mx-auto max-w-3xl py-4">
       <PageHeader
@@ -168,7 +152,7 @@ export default function Daily() {
                 <Flame size={20} /> {streak}
               </button>
             )}
-            {total > 0 && (
+            {ready && total > 0 && (
               <span className="type-sub tabular-nums">
                 {doneCount}/{total}
               </span>
@@ -176,66 +160,89 @@ export default function Daily() {
           </>
         }
       />
-      {total > 0 && <Track value={doneCount} total={total} tone="orange" label="Өнөөдрийн дасгалын явц" />}
       {best && stats && (
         <p className="mt-2 text-sm text-neutral-300">
           Хамгийн урт нь {stats.best ?? 0} өдөр. Долоо хоногт нэг өдөр амарч болно{nextRest(stats) ? ` (дараагийнх ${nextRest(stats)!.slice(5).replace('-', '.')})` : ''}.
         </p>
       )}
-      {total > 0 && doneCount === 0 && <p className="type-sub mt-2">{rested(stats) ? 'Өчигдөр амарсан. ' : ''}Өнөөдөр {total} бодлого.</p>}
+      {ready && total > 0 && doneCount === 0 && rested(stats) && <p className="type-sub mt-1">Өчигдөр амарсан. Өнөөдөр хийвэл streak үргэлжилнэ.</p>}
 
       {!ready ? (
         <Loading small what="Бодлогуудыг ачаалж байна…" />
-      ) : !saved.items.length ? (
+      ) : !total ? (
         <Empty href="/" go="Тест өгөх">
           Өнөөдөр дасгал алга.
         </Empty>
       ) : (
         <>
-          {before.length > 0 && (
-            <div className="mt-3 flex justify-end">
-              <button type="button" onClick={() => setAll((v) => !v)} aria-expanded={all} className="hit flex items-center gap-1 text-sm font-medium text-blue-400" data-answered>
-                Хийсэн {before.length} бодлого <ChevronDown size={16} className={`transition-transform ${all ? 'rotate-180' : ''}`} aria-hidden />
-              </button>
+          {total > 1 && (
+            <div ref={steps} role="group" aria-label={`Өнөөдрийн бодлогууд: нийт ${total}, хийсэн ${doneCount}`} className="mt-3 grid max-w-md scroll-mt-17 gap-1.5" style={{gridTemplateColumns: `repeat(${total}, minmax(0, 1fr))`}} data-daily-steps>
+              {items.map((item, i) => {
+                const done = isDone(item);
+                return (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => go(i)}
+                    aria-current={i === at ? 'step' : undefined}
+                    aria-label={`${i + 1}-р бодлого${done ? ', хийсэн' : ''}`}
+                    className={`press flex h-11 items-center justify-center rounded-lg text-sm font-semibold tabular-nums ${done ? 'bg-green-500/20 text-green-200' : i === at ? 'bg-blue-500/20 text-blue-100' : 'bg-neutral-800 text-neutral-300'} ${i === at ? 'ring-2 ring-blue-500' : done ? 'ring-1 ring-green-500/40' : ''}`}
+                  >
+                    {done ? <Check size={18} aria-hidden /> : i + 1}
+                  </button>
+                );
+              })}
             </div>
           )}
-          <div className="mt-4 space-y-5">
-            {saved.items.map((item, i) => {
-              if (!all && before.includes(item)) return null;
-              const [kind, rest] = [item[0], item.slice(2)];
-              if (kind === 'm') {
-                const m = find(rest);
-                if (!m || !mistakeExists(m, topics)) return saved.done.includes(item) ? null : <Skip key={item} onSkip={() => markDone(item)} />;
-                return <MistakeItem key={item} m={m} topics={topics} testKey={m.s === 't' ? keys[m.t] : undefined} stats={stats} onDone={() => markDone(item)} />;
-              }
-              const [tid, pid] = rest.split('/');
-              const t = topics.find((x) => x.id === tid);
-              const p = t?.problems.find((x) => x.id === pid);
-              // Gone, or (solving again) its right answer taken off since: can't be checked, so it can be skipped.
-              if (!t || !p || (kind === 'a' && !p.k)) return saved.done.includes(item) ? null : <Skip key={item} onSkip={() => markDone(item)} />;
+          <div ref={card} tabIndex={-1} className="mt-4 outline-none">
+            {items.map((item, i) => {
+              // (The next one is made ready out of sight, its picture too.)
+              if (i !== at && i !== next && !shown.includes(i)) return null;
+              const x = itemOf(item);
+              if (!x) return null;
+              if (x.m)
+                return (
+                  <div key={item} hidden={i !== at}>
+                    <MistakeItem m={x.m} topics={topics} testKey={x.m.s === 't' ? keys[x.m.t] : undefined} stats={stats} onDone={() => markDone(item)} />
+                  </div>
+                );
+              const {t, p, first} = x;
               const label = `${t.title} · ${problemNo(t.problems, t.problems.indexOf(p))}-р бодлого`;
-              return kind === 'n' ? (
-                <ol key={item}>
-                  <ProblemView
-                    tid={tid}
-                    p={p}
-                    num={i + 1}
-                    heading={label}
-                    first={progress[tid]?.[pid]}
-                    ask={label}
-                    onOutcome={(o, now) => {
-                      markDone(item);
-                      if (verdict(o.a, o.key, null) === false) addMistakes([{s: 'p', t: tid, q: pid}], mistakes, !now).catch(() => {});
-                    }}
-                  />
-                </ol>
-              ) : (
-                <ol key={item}>
-                  <ProblemView tid={tid} p={p} num={i + 1} heading={label} ask={label} review={() => markDone(item)} />
+              return (
+                <ol key={item} hidden={i !== at}>
+                  {item[0] === 'n' ? (
+                    <ProblemView
+                      tid={t.id}
+                      p={p}
+                      num={i + 1}
+                      heading={label}
+                      first={first}
+                      ask={label}
+                      onOutcome={(o, now) => {
+                        markDone(item);
+                        if (verdict(o.a, o.key, null) === false) addMistakes([{s: 'p', t: t.id, q: p.id}], mistakes, !now).catch(() => {});
+                      }}
+                    />
+                  ) : (
+                    <ProblemView tid={t.id} p={p} num={i + 1} heading={label} ask={label} review={() => markDone(item)} />
+                  )}
                 </ol>
               );
             })}
           </div>
+          {typeof at === 'number' && next >= 0 && (
+            <div className="mt-4">
+              {isDone(items[at]) ? (
+                <button type="button" onClick={() => go(next)} className="btn btn-main press w-full sm:w-auto" data-next>
+                  Дараагийн бодлого <ChevronRight size={18} />
+                </button>
+              ) : (
+                <button type="button" onClick={() => go(next)} className="btn btn-text press -ml-4" data-later>
+                  Дараа бодох
+                </button>
+              )}
+            </div>
+          )}
           {finished ? (
             <div className="mt-4 space-y-3" data-daily-end>
               <div ref={setResult}>
@@ -255,8 +262,3 @@ export default function Daily() {
     </div>
   );
 }
-
-const Skip = ({onSkip}: {onSkip: () => void}) => {
-  useEffect(onSkip, [onSkip]);
-  return null;
-};
