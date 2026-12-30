@@ -6,6 +6,9 @@
 //       only: one text of it («rapunzel»: epub/text/rapunzel.xhtml) as a book of its own; from: whose words they are
 //   ws: pages of Wikisource, made into an EPUB
 //   mn: books/mn/{mn}.md, our own Mongolian translation of a free work («# » starts a chapter, a blank line a paragraph);
+//   pics: books/pics/{pics}.json, an album: pictures free to share, from where they are, and whose each is, with our words
+//   comic: books/comic/{comic}.json, a comic free to share: the pages of its `episodes`, in Mongolian («mn-…») with our words in
+//       their places on them (books/comic/let.py); front: the episode whose drawing goes on the cover
 //   pic: the Standard Ebooks repository whose painting goes on its cover (none: the book's own); low: how far down the painting
 //       what the cover shows begins, where that is not its top (the painting 540 wide: 0–390)
 //   art: a drawing of ours for the cover (books/art/{art}.svg, 540x420)
@@ -24,9 +27,10 @@
 //   node scripts/books.mjs --dry --all  the same for the whole list
 //   node scripts/books.mjs --names    only looks whether every repository and page in the list is there
 import {execFileSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {cpSync, existsSync, mkdtempSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {join} from 'node:path';
+import {basename, join} from 'node:path';
 
 const PROJECT = 'rgtbn-bb94f';
 const LIST = new URL('../books/list.json', import.meta.url);
@@ -54,17 +58,19 @@ export function readList() {
     seen.add(b.id);
     if (!/^20\d\d-\d\d-\d\d$/.test(b.on)) bad('on');
     if (!b.title || b.title.length > 200 || !b.author || b.author.length > 200) bad('title, author');
-    // (A name that ends in a number is a series' volume to the site.)
-    if (/\d\s*$/.test(b.title)) bad('title ends in a number');
+    // (A name that ends in a number is a series' volume to the site: as a comic's are.)
+    if (/\d\s*$/.test(b.title) && !b.comic) bad('title ends in a number');
     if (!b.about || b.about.length > 200) bad('about');
-    if (!/^(lit|tale|horror|math|sci|hist|eng|other)$/.test(b.genre ?? 'eng')) bad('genre');
-    if ([b.se, b.ws, b.mn].filter(Boolean).length !== 1) bad('one of se, ws, mn');
+    if (!/^(lit|comic|tale|horror|math|sci|hist|eng|other)$/.test(b.genre ?? 'eng')) bad('genre');
+    if ([b.se, b.ws, b.mn, b.pics, b.comic].filter(Boolean).length !== 1) bad('one of se, ws, mn, pics, comic');
     for (const k of ['recover', 'again', 'moved']) if (b[k] && !(Date.parse(b[k]) <= Date.now())) bad(k);
     if (b.moved && !b.genre) bad('moved: genre');
     if (b.low !== undefined && !(b.low >= 0 && b.low <= 390)) bad('low');
     if (b.only && !(b.se && b.from)) bad('only: se, from');
     if (b.art && !existsSync(new URL(`../books/art/${b.art}.svg`, import.meta.url))) bad('art: no such file');
     if (b.mn && !existsSync(new URL(`../books/mn/${b.mn}.md`, import.meta.url))) bad('mn: no such file');
+    if (b.pics && !existsSync(new URL(`../books/pics/${b.pics}.json`, import.meta.url))) bad('pics: no such file');
+    if (b.comic && ![...(b.episodes ?? []), b.front].every((e) => comicOf(b).episodes[e])) bad('comic: episodes, front');
   }
   return list;
 }
@@ -131,20 +137,124 @@ function fromOne(b, dir) {
   return {src: pack(b, chapters, dir, 'en'), picture: b.pic ? join(clone(b.pic), 'images/cover.jpg') : join(at, 'images/cover.jpg')};
 }
 
-/** Chapters as an unpacked EPUB. */
-function pack(b, chapters, dir, lang = 'mn') {
+/** A file from the web, into `dir`. */
+function get(url, dir, name) {
+  const to = join(dir, name);
+  sh('curl', ['-fsSL', '--retry', '3', '--max-time', '120', '-A', 'school-library-epub/1.0', '-o', to, url]);
+  return to;
+}
+/** A picture as small as a phone shows it well (WebP: a tenth of what it was); `how`: what ImageMagick does to it first. */
+function small(from, to, quality, ...how) {
+  sh('convert', [from, ...how, '-strip', `${to}.png`]);
+  sh('cwebp', ['-quiet', '-m', '6', '-q', String(quality), `${to}.png`, '-o', to]);
+  rmSync(`${to}.png`);
+  return to;
+}
+/** Pictures from one edge of the screen to the other (the site leaves these books no margins: «Picture book»), words not. */
+export const WHOLE = 'h1{font-size:1.3em;margin:1em 6%}h2{font-size:1.15em;margin:0 6% .3em}p{margin:0 6% .6em}img{display:block;width:100%;margin:0}';
+
+const albumOf = (b) => JSON.parse(readFileSync(new URL(`../books/pics/${b.pics}.json`, import.meta.url), 'utf8'));
+/** An album: each picture, its name, the words on it and whose it is. */
+function fromPics(b, dir) {
+  const {lang, chapters, cover, about} = albumOf(b);
+  const pictures = [];
+  let picture;
+  const made = chapters.map((c) => ({
+    title: c.title,
+    body: c.pics
+      .map((p) => {
+        const big = get(p.src, dir, 'big');
+        if (pictures.length === cover) sh('cp', [big, (picture = join(dir, 'front'))]);
+        pictures.push(small(big, join(dir, `p${pictures.length}.webp`), 64, '-resize', '1000x1250>'));
+        return `<section><img src="${basename(pictures.at(-1))}" alt="${esc(p.title)}"/><h2>${esc(p.title)}</h2><p>${esc(p.text)}</p><p class="by">${lang === 'mn' ? 'Зураг' : 'Image'}: ${esc(p.by)}</p></section>`;
+      })
+      .join('\n'),
+  }));
+  made.push({title: lang === 'mn' ? 'Зургийн тухай' : 'About this book', body: about.map((x) => `<p>${esc(x)}</p>`).join('\n')});
+  const css = `${WHOLE}section{margin:0 0 2.4em;break-before:column;break-inside:avoid}h1+section{break-before:auto}img{margin:0 0 .8em}.by{font-size:.78em;opacity:.75}`;
+  return {src: pack(b, made, dir, lang, {css, pictures}), picture};
+}
+
+const comicOf = (b) => JSON.parse(readFileSync(new URL(`../books/comic/${b.comic}.json`, import.meta.url), 'utf8'));
+const pageAt = (comic, e, kind, page) => `${comic.site}/${comic.episodes[e].from}/low-res/${kind === 'gfx' ? 'gfx-only/gfx' : 'en'}_Pepper-and-Carrot_by-David-Revoy_${page.includes('.') ? page : `${page}.jpg`}`;
+/** The letters of our words (Shantell Sans, OFL: it has Ө and Ү), where the programs that draw look for letters. */
+const LETTERS = {at: 'https://registry.npmjs.org/@expo-google-fonts/shantell-sans/-/shantell-sans-0.4.1.tgz', sum: 'Xt8cLcp2SPHiTMvtAQETebIBTqSKLmTzHrssik8LIsm0//49PC4o904ewysbh7oo9DQlfj3KTLPyXKg7hoK7fw=='};
+let letters;
+function withLetters() {
+  if (letters) return letters;
+  const dir = mkdtempSync(join(tmpdir(), 'letters-'));
+  process.on('exit', () => rmSync(dir, {recursive: true, force: true}));
+  const file = get(LETTERS.at, dir, 'letters.tgz');
+  if (createHash('sha512').update(readFileSync(file)).digest('base64') !== LETTERS.sum) throw new Error('the letters are not the ones we know');
+  sh('tar', ['-xzf', file, '-C', dir, 'package/500Medium', 'package/800ExtraBold']);
+  writeFileSync(join(dir, 'fonts.conf'), `<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig><include ignore_missing="yes">/etc/fonts/fonts.conf</include><dir>${dir}/package</dir><cachedir>${dir}/cache</cachedir></fontconfig>`);
+  letters = {env: {...process.env, FONTCONFIG_FILE: join(dir, 'fonts.conf')}};
+  if (!/Shantell/.test(String(sh('fc-match', ['Shantell Sans'], letters)))) throw new Error('no letters to write with');
+  return letters;
+}
+/** One thing said on a page (books/comic/*.json): `t`, its lines parted by «|», `s` big, their middle at `x`, `y` (`m`: how turned and
+ * leaning, `f`: its colour, `k`, `q`: its outline's colour and width, `b`: in heavy letters). */
+function said({x, y, s, t, m, f, k, q, b}) {
+  const lines = t.split('|');
+  const put = (how) => lines.map((l, i) => `<text x="0" y="${((i - (lines.length - 1) / 2) * s * 1.12 + s * 0.33).toFixed(1)}" ${how}>${esc(l)}</text>`).join('');
+  const under = k ? put(`fill="${k}" stroke="${k}" stroke-width="${(1.3 * (q || 2)).toFixed(1)}" stroke-linejoin="round"`) : '';
+  return `<g transform="matrix(${(m ?? [1, 0, 0, 1]).join(' ')} ${x} ${y})" font-family="Shantell Sans" font-weight="${b ? 800 : 500}" font-size="${s}" text-anchor="middle">${under}${put(`fill="${f ?? '#111'}"`)}</g>`;
+}
+/** A page with the words it had taken out of its drawing and ours put in. */
+function reworded(comic, e, page, dir) {
+  const words = comic.words[page];
+  const art = get(pageAt(comic, e, 'gfx', page), dir, 'art.jpg');
+  if (!words) return art;
+  const was = readFileSync(get(`${comic.site}/${comic.episodes[e].from}/lang/en/${page}.svg`, dir, 'was.svg'), 'utf8');
+  const bare = was
+    .replace(/<flowRoot\b[\s\S]*?<\/flowRoot>/g, '')
+    .replace(/<flowRoot\b[^>]*\/>/g, '')
+    .replace(/<text\b[\s\S]*?<\/text>/g, '')
+    .replace(/(<image\b[^>]*?\b(?:xlink:)?href=")[^"]*(")/g, '$1art.jpg$2');
+  if (bare === was || !/<\/svg>\s*$/.test(bare)) throw new Error(`${page}: not the drawing we know`);
+  writeFileSync(join(dir, 'now.svg'), bare.replace(/<\/svg>\s*$/, `${words.map(said).join('')}</svg>`));
+  const png = join(dir, 'now.png');
+  sh('rsvg-convert', ['-w', '1200', '-o', png, join(dir, 'now.svg')], withLetters());
+  return png;
+}
+/** Some episodes of a comic, their pages one under another. */
+function fromComic(b, dir) {
+  const comic = comicOf(b);
+  const lang = b.id.startsWith('mn-') ? 'mn' : 'en';
+  const pictures = [];
+  const chapters = b.episodes.map((e) => {
+    const {pages, [lang]: name} = comic.episodes[e];
+    const title = lang === 'mn' ? `${e}-р анги: ${name}` : `Episode ${e}: ${name}`;
+    const body = pages.map((page, i) => {
+      // (A page that moves: as it is at its start.)
+      const from = lang === 'mn' ? reworded(comic, e, page, dir) : get(pageAt(comic, e, 'en', page), dir, 'page');
+      pictures.push(small(`${from}[0]`, join(dir, `p${pictures.length}.webp`), 58, '-shave', '8x8', '-fuzz', '4%', '-trim', '+repage', '-resize', '960x', '-bordercolor', 'white', '-border', '12x9'));
+      const told = lang === 'mn' ? (comic.words[page] ?? []).map((w) => w.t.replace(/\|/g, ' ')).join(' / ') : '';
+      return `<img src="${basename(pictures.at(-1))}" alt="${esc(`${title}, ${i + 1} / ${pages.length}${told ? `. ${told}` : ''}`)}"/>`;
+    });
+    return {title, body: body.join('\n')};
+  });
+  chapters[0].body = `<p class="turn">${lang === 'mn' ? 'Утсаа хөндлөн барьвал том харагдана.' : 'Turn your phone sideways to see it bigger.'}</p>\n${chapters[0].body}`;
+  chapters.push({title: lang === 'mn' ? 'Орчуулгын тухай' : 'About this book', body: comic.about[lang].map((x) => `<p>${esc(x)}</p>`).join('\n')});
+  const css = `${WHOLE}.turn{font-size:.85em;opacity:.8}@media(min-width:560px){.turn{display:none}}`;
+  return {src: pack(b, chapters, dir, lang, {css, pictures}), picture: get(pageAt(comic, b.front, 'gfx', `E0${b.front}`), dir, 'front')};
+}
+
+/** Chapters as an unpacked EPUB (`pictures`: files of its own, whole: a book of pictures, from edge to edge). */
+export function pack(b, chapters, dir, lang = 'mn', {css = 'h1{font-size:1.5em;margin:1em 0}h2{font-size:1.2em}p{margin:0 0 .8em}blockquote{margin:0 0 .8em 1.2em}blockquote p{margin:0}', pictures = []} = {}) {
   const src = join(dir, 'src');
   mkdirSync(join(src, 'META-INF'), {recursive: true});
   mkdirSync(join(src, 'epub'));
   const page = (title, body) => `<?xml version="1.0" encoding="utf-8"?>\n<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="${lang}"><head><title>${esc(title)}</title><link rel="stylesheet" href="book.css"/></head><body>${body}</body></html>`;
   writeFileSync(join(src, 'mimetype'), 'application/epub+zip');
   writeFileSync(join(src, 'META-INF/container.xml'), '<?xml version="1.0"?>\n<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container"><rootfiles><rootfile full-path="epub/content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>');
-  writeFileSync(join(src, 'epub/book.css'), 'h1{font-size:1.5em;margin:1em 0}h2{font-size:1.2em}p{margin:0 0 .8em}blockquote{margin:0 0 .8em 1.2em}blockquote p{margin:0}');
+  writeFileSync(join(src, 'epub/book.css'), css);
+  for (const p of pictures) cpSync(p, join(src, 'epub', basename(p)));
   chapters.forEach((c, i) => writeFileSync(join(src, `epub/c${i}.xhtml`), page(c.title, `<h1>${esc(c.title)}</h1>\n${c.body}`)));
   writeFileSync(join(src, 'epub/toc.xhtml'), page(b.title, `<nav epub:type="toc"><h1>${lang === 'mn' ? 'Гарчиг' : 'Contents'}</h1><ol>${chapters.map((c, i) => `<li><a href="c${i}.xhtml">${esc(c.title)}</a></li>`).join('')}</ol></nav>`));
   writeFileSync(
     join(src, 'epub/content.opf'),
-    `<?xml version="1.0" encoding="utf-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid" xml:lang="${lang}"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">batnab-${b.id}</dc:identifier><dc:title>${esc(b.title)}</dc:title><dc:creator>${esc(b.author)}</dc:creator><dc:language>${lang}</dc:language><meta property="dcterms:modified">2026-01-01T00:00:00Z</meta></metadata><manifest><item id="toc" href="toc.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="css" href="book.css" media-type="text/css"/>${chapters.map((_, i) => `<item id="c${i}" href="c${i}.xhtml" media-type="application/xhtml+xml"/>`).join('')}</manifest><spine>${chapters.map((_, i) => `<itemref idref="c${i}"/>`).join('')}</spine></package>`,
+    `<?xml version="1.0" encoding="utf-8"?>\n<package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid" xml:lang="${lang}"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/"><dc:identifier id="uid">batnab-${b.id}</dc:identifier><dc:title>${esc(b.title)}</dc:title><dc:creator>${esc(b.author)}</dc:creator><dc:language>${lang}</dc:language>${pictures.length ? '<dc:subject>Picture book</dc:subject>' : ''}<meta property="dcterms:modified">2026-01-01T00:00:00Z</meta></metadata><manifest><item id="toc" href="toc.xhtml" media-type="application/xhtml+xml" properties="nav"/><item id="css" href="book.css" media-type="text/css"/>${chapters.map((_, i) => `<item id="c${i}" href="c${i}.xhtml" media-type="application/xhtml+xml"/>`).join('')}${pictures.map((p, i) => `<item id="p${i}" href="${basename(p)}" media-type="image/webp"/>`).join('')}</manifest><spine>${chapters.map((_, i) => `<itemref idref="c${i}"/>`).join('')}</spine></package>`,
   );
   return src;
 }
@@ -228,13 +338,15 @@ export function twin(b, books) {
 
 /** A book's file and cover, made in `dir`. */
 export async function make(b, dir) {
-  let {src, picture} = b.only ? fromOne(b, dir) : b.se ? fromStandard(b, dir) : b.mn ? fromOurs(b, dir) : await fromWiki(b, dir);
+  let {src, picture} = b.pics ? fromPics(b, dir) : b.comic ? fromComic(b, dir) : b.only ? fromOne(b, dir) : b.se ? fromStandard(b, dir) : b.mn ? fromOurs(b, dir) : await fromWiki(b, dir);
   if (b.art) {
     // Whole above the name: the cover's shape, its lower part left to the words.
     const art = join(dir, 'art.png');
     sh('rsvg-convert', ['-w', '540', '-o', art, new URL(`../books/art/${b.art}.svg`, import.meta.url).pathname]);
     sh('convert', [art, '-gravity', 'north', '-background', '#10131f', '-extent', '540x720', (picture = join(dir, 'art-cover.png'))]);
-  }
+  } else if (b.pics || b.comic)
+    // A wide picture: as much of it as goes above the name.
+    sh('convert', [`${picture}[0]`, '-resize', '540x420^', '-gravity', 'center', '-extent', '540x420', '-gravity', 'north', '-background', '#10131f', '-extent', '540x720', (picture = join(dir, 'wide-cover.png'))]);
   const file = join(dir, `${b.id}.epub`);
   sh('zip', ['-q', '-X0', file, 'mimetype'], {cwd: src});
   sh('zip', ['-q', '-rX9', file, '.', '-x', 'mimetype'], {cwd: src});
@@ -315,7 +427,17 @@ async function main() {
     for (const b of list.books) {
       let there = true;
       const repo = b.se ?? b.pic;
-      if (repo)
+      if (b.pics || b.comic) {
+        // (Until the day it is added: its pictures are needed only then.)
+        if (b.on >= today())
+          try {
+            const comic = b.comic && comicOf(b);
+            const at = comic ? b.episodes.flatMap((e) => comic.episodes[e].pages.map((p) => pageAt(comic, e, b.id.startsWith('mn-') ? 'gfx' : 'en', p))) : albumOf(b).chapters.flatMap((c) => c.pics.map((p) => p.src));
+            sh('curl', ['-fsSI', '--parallel', '--parallel-max', '6', '--fail-early', '--retry', '2', '-A', 'school-library-epub/1.0', ...at.flatMap((u) => ['-o', '/dev/null', u])]);
+          } catch {
+            there = false;
+          }
+      } else if (repo)
         try {
           sh('git', ['ls-remote', '-q', `https://github.com/standardebooks/${repo}`, 'HEAD'], {env: {...process.env, GIT_TERMINAL_PROMPT: '0'}});
         } catch {
@@ -323,7 +445,7 @@ async function main() {
         }
       else for (const c of b.ws ?? []) there &&= !!(await pageText(c.page))?.trim();
       if (!there) gone++;
-      console.log(there ? 'ok  ' : 'GONE', b.on, b.id, b.se ?? (b.mn ? `ours, ${b.pic ?? 'no painting'}` : 'wikisource'));
+      console.log(there ? 'ok  ' : 'GONE', b.on, b.id, b.se ?? b.pics ?? b.comic ?? (b.mn ? `ours, ${b.pic ?? 'no painting'}` : 'wikisource'));
     }
     process.exitCode = gone ? 1 : 0;
     return;

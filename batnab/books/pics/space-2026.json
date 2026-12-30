@@ -1,0 +1,221 @@
+{
+ "lang": "en",
+ "cover": 4,
+ "chapters": [
+  {
+   "title": "To the Moon",
+   "pics": [
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/04/55182924516-9d78d1e3ef-o.jpg?w=1400",
+     "title": "Artemis II Astronauts Launch to Moon",
+     "text": "NASA’s Space Launch System rocket and Orion spacecraft lift off in this April 1, 2026, image. NASA’s Artemis II mission will take NASA astronauts Reid Wiseman, Victor Glover, and Christina Koch, and CSA (Canadian Space Agency) astronaut Jeremy Hansen on an approximately 10-day journey around the Moon and back aboard their Orion spacecraft.",
+     "by": "NASA/Aubrey Gemignani"
+    },
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/04/art002e000192.jpg?w=1400",
+     "title": "Hello, World",
+     "text": "An Artemis II astronaut took this picture of Earth from the Orion spacecraft’s window after completing the translunar injection burn. There are two auroras (top right and bottom left) and zodiacal light (bottom right) is visible as the Earth eclipses the Sun. This and another photo of Earth are the first downlinked images from the Artemis II astronauts.",
+     "by": "NASA"
+    },
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/04/art002e008486orig.jpg?w=1400",
+     "title": "Thinking of You, Earth",
+     "text": "On April 4, 2026, NASA astronaut and Artemis II Commander Reid Wiseman peers out of one of the Orion spacecraft’s main cabin windows, looking back at Earth, as the crew travels towards the Moon. The Artemis II astronauts – Wiseman and fellow NASA astronauts Christina Koch and Victor Glover, and CSA (Canadian Space Agency) astronaut Jeremy Hansen – are now more than two-thirds of the way to the Moon.",
+     "by": "NASA"
+    },
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/04/art002e009057orig.jpg?w=1400",
+     "title": "The Near Side of the Moon",
+     "text": "The astronauts aboard NASA’s Orion spacecraft captured this photo of the Moon’s near side on April 4, 2026. The image features dark patches at center and right; these are ancient lava flows, which are unique to this side of the Moon. The Artemis II astronauts – astronauts Victor Glover, Reid Wiseman, and Christina Koch of NASA and CSA (Canadian Space Agency) astronaut Jeremy Hansen – are set to fly around the Moon on April 6, 2026.",
+     "by": "NASA"
+    },
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/04/art002e009288orig-1.jpg?w=1400",
+     "title": "Earthset",
+     "text": "The Artemis II crew captured this view of Earth setting on April 6, 2026, as they flew around the Moon. As the astronauts flew over the Moon’s far side, the crew photographed and described terrain features including impact craters, ancient lava flows, and surface cracks and ridges formed as the Moon slowly evolved over time. They also noted differences in color, brightness and texture, which provide clues that help scientists understand the composition and history of the lunar surface.",
+     "by": "NASA"
+    },
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/04/art002e009573orig.jpg?w=1400",
+     "title": "Solar Eclipse of the Heart",
+     "text": "The Moon, seen here backlit by the Sun during a solar eclipse on April 6, 2026, is photographed by one of the cameras on the Orion spacecraft’s solar array wings. During lunar flyby, the Artemis II astronauts observed a solar eclipse that only they could see due to their unique position.",
+     "by": "NASA"
+    },
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/04/art002e015228orig.jpg?w=1400",
+     "title": "New Perspective of Home",
+     "text": "The Moon’s surface appears in sharp detail in the foreground, while Earth sits much farther away, smaller and softly lit in the background. A faint reflection in the spacecraft window is also visible, subtly overlaying the scene. Though their phases differ, both are shaped by the same sunlight, revealing the geometry of the Sun–Earth–Moon system from deep space.",
+     "by": "NASA"
+    },
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/04/nhq202604100018.jpg?w=1400",
+     "title": "Artemis II Splashes Down",
+     "text": "This image from April 10, 2026, captures NASA’s Orion spacecraft, with its parachutes deployed, seconds before splashdown in the Pacific Ocean. The Artemis II crew accomplished many milestones on their nearly 10-day mission, surpassing the Apollo 13 record for farthest crewed spaceflight and capturing views of the far side of the Moon.",
+     "by": "NASA"
+    }
+   ]
+  },
+  {
+   "title": "The Solar System",
+   "pics": [
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/02/sdo-02-04-26-1216ut-x4-131-171-v3.jpg?w=1400",
+     "title": "Strong Solar Flare",
+     "text": "This Feb. 4, 2026, image from NASA’s Solar Dynamics Observatory (SDO) captures a strong solar flare erupting from the star. Solar flares are powerful bursts of energy that can, along with other types of solar eruptions, impact radio communications, electric power grids, navigation signals, and pose risks to spacecraft and astronauts. The flare pictured was classified as an X4.2 flare. X-class denotes the most intense flares, while the number provides more information about its strength.",
+     "by": "NASA/SDO"
+    },
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/07/pia26586.png?w=1400",
+     "title": "Psyche Approaches Mars",
+     "text": "This composite photo released on July 17, 2026, shows the crescent of Mars grow as NASA’s Psyche spacecraft approached the planet for a gravity assist. Psyche flew by Mars on May 15, 2026, using the planet’s gravity to gain speed and slightly tilt its trajectory. The flyby also gave the team an opportunity to prep for the science they will be conducting when they reach the metal-rich asteroid Psyche in 2029.",
+     "by": "NASA/JPL-Caltech/ASU"
+    },
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/05/pia26650-watson-take-6-up-small.png?w=1400",
+     "title": "Perseverance Stuns in New Selfie",
+     "text": "NASA’s Perseverance rover recently took a self-portrait against a sweeping backdrop of ancient Martian terrain at a location the science team calls “Lac de Charmes.” Assembled from 61 individual images, the selfie shows Perseverance training its mast on a rocky outcrop in the foreground after creating a circular abrasion patch, with the western rim of Jezero Crater stretching into the background.",
+     "by": "NASA/JPL-Caltech/MSSS"
+    },
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/10/1-pia26728-fig-a-curiosity-captures-dawn-breaking-on-wind-carved-cliffs.webp?w=1400",
+     "title": "Martian Dawn",
+     "text": "NASA’s Curiosity captures the dawn on Mars – as well as elongated ridges formed by wind erosion, or yardangs – in this close-up from a panorama released on Oct. 6, 2026. This is the most detailed view yet of distant, wind-carved Martian cliffs, highlighting features the mission’s scientists have long been waiting to see up close. The panorama was captured by Curiosity’s Mastcam on Aug. 11, the 4,982nd Martian day, or sol, of the mission.",
+     "by": "NASA/JPL-Caltech/MSSS"
+    },
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/07/nasa-iotd-curiosity-takes-a-close-look-at-martian-sulfur-crystals.jpg?w=1400",
+     "title": "Curiosity Sees Martian Sulfur Up Close",
+     "text": "This close-up view shows fragments of sulfur crystals — the first ever seen on the Red Planet. The crystals were found after NASA’s Curiosity Mars rover happened to drive over a rock and crush it on May 30, 2024. Several days later, Curiosity used a camera on the end of its robotic arm to take this image. A recent paper in Science suggests that the sulfur formed when magma deep below the surface released fluids or gases that deposited sulfur on the Red Planet’s surface about 3 billion years ago.",
+     "by": "NASA/JPL-Caltech/MSSS"
+    },
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/06/pia25729orig.jpg?w=1400",
+     "title": "Colorful, Chaotic Jupiter",
+     "text": "NASA’s Juno spacecraft captured this color-enhanced view of Jupiter’s northern hemisphere during its 61st close flyby of the giant planet on May 12, 2024. Citizen scientist Gary Eason made this image using raw data from the JunoCam instrument, applying digital processing techniques to enhance color and clarity. It provides a detailed view of chaotic clouds and cyclonic storms in an area known to scientists as a folded filamentary region.",
+     "by": "NASA/JPL-Caltech/SwRI/MSSS; Image processing by Gary Eason © CC BY"
+    },
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/03/full-res-for-display-2.png?w=1400",
+     "title": "Webb Captures Saturn in Infrared",
+     "text": "Saturn’s icy rings glow in this infrared view from NASA’s James Webb Space Telescope released on March 25, 2026. Combining this image with another that NASA’s Hubble Space Telescope captured – also released on the same day – provides scientists with a richer, more layered understanding of the gas giant’s atmosphere. In Webb’s infrared image, the rings are extremely bright because they are made of highly reflective water ice.",
+     "by": "NASA, ESA, CSA, STScI; Image Processing: Joseph DePasquale (STScI)"
+    },
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/02/55104944969-3bc3cb0506-o.jpg?w=1400",
+     "title": "Webb Maps Uranus’ Upper Atmosphere",
+     "text": "NASA’s James Webb Space Telescope provided the first vertical view of Uranus’s ionosphere in this image released on Feb. 19, 2026, revealing auroras shaped by its tilted magnetic field. Uranus has the strangest magnetosphere in the Solar System. It is tilted and offset from the planet’s rotation axis (and this planet already rolls around the Sun nearly on its side), which means auroras move across the surface in complex ways.",
+     "by": "ESA/Webb, NASA, CSA, STScI, P. Tiranti, H. Melin, M. Zamani (ESA/Webb)"
+    }
+   ]
+  },
+  {
+   "title": "Where Stars Are Born and Die",
+   "pics": [
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/04/full-res-for-display.png?w=1400",
+     "title": "The Day of the Trifid Nebula",
+     "text": "This shimmering region of star-formation, a close-up of the Trifid Nebula about 5,000 light-years from Earth, was captured in intricate detail by NASA’s Hubble Space Telescope in an image released on April 20, 2026. The colors in Hubble’s visible light image, which marks the 36th anniversary of the mission’s launch on April 24, are reminiscent of an underwater scene filled with fine-grained sediments fluttering through the ocean’s depths.",
+     "by": "NASA, ESA, STScI; Image Processing: Joseph DePasquale (STScI)"
+    },
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/01/stsci-01kcmamz8zsmrtr9kkd8y6emrj.png?w=1400",
+     "title": "Webb Zooms into Helix Nebula",
+     "text": "NASA’s James Webb Space Telescope has zoomed into the Helix Nebula to give an up-close view of the possible eventual fate of our own Sun and planetary system. In Webb’s high-resolution look, the structure of the gas being shed off by a dying star comes into full focus. The image reveals how stars recycle their material back into the cosmos, seeding future generations of stars and planets, as NASA explores the secrets of the universe and our place in it.",
+     "by": "NASA, ESA, CSA, STScI; Image Processing: Alyssa Pagan (STScI)"
+    },
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/03/55119277748-0ef8ca558f-o.png?w=1400",
+     "title": "Webb Studies Cranium Nebula",
+     "text": "Nebula PMR 1 is a cloud of gas and dust that bears an uncanny resemblance to a brain in a transparent skull, inspiring its nickname, the “Exposed Cranium” nebula. Webb captured its unusual features in both near- and mid-infrared light. The nebula was first revealed in infrared light by a predecessor to Webb, NASA’s now-retired Spitzer Space Telescope, more than a decade ago. Webb’s advanced instruments show detail that enhances the nebula’s brain-like appearance.",
+     "by": "NASA, ESA, CSA, STScI; Image Processing: Joseph DePasquale (STScI)"
+    },
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/08/stsci-01kx6d0xbhsyp7q1em5qtc43rp.png?w=1400",
+     "title": "Lion Nebula Roars in Webb’s Sights",
+     "text": "Observing across the starry “plains” of space, NASA’s James Webb Space Telescope has taken new images of NGC 2392, nicknamed the Lion Nebula. The nebula’s “mane” is clear and detailed in this image released on Aug. 10, 2026, due to Webb’s high-resolution imaging.",
+     "by": "NASA, ESA, CSA, STScI; Image Processing: Alyssa Pagan (STScI)"
+    },
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/02/full-res-for-display-1.png?w=1400",
+     "title": "Shimmering Light in Egg Nebula",
+     "text": "This image from NASA’s Hubble Space Telescope released on Feb. 10, 2026, reveals a dramatic interplay of light and shadow in the Egg Nebula, sculpted by freshly ejected stardust. Located approximately 1,000 light-years away in the constellation Cygnus, the Egg Nebula features a central star obscured by a dense cloud of dust — like a “yolk” nestled within a dark, opaque “egg white.” It is the first, youngest, and closest pre-planetary nebula ever discovered.",
+     "by": "NASA, ESA, Bruce Balick (UWashington)"
+    },
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/04/full-res-for-display-3.png?w=1400",
+     "title": "A Fresh Look at the Crab Nebula",
+     "text": "This observation from NASA’s Hubble Space Telescope, released on March 23, 2026, gives an unparalleled, detailed look at the aftermath of a supernova and how it has evolved over the telescope’s long lifetime. Hubble captured the nebula’s intricate filamentary structure, as well as the considerable outward movement of those filaments over 25 years, at a pace of 3.4 million miles per hour.",
+     "by": "NASA, ESA, STScI, William Blair (JHU); Image Processing: Joseph DePasquale (STScI)"
+    }
+   ]
+  },
+  {
+   "title": "Distant Galaxies",
+   "pics": [
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/10/55604475252-31d25bf2e0-o.jpg?w=1400",
+     "title": "Webb Sees Turbulent Star Nursery",
+     "text": "In this Webb image released on Oct. 22, 2026, we see a turbulent cauldron of star formation filled with dense clumps of gas. This region is named N159 and is located 161,000 light-years away in the Large Magellanic Cloud, one of the satellite galaxies orbiting the Milky Way galaxy.",
+     "by": "ESA/Webb, NASA & CSA, E. Sabbi, M. Zamani (ESA/Webb); Acknowledgement: M. H. Özsaraç"
+    },
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/06/55352876103-02b858152c-o.jpg?w=1400",
+     "title": "Millions of Stars in Cigar Galaxy",
+     "text": "NASA’s James Webb Space Telescope recently observed edge-on starburst galaxy Messier 82 (M82), nicknamed the Cigar Galaxy. Webb’s new view of M82, added to archival data from NASA’s Hubble Space Telescope, gives us a more complete picture of this starburst galaxy. Because Webb can see infrared light, it is able to peer through clouds of dust and gas to see the shape of this edge-on galaxy, as well as approximately 16.5 million of its stars.",
+     "by": "NASA, ESA, CSA, Adam Smercina (STScI, Tufts), Thomas Williams (University of Manchester); Image processing: Alyssa Pagan (STScI)"
+    },
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/10/55558916046-731625cbe5-o.jpg?w=1400",
+     "title": "Cosmic House of Mirrors",
+     "text": "Galaxies warp and multiply as if in a house of mirrors in this image from NASA’s James Webb Space Telescope released on Sept. 29, 2026. The brilliant golden galaxies seen here are part of a galaxy cluster called MACS J0454.1-0300. The orange galaxies bunched together on one side of the image, however, are not actually part of the cluster, but rather galaxies much farther away whose light has been bent and magnified by gravitational lensing.",
+     "by": "ESA/Webb, NASA & CSA, L. Furtak, S. Fujimoto"
+    },
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/01/e1a-spherex-all-sky-stars-and-gas-dust.webp?w=1400",
+     "title": "First Sky Map from NASA’s SPHEREx Observatory",
+     "text": "NASA’s SPHEREx Observatory has mapped the entire sky in 102 infrared colors, as seen here in this image released on Dec. 18, 2025. This image features a selection of colors emitted primarily by stars (blue, green, and white), hot hydrogen gas (blue), and cosmic dust (red).",
+     "by": "NASA/JPL-Caltech"
+    }
+   ]
+  },
+  {
+   "title": "Earth from Above",
+   "pics": [
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/11/iss075e0274930orig.jpg?w=1400",
+     "title": "Eye of the Sahara",
+     "text": "The Richat Structure, also known as the “Eye of the Sahara,” is seen from the International Space Station as it orbited above on Nov. 14, 2026. It is an eroded geological dome about 100 million years old created by igneous activity and uplift in the nation of Mauritania. In this type of geologic structure, rocks exposed in the center of the “bullseye” are older than rocks forming the outer rings. This structure measures 45 kilometers (28 miles) across and is made up of igneous and sedimentary rocks.",
+     "by": "NASA/Luke Delaney"
+    },
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/06/iss074e0672727orig.jpg?w=1400",
+     "title": "Aurora Australis",
+     "text": "The aurora australis arcs over Earth during an active solar event in this photograph taken on June 5, 2026, from the International Space Station as it orbited 271 miles above the Indian Ocean southwest of Perth, Australia. Auroras are colorful, dynamic, and often visually delicate displays of an intricate dance of particles and magnetism between the Sun and Earth called space weather.",
+     "by": "NASA/Jessica Meir"
+    },
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/03/mayonvolcano-oli-20260226-lrg.jpg?w=1400",
+     "title": "Lava Flows Down Mayon",
+     "text": "The OLI (Operational Land Imager) on Landsat 8 acquired this rare, relatively clear image of Mayon, the most active volcano in the Philippines, on Feb. 26, 2026. The natural-color scene is overlaid with infrared observations to highlight the lava’s heat signature. On that day, the Philippine Institute of Volcanology and Seismology (PHIVOLCS) reported volcanic earthquakes, rockfalls, and hot clouds of ash and debris called pyroclastic flows.",
+     "by": "Michala Garrison, using Landsat data from the U.S. Geological Survey"
+    },
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/08/55459753868-458217b2c9-o.jpg?w=1400",
+     "title": "2026 Total Solar Eclipse in Spain",
+     "text": "A total solar eclipse is seen from San Millán de los Caballeros, Spain, Wednesday, Aug. 12, 2026. A total solar eclipse – the Moon passing between the Sun and Earth, completely blocking the face of the Sun – swept across parts of Greenland, Iceland, northern Russia, the Atlantic Ocean, Spain, and a small corner of Portugal. A partial eclipse was visible in parts of the U.S., most of Canada, much of Europe, and northwest Africa.",
+     "by": "NASA/Bill Ingalls"
+    },
+    {
+     "src": "https://www.nasa.gov/wp-content/uploads/2026/08/nhq20260830-admin-0001orig.jpg?w=1400",
+     "title": "NASA’s Nancy Grace Roman Space Telescope Launches",
+     "text": "NASA’s Nancy Grace Roman Space Telescope, aboard a SpaceX Falcon Heavy rocket, transits the Sun during launch from the agency’s Kennedy Space Center in Florida on Aug. 30, 2026. Roman is named after the agency’s first chief astronomer. Roman will survey billions of stars and galaxies with a field of view far larger than Hubble’s, helping scientists study dark energy, exoplanets, and the evolution of the universe.",
+     "by": "NASA/John Kraus"
+    }
+   ]
+  }
+ ],
+ "about": [
+  "The pictures and the words are from NASA (nasa.gov), who published them in 2026. The credit is under each picture. NASA's pictures are free for anyone to see and share. Those by ESA/Webb and by Gary Eason are under the Creative Commons Attribution licence: creativecommons.org/licenses/by/4.0",
+  "The pictures were made smaller, so that they open quickly on a phone, and some of the texts shorter."
+ ]
+}

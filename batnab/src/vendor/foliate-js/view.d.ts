@@ -7,7 +7,7 @@ export interface TocItem {
   subitems?: TocItem[];
 }
 export interface FoliateBook {
-  metadata?: {title?: unknown; author?: unknown};
+  metadata?: {title?: unknown; author?: unknown; subject?: unknown};
   toc?: TocItem[];
   dir?: string;
   /** The book's files in reading order (an EPUB's `id` is the file's place in it). */

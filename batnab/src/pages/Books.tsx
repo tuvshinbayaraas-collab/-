@@ -35,6 +35,7 @@ import {
   getFile,
   isFinished,
   isMarkup,
+  isPictures,
   keptFiles,
   listBooks,
   markOpened,
@@ -1593,7 +1594,7 @@ function FoliatePages({
   const marks = useLatest(notes);
   const style = (v: FoliateView, l: ReadLook, d: boolean) => {
     v.renderer.setAttribute('flow', l.flow);
-    v.renderer.setAttribute('gap', '6%');
+    v.renderer.setAttribute('gap', isPictures(v.book) ? '0%' : '6%');
     v.renderer.setAttribute('max-inline-size', '720px');
     v.renderer.setStyles?.(bookCss(l, d));
   };

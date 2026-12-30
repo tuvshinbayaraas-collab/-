@@ -4,7 +4,7 @@
 //   node scripts/book-lines.mjs        the books that aren't there yet, and every Mongolian one (their texts are here)
 //   node scripts/book-lines.mjs --all  the English ones anew too (their texts come from github.com/standardebooks)
 // In the list: `topics`; `first`, where a book's own first lines say too little, the words from which on to show it; `many`, a
-// book of stories: how many there are is said, and how long one takes.
+// book of stories: how many there are is said, and how long one takes; `lines`, what is shown of a comic (its words are on its pictures).
 import {execFileSync} from 'node:child_process';
 import {existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -48,6 +48,7 @@ let stories = 0;
 /** A book's paragraphs, those of the story itself: no title page, foreword, motto or notes. */
 function paragraphs(b) {
   stories = 0;
+  if (b.pics) return JSON.parse(readFileSync(new URL(`../books/pics/${b.pics}.json`, import.meta.url), 'utf8')).chapters.flatMap((c) => c.pics.map((p) => p.text));
   if (b.mn) {
     const text = readFileSync(new URL(`../books/mn/${b.mn}.md`, import.meta.url), 'utf8');
     return text
@@ -107,10 +108,16 @@ for (const b of list) {
     out[b.id] = {...was[b.id], t: b.topics};
     continue;
   }
+  if (b.comic) {
+    const {episodes} = JSON.parse(readFileSync(new URL(`../books/comic/${b.comic}.json`, import.meta.url), 'utf8'));
+    // (About a page a minute.)
+    out[b.id] = {t: b.topics, m: b.episodes.reduce((n, e) => n + episodes[e].pages.length, 0), f: b.lines};
+    continue;
+  }
   const ps = paragraphs(b);
   const words = ps.reduce((n, p) => n + p.split(/\s+/).filter((w) => /\p{L}/u.test(w)).length, 0);
   const many = b.many ? stories : 0;
-  out[b.id] = {t: b.topics, m: Math.max(1, Math.round(words / (many || 1) / SPEED[b.mn ? 'mn' : 'en'])), ...(many ? {n: many} : {}), f: firstOf(ps, b.first)};
+  out[b.id] = {t: b.topics, m: Math.max(1, Math.round(words / (many || 1) / SPEED[b.id.startsWith('mn-') ? 'mn' : 'en'])), ...(many ? {n: many} : {}), f: firstOf(ps, b.first)};
   console.log(`${b.id}: ${many ? `${many} x ` : ''}${out[b.id].m} min, ${out[b.id].f.join(' ').length}`);
 }
 writeFileSync(OUT, `{\n${Object.entries(out).map(([id, x]) => `${JSON.stringify(id)}: ${JSON.stringify(x)}`).join(',\n')}\n}\n`);
