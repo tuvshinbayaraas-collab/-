@@ -5419,6 +5419,63 @@ async function booksFlow(b, o) {
     const read3 = await until(() => textOf(q.locator('[data-pick]')), (v) => /уншиж эхэлсэн/.test(v), 8000);
     check('flow: books: pick: no sideways scroll at 320px, with 200% text too; a book read already isn\'t offered', Object.values(wide2).every((w) => w === '0,') && of('mn', 'animals').join() === 'mn-red-cap' && /уншиж эхэлсэн байна\. Өөр сэдэв$/.test(read3), JSON.stringify({wide2, read3}));
 
+    // A book of pictures (made by scripts/books.mjs): a shelf of its own, by language; shown from edge to edge, its words with
+    // margins, scrolled and by pages; at its end the next volume.
+    const {pack, WHOLE} = await import('../scripts/books.mjs');
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pictures-'));
+    const one = path.join(tmp, 'p0.webp');
+    const drawn = await p.evaluate(() => {
+      const c = document.createElement('canvas');
+      [c.width, c.height] = [900, 1240];
+      c.getContext('2d').fillRect(0, 0, 900, 1240);
+      return c.toDataURL('image/webp', 0.5).split(',')[1];
+    });
+    fs.writeFileSync(one, Buffer.from(drawn, 'base64'));
+    const src = pack({id: 'mn-comic-1', title: 'Комик 1', author: 'Зураач'}, [{title: 'Нэгдүгээр анги', body: `<p>Зургийн дээрх үг.</p>${'<img src="p0.webp" alt="Хуудас"/>'.repeat(3)}`}, {title: 'Орчуулгын тухай', body: '<p>Хэний зураг болох.</p>'}], tmp, 'mn', {css: WHOLE, pictures: [one]});
+    execSync('zip -q -X0 ../comic.epub mimetype && zip -q -rX9 ../comic.epub . -x mimetype', {cwd: src});
+    const comic = fs.readFileSync(path.join(tmp, 'comic.epub'));
+    fs.rmSync(tmp, {recursive: true, force: true});
+    for (const [id, title] of [['mn-comic-1', 'Комик 1'], ['mn-comic-2', 'Комик 2'], ['comic-1', 'Comic 1']]) {
+      await owner('PUT', `bookParts/${id}`, [comic.toString('base64')]);
+      await owner('PUT', `books/${id}`, {...books.bk1, title, genre: 'comic', format: 'epub', size: comic.length});
+    }
+    await putRight(db, await owner('GET', 'books'));
+    await q.goto(`${B}/books`);
+    await list.first().waitFor();
+    await q.locator('[data-books-genre="comic"]').click();
+    const comics = {mn: await titles(), chip: await textOf(q.locator('[data-books-genre="comic"]')), card: await card('mn-comic-1')};
+    await q.locator('[data-books-tongue="en"]').click();
+    comics.en = await titles();
+    await q.locator('[data-books-tongue="mn"]').click();
+    check('flow: books: pictures: a shelf of their own, by language', comics.mn === 'mn-comic-1,mn-comic-2' && comics.en === 'comic-1' && comics.chip === 'Зурагт ном 3' && comics.card === 'Зурагт ном · Монголоор', JSON.stringify(comics));
+    /** Where a page's first picture and words are on the screen, sideways. */
+    const placed = async () => {
+      for (const f of q.frames().slice(1)) {
+        const at = await f.evaluate(() => {
+          const [i, t] = [document.querySelector('img[alt="Хуудас"]'), document.querySelector('p')];
+          if (!i?.complete || !i.naturalWidth) return null;
+          const r = document.createRange();
+          r.selectNodeContents(t);
+          const [a, b] = [i.getBoundingClientRect(), r.getBoundingClientRect()];
+          return {left: a.left, wide: a.width, tall: a.height, words: b.left};
+        }).catch(() => null);
+        if (at) return at;
+      }
+      return null;
+    };
+    const whole = {};
+    for (const flow of ['scrolled', 'paginated']) {
+      await q.evaluate((flow) => localStorage.setItem('batnab.books.look', JSON.stringify({flow})), flow);
+      await q.goto(`${B}/books?read=mn-comic-1`);
+      await q.locator('[data-reader-where]').waitFor({timeout: 20000});
+      whole[flow] = await until(placed, Boolean, 8000);
+    }
+    // (By pages it is no taller than the screen.)
+    const edge = ({left, wide, tall, words} = {}) => wide > 400 && wide <= 412 && left % 412 < 1 && tall / wide > 1.2 && tall / wide < 1.4 && words % 412 > 16;
+    const next1 = await offer('mn-comic-1', 'scrolled');
+    await q.evaluate(() => localStorage.removeItem('batnab.books.look'));
+    check('flow: books: pictures: from edge to edge, the words with margins, scrolled and by pages; then the next volume', edge(whole.scrolled) && edge(whole.paginated) && /^(mn-comic-2|comic-1,mn-comic-2)/.test(next1.books), JSON.stringify({...whole, next1}));
+
     // An English book: a tap on a word tells what it means, and its whole sentence; the word goes into one's English notes.
     const A = o.A.localId;
     const story = Buffer.from(file.toString().replace('<p>Эхний бүлгийн үг.</p>', '<p>Mr. White was old. “Dreary nights, J. B.,” he said, “are long.” Nobody came.</p>').replace('Сүүлийн бүлгийн үг.', 'The end.').replace(/<p>(Нэг|Хоёр)<\/p>/g, '<p>Part one</p>'));

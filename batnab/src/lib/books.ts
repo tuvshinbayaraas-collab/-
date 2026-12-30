@@ -220,7 +220,7 @@ export interface SharedBook {
   genre?: Genre;
 }
 /** The kinds of book the list can be narrowed to. */
-export const GENRES = {lit: 'Уран зохиол', tale: 'Үлгэр', horror: 'Аймшгийн', math: 'Математик', sci: 'Шинжлэх ухаан', hist: 'Түүх', eng: 'Англи ном', other: 'Бусад'} as const;
+export const GENRES = {lit: 'Уран зохиол', comic: 'Зурагт ном', tale: 'Үлгэр', horror: 'Аймшгийн', math: 'Математик', sci: 'Шинжлэх ухаан', hist: 'Түүх', eng: 'Англи ном', other: 'Бусад'} as const;
 export type Genre = keyof typeof GENRES;
 const isGenre = (g: unknown): g is Genre => typeof g === 'string' && (Object.keys(GENRES) as string[]).includes(g);
 /** A book's kind from its name and author: what a new book gets, and what one without a kind shows. */
@@ -231,15 +231,16 @@ export function guessGenre(title: string, author = ''): Genre {
   if (/аймшг|horror|ghost stor/.test(t)) return 'horror';
   if (/түүх|history/.test(t)) return 'hist';
   if (/үлгэр|fairy ?tale/.test(t)) return 'tale';
+  if (/комик|зурагт ном|манга|comic|manga/.test(t)) return 'comic';
   if (/[a-z]/.test(title.toLowerCase()) && !/[а-яөү]/.test(title.toLowerCase())) return 'eng';
   return 'lit';
 }
 export const genreOf = (b: {title: string; author?: string; genre?: Genre}): Genre => b.genre ?? guessGenre(b.title, b.author);
-/** The languages a tale or a horror story can be read in. */
+/** The languages a tale, a horror story or a picture book can be read in. */
 export const TONGUES = {mn: 'Монголоор', en: 'Англиар'} as const;
 export type Tongue = keyof typeof TONGUES;
 /** The kinds with books in both. */
-export const TWO_TONGUES: readonly Genre[] = ['tale', 'horror'];
+export const TWO_TONGUES: readonly Genre[] = ['comic', 'tale', 'horror'];
 /** A book's language: by its id for the ones books/list.json adds («mn-…» in Mongolian; «dracula» is «Дракула» only by name), by its name for the teacher's own. */
 export const tongueOf = (b: {id: string; title: string}): Tongue => (/^[a-z]/.test(b.id) ? (b.id.startsWith('mn-') ? 'mn' : 'en') : /[а-яөүё]/i.test(b.title) ? 'mn' : 'en');
 /** A book's word without the language it begins with («Монголоор. …»), where the card says the language itself. */
@@ -502,7 +503,9 @@ export function cleanMarkup(str: string, type: string): string {
 /** What stands after a book's story: notes on the text, lists of pictures, who made the file and its licence… */
 const BACK = /(^|\/)(endnotes|loi|colophon|uncopyright|copyright|imprint)[^/]*$/i;
 /** …and in the books made for the site (scripts/books.mjs) a last chapter on where the words are from. */
-const ABOUT = /^(Орчуулгын тухай|About this book)$/;
+const ABOUT = /^(Орчуулгын тухай|Зургийн тухай|About this book)$/;
+/** A book of pictures made for the site (scripts/books.mjs): shown from one edge of the screen to the other, its words with margins of their own. */
+export const isPictures = (book?: {metadata?: {subject?: unknown}}) => [book?.metadata?.subject].flat().some((s) => (s as {name?: unknown} | null | undefined)?.name === 'Picture book' || s === 'Picture book');
 /** How a book is shared out: how much of the whole each of its parts is (0–1), and how far into it the story ends. */
 export function shareOut(book: {sections?: ({id?: unknown; size?: number; linear?: string} | null)[]; toc?: {label?: string; href?: string}[] | null}) {
   const all = book.sections ?? [];
