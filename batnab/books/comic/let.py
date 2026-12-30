@@ -1,9 +1,8 @@
-# Where a translation's words go on a comic's pages, for books/comic/*.json («words»): each speech in its own bubble (the white around
-# the English words), each sound where, how big and how turned the English one was. The words are in tr.py.
-# Work in a folder with, for every page: pc/E01P01.svg (the comic's lang/en/E01P01.svg), en/E01P01.jpg (its finished English page),
-# base/E01P01.png (that svg without its flowRoot and text, over low-res/gfx-only's picture, drawn 1200 wide with rsvg-convert) and
-# fonts/shantell-sans/package (npm: @expo-google-fonts/shantell-sans). Needs numpy, pillow, scipy.
-#   python3 let.py [pages…]    writes lay.json there, and says which words are small or had no bubble (tr.py: `at` gives them a place)
+# Where a translation's words go on a comic's pages (pepper-carrot.json, «words»): each speech in its own bubble (the white around the
+# English words), each sound where, how big and how turned the English one was. Our words are in tr.py. Works on what `page.mjs get`
+# put into the folder it is run in. Needs numpy, pillow, scipy.
+#   python3 let.py E07P01 …    writes the pages' words into pepper-carrot.json; says what the page says that tr.py hasn't, by its
+#                              number, and which words are small or had no bubble (tr.py: `at`, `x`, `y`, `s` give them a place)
 import sys, re, json, math
 import xml.etree.ElementTree as ET
 import numpy as np
@@ -252,7 +251,7 @@ def page(p):
         if k in SOUND:
             tr[i] = SOUND[k]
         else:
-            notes.append(f"{p}.{i} not translated: {k[:40]}")
+            notes.append(f"{p}.{i} not translated: {k}")
     for k, text in tr.items():
         if not text:
             continue
@@ -356,16 +355,25 @@ def page(p):
     return p, res, notes
 
 
+def plain(v):
+    return [plain(x) for x in v] if isinstance(v, list) else int(v) if isinstance(v, float) and v == int(v) else v
+
+
 if __name__ == "__main__":
     from multiprocessing import Pool
+    from pathlib import Path
 
-    want = sys.argv[1:] or list(T)
-    out = json.load(open("lay.json")) if sys.argv[1:] else {}
+    at = Path(__file__).with_name("pepper-carrot.json")
+    book = json.loads(at.read_text())
     with Pool(4) as pool:
-        done = pool.map(page, want, chunksize=1)
+        done = pool.map(page, sys.argv[1:] or list(T), chunksize=1)
     for p, res, notes in done:
-        out[p] = res
+        book["words"][p] = [{k: plain(v) for k, v in w.items()} for w in res]
         if notes:
             print("\n".join(notes))
-    json.dump(out, open("lay.json", "w"), ensure_ascii=False)
-    print(sum(len(v) for v in out.values()), "pieces", len(json.dumps(out, ensure_ascii=False).encode()), "bytes")
+    one = lambda x: json.dumps(x, ensure_ascii=False, separators=(",", ":"))
+    episodes = ",\n".join(f"{one(k)}: {one(v)}" for k, v in book["episodes"].items())
+    words = ",\n".join(f"{one(k)}: [\n" + ",\n".join(map(one, v)) + "\n]" for k, v in book["words"].items())
+    about = json.dumps(book["about"], ensure_ascii=False, indent=1)
+    at.write_text(f'{{\n"site": {one(book["site"])},\n"episodes": {{\n{episodes}\n}},\n"about": {about},\n"words": {{\n{words}\n}}\n}}\n')
+    print(len(done), "pages")
