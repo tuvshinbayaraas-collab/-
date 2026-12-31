@@ -5554,9 +5554,9 @@ async function booksFlow(b, o) {
     const ends = await q.evaluate(async () => {
       const {shareOut} = await import('/src/lib/books.ts');
       const f = (last, ...xs) => shareOut({sections: xs.map(([id, size, linear]) => ({id: `epub/text/${id}.xhtml`, size, linear})), toc: [{label: 'Нэг', href: 'epub/text/1.xhtml'}, {label: last, href: 'epub/text/2.xhtml#a'}]}).end;
-      return [f('', ['titlepage', 10], ['chapter-1', 60], ['chapter-2', 20], ['endnotes', 5], ['colophon', 3], ['uncopyright', 2]), f('Хоёр', ['1', 40], ['2', 60]), f('Орчуулгын тухай', ['1', 90], ['2', 10]), f('About this book', ['1', 80], ['2', 20]), f('', ['cover', 5, 'no'], ['1', 100], ['extra', 50, 'no'])].map((x) => x.toFixed(2)).join();
+      return [f('', ['titlepage', 10], ['chapter-1', 60], ['chapter-2', 20], ['endnotes', 5], ['colophon', 3], ['uncopyright', 2]), f('Хоёр', ['1', 40], ['2', 60]), f('Орчуулгын тухай', ['1', 90], ['2', 10]), f('About this book', ['1', 80], ['2', 20]), f('', ['cover', 5, 'no'], ['1', 100], ['extra', 50, 'no']), f('Төгсгөлийн тайлбар', ['1', 95], ['2', 5])].map((x) => x.toFixed(2)).join();
     });
-    check('flow: books: the next one opens; a story ends before the notes, the licence, the word on the translation', went && ends === '0.90,1.00,0.90,0.80,1.00', `${went} ${ends}`);
+    check('flow: books: the next one opens; a story ends before the notes, the licence, the words on its ending and on the translation', went && ends === '0.90,1.00,0.90,0.80,1.00,0.95', `${went} ${ends}`);
     // Its text corrected since (another size): the phone that has it downloads it again by itself, the place read stays.
     const fixed = Buffer.from(file.toString().replace('Эхний бүлгийн үг.', 'Эхний бүлгийн зассан үг.'));
     await owner('PUT', 'bookParts/bk70', [fixed.toString('base64')]);

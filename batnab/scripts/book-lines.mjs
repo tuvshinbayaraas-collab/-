@@ -53,10 +53,10 @@ function paragraphs(b) {
     const text = readFileSync(new URL(`../books/mn/${b.mn}.md`, import.meta.url), 'utf8');
     return text
       .split(/^# /m)
-      .filter((x) => x.trim() && !/^Орчуулгын тухай/.test(x))
+      .filter((x) => x.trim() && !/^(Орчуулгын тухай|Төгсгөлийн тайлбар)/.test(x))
       .flatMap((x) => x.split('\n').slice(1).join('\n').split(/\n\s*\n/))
       .map((p) => p.replace(/^> ?/gm, '').replace(/\s+/g, ' ').trim())
-      .filter(Boolean);
+      .filter((p) => p && !p.startsWith(':: '));
   }
   const at = texts(b.se);
   const opf = readFileSync(join(at, 'content.opf'), 'utf8');
