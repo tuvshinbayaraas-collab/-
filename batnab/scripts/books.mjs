@@ -5,10 +5,11 @@
 //   se: a Standard Ebooks repository (github.com/standardebooks, CC0), packed as an EPUB without its big cover drawing
 //       only: one text of it («rapunzel»: epub/text/rapunzel.xhtml) as a book of its own; from: whose words they are
 //   ws: pages of Wikisource, made into an EPUB
-//   mn: books/mn/{mn}.md, our own Mongolian translation of a free work («# » starts a chapter, a blank line a paragraph);
+//   mn: books/mn/{mn}.md, our own Mongolian translation of a free work («# » starts a chapter, a blank line a paragraph;
+//       «:: » what to know before reading it, set apart from the story);
 //   pics: books/pics/{pics}.json, an album: pictures free to share, from where they are, and whose each is, with our words
 //   comic: books/comic/{comic}.json, a comic free to share: the pages of its `episodes`, in Mongolian («mn-…») with our words in
-//       their places on them (books/comic/let.py); front: the episode whose drawing goes on the cover
+//       their places on them (books/comic/let.py), «before»: what to know before reading it; front: the episode whose drawing goes on the cover
 //   pic: the Standard Ebooks repository whose painting goes on its cover (none: the book's own); low: how far down the painting
 //       what the cover shows begins, where that is not its top (the painting 540 wide: 0–390)
 //   art: a drawing of ours for the cover (books/art/{art}.svg, 540x420)
@@ -113,7 +114,7 @@ function fromOurs(b, dir) {
     .map((x) => {
       const [title, ...rest] = x.split('\n');
       const body = rest.join('\n').split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
-      return {title: title.trim(), body: body.map((p) => (p.startsWith('> ') ? `<blockquote><p>${esc(p.replace(/^> /gm, '')).replace(/\n/g, '<br/>')}</p></blockquote>` : `<p>${esc(p)}</p>`)).join('\n')};
+      return {title: title.trim(), body: body.map((p) => (p.startsWith(':: ') ? before(p.slice(3)) : p.startsWith('> ') ? `<blockquote><p>${esc(p.replace(/^> /gm, '')).replace(/\n/g, '<br/>')}</p></blockquote>` : `<p>${esc(p)}</p>`)).join('\n')};
     });
   return {src: pack(b, chapters, dir), picture: b.pic ? join(clone(b.pic), 'images/cover.jpg') : null};
 }
@@ -151,6 +152,9 @@ function small(from, to, quality, ...how) {
   return to;
 }
 /** Pictures from one edge of the screen to the other (the site leaves these books no margins: «Picture book»), words not. */
+/** What to know before reading it: who, where, when. Set apart from the story by a line at its side. */
+const BEFORE = 'aside{margin:0 0 1.4em;padding-left:.9em;border-left:3px solid;opacity:.85}aside p{margin:0;font-size:.92em}';
+const before = (x) => `<aside><p><b>Уншихын өмнө.</b> ${esc(x)}</p></aside>`;
 export const WHOLE = 'h1{font-size:1.3em;margin:1em 6%}h2{font-size:1.15em;margin:0 6% .3em}p{margin:0 6% .6em}img{display:block;width:100%;margin:0}';
 
 const albumOf = (b) => JSON.parse(readFileSync(new URL(`../books/pics/${b.pics}.json`, import.meta.url), 'utf8'));
@@ -234,14 +238,14 @@ function fromComic(b, dir) {
     });
     return {title, body: body.join('\n')};
   });
-  chapters[0].body = `<p class="turn">${lang === 'mn' ? 'Утсаа хөндлөн барьвал том харагдана.' : 'Turn your phone sideways to see it bigger.'}</p>\n${chapters[0].body}`;
+  chapters[0].body = `${comic.before?.[lang] ? before(comic.before[lang]) : ''}<p class="turn">${lang === 'mn' ? 'Утсаа хөндлөн барьвал том харагдана.' : 'Turn your phone sideways to see it bigger.'}</p>\n${chapters[0].body}`;
   chapters.push({title: lang === 'mn' ? 'Орчуулгын тухай' : 'About this book', body: comic.about[lang].map((x) => `<p>${esc(x)}</p>`).join('\n')});
-  const css = `${WHOLE}.turn{font-size:.85em;opacity:.8}@media(min-width:560px){.turn{display:none}}`;
+  const css = `${WHOLE}${BEFORE}aside{margin:0 6% 1em}.turn{font-size:.85em;opacity:.8}@media(min-width:560px){.turn{display:none}}`;
   return {src: pack(b, chapters, dir, lang, {css, pictures}), picture: get(pageAt(comic, b.front, 'gfx', `E0${b.front}`), dir, 'front')};
 }
 
 /** Chapters as an unpacked EPUB (`pictures`: files of its own, whole: a book of pictures, from edge to edge). */
-export function pack(b, chapters, dir, lang = 'mn', {css = 'h1{font-size:1.5em;margin:1em 0}h2{font-size:1.2em}p{margin:0 0 .8em}blockquote{margin:0 0 .8em 1.2em}blockquote p{margin:0}', pictures = []} = {}) {
+export function pack(b, chapters, dir, lang = 'mn', {css = 'h1{font-size:1.5em;margin:1em 0}h2{font-size:1.2em}p{margin:0 0 .8em}blockquote{margin:0 0 .8em 1.2em}blockquote p{margin:0}' + BEFORE, pictures = []} = {}) {
   const src = join(dir, 'src');
   mkdirSync(join(src, 'META-INF'), {recursive: true});
   mkdirSync(join(src, 'epub'));

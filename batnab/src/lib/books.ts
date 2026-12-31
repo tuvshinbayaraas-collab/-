@@ -502,8 +502,8 @@ export function cleanMarkup(str: string, type: string): string {
 
 /** What stands after a book's story: notes on the text, lists of pictures, who made the file and its licence… */
 const BACK = /(^|\/)(endnotes|loi|colophon|uncopyright|copyright|imprint)[^/]*$/i;
-/** …and in the books made for the site (scripts/books.mjs) a last chapter on where the words are from. */
-const ABOUT = /^(Орчуулгын тухай|Зургийн тухай|About this book)$/;
+/** …and in the books made for the site (scripts/books.mjs) what its ending means, and a last chapter on where the words are from. */
+const ABOUT = /^(Төгсгөлийн тайлбар|Орчуулгын тухай|Зургийн тухай|About this book)$/;
 /** A book of pictures made for the site (scripts/books.mjs): shown from one edge of the screen to the other, its words with margins of their own. */
 export const isPictures = (book?: {metadata?: {subject?: unknown}}) => [book?.metadata?.subject].flat().some((s) => (s as {name?: unknown} | null | undefined)?.name === 'Picture book' || s === 'Picture book');
 /** How a book is shared out: how much of the whole each of its parts is (0–1), and how far into it the story ends. */
